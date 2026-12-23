@@ -1,3 +1,5 @@
+import { extraIdentityAliases, extraIdentityDeck } from './identity-expansion.mjs';
+
 const identityDeck = {
   'Animais': [
     'Capivara', 'Lontra', 'Pinguim', 'Ornitorrinco', 'Girafa', 'Cavalo-marinho',
@@ -16,13 +18,14 @@ const identityDeck = {
     'Abajur', 'Ventilador', 'Cadeado', 'Espelho', 'Grampeador', 'Prancha de surfe',
   ],
   'Personagens': [
-    'Shrek', 'Naruto', 'Pikachu', 'Bob Esponja', 'Homem-Aranha', 'Mulher-Maravilha',
-    'Darth Vader', 'Scooby-Doo', 'Harry Potter', 'Goku', 'Mario', 'Princesa Leia',
+    'Shrek', 'Asterix', 'Link', 'Bob Esponja', 'Homem-Aranha', 'Mulher-Maravilha',
+    'Darth Vader', 'Scooby-Doo', 'Harry Potter', 'Tintim', 'Mario', 'Princesa Leia',
   ],
   'Esportes': [
     'Basquete', 'Badminton', 'Tênis de mesa', 'Judô', 'Surfe', 'Curling',
     'Esgrima', 'Vôlei de praia', 'Futebol', 'Ginástica artística', 'Remo', 'Handebol',
   ],
+  ...extraIdentityDeck,
 };
 const identityAliases = {
   'Bombeiro': ['Bombeira'],
@@ -42,6 +45,8 @@ const identityAliases = {
   'Darth Vader': ['Anakin Skywalker'],
   'Princesa Leia': ['Leia', 'Leia Organa'],
   'Mario': ['Super Mario'],
+  'Tintim': ['Tintin'],
+  ...extraIdentityAliases,
 };
 const identityCategories = Object.keys(identityDeck);
 const identityAnswers = ['sim', 'nao', 'nao-sei'];

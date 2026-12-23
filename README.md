@@ -4,7 +4,7 @@ Jogo de festa para 2 a 10 pessoas no navegador. Em cada rodada, todos recebem o 
 
 O catálogo também inclui **Resposta Falsa**, para 3 a 8 pessoas. Todos inventam respostas para a mesma pergunta, votam na opção que acham verdadeira e ganham pontos por acertar ou enganar os amigos. O anfitrião pode escolher entre onze temas ou misturá-los e definir partidas de 4, 6 ou 8 rodadas.
 
-Em **Quem Sou Eu?**, de 2 a 10 pessoas, cada jogador tenta adivinhar sua identidade com perguntas, palpites e dicas dos amigos. A vez continua rodando até o anfitrião encerrar a partida. As 72 cartas estão divididas em seis temas, que podem ser combinados livremente.
+Em **Quem Sou Eu?**, de 2 a 10 pessoas, cada jogador tenta adivinhar sua identidade com perguntas, palpites e dicas dos amigos. A vez continua rodando até o anfitrião encerrar a partida. As 312 cartas estão divididas em 14 temas, que podem ser combinados livremente.
 
 ## Rodar no computador
 
