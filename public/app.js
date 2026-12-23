@@ -2,6 +2,9 @@ const byId = id => document.getElementById(id);
 const home = byId('home');
 const game = byId('game');
 const errorBox = byId('error');
+const gameKey = document.body.dataset.game ?? 'nota-secreta';
+const bluff = gameKey === 'resposta-falsa';
+const minimumPlayers = bluff ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 let mode = 'create';
 let session;
@@ -11,6 +14,8 @@ let selection;
 let busy = false;
 let polling = false;
 let revision = 0;
+let category = 'Misturar temas';
+let matchLength = 6;
 
 function showError(message = '') {
   errorBox.textContent = message;
@@ -66,7 +71,7 @@ async function api(path, payload) {
 }
 
 function roomLink() {
-  const url = new URL('/nota-secreta', location.href);
+  const url = new URL('/' + gameKey, location.href);
   url.searchParams.set('sala', session.code);
   return url;
 }
@@ -78,7 +83,7 @@ byId('entry-form').onsubmit = async event => {
   byId('entry-submit').disabled = true;
   showError();
   try {
-    const data = await api(mode, { name: byId('name').value, code: byId('code').value });
+    const data = await api(mode, { name: byId('name').value, code: byId('code').value, game: gameKey });
     session = { code: data.state.code, token: data.token };
     sessionStorage.setItem('nota-secreta:' + session.code, session.token);
     history.replaceState(null, '', roomLink());
@@ -116,7 +121,35 @@ function update(next) {
 }
 
 function clueCount({ round, players }) {
-  return `${round.clues.length} de ${players.length - 1} pistas enviadas`;
+  return bluff ? `${round.clues.length} de ${players.length} respostas enviadas`
+    : `${round.clues.length} de ${players.length - 1} pistas enviadas`;
+}
+
+function bluffContent({ phase, me, number, round, total, players }, owner, nameOf) {
+  const heading = `<p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
+    <h2>${escape(round.question)}</h2>`;
+  if (phase === 'clues') {
+    const own = round.clues.find(clue => clue.id === me);
+    return heading + `<form id="clue-form">
+      <label for="clue">${own ? 'Resposta enviada. Você pode editar enquanto aguarda.' : 'Invente uma resposta convincente.'}</label>
+      <input id="clue" maxlength="160" enterkeyhint="send" value="${escape(draft ?? own?.clue ?? '')}" required>
+      <button class="primary">${own ? 'Atualizar resposta' : 'Enviar resposta'}</button>
+    </form><p class="muted actions" id="clue-count" aria-live="polite">${clueCount(state)}</p>`;
+  }
+  if (phase === 'vote') {
+    const voted = round.ownVote !== undefined;
+    return heading + `<p class="muted">${voted ? 'Voto enviado. Aguarde o restante do grupo.' : 'Qual resposta você acha verdadeira?'}</p>
+      <div class="answer-options">${round.options.map(({ text, own }, index) =>
+        `<button class="secondary" data-number="${index}" aria-pressed="${(round.ownVote ?? selection) === index}" ${own || voted ? 'disabled' : ''}>${escape(text)}${own ? ' (seu blefe)' : ''}</button>`).join('')}</div>
+      ${voted ? '' : `<div class="actions"><button class="primary" data-action="vote" ${selection === undefined ? 'disabled' : ''}>Confirmar voto</button></div>`}
+      <p class="muted actions" aria-live="polite">${round.voted} de ${players.length} votos</p>`;
+  }
+  const results = round.options.map(({ text, author, voters }) => `<li class="${author ? '' : 'correct-answer'}">
+    <strong>${author ? 'Blefe de ' + nameOf(author) : 'Resposta verdadeira'}</strong>${escape(text)}
+    <p class="muted">${voters.length ? 'Votos de ' + voters.map(nameOf).join(', ') : 'Nenhum voto'}</p></li>`).join('');
+  return heading + `<ul class="list clues">${results}</ul><div class="actions">${owner
+    ? `<button class="primary" data-action="next">${number === total ? 'Ver resultado final' : 'Próxima rodada'}</button>`
+    : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
 }
 
 function render() {
@@ -128,20 +161,29 @@ function render() {
   const roster = players.map(player => `<li><span>${escape(player.name)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : `<strong class="score">${player.score} pts</strong>`}</li>`).join('');
   let content;
   if (phase === 'lobby') {
+    const settings = owner && bluff ? `<div class="room-settings">
+      <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
+        `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
+      <div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>
+    </div>` : '';
     content = `<p class="eyebrow">Sala de espera</p><h2>Convide a galera</h2>
       <p class="muted">Compartilhe o link ou o código da sala.</p><div class="code">${code}</div>
+      ${settings}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
-        ${owner ? `<button class="primary" data-action="start" ${players.length < 2 ? 'disabled' : ''}>Começar partida</button>` : ''}
+        ${owner ? `<button class="primary" data-action="start" ${players.length < minimumPlayers ? 'disabled' : ''}>Começar partida</button>` : ''}
       </div>
       <input id="invite-link" aria-label="Link de convite" readonly hidden>
-      <p class="muted actions">${players.length < 2 ? 'Aguardando pelo menos mais uma pessoa.' : owner ? 'Tudo pronto para começar.' : 'O anfitrião inicia a partida.'}</p>`;
+      <p class="muted actions">${players.length < minimumPlayers ? `Aguardando pelo menos ${minimumPlayers} jogadores.` : owner ? 'Tudo pronto para começar.' : 'O anfitrião inicia a partida.'}</p>`;
   } else if (phase === 'finished') {
     const best = Math.max(...players.map(player => player.score));
     const winners = players.filter(player => player.score === best).map(player => escape(player.name));
     content = `<p class="eyebrow">Placar final</p><h2>${winners.length === 1 ? 'Vitória de ' + winners[0] : 'Empate entre ' + winners.join(', ')}</h2>
       <p>${best} ${best === 1 ? 'ponto' : 'pontos'}</p>
       ${owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : '<p class="muted">O anfitrião pode abrir uma revanche.</p>'}`;
+  } else if (bluff) {
+    content = bluffContent(state, owner, nameOf);
   } else {
     content = `<p class="eyebrow">Rodada ${number} de ${players.length}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
@@ -197,6 +239,10 @@ async function send(action, extra = {}) {
 game.addEventListener('input', event => {
   if (event.target.id === 'clue') draft = event.target.value;
 });
+game.addEventListener('change', event => {
+  if (event.target.id === 'category') category = event.target.value;
+  if (event.target.id === 'match-length') matchLength = Number(event.target.value);
+});
 game.addEventListener('submit', event => {
   event.preventDefault();
   if (event.target.id === 'clue-form') send('clue', { clue: byId('clue').value });
@@ -222,9 +268,9 @@ game.addEventListener('click', async event => {
     for (const option of game.querySelectorAll('[data-number]')) {
       option.setAttribute('aria-pressed', option === button);
     }
-    game.querySelector('[data-action="guess"]').disabled = false;
+    game.querySelector(bluff ? '[data-action="vote"]' : '[data-action="guess"]').disabled = false;
   }
-  if (button.dataset.action) send(button.dataset.action, { guess: selection });
+  if (button.dataset.action) send(button.dataset.action, { guess: selection, category, total: matchLength });
 });
 
 async function poll() {
@@ -234,6 +280,10 @@ async function poll() {
   try {
     const next = await api('state');
     if (currentRevision !== revision) return;
+    if (next.game && next.game !== gameKey) {
+      location.replace('/' + next.game + location.search);
+      return;
+    }
     update(next);
     if (errorBox.textContent.startsWith('Conexão indisponível')) showError();
   } catch (error) {

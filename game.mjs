@@ -1,3 +1,13 @@
+import { bluffAct, bluffView } from './bluff.mjs';
+
+export function roomGame(game) {
+  return game === 'resposta-falsa' ? game : 'nota-secreta';
+}
+
+export function roomCapacity(room) {
+  return roomGame(room.game) === 'resposta-falsa' ? 8 : 10;
+}
+
 export function randomInt(max) {
   const values = new Uint32Array(1);
   const limit = Math.floor(2 ** 32 / max) * max;
@@ -43,10 +53,15 @@ function startRound(room) {
 export function view(room, player) {
   const round = room.round;
   const revealed = room.phase === 'result';
-  return {
+  const common = {
     code: room.code, phase: room.phase, me: player.id, host: room.players[0].id,
+    game: roomGame(room.game),
     number: room.index + 1,
     players: room.players.map(({ id, name, score }) => ({ id, name, score })),
+  };
+  if (common.game === 'resposta-falsa') return { ...common, ...bluffView(room, player) };
+  return {
+    ...common,
     round: round && {
       guesser: round.guesser, theme: round.theme,
       note: revealed || player.id !== round.guesser ? round.note : undefined,
@@ -59,6 +74,9 @@ export function view(room, player) {
 }
 
 export function act(room, player, data) {
+  if (roomGame(room.game) === 'resposta-falsa') {
+    return bluffAct(room, player, data, { requireGame, randomInt });
+  }
   const host = player === room.players[0];
   const round = room.round;
   switch (data.action) {
@@ -103,4 +121,3 @@ export function act(room, player, data) {
       throw new GameError('Ação inválida.');
   }
 }
-

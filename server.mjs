@@ -1,4 +1,4 @@
-import { GameError, requireGame, addPlayer, view, act } from './game.mjs';
+import { GameError, requireGame, addPlayer, view, act, roomGame, roomCapacity } from './game.mjs';
 import { createServer } from 'node:http';
 import { randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -82,13 +82,14 @@ const server = createServer(async (req, res) => {
       requireGame(rooms.size < 1000, 'O servidor está cheio. Tente mais tarde.');
       let code;
       do { code = randomInt(36 ** 6).toString(36).padStart(6, '0').toUpperCase(); } while (rooms.has(code));
-      room = { code, phase: 'lobby', index: 0, players: [], used: new Set() };
+      room = { code, game: roomGame(data.game), phase: 'lobby', index: 0, players: [], used: new Set() };
       rooms.set(code, room);
     } else {
       room = rooms.get(typeof data.code === 'string' ? data.code.trim().toUpperCase() : '');
       requireGame(room, 'Confira o código. Essa sala não foi encontrada.');
+      requireGame(roomGame(room.game) === roomGame(data.game), 'Use o link do convite para entrar no jogo certo.');
       requireGame(room.phase === 'lobby', 'A partida já começou.');
-      requireGame(room.players.length < 10, 'A sala está cheia.');
+      requireGame(room.players.length < roomCapacity(room), 'A sala está cheia.');
       requireGame(!room.players.some(player => player.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR')),
         'Esse apelido já está na sala.');
     }
