@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ec">
+  <title>Duvido</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-game="duvido">
+  <header>
+    <a class="brand" href="/duvido"><span class="logo" aria-hidden="true">!</span> Duvido</a>
+    <nav class="site-nav" aria-label="Navegação">
+      <a class="text-button" href="/">Jogos</a>
+      <button class="text-button" id="rules-button" type="button">Como jogar</button>
+    </nav>
+  </header>
+  <main>
+    <section class="home" id="home">
+      <div class="intro">
+        <p class="eyebrow">Jogo de desafios online · 3–8 pessoas</p>
+        <h1>Duvido<em>!</em></h1>
+        <p class="subtitle">Quantos itens você consegue citar? Aumente o lance ou desafie quem veio antes de você.</p>
+        <img class="game-illustration" src="/midia/jogos/capa-duvido.webp" alt="" width="384" height="384">
+      </div>
+      <div class="panel entry">
+        <div class="tabs" aria-label="Opções de sala">
+          <button id="create-tab" type="button" aria-pressed="true">Criar sala</button>
+          <button id="join-tab" type="button" aria-pressed="false">Entrar na sala</button>
+        </div>
+        <h2 id="entry-title">Monte sua sala</h2>
+        <p id="entry-description">Crie uma sala e mande o link para seus amigos.</p>
+        <form id="entry-form">
+          <label for="name">Seu apelido</label>
+          <input id="name" maxlength="24" placeholder="Ex.: Bia" required autocomplete="nickname">
+          <div id="code-field" hidden>
+            <label for="code">Código da sala</label>
+            <input id="code" maxlength="6" placeholder="Ex.: A7C4W9" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z0-9]{6}">
+          </div>
+          <button class="primary" id="entry-submit">Criar sala</button>
+        </form>
+      </div>
+    </section>
+    <section class="game" id="game" hidden></section>
+    <p class="error" id="error" role="status" hidden></p>
+  </main>
+  <dialog id="rules">
+    <h2>Como jogar</h2>
+    <ol>
+      <li>Aparece um desafio, como “Sabores de sorvete”. Na sua vez, diga quantos itens consegue listar. O próximo jogador aumenta o lance ou clica em “Duvido”.</li>
+      <li>Quem deu o último lance tem de escrever a quantidade prometida antes de o cronômetro zerar. Itens iguais não contam duas vezes.</li>
+      <li>Se a lista ficar pronta, os outros jogadores votam. Com maioria a favor da lista, quem a escreveu ganha 2 pontos. Se a maioria rejeitar ou o tempo acabar, quem desafiou ganha 2 pontos. Empate na votação vale zero.</li>
+      <li>A pessoa que abre os lances muda a cada rodada. No fim, quem tiver mais pontos vence.</li>
+    </ol>
+    <form method="dialog"><button class="primary">Fechar</button></form>
+  </dialog>
+</body>
+</html>

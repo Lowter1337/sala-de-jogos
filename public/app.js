@@ -8,7 +8,8 @@ const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
 const forbidden = gameKey === 'palavra-proibida';
-const minimumPlayers = bluff ? 3 : 2;
+const duvido = gameKey === 'duvido';
+const minimumPlayers = bluff || duvido ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -275,8 +276,8 @@ function identitySettings(categories) {
   </fieldset>`;
 }
 
-function refreshWordClock() {
-  const clock = byId('word-clock');
+function refreshRoundClock() {
+  const clock = byId('round-clock');
   if (!clock || !state?.round) return;
   const seconds = Math.max(0, Math.ceil((state.round.deadline - Date.now()) / 1000));
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -292,7 +293,7 @@ function forbiddenContent({ phase, me, number, round, players }, owner, nameOf) 
   let content = `<div class="word-heading"><div>
     <p class="eyebrow">Rodada ${number} de ${players.length} · ${escape(round.theme)}</p>
     <h2>${heading}</h2></div>
-    ${revealed ? '' : '<time class="word-clock" id="word-clock" aria-label="Tempo restante"></time>'}</div>`;
+    ${revealed ? '' : '<time class="word-clock" id="round-clock" aria-label="Tempo restante"></time>'}</div>`;
   if (giving || revealed) {
     content += `<div class="word-card">
       ${revealed ? '' : `<p>Palavra secreta <strong>${escape(round.word)}</strong></p>`}
@@ -328,6 +329,75 @@ function forbiddenContent({ phase, me, number, round, players }, owner, nameOf) 
   </form>${giving ? '<button class="text-button" data-action="word-skip">Passar a vez</button>' : ''}`;
 }
 
+function duvidoContent({ phase, me, number, total, round, players, maxBid }, owner, nameOf) {
+  const last = round.bids.at(-1);
+  const turn = round.turn === me;
+  const listing = phase === 'duel-list';
+  const bidder = last?.player === me;
+  let content = `<div class="word-heading"><div>
+    <p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
+    <h2>${escape(round.prompt)}</h2></div>
+    ${listing ? '<time class="word-clock" id="round-clock" aria-label="Tempo restante"></time>' : ''}</div>`;
+  if (phase === 'duel-bid') {
+    const minimum = (last?.count ?? 0) + 1;
+    if (last) {
+      content += `<div class="duel-bid"><span>Último lance · ${nameOf(last.player)}</span>
+        <strong>${last.count} ${last.count === 1 ? 'item' : 'itens'}</strong></div>`;
+    }
+    if (!turn) return content + `<p class="muted">É a vez de ${nameOf(round.turn)}.</p>`;
+    content += `<p>${!last ? 'É sua vez de abrir os lances.'
+      : minimum > maxBid ? 'O lance chegou ao máximo. É hora de desafiar.' : 'É sua vez de aumentar o lance ou desafiar.'}</p>`;
+    if (minimum <= maxBid) {
+      content += `<form id="duel-bid-form">
+        <label for="duel-count">Quantos itens você consegue citar?</label>
+        <div class="duel-input-row">
+          <input id="duel-count" type="number" inputmode="numeric" min="${minimum}" max="${maxBid}" step="1" value="${minimum}" required>
+          <button class="primary">Dar lance</button>
+        </div>
+        <p class="error" id="word-feedback" role="status" hidden></p>
+      </form>`;
+    }
+    return content + (last ? '<div class="actions"><button class="secondary" data-action="doubt">Duvido!</button></div>' : '');
+  }
+
+  content += `<p class="muted">${nameOf(round.challenger)} desafiou ${nameOf(last.player)} a citar ${last.count} ${last.count === 1 ? 'item' : 'itens'}.</p>`;
+  if (listing) content += `<p class="duel-progress" aria-live="polite">${round.listed} de ${last.count} itens</p>`;
+  if (round.items?.length) {
+    content += `<ol class="duel-items">${round.items.map(item => `<li>${escape(item)}</li>`).join('')}</ol>`;
+  }
+  if (listing) {
+    if (!bidder) return content + '<p class="muted">Aguarde a lista ficar pronta.</p>';
+    return content + `<form id="duel-item-form">
+      <label for="clue">Digite um item por vez</label>
+      <input id="clue" maxlength="72" enterkeyhint="send" value="${escape(draft ?? '')}" required>
+      <p class="error" id="word-feedback" role="status" hidden></p>
+      <button class="primary">Adicionar item</button>
+    </form><button class="text-button" data-action="duel-giveup">Desistir</button>`;
+  }
+  if (phase === 'duel-vote') {
+    const canVote = !bidder && !round.ownVote;
+    content += `<p class="muted" role="status">${round.voted} de ${players.length - 1} votos enviados</p>`;
+    return content + (canVote ? `<h3>Todos os itens valem para o desafio?</h3><div class="actions">
+      <button class="secondary" data-answer="valid">Lista válida</button>
+      <button class="secondary" data-answer="invalid">Tem item inválido</button>
+    </div>` : `<p>${bidder ? 'O grupo está julgando sua lista.' : 'Seu voto foi enviado.'}</p>`);
+  }
+  const messages = {
+    timeout: 'O tempo acabou antes de a lista ficar pronta.',
+    giveup: 'Quem foi desafiado desistiu.',
+    approved: 'O grupo aprovou a lista.',
+    rejected: 'O grupo rejeitou a lista.',
+    tie: 'A votação empatou. Ninguém pontuou nesta rodada.',
+  };
+  content += `<p>${messages[round.outcome]}${round.winner ? ` <strong>${nameOf(round.winner)} ganhou 2 pontos.</strong>` : ''}</p>`;
+  if (round.approvals + round.rejections > 0) {
+    content += `<p class="muted">${round.approvals} a favor · ${round.rejections} contra</p>`;
+  }
+  return content + `<div class="actions">${owner
+    ? `<button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima rodada'}</button>`
+    : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -339,13 +409,13 @@ function render() {
   if (phase === 'lobby') {
     let settings = '';
     if (owner && identity) settings = identitySettings(state.categories);
-    if (owner && (bluff || forbidden)) settings = `<div class="room-settings">
+    if (owner && (bluff || forbidden || duvido)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
-      ${bluff ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
-        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>`
-      : `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
-        `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>`}
+      ${bluff || duvido ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
+      ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
+        `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
     </div>`;
     const canStart = players.length >= minimumPlayers && (!identity || identityThemes?.size > 0);
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
@@ -370,6 +440,8 @@ function render() {
     content = identityContent(state, owner, nameOf);
   } else if (forbidden) {
     content = forbiddenContent(state, owner, nameOf);
+  } else if (duvido) {
+    content = duvidoContent(state, owner, nameOf);
   } else {
     content = `<p class="eyebrow">Rodada ${number} de ${players.length}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
@@ -404,7 +476,7 @@ function render() {
   game.innerHTML = `<section class="panel">${content}</section><aside class="panel game-sidebar">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
-  if (forbidden) refreshWordClock();
+  if (forbidden || duvido) refreshRoundClock();
   if (cursor && byId('clue')) {
     byId('clue').focus();
     byId('clue').setSelectionRange(...cursor);
@@ -418,7 +490,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
-    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess'].includes(action)) draft = undefined;
+    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
     showError(error.message);
@@ -454,6 +526,8 @@ game.addEventListener('submit', event => {
   if (event.target.id === 'word-form') {
     send(state.me === state.round.giver ? 'word-hint' : 'word-guess', { clue: byId('clue').value });
   }
+  if (event.target.id === 'duel-bid-form') send('bid', { bid: byId('duel-count').valueAsNumber });
+  if (event.target.id === 'duel-item-form') send('duel-item', { clue: byId('clue').value });
   if (event.target.id === 'identity-form' && event.submitter) {
     send(event.submitter.dataset.command, { clue: byId('clue').value });
   }
@@ -487,7 +561,10 @@ game.addEventListener('click', async event => {
     for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectAll;
     updateThemeSelection();
   }
-  if (button.dataset.answer) send('answer', { answer: button.dataset.answer, questionNumber: state.round.questions.length });
+  if (button.dataset.answer) {
+    if (duvido) send('duel-vote', { answer: button.dataset.answer });
+    else send('answer', { answer: button.dataset.answer, questionNumber: state.round.questions.length });
+  }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, category, total: matchLength, roundTime, categories: identityThemes && [...identityThemes], publicRoom: !state.publicRoom,
   });
@@ -526,4 +603,4 @@ if (token) {
   poll();
 }
 setInterval(poll, 1200);
-if (forbidden) setInterval(refreshWordClock, 250);
+if (forbidden || duvido) setInterval(refreshRoundClock, 250);

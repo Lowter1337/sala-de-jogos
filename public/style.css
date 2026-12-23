@@ -183,6 +183,15 @@ form .primary { width: 100%; margin-top: 16px; }
 .word-card ul { display: flex; flex-wrap: wrap; gap: 7px; list-style: none; padding: 0; margin: 0; }
 .word-card li { background: #ffe0d8; border: 1px solid #dcb4ac; border-radius: 6px; padding: 3px 8px; }
 .word-messages li { display: block; }
+.room-settings.duel-settings { grid-template-columns: minmax(0, 1fr) 5.4rem 5.4rem; }
+.duel-bid { display: grid; gap: 4px; margin: 14px 0; padding: 12px 15px; border: 1px solid #8eb9a0; border-radius: 10px; background: #ddf3e0; }
+.duel-bid strong { font-size: 1.5rem; color: #223b33; }
+.duel-input-row { display: flex; gap: 10px; }
+.duel-input-row input { width: 6rem; }
+.duel-input-row .primary { width: auto; margin-top: 0; }
+.duel-items { padding-left: 31px; }
+.duel-items li { padding: 4px 0; }
+.duel-progress { font-weight: 800; }
 .identity-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .identity-hints { margin-top: 14px; padding: 0 12px; background: #f1ebde; border-radius: 8px; }
 #identity-form .primary { width: auto; margin-top: 0; }
@@ -218,6 +227,8 @@ dialog li + li { margin-top: 9px; }
 @media (max-width: 370px) {
   .numbers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hero-actions .play-link { width: 100%; justify-content: center; }
+  .room-settings.duel-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .duel-settings > div:first-child { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-die { display: none; }

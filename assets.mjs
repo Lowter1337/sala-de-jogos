@@ -7,6 +7,7 @@ export const assets = [
   ['/quem-sou-eu', 'quem-sou-eu.html', 'text/html'],
   ['/palavra-proibida', 'palavra-proibida.html', 'text/html'],
   ['/respostas-sem-perguntas', 'respostas-sem-perguntas.html', 'text/html'],
+  ['/duvido', 'duvido.html', 'text/html'],
   ['/creditos-imagens', 'creditos-imagens.html', 'text/html'],
   ['/app.js', 'app.js', 'text/javascript'],
   ['/catalogo.js', 'catalogo.js', 'text/javascript'],

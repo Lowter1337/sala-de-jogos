@@ -12,6 +12,8 @@ No **Palavra Proibida**, de 2 a 10 pessoas, quem dá pistas vê uma palavra secr
 
 No **Respostas Sem Perguntas**, de 3 a 8 pessoas, todos inventam uma pergunta para a mesma resposta e votam anonimamente na favorita. São 96 respostas em oito temas, com opção de misturar e partidas de 4, 6 ou 8 rodadas.
 
+No **Duvido**, de 3 a 8 pessoas, os jogadores aumentam o lance sobre quantos itens conseguem citar. Quando alguém desafia, quem deu o último lance monta a lista contra o relógio e o grupo decide se os itens valem. São 96 desafios em oito temas, com partidas de 4, 6 ou 8 rodadas.
+
 As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
 
 ## Rodar no computador
