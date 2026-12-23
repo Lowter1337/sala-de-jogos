@@ -8,19 +8,19 @@ Em **Quem Sou Eu?**, de 2 a 10 pessoas, cada jogador tenta adivinhar sua identid
 
 Cada carta do Quem Sou Eu? tem uma imagem própria. As pessoas que dão dicas veem a imagem durante a rodada. Quem adivinha só a recebe na revelação. As licenças dos retratos e dos ícones estão em [Créditos das imagens](public/creditos-imagens.html).
 
-No **Palavra Proibida**, de 2 a 10 pessoas, quem dá pistas vê uma palavra secreta e três termos proibidos. São 96 cartas em oito temas, com opção de misturar, e rodadas de 45, 60, 90 ou 120 segundos.
+No **Palavra Proibida**, de 2 a 10 pessoas, quem dá pistas vê uma palavra secreta e cinco termos proibidos. O anfitrião escolhe 4, 6, 8, 10 ou 12 rodadas de 45, 60, 90 ou 120 segundos.
 
 No **Respostas Sem Perguntas**, de 2 a 8 pessoas, todos inventam uma pergunta para a mesma resposta. Em dupla, identificar a pergunta do outro entre duas da casa vale 1 ponto. A partir de três pessoas, todos votam anonimamente na favorita. A sala pode combinar temas e escolher 4, 6 ou 8 rodadas.
 
-No **Duvido**, de 3 a 8 pessoas, os jogadores aumentam o lance sobre quantos itens conseguem citar. Quando alguém desafia, quem deu o último lance monta a lista contra o relógio e o grupo decide se os itens valem. São 96 desafios em oito temas, com partidas de 4, 6 ou 8 rodadas.
+No **Duvido**, de 3 a 8 pessoas, os jogadores aumentam o lance sobre quantos itens conseguem citar. Quando alguém desafia, quem deu o último lance tem cinco segundos de preparação e depois monta a lista contra o relógio e o grupo decide se os itens valem. São 96 desafios em oito temas, com partidas de 4, 6 ou 8 rodadas.
 
-No **Impostor**, de 4 a 8 pessoas, a turma recebe a mesma palavra secreta e uma pessoa blefa com a carta de impostor. Todos enviam uma dica de uma palavra, votam em um suspeito e o impostor tem um palpite antes da revelação. São 96 cartas em oito temas, com partidas de 4, 6 ou 8 rodadas.
+No **Impostor**, de 4 a 8 pessoas, a turma recebe a mesma palavra secreta e uma pessoa blefa com a carta de impostor. Todos enviam três dicas, uma palavra por etapa, votam em um suspeito e o impostor tem um palpite antes da revelação. São 96 cartas em oito temas, com partidas de 4, 6 ou 8 rodadas.
 
-No **Jogo do Limite**, de 2 a 10 pessoas, cada jogador escreve um palpite numérico em sua lousa. O melhor palpite sem ultrapassar a resposta recebe 1 ponto, incluindo cada jogador empatado. São 96 perguntas em oito temas, com partidas de 4, 6 ou 8 rodadas.
+No **Jogo do Limite**, de 2 a 10 pessoas, cada jogador escreve um palpite numérico em sua lousa. O melhor palpite sem ultrapassar a resposta recebe 1 ponto, incluindo cada jogador empatado. Há perguntas de curiosidades por tema, com partidas de 4, 6 ou 8 rodadas.
 
 No **Jogo do Top 5**, com 4, 6 ou 8 pessoas, as duplas tentam revelar as cinco respostas antes de errar pela segunda vez. São 60 perguntas de variedades e futebol. O painel pode usar a Seleção da casa ou os votos das outras duplas.
 
-No **Leilão de Conhecimento**, de 2 a 8 pessoas, cada jogador aumenta o lance ou passa. O maior lance tem 30 segundos para montar a lista. São 120 desafios em oito temas. Em caso de falha, o ponto vai para o segundo maior lance ou, se só houve um lance, para o último a passar.
+No **Leilão de Conhecimento**, de 2 a 8 pessoas, cada jogador aumenta o lance ou passa. O maior lance tem 30 segundos para montar a lista. As cartas com gabarito aceitam nomes cadastrados e suas variantes. As demais usam votação da sala. Em caso de falha, o ponto vai para o segundo maior lance ou, se só houve um lance, para o último a passar.
 
 As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
 
@@ -44,4 +44,4 @@ As salas ficam na memória e expiram após seis horas sem atividade de jogo. Rei
 
 **Corrida das Pistas** para 2 a 8 pessoas. São 48 cartas originais com 5 pistas de valor decrescente. Cada pessoa pode passar ou usar seu único palpite, e cada acerto avança de 1 a 5 casas no tabuleiro. A sala pode escolher 15 ou 25 casas e um tema ou todos misturados.
 
-**Temas em todos os jogos.** Escolha Pokémon, Futebol, Futebol brasileiro, Animes, Desenhos clássicos, Basquete, Séries, Filmes, ARK: Survival Evolved, SMITE, Mitologia, Jogos de videogame, Jogos de sobrevivência ou Cultura geek e quadrinhos. Na sala de espera, o anfitrião pode marcar um, vários ou todos os temas. A partida sorteia cartas dos temas marcados e alterna entre eles conforme há cartas disponíveis. O conteúdo é adaptado às regras de cada jogo. No Limite, os temas novos incluem desafios numéricos com dados no enunciado. No Top 5, o ranking pode vir da seleção da casa ou da votação da sala.
+**Temas em todos os jogos.** Escolha Pokémon, Futebol, Futebol brasileiro, Animes, Desenhos clássicos, Basquete, Séries, Filmes, ARK: Survival Evolved, SMITE, Mitologia, Jogos de videogame, Jogos de sobrevivência ou Cultura geek e quadrinhos. Na sala de espera, o anfitrião pode marcar um, vários ou todos os temas. A partida sorteia cartas dos temas marcados e alterna entre eles conforme há cartas disponíveis. O conteúdo é adaptado às regras de cada jogo. No Limite, os baralhos temáticos trazem curiosidades com respostas numéricas. Contas e Medidas pode ser selecionado separadamente. No Top 5, o ranking pode vir da seleção da casa ou da votação da sala.

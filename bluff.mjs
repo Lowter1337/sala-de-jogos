@@ -1,3 +1,4 @@
+import { correctCreativeQuestion, creativeDecoyQuestions } from './creative-revisions.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { additionalSportsQuestions, expansionQuestions } from './bluff-expansion.mjs';
 import { answerPrompts } from './answer-prompts.mjs';
@@ -159,7 +160,9 @@ function shuffleAnswers(room, randomInt) {
   for (const [author, text] of round.clues) options.push({ text, author });
   if (duoCreative(room)) {
     const taken = new Set(options.map(({ text }) => normalize(text)));
-    const available = duoQuestionBank.filter(text => !room.duoQuestions?.includes(text) && !taken.has(normalize(text)));
+    const unused = text => !room.duoQuestions?.includes(text) && !taken.has(normalize(text));
+    const available = creativeDecoyQuestions(round.question, round.theme).filter(unused);
+    if (available.length < 2) available.push(...duoQuestionBank.filter(unused));
     room.duoQuestions ??= [];
     for (let i = 0; i < 2; i++) {
       const [text] = available.splice(randomInt(available.length), 1);
@@ -211,7 +214,7 @@ export function bluffAct(room, player, data, { requireGame, randomInt }) {
     case 'clue': {
       requireGame(current && room.phase === 'clues', 'A rodada não está aceitando respostas.');
       let clue = typeof data.clue === 'string' ? data.clue.trim() : '';
-      if (creative && clue && !clue.endsWith('?')) clue += '?';
+      if (creative && clue) clue = correctCreativeQuestion(clue);
       requireGame(clue.length <= 160 && normalize(clue), creative ? 'Escreva uma pergunta de até 160 caracteres.' : 'Escreva uma resposta de até 160 caracteres.');
       const key = normalize(clue);
       requireGame((creative || key !== normalize(round.answer)) &&

@@ -1,3 +1,4 @@
+import { auctionAnswerDeck } from './auction-answers.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { addThemedCards } from './thematic-decks.mjs';
 import { thematicLists } from './thematic-lists.mjs';
@@ -75,7 +76,8 @@ const auctionExtras = {
 const duelCategories = ['Misturar temas', ...Object.keys(challengeDeck)];
 const duelLengths = [4, 6, 8];
 const duelTimes = [45, 60, 90];
-const maxBid = 20;
+const auctionMaxBid = 20;
+const duelPreparationSeconds = 5;
 const auctionSeconds = 30;
 
 function isAuction(room) {
@@ -94,23 +96,36 @@ function duelItemKey(text) {
 function startDuel(room, randomInt) {
   const categories = activeThemes(room, duelCategories);
   const deck = categories.flatMap(theme => [
-    ...challengeDeck[theme], ...(isAuction(room) ? auctionExtras[theme] ?? [] : []),
+    ...new Set([...challengeDeck[theme], ...(isAuction(room) ? [
+      ...(auctionExtras[theme] ?? []), ...(auctionAnswerDeck[theme] ?? []).map(([prompt]) => prompt),
+    ] : [])]),
   ].map(prompt => ({ theme, prompt })));
   let available = deck.filter(card => !room.used.has(card.prompt) && !room.duelPrompts.includes(card.prompt));
   if (!available.length) {
     for (const card of deck) room.used.delete(card.prompt);
     available = deck.filter(card => !room.duelPrompts.includes(card.prompt));
   }
-  const card = drawThemedCard(room, available, randomInt);
+  const checked = isAuction(room) ? available.filter(card => auctionAnswerList(card)) : [];
+  const card = drawThemedCard(room, checked.length ? checked : available, randomInt);
   room.used.add(card.prompt);
   room.duelPrompts.push(card.prompt);
   room.round = { ...card, turn: room.index % room.players.length, bids: [], items: [], votes: {}, passed: [] };
   room.phase = 'duel-bid';
 }
 
+function auctionAnswerList(round) {
+  return auctionAnswerDeck[round.theme]?.find(([prompt]) => prompt === round.prompt)?.[1];
+}
+
+function auctionBidCap(round) {
+  const answers = round && auctionAnswerList(round);
+  return answers ? Math.min(auctionMaxBid, answers.split(';').length) : auctionMaxBid;
+}
+
 function beginDuelList(room, opponent) {
   room.round.challenger = opponent;
-  room.round.deadline = Date.now() + room.roundTime * 1000;
+  room.round.startsAt = Date.now() + (isAuction(room) ? 0 : duelPreparationSeconds * 1000);
+  room.round.deadline = room.round.startsAt + room.roundTime * 1000;
   room.phase = 'duel-list';
 }
 
@@ -147,12 +162,14 @@ export function duvidoView(room, player) {
   const reveal = phase === 'result';
   const bidder = round?.bids.at(-1)?.player;
   const votes = Object.values(round?.votes ?? {});
+  const preparing = phase === 'duel-list' && Date.now() < round.startsAt;
   const result = {
     categories: duelCategories, lengths: duelLengths, times: isAuction(room) ? [auctionSeconds] : duelTimes,
-    points: duelPoints(room), total: room.total, maxBid, phase,
+    points: duelPoints(room), total: room.total, maxBid: isAuction(room) ? auctionBidCap(round) : undefined, phase,
     round: round && {
       theme: round.theme, prompt: round.prompt, turn: room.players[round.turn].id,
-      bids: round.bids, challenger: round.challenger, deadline: round.deadline,
+      bids: round.bids, challenger: round.challenger, deadline: preparing ? round.startsAt : round.deadline,
+      preparing, automatic: isAuction(room) && Boolean(auctionAnswerList(round)),
       passed: isAuction(room) ? round.passed : undefined,
       items: phase === 'duel-list' && bidder !== player.id ? undefined : round.items,
       listed: round.items.length, voted: votes.length, ownVote: round.votes[player.id],
@@ -191,7 +208,8 @@ export function duvidoAct(room, player, data, { requireGame, randomInt }) {
       break;
     case 'bid':
       requireGame(current && room.phase === 'duel-bid' && player === room.players[round.turn], 'Aguarde sua vez de dar um lance.');
-      requireGame(Number.isInteger(data.bid) && data.bid > (last?.count ?? 0) && data.bid <= maxBid, 'Dê um lance maior que o anterior, até 20.');
+      requireGame(Number.isSafeInteger(data.bid) && data.bid > (last?.count ?? 0) && (!auction || data.bid <= auctionBidCap(round)),
+        auction ? 'Dê um lance maior que o anterior e dentro do limite da carta.' : 'Dê um lance inteiro maior que o anterior.');
       round.bids.push({ player: player.id, count: data.bid });
       if (auction) advanceAuction(room);
       else round.turn = (round.turn + 1) % room.players.length;
@@ -209,12 +227,20 @@ export function duvidoAct(room, player, data, { requireGame, randomInt }) {
       break;
     case 'duel-item': {
       requireGame(current && room.phase === 'duel-list' && player.id === last.player, 'A lista não está aceitando seus itens.');
+      requireGame(!(Date.now() < round.startsAt), 'Espere os cinco segundos de preparação.');
       const item = typeof data.clue === 'string' ? data.clue.trim() : '';
       const key = duelItemKey(item);
       requireGame(key && item.length <= 72, 'Escreva um item de até 72 caracteres.');
-      requireGame(!round.items.some(existing => duelItemKey(existing) === key), 'Esse item já está na lista.');
-      round.items.push(item);
-      if (round.items.length === last.count) room.phase = 'duel-vote';
+      const answers = auction ? auctionAnswerList(round) : undefined;
+      const match = answers?.split(';').find(answer => answer.split('|').some(label => duelItemKey(label) === key));
+      requireGame(!answers || match, 'Esse item não está no gabarito do desafio. Confira a grafia e tente outro.');
+      const canonical = match?.split('|')[0] ?? item;
+      requireGame(!round.items.some(existing => duelItemKey(existing) === duelItemKey(canonical)), 'Esse item já está na lista.');
+      round.items.push(canonical);
+      if (round.items.length === last.count) {
+        if (answers) settleDuel(room, 'auto-approved', last.player);
+        else room.phase = 'duel-vote';
+      }
       break;
     }
     case 'duel-giveup':

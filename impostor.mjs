@@ -40,6 +40,7 @@ const spyDeck = addThemedCards({
 
 const spyCategories = ['Misturar temas', ...Object.keys(spyDeck)];
 const spyLengths = [4, 6, 8];
+const spyWaves = 3;
 
 function spyKey(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
@@ -68,7 +69,7 @@ function startSpyRound(room, randomInt) {
   const spy = candidates[randomInt(candidates.length)];
   room.spyPool = room.spyPool.filter(id => id !== spy);
   room.lastSpy = spy;
-  room.round = { card, theme, spy, clues: new Map(), votes: {} };
+  room.round = { card, theme, spy, clues: new Map(), batches: [], votes: {} };
   room.phase = 'spy-clues';
 }
 
@@ -100,6 +101,9 @@ export function spyView(room, player) {
       spy: reveal ? round.spy : undefined,
       word: seesCard ? spyCardLabel(round.card) : undefined,
       theme: seesCard ? round.theme : undefined,
+      wave: (round.batches?.length ?? 0) + (phase === 'spy-clues' ? 1 : 0),
+      waveCount: spyWaves,
+      batches: round.batches ?? [],
       clues: Array.from(round.clues, ([id, text]) => ({ id, text: phase !== 'spy-clues' || id === player.id ? text : undefined })),
       voted: Object.keys(round.votes).length,
       ownVote: round.votes[player.id],
@@ -127,14 +131,22 @@ export function spyAct(room, player, data, { requireGame, randomInt }) {
       break;
     case 'spy-clue': {
       requireGame(current && room.phase === 'spy-clues', 'A rodada já passou da etapa de dicas.');
+      requireGame(data.wave === undefined || data.wave === (round.batches?.length ?? 0) + 1, 'Essa etapa de dicas já passou.');
       const clue = typeof data.clue === 'string' ? data.clue.trim() : '';
       requireGame(clue.length <= 40 && /\p{L}/u.test(clue) && /^[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*$/u.test(clue),
         'Escreva uma única palavra, sem espaços.');
       if (player.id !== round.spy) {
         requireGame(!round.card.split('|').some(word => spyKey(word) === spyKey(clue)), 'Escolha uma dica sem repetir a palavra secreta.');
       }
+      round.batches ??= [];
+      requireGame(!round.batches.some(batch => batch.some(([id, text]) => id === player.id && spyKey(text) === spyKey(clue))),
+        'Dê uma dica diferente da anterior.');
       round.clues.set(player.id, clue);
-      if (round.clues.size === room.players.length) room.phase = 'spy-vote';
+      if (round.clues.size === room.players.length) {
+        round.batches.push([...round.clues]);
+        if (round.batches.length === spyWaves) room.phase = 'spy-vote';
+        else round.clues.clear();
+      }
       break;
     }
     case 'spy-vote':

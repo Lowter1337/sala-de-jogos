@@ -177,6 +177,7 @@ function update(next) {
     truthQuestion = undefined;
   }
   if (race && state?.round?.stage !== next.round?.stage) draft = undefined;
+  if (impostor && state?.round?.wave !== next.round?.wave) draft = undefined;
   state = next;
   render();
 }
@@ -197,7 +198,8 @@ function bluffContent({ phase, me, number, round, total, players, duo }, owner, 
       : own ? 'Resposta enviada. Você pode editar enquanto aguarda.' : 'Invente uma resposta convincente.';
     return heading + `<form id="clue-form">
       <label for="clue">${title}</label>
-      <input id="clue" maxlength="160" enterkeyhint="send" value="${escape(draft ?? own?.clue ?? '')}" required>
+      <input id="clue" maxlength="160" enterkeyhint="send" ${creative ? 'lang="pt-BR" spellcheck="true" autocorrect="on" autocapitalize="sentences"' : ''}
+        value="${escape(draft ?? own?.clue ?? '')}" required>
       <button class="primary">${own ? 'Atualizar' : 'Enviar'} ${creative ? 'pergunta' : 'resposta'}</button>
     </form><p class="muted actions" id="clue-count" aria-live="polite">${clueCount(state)}</p>`;
   }
@@ -302,7 +304,8 @@ function roomThemeOptions() {
 
 function themeSettings() {
   const categories = roomThemeOptions();
-  selectedThemes ??= new Set(categories.includes(themeFromLink) ? [themeFromLink] : categories);
+  selectedThemes ??= new Set(categories.includes(themeFromLink) ? [themeFromLink] :
+    categories.filter(theme => !limite || theme !== 'Contas e medidas'));
   return `<fieldset class="theme-picker">
     <legend>${mentira ? 'Temas das cartas da casa' : 'Temas da partida'}</legend>
     <p class="muted" id="theme-count" aria-live="polite">${selectedThemes.size} de ${categories.length} selecionados</p>
@@ -324,16 +327,17 @@ function refreshRoundClock() {
   const seconds = Math.max(0, Math.ceil((state.round.deadline - now) / 1000));
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   if (clock.textContent !== time) clock.textContent = time;
+  if (state.round.preparing && seconds === 0) poll();
   clock.classList.toggle('clock-ending', seconds <= 10);
 }
 
-function forbiddenContent({ phase, me, number, round, players }, owner, nameOf) {
+function forbiddenContent({ phase, me, number, round, total }, owner, nameOf) {
   const giving = me === round.giver;
   const revealed = phase === 'result';
   const heading = revealed ? 'A palavra era ' + escape(round.word)
     : giving ? 'Dê pistas à turma' : 'Descubra a palavra';
   let content = `<div class="word-heading"><div>
-    <p class="eyebrow">Rodada ${number} de ${players.length} · ${escape(round.theme)}</p>
+    <p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
     <h2>${heading}</h2></div>
     ${revealed ? '' : '<time class="word-clock" id="round-clock" aria-label="Tempo restante"></time>'}</div>`;
   if (giving || revealed) {
@@ -357,7 +361,7 @@ function forbiddenContent({ phase, me, number, round, players }, owner, nameOf) 
   }
   if (revealed) {
     return content + `<div class="actions">${owner
-      ? `<button class="primary" data-action="next">${number === players.length ? 'Ver placar final' : 'Próxima rodada'}</button>`
+      ? `<button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima rodada'}</button>`
       : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
   }
   const latest = round.guesses.filter(guess => guess.player === me).at(-1);
@@ -376,9 +380,10 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid, point
   const turn = round.turn === me;
   const listing = phase === 'duel-list';
   const bidder = last?.player === me;
+  const canRaise = maxBid === undefined || last?.count !== maxBid;
   let content = `<div class="word-heading"><div>
     <p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
-    <h2>${escape(round.prompt)}</h2></div>
+    <h2>${escape(round.prompt)}</h2>${round.automatic ? '<p class="muted">Validação automática</p>' : ''}</div>
     ${listing ? '<time class="word-clock" id="round-clock" aria-label="Tempo restante"></time>' : ''}</div>`;
   if (phase === 'duel-bid') {
     const minimum = (last?.count ?? 0) + 1;
@@ -392,12 +397,12 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid, point
     if (!turn) return content + `<p class="muted">É a vez de ${nameOf(round.turn)}.</p>`;
     const choice = auction ? 'passar' : 'desafiar';
     content += `<p>${!last ? 'É sua vez de abrir os lances.'
-      : minimum > maxBid ? `O lance chegou ao máximo. É hora de ${choice}.` : `É sua vez de aumentar o lance ou ${choice}.`}</p>`;
-    if (minimum <= maxBid) {
+      : !canRaise ? `O lance chegou ao máximo. É hora de ${choice}.` : `É sua vez de aumentar o lance ou ${choice}.`}</p>`;
+    if (canRaise) {
       content += `<form id="duel-bid-form">
         <label for="duel-count">Quantos itens você consegue citar?</label>
         <div class="duel-input-row">
-          <input id="duel-count" type="number" inputmode="numeric" min="${minimum}" max="${maxBid}" step="1" value="${minimum}" required>
+          <input id="duel-count" type="number" inputmode="numeric" min="${minimum}" ${maxBid === undefined ? '' : `max="${maxBid}"`} step="1" value="${minimum}" required>
           <button class="primary">Dar lance</button>
         </div>
         <p class="error" id="word-feedback" role="status" hidden></p>
@@ -410,6 +415,7 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid, point
   content += auction
     ? `<p class="muted">${nameOf(last.player)} venceu o leilão e precisa ${goal}. Se não cumprir, o ponto vai para ${nameOf(round.challenger)}.</p>`
     : `<p class="muted">${nameOf(round.challenger)} desafiou ${nameOf(last.player)} a ${goal}.</p>`;
+  if (round.preparing) return content + '<p>Prepare-se. A lista abre após os cinco segundos.</p>';
   if (listing) content += `<p class="duel-progress" aria-live="polite">${round.listed} de ${last.count} itens</p>`;
   if (round.items?.length) {
     content += `<ol class="duel-items">${round.items.map(item => `<li>${escape(item)}</li>`).join('')}</ol>`;
@@ -435,6 +441,7 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid, point
     timeout: 'O tempo acabou antes de a lista ficar pronta.',
     giveup: 'Quem foi desafiado desistiu.',
     approved: 'O grupo aprovou a lista.',
+    'auto-approved': 'Todos os itens foram validados pelo gabarito.',
     rejected: 'O grupo rejeitou a lista.',
     tie: 'A votação empatou. Ninguém pontuou nesta rodada.',
     unconfirmed: 'A lista não obteve maioria.',
@@ -465,16 +472,21 @@ function spyContent({ phase, me, number, total, players, round }, owner, nameOf)
   }
   if (phase === 'spy-clues') {
     const own = round.clues.find(clue => clue.id === me);
-    return content + `<form id="spy-form">
+    const previous = (round.batches ?? []).map((batch, index) => `<li><strong>Dica ${index + 1}</strong> ${batch.map(([id, text]) => `${nameOf(id)} · ${escape(text)}`).join(' / ')}</li>`).join('');
+    return content + `${previous ? `<ul class="list word-messages" aria-label="Dicas anteriores">${previous}</ul>` : ''}
+      <form id="spy-form">
+      <p class="muted">Dica ${round.wave} de ${round.waveCount}</p>
       <label for="clue">${own ? 'Dica enviada. Você pode editar enquanto aguarda.' : 'Escreva uma dica de uma palavra'}</label>
       <input id="clue" maxlength="40" enterkeyhint="send" value="${escape(draft ?? own?.text ?? '')}" required>
       <p class="error" id="word-feedback" role="status" hidden></p>
       <button class="primary">${own ? 'Atualizar dica' : 'Enviar dica'}</button>
     </form><p class="muted actions" aria-live="polite">${round.clues.length} de ${players.length} dicas enviadas</p>`;
   }
-  content += `<h3>Dicas da turma</h3><ul class="list clues spy-clues">${round.clues.map(({ id, text }) => {
+  content += `<h3>Dicas da turma</h3><ul class="list clues spy-clues">${players.map(({ id }) => {
+    const clues = (round.batches?.length ? round.batches.map(batch => batch.find(([author]) => author === id)?.[1]) :
+      [round.clues.find(clue => clue.id === id)?.text]).filter(Boolean).map(escape).join(' · ');
     const voters = result ? Object.entries(round.votes).filter(([, target]) => target === id) : [];
-    return `<li><strong>${nameOf(id)}${result && id === round.spy ? ' · Impostor' : ''}</strong>${escape(text)}
+    return `<li><strong>${nameOf(id)}${result && id === round.spy ? ' · Impostor' : ''}</strong>${clues}
       ${voters.length ? `<p class="muted">Votos de ${voters.map(([voter]) => nameOf(voter)).join(', ')}</p>` : ''}</li>`;
   }).join('')}</ul>`;
   if (phase === 'spy-vote') {
@@ -738,7 +750,7 @@ function render() {
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
     if (owner && (bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
-      ${bluff || listGame || impostor || limite ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+      ${bluff || forbidden || listGame || impostor || limite ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
         `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
@@ -907,7 +919,7 @@ game.addEventListener('submit', event => {
   if (event.target.id === 'duel-bid-form') send('bid', { bid: byId('duel-count').valueAsNumber });
   if (event.target.id === 'duel-item-form') send('duel-item', { clue: byId('clue').value });
   if (event.target.id === 'spy-form') {
-    send(state.phase === 'spy-clues' ? 'spy-clue' : 'spy-guess', { clue: byId('clue').value });
+    send(state.phase === 'spy-clues' ? 'spy-clue' : 'spy-guess', { clue: byId('clue').value, wave: state.round.wave });
   }
   if (event.target.id === 'limit-form') send('limit-guess', { clue: byId('clue').value });
   if (event.target.id === 'top5-poll-form') send('top5-poll', { ballot: [...top5Ballot] });

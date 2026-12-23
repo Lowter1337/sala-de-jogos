@@ -1,8 +1,9 @@
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { limitQuestions } from './limit-questions.mjs';
-import { addThemedCards, themedLimits } from './thematic-decks.mjs';
+import { addThemedCards } from './thematic-decks.mjs';
+import { thematicTrivia } from './thematic-trivia.mjs';
 
-const limitDeck = addThemedCards(limitQuestions, themedLimits);
+const limitDeck = addThemedCards(limitQuestions, thematicTrivia);
 
 const limitCategories = ['Misturar temas', ...Object.keys(limitDeck)];
 const limitLengths = [4, 6, 8];

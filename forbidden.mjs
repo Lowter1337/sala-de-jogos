@@ -1,7 +1,8 @@
+import { expandForbiddenCards } from './forbidden-pairs.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { addThemedCards, themedForbidden } from './thematic-decks.mjs';
 
-const forbiddenDeck = addThemedCards({
+const forbiddenDeck = addThemedCards(expandForbiddenCards({
   'Comidas e bebidas': [
     ['Pizza', 'queijo', 'forno', 'fatia'], ['Brigadeiro', 'chocolate', 'doce', 'granulado'],
     ['Pão de queijo', 'mineiro', 'polvilho', 'forno'], ['Sushi', 'arroz', 'japonês', 'peixe'],
@@ -66,10 +67,11 @@ const forbiddenDeck = addThemedCards({
     ['Mágica', 'truque', 'mágico', 'cartola'], ['Festa surpresa', 'aniversário', 'esconder', 'convidado'],
     ['Passatempo', 'hobby', 'tempo', 'lazer'], ['Fotografia', 'câmera', 'foto', 'imagem'],
   ],
-}, themedForbidden);
+}), expandForbiddenCards(themedForbidden));
 
 const forbiddenCategories = ['Misturar temas', ...Object.keys(forbiddenDeck)];
 const forbiddenTimes = [45, 60, 90, 120];
+const forbiddenLengths = [4, 6, 8, 10, 12];
 
 function wordPhrase(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
@@ -98,7 +100,7 @@ function startForbiddenRound(room, randomInt) {
   room.used.add(card.word);
   room.matchWords.push(card.word);
   room.round = {
-    ...card, giver: room.players[room.index].id, deadline: Date.now() + room.roundTime * 1000, hints: [], guesses: [],
+    ...card, giver: room.players[room.index % room.players.length].id, deadline: Date.now() + room.roundTime * 1000, hints: [], guesses: [],
   };
   room.phase = 'word-live';
 }
@@ -108,7 +110,7 @@ export function forbiddenView(room, player) {
   const expired = room.phase === 'word-live' && Date.now() >= round.deadline;
   const phase = expired ? 'result' : room.phase;
   return {
-    phase, categories: forbiddenCategories, times: forbiddenTimes,
+    phase, categories: forbiddenCategories, times: forbiddenTimes, lengths: forbiddenLengths, total: room.total ?? room.players.length,
     round: round && {
       theme: round.theme, giver: round.giver, deadline: round.deadline, hints: round.hints, guesses: round.guesses,
       word: phase === 'result' || round.giver === player.id ? round.word : undefined,
@@ -136,9 +138,11 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
-      requireGame(forbiddenTimes.includes(data.roundTime), 'Escolha o tempo da rodada.');
+      requireGame(forbiddenTimes.includes(data.roundTime) && (data.total === undefined || forbiddenLengths.includes(data.total)),
+        'Escolha o tempo e a quantidade de rodadas.');
       setGameThemes(room, data, forbiddenCategories, requireGame);
       room.roundTime = data.roundTime;
+      room.total = data.total ?? room.players.length;
       room.matchWords = [];
       startForbiddenRound(room, randomInt);
       break;
@@ -174,7 +178,7 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
       break;
     case 'next':
       requireGame(host && current && room.phase === 'result', 'A rodada ainda não pode avançar.');
-      if (room.index + 1 === room.players.length) {
+      if (room.index + 1 === (room.total ?? room.players.length)) {
         room.phase = 'finished';
         room.round = null;
       } else {

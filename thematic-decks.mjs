@@ -27,7 +27,7 @@ function makeThemedDeck(toCards) {
   return Object.fromEntries(Object.entries(themedCards).map(([theme, cards]) => [theme, toCards(cards, theme)]));
 }
 
-const themedSettings = {
+export const themedSettings = {
   'Pokémon': ['uma batalha de ginásio', 'uma captura de Pokémon', 'um torneio entre treinadores', 'Poké Bolas'],
   'Futebol': ['um clássico internacional', 'uma disputa de pênaltis', 'uma coletiva pós-jogo', 'ingressos'],
   'Futebol brasileiro': ['uma rodada do Brasileirão', 'uma viagem de torcida', 'uma decisão no Maracanã', 'camisas da torcida'],
@@ -82,13 +82,13 @@ export const themedSpy = makeThemedDeck(cards => cards.map(({ answer, aliases })
 export const themedIdentityAliases = Object.fromEntries(Object.values(themedCards).flatMap(cards =>
   cards.filter(card => card.aliases.length).map(({ answer, aliases }) => [answer, aliases])));
 
-export const themedRace = makeThemedDeck(cards => cards.map(({ answer, aliases, clues }) => [
+export const themedRace = makeThemedDeck(cards => cards.map(({ answer, aliases, clues, blocked }) => [
   [answer, ...aliases].join('|'),
   clues[0] + '.',
   clues[1] + '.',
-  'O nome que vale no tabuleiro começa com “' + answer[0] + '”.',
+  'Uma associação útil é “' + blocked[0] + '”.',
   clues[2] + '.',
-  'O começo do nome é “' + answer.slice(0, Math.min(4, Math.max(2, Math.floor(answer.length / 2)))) + '…”.',
+  'Duas pistas para fechar: “' + blocked.slice(1).join('” e “') + '”.',
 ]));
 
 export const themedTruth = makeThemedDeck((cards, theme) => cards.map(({ answer, clues }, index) => [
@@ -120,32 +120,3 @@ export const themedTop5 = makeThemedDeck((cards, theme) => themedTopQuestions.ma
     return [card.answer, ...card.aliases].join('/');
   }).join(';'),
 ]));
-
-export const themedLimits = makeThemedDeck((_, theme) => {
-  const [first, second, third, items] = themedSettings[theme];
-  const offset = Object.keys(themedSettings).indexOf(theme);
-  const boxes = 9 + offset;
-  const stock = 120 + 12 * offset;
-  const groups = 7 + offset;
-  const initial = 64 + 9 * offset;
-  const kits = 117 + 11 * offset;
-  const percent = 25 + 5 * offset;
-  const returned = 96 + 16 * offset;
-  const rows = 6 + offset;
-  const evenly = 172 + 20 * offset;
-  const lots = 40 + 4 * offset;
-  return [
-    ['Para ' + first + ', foram separadas ' + boxes + ' caixas com 14 ' + items + ' em cada. Quantos itens foram separados?', boxes * 14, 'itens'],
-    ['Antes de ' + second + ', havia ' + stock + ' ' + items + '. Um quarto foi reservado. Quantos ficaram disponíveis?', stock * 3 / 4, 'itens'],
-    ['Em ' + third + ', ' + groups + ' grupos receberam 12 ' + items + ' cada, e sobraram 3. Quantos itens havia ao todo?', groups * 12 + 3, 'itens'],
-    ['Para ' + first + ', havia ' + stock + ' ' + items + '. Duas equipes usaram 28 cada. Quantos sobraram?', stock - 56, 'itens'],
-    ['Em ' + second + ', 3 caixas têm ' + groups + ' ' + items + ' cada e 5 caixas têm 11 cada. Quantos itens há no total?', 3 * groups + 55, 'itens'],
-    ['Antes de ' + third + ', a organização tinha ' + initial + ' ' + items + '. O estoque dobrou e depois 17 foram usados. Quantos sobraram?', initial * 2 - 17, 'itens'],
-    ['Para ' + first + ', foram reunidos ' + kits + ' itens do tipo ' + items + '. Quantos kits completos de 8 itens dá para montar?', Math.floor(kits / 8), 'kits'],
-    ['Em ' + second + ', o total de ' + items + ' subiu de 100 para ' + (100 + percent) + '. Qual foi o aumento em porcentagem?', percent, '%'],
-    ['Depois de ' + third + ', três quartos dos ' + returned + ' itens do tipo ' + items + ' foram devolvidos. Quantos foram devolvidos?', returned * 3 / 4, 'itens'],
-    ['Para ' + first + ', foram organizadas ' + rows + ' fileiras de 13 ' + items + ' e 4 avulsos. Quantos itens ficaram disponíveis?', rows * 13 + 4, 'itens'],
-    ['Em ' + second + ', ' + evenly + ' itens do tipo ' + items + ' foram repartidos igualmente entre quatro grupos. Quantos cada grupo recebeu?', evenly / 4, 'itens'],
-    ['Antes de ' + third + ', havia ' + lots + ' ' + items + ' em cada um de três lotes. Um lote perdeu 15 itens. Quantos restaram no total?', lots * 3 - 15, 'itens'],
-  ];
-});
