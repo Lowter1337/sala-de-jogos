@@ -37,6 +37,7 @@ let selection;
 let busy = false;
 let polling = false;
 let revision = 0;
+let serverClock;
 let category = 'Misturar temas';
 let matchLength = 6;
 let roundTime = 60;
@@ -101,6 +102,8 @@ async function api(path, payload) {
     throw new Error('Conexão indisponível. Tentando reconectar…');
   }
   const data = await response.json();
+  const serverTime = Number(response.headers.get('X-Game-Time'));
+  if (serverTime > (serverClock?.time ?? 0)) serverClock = { time: serverTime, receivedAt: performance.now() };
   if (!response.ok) {
     const error = new Error(data.error);
     error.status = response.status;
@@ -288,7 +291,8 @@ function identitySettings(categories) {
 function refreshRoundClock() {
   const clock = byId('round-clock');
   if (!clock || !state?.round) return;
-  const seconds = Math.max(0, Math.ceil((state.round.deadline - Date.now()) / 1000));
+  const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
+  const seconds = Math.max(0, Math.ceil((state.round.deadline - now) / 1000));
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   if (clock.textContent !== time) clock.textContent = time;
   clock.classList.toggle('clock-ending', seconds <= 10);

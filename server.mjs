@@ -39,7 +39,10 @@ async function readBody(req) {
 }
 
 function json(res, status, data) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+    'X-Game-Time': String(Date.now()),
+  });
   res.end(JSON.stringify(data));
 }
 
