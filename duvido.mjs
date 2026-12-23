@@ -1,3 +1,4 @@
+import { auctionAnswerCard, duelItemKey, matchAuctionAnswer } from './auction-spelling.mjs';
 import { auctionAnswerDeck } from './auction-answers.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { addThemedCards } from './thematic-decks.mjs';
@@ -88,11 +89,6 @@ function duelPoints(room) {
   return isAuction(room) ? 1 : 2;
 }
 
-function duelItemKey(text) {
-  return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
-    .replace(/[^\p{L}\p{N}]/gu, '');
-}
-
 function startDuel(room, randomInt) {
   const categories = activeThemes(room, duelCategories);
   const deck = categories.flatMap(theme => [
@@ -114,12 +110,12 @@ function startDuel(room, randomInt) {
 }
 
 function auctionAnswerList(round) {
-  return auctionAnswerDeck[round.theme]?.find(([prompt]) => prompt === round.prompt)?.[1];
+  return auctionAnswerCard(round.theme, round.prompt);
 }
 
 function auctionBidCap(round) {
   const answers = round && auctionAnswerList(round);
-  return answers ? Math.min(auctionMaxBid, answers.split(';').length) : auctionMaxBid;
+  return answers ? Math.min(auctionMaxBid, answers.count) : auctionMaxBid;
 }
 
 function beginDuelList(room, opponent) {
@@ -232,9 +228,8 @@ export function duvidoAct(room, player, data, { requireGame, randomInt }) {
       const key = duelItemKey(item);
       requireGame(key && item.length <= 72, 'Escreva um item de até 72 caracteres.');
       const answers = auction ? auctionAnswerList(round) : undefined;
-      const match = answers?.split(';').find(answer => answer.split('|').some(label => duelItemKey(label) === key));
-      requireGame(!answers || match, 'Esse item não está no gabarito do desafio. Confira a grafia e tente outro.');
-      const canonical = match?.split('|')[0] ?? item;
+      const canonical = answers ? matchAuctionAnswer(round.theme, answers, key) : item;
+      requireGame(canonical, 'Não encontrei uma resposta única no gabarito. Confira a grafia ou tente outro nome.');
       requireGame(!round.items.some(existing => duelItemKey(existing) === duelItemKey(canonical)), 'Esse item já está na lista.');
       round.items.push(canonical);
       if (round.items.length === last.count) {

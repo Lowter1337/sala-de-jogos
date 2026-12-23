@@ -1,4 +1,6 @@
-export const auctionAnswerDeck = {
+import { extraAuctionAnswers } from './auction-answers-extra.mjs';
+
+const originalAuctionAnswers = {
   'Brasil e mundo': [
     ['Capitais brasileiras', 'Rio Branco;Maceió;Macapá;Manaus;Salvador;Fortaleza;Brasília;Vitória;Goiânia;São Luís;Cuiabá;Campo Grande;Belo Horizonte|BH;Belém;João Pessoa;Curitiba;Recife;Teresina;Rio de Janeiro|Rio;Natal;Porto Alegre;Porto Velho;Boa Vista;Florianópolis|Floripa;São Paulo;Aracaju;Palmas'],
     ['Países da América do Sul', 'Argentina;Bolívia;Brasil;Chile;Colômbia;Equador;Guiana;Paraguai;Peru;Suriname;Uruguai;Venezuela'],
@@ -13,8 +15,8 @@ export const auctionAnswerDeck = {
     ['Seleções da semifinal da Copa do Mundo masculina de 2022', 'Argentina;França;Croácia;Marrocos'],
   ],
   'Futebol brasileiro': [
-    ['Clubes que disputaram a Série A do Brasileirão masculino de 2024', 'Botafogo;Palmeiras;Flamengo;Fortaleza;Internacional|Inter;São Paulo|São Paulo FC;Corinthians;Bahia;Cruzeiro;Vasco da Gama|Vasco;Vitória|EC Vitória;Atlético Mineiro|Atlético-MG|Galo;Fluminense;Grêmio;Juventude;Red Bull Bragantino|Bragantino;Athletico Paranaense|Athletico-PR;Criciúma;Atlético Goianiense|Atlético-GO;Cuiabá'],
-    ['Clubes da Série A do Brasileirão masculino de 2024 sediados no Rio de Janeiro', 'Flamengo;Botafogo;Fluminense;Vasco da Gama|Vasco'],
+    ['Clubes que disputaram a Série A do Brasileirão masculino de 2024', 'Botafogo|Fogão;Palmeiras|Verdão|Porco;Flamengo|Fla|Mengão;Fortaleza|Laion|Leão do Pici;Internacional|Inter|Colorado;São Paulo|São Paulo FC|SPFC|Tricolor Paulista;Corinthians|Timão;Bahia|Bahêa|Esquadrão de Aço;Cruzeiro|Raposa;Vasco da Gama|Vasco|Vascão;Vitória|EC Vitória|Leão da Barra;Atlético Mineiro|Atlético-MG|Galo;Fluminense|Flu|Nense;Grêmio|Imortal;Juventude;Red Bull Bragantino|Bragantino;Athletico Paranaense|Athletico-PR;Criciúma;Atlético Goianiense|Atlético-GO;Cuiabá'],
+    ['Clubes da Série A do Brasileirão masculino de 2024 sediados no Rio de Janeiro', 'Flamengo|Fla|Mengão;Botafogo|Fogão;Fluminense|Flu|Nense;Vasco da Gama|Vasco|Vascão'],
   ],
   'Animes': [
     ['Membros do Time 7 original de Naruto, contando o professor', 'Naruto Uzumaki|Naruto;Sasuke Uchiha|Sasuke;Sakura Haruno|Sakura;Kakashi Hatake|Kakashi'],
@@ -35,7 +37,7 @@ export const auctionAnswerDeck = {
     ['Longas numerados da trilogia original de Star Wars, pelo título', 'Uma Nova Esperança|Star Wars|A New Hope;O Império Contra-Ataca|The Empire Strikes Back|Império Contra Ataca;O Retorno de Jedi|O Retorno do Jedi|Return of the Jedi'],
   ],
   'ARK: Survival Evolved': [
-    ['Chefes principais de The Island no ARK: Survival Evolved, incluindo o chefe final', 'Broodmother Lysrix|Broodmother;Megapithecus;Dragon|Dragão;Overseer|Supervisor'],
+    ['Chefes principais de The Island no ARK: Survival Evolved, incluindo o chefe final', 'Broodmother Lysrix|Broodmother|Aranha|Mãe Aranha;Megapithecus|Mega|Macaco;Dragon|Dragão;Overseer|Supervisor'],
   ],
   'SMITE': [
     ['Classes de personagens no SMITE original', 'Assassino|Assassin;Caçador|Hunter;Guardião|Guardian;Guerreiro|Warrior;Mago|Mage'],
@@ -55,3 +57,6 @@ export const auctionAnswerDeck = {
     ['As quatro Tartarugas Ninja pelo nome', 'Leonardo|Leo;Raphael|Rafael|Raph;Donatello|Donnie;Michelangelo|Michaelangelo|Mikey'],
   ],
 };
+
+export const auctionAnswerDeck = Object.fromEntries(Object.entries(originalAuctionAnswers).map(([theme, cards]) =>
+  [theme, [...cards, ...(extraAuctionAnswers[theme] ?? [])]]));

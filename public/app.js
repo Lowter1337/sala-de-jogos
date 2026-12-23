@@ -424,6 +424,7 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid, point
     if (!bidder) return content + '<p class="muted">Aguarde a lista ficar pronta.</p>';
     return content + `<form id="duel-item-form">
       <label for="clue">Digite um item por vez</label>
+      ${round.automatic ? '<p class="muted">Apelidos conhecidos e pequenos erros de digitação são aceitos.</p>' : ''}
       <input id="clue" maxlength="72" enterkeyhint="send" value="${escape(draft ?? '')}" required>
       <p class="error" id="word-feedback" role="status" hidden></p>
       <button class="primary">Adicionar item</button>
