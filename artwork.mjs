@@ -36,8 +36,10 @@ function cardArtId(name) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
+const portraitCards = new Set(identityDeck['Personagens de anime']);
+
 export const identityArtwork = Object.fromEntries(Object.values(identityDeck).flat().map(name =>
-  [name, originalIdentityArtwork[name] ?? cardArtId(name)]));
+  [name, originalIdentityArtwork[name] ?? cardArtId(name) + (portraitCards.has(name) ? '-retrato' : '')]));
 
 export const themeArtwork = {
   'Animais': 'tema-animais',
