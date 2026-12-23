@@ -162,6 +162,10 @@ form .primary { width: 100%; margin-top: 16px; }
 .guess-strip li.guess-correct { background: #e6efc8; }
 .guess-strip img { flex: 0 0 42px; object-fit: cover; border-radius: 6px; }
 .guess-strip small { display: block; color: var(--muted); }
+.game-footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: .9rem; }
+.game-footer a, .credits a { color: inherit; text-underline-offset: 3px; }
+.credits-list li { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(0, 3fr); overflow-wrap: anywhere; }
+@media (max-width: 520px) { .credits-list li { grid-template-columns: 1fr; gap: 4px; } }
 .identity-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .identity-hints { margin-top: 14px; padding: 0 12px; background: #f1ebde; border-radius: 8px; }
 #identity-form .primary { width: auto; margin-top: 0; }

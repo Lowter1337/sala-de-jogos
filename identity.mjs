@@ -1,33 +1,7 @@
-import { extraIdentityAliases, extraIdentityDeck } from './identity-expansion.mjs';
+import { extraIdentityAliases } from './identity-expansion.mjs';
+import { identityDeck } from './identity-deck.mjs';
 import { artworkUrl, identityArtwork, themeArtwork } from './artwork.mjs';
 
-const identityDeck = {
-  'Animais': [
-    'Capivara', 'Lontra', 'Pinguim', 'Ornitorrinco', 'Girafa', 'Cavalo-marinho',
-    'Quati', 'Tucano', 'Camaleão', 'Tamanduá', 'Coruja', 'Jacaré',
-  ],
-  'Comidas': [
-    'Pão de queijo', 'Brigadeiro', 'Açaí', 'Tapioca', 'Pastel', 'Feijoada',
-    'Pudim', 'Churros', 'Pipoca', 'Esfiha', 'Coxinha', 'Paçoca',
-  ],
-  'Profissões': [
-    'Bombeiro', 'Dentista', 'Astronauta', 'Jardineiro', 'Cozinheiro', 'Fotógrafo',
-    'Capitão de navio', 'Dublador', 'Maquinista', 'Bibliotecário', 'Carteiro', 'Padeiro',
-  ],
-  'Objetos': [
-    'Guarda-chuva', 'Ampulheta', 'Binóculo', 'Microfone', 'Bússola', 'Mochila',
-    'Abajur', 'Ventilador', 'Cadeado', 'Espelho', 'Grampeador', 'Prancha de surfe',
-  ],
-  'Personagens': [
-    'Shrek', 'Asterix', 'Link', 'Bob Esponja', 'Homem-Aranha', 'Mulher-Maravilha',
-    'Darth Vader', 'Scooby-Doo', 'Harry Potter', 'Tintim', 'Mario', 'Princesa Leia',
-  ],
-  'Esportes': [
-    'Basquete', 'Badminton', 'Tênis de mesa', 'Judô', 'Surfe', 'Curling',
-    'Esgrima', 'Vôlei de praia', 'Futebol', 'Ginástica artística', 'Remo', 'Handebol',
-  ],
-  ...extraIdentityDeck,
-};
 const identityAliases = {
   'Bombeiro': ['Bombeira'],
   'Jardineiro': ['Jardineira'],
@@ -57,8 +31,11 @@ function identityKey(text) {
     .trim().replace(/^(o|a|um|uma)\s+/, '').replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-const guessImages = new Map(Object.entries(identityArtwork).flatMap(([name, id]) =>
-  [name, ...(identityAliases[name] ?? [])].map(label => [identityKey(label), artworkUrl(id)])));
+const guessImages = new Map([
+  ...Object.entries(identityArtwork).flatMap(([name, id]) =>
+    (identityAliases[name] ?? []).map(label => [identityKey(label), artworkUrl(id)])),
+  ...Object.entries(identityArtwork).map(([name, id]) => [identityKey(name), artworkUrl(id)]),
+]);
 
 function startIdentityRound(room, randomInt) {
   const categories = room.categories ?? (identityCategories.includes(room.category) ? [room.category] : identityCategories);
@@ -95,7 +72,10 @@ export function identityView(room, player) {
       points: round.points,
       matched: round.matched,
       guesses: round.guesses,
-      guessImages: round.guesses.map(guess => guessImages.get(identityKey(guess)) ?? null),
+      guessImages: phase === 'result' ? round.guesses.map((guess, index) =>
+        round.matched && index === round.guesses.length - 1
+          ? artworkUrl(exactArt ?? themeArtwork[round.theme])
+          : guessImages.get(identityKey(guess)) ?? null) : undefined,
       hints: round.hints ?? [],
       questions: round.questions.map(({ text, reply, votes }) => ({
         text, reply, received: Object.keys(votes).length, ownAnswer: votes[player.id],

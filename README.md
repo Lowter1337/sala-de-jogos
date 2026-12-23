@@ -6,6 +6,8 @@ O catálogo também inclui **Resposta Falsa**, para 3 a 8 pessoas. Todos inventa
 
 Em **Quem Sou Eu?**, de 2 a 10 pessoas, cada jogador tenta adivinhar sua identidade com perguntas, palpites e dicas dos amigos. A vez continua rodando até o anfitrião encerrar a partida. As 312 cartas estão divididas em 14 temas, que podem ser combinados livremente.
 
+Cada carta do Quem Sou Eu? tem uma imagem própria. As pessoas que dão dicas veem a imagem durante a rodada. Quem adivinha só a recebe na revelação. As licenças dos retratos e dos ícones estão em [Créditos das imagens](public/creditos-imagens.html).
+
 As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
 
 ## Rodar no computador

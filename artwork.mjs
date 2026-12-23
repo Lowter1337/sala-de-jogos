@@ -1,10 +1,12 @@
+import { identityDeck } from './identity-deck.mjs';
+
 export const gameArtwork = {
   'nota-secreta': 'capa-nota-secreta',
   'resposta-falsa': 'capa-resposta-falsa',
   'quem-sou-eu': 'capa-quem-sou-eu',
 };
 
-export const identityArtwork = {
+export const originalIdentityArtwork = {
   'Capivara': 'capivara',
   'Pinguim': 'pinguim',
   'Girafa': 'girafa',
@@ -28,6 +30,14 @@ export const identityArtwork = {
   'Futebol': 'futebol',
   'Basquete': 'basquete',
 };
+
+function cardArtId(name) {
+  return 'carta-' + name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+export const identityArtwork = Object.fromEntries(Object.values(identityDeck).flat().map(name =>
+  [name, originalIdentityArtwork[name] ?? cardArtId(name)]));
 
 export const themeArtwork = {
   'Animais': 'tema-animais',
