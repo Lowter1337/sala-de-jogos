@@ -1,3 +1,5 @@
+import { additionalSportsQuestions, expansionQuestions } from './bluff-expansion.mjs';
+
 const questionBank = {
   'Bichos e natureza': [
     ['Qual animal é o maior mamífero do planeta?', 'Baleia-azul'],
@@ -27,7 +29,7 @@ const questionBank = {
     ['Qual é a principal matéria-prima do tofu?', 'Soja'],
     ['O que significa a expressão italiana al dente na textura de uma massa?', 'Firme ao morder'],
   ],
-  'Esportes': [
+  'Esportes em geral': [
     ['Em que esporte a disputa começa com o golpe chamado saque e usa uma peteca?', 'Badminton'],
     ['Quantos jogadores de um time de basquete ficam em quadra ao mesmo tempo?', 'Cinco'],
     ['Qual é o nome de um buraco concluído com uma tacada abaixo do par no golfe?', 'Birdie'],
@@ -40,6 +42,7 @@ const questionBank = {
     ['Qual estilo de natação exige que os dois braços saiam da água ao mesmo tempo em um movimento circular para a frente?', 'Borboleta'],
     ['Em que país nasceu o judô?', 'Japão'],
     ['Quantos jogadores por equipe ficam em quadra no vôlei de praia tradicional?', 'Dois'],
+    ...additionalSportsQuestions,
   ],
   'Ciência e espaço': [
     ['Qual metal tem o símbolo químico Sn?', 'Estanho'],
@@ -83,6 +86,7 @@ const questionBank = {
     ['Qual técnica de gravura usa uma matriz de madeira entalhada?', 'Xilogravura'],
     ['Como se chama a pessoa contratada para escrever um livro que será creditado a outra?', 'Escritor-fantasma'],
   ],
+  ...expansionQuestions,
 };
 
 export const bluffCategories = ['Misturar temas', ...Object.keys(questionBank)];
@@ -93,12 +97,22 @@ function normalize(text) {
 }
 
 function startBluffRound(room, randomInt) {
-  const categories = room.category === bluffCategories[0] ? bluffCategories.slice(1) : [room.category];
+  const mixed = room.category === bluffCategories[0];
+  const categories = mixed ? bluffCategories.slice(1)
+    : [room.category === 'Esportes' ? 'Esportes em geral' : room.category];
   const pool = categories.flatMap(theme => questionBank[theme].map(([question, answer]) => ({ theme, question, answer })));
   let available = pool.filter(card => !room.used.has(card.question) && !room.matchQuestions.includes(card.question));
   if (!available.length) {
     for (const card of pool) room.used.delete(card.question);
     available = pool.filter(card => !room.matchQuestions.includes(card.question));
+  }
+  if (mixed) {
+    const seen = new Map();
+    for (const card of pool) {
+      if (room.matchQuestions.includes(card.question)) seen.set(card.theme, (seen.get(card.theme) ?? 0) + 1);
+    }
+    const lowest = Math.min(...available.map(card => seen.get(card.theme) ?? 0));
+    available = available.filter(card => (seen.get(card.theme) ?? 0) === lowest);
   }
   const card = available[randomInt(available.length)];
   room.used.add(card.question);
