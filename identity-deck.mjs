@@ -1,6 +1,8 @@
 import { extraIdentityDeck } from './identity-expansion.mjs';
 
-export const identityDeck = {
+import { addThemedCards, themedCards } from './thematic-decks.mjs';
+
+export const originalIdentityDeck = {
   'Animais': [
     'Capivara', 'Lontra', 'Pinguim', 'Ornitorrinco', 'Girafa', 'Cavalo-marinho',
     'Quati', 'Tucano', 'Camaleão', 'Tamanduá', 'Coruja', 'Jacaré',
@@ -27,3 +29,7 @@ export const identityDeck = {
   ],
   ...extraIdentityDeck,
 };
+
+const newIdentityCards = Object.fromEntries(Object.entries(themedCards).map(([theme, cards]) =>
+  [theme, cards.map(card => card.answer)]));
+export const identityDeck = addThemedCards(originalIdentityDeck, newIdentityCards);

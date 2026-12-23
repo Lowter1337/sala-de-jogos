@@ -1,13 +1,16 @@
 import { limitQuestions } from './limit-questions.mjs';
+import { addThemedCards, themedLimits } from './thematic-decks.mjs';
 
-const limitCategories = ['Misturar temas', ...Object.keys(limitQuestions)];
+const limitDeck = addThemedCards(limitQuestions, themedLimits);
+
+const limitCategories = ['Misturar temas', ...Object.keys(limitDeck)];
 const limitLengths = [4, 6, 8];
 const scale = 1000;
 
 function startLimitRound(room, randomInt) {
   const mixed = room.category === limitCategories[0];
   const categories = mixed ? limitCategories.slice(1) : [room.category];
-  const pool = categories.flatMap(theme => limitQuestions[theme].map(([question, answer, unit, source]) =>
+  const pool = categories.flatMap(theme => limitDeck[theme].map(([question, answer, unit, source]) =>
     ({ theme, question, target: Math.round(answer * scale), decimal: !Number.isInteger(answer), unit, source })));
   let available = pool.filter(card => !room.used.has(card.question) && !room.limitCards.includes(card.question));
   if (!available.length) {

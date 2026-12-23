@@ -16,6 +16,7 @@ const race = gameKey === 'corrida-das-pistas';
 const top5 = gameKey === 'top-5';
 const auction = gameKey === 'leilao-de-conhecimento';
 const listGame = duvido || auction;
+const noteGame = gameKey === 'nota-secreta';
 const minimumPlayers = impostor || top5 ? 4 : bluff || duvido || mentira ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
@@ -716,7 +717,7 @@ function render() {
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
     if (owner && mentira) settings = `<div class="room-settings"><div><label for="category">Tema das cartas da casa</label>
       <select id="category">${state.categories.map(item => `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div></div>`;
-    if (owner && (bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
+    if (owner && (noteGame || bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
       ${bluff || listGame || impostor || limite ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>

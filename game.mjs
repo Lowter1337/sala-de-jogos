@@ -9,6 +9,7 @@ import { top5Act, top5View } from './top5.mjs';
 import { truthAct, truthView } from './mentira.mjs';
 
 import { raceAct, raceView } from './corrida.mjs';
+import { themedNote } from './thematic-decks.mjs';
 
 export function roomGame(game) {
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
@@ -45,7 +46,7 @@ export function randomInt(max) {
   return values[0] % max;
 }
 
-const themes = [
+const noteEveryday = [
   'Um motivo para cancelar um encontro', 'Um presente de aniversário', 'Uma desculpa para chegar atrasado',
   'Uma cobertura de pizza', 'Um programa de domingo', 'Uma mensagem para receber às três da manhã',
   'Um lugar para ficar sem bateria', 'Uma habilidade para ter num apocalipse', 'Um nome para uma banda',
@@ -54,6 +55,9 @@ const themes = [
   'Uma fantasia de festa', 'Um superpoder no dia a dia', 'Um lugar para fazer um piquenique',
   'Um motivo para sair de um grupo', 'Uma coisa para achar no bolso de um casaco',
 ];
+const noteCategories = ['Misturar temas', 'Dia a dia', ...Object.keys(themedNote)];
+const noteDeck = { 'Dia a dia': noteEveryday, ...themedNote };
+
 export class GameError extends Error {}
 export function requireGame(ok, message) {
   if (!ok) throw new GameError(message);
@@ -66,7 +70,8 @@ export function addPlayer(room, name) {
 }
 
 function startRound(room) {
-  const available = themes.filter(theme => !room.used.has(theme));
+  const pool = room.category === noteCategories[0] ? Object.values(noteDeck).flat() : noteDeck[room.category];
+  const available = pool.filter(theme => !room.used.has(theme));
   const theme = available[randomInt(available.length)];
   room.used.add(theme);
   room.round = {
@@ -99,6 +104,7 @@ export function view(room, player) {
   if (common.game === 'top-5') return { ...common, ...top5View(room, player) };
   return {
     ...common,
+    categories: noteCategories,
     round: round && {
       guesser: round.guesser, theme: round.theme,
       note: revealed || player.id !== round.guesser ? round.note : undefined,
@@ -149,6 +155,8 @@ export function act(room, player, data) {
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
+      requireGame(data.category === undefined || noteCategories.includes(data.category), 'Escolha um tema válido.');
+      room.category = data.category ?? 'Dia a dia';
       startRound(room);
       break;
     case 'clue': {

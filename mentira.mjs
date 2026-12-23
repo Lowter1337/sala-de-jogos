@@ -1,7 +1,10 @@
 import { personalTruthPrompts, truthCards } from './truth-cards.mjs';
+import { addThemedCards, themedTruth } from './thematic-decks.mjs';
 
-const truthCategories = ['Misturar temas', ...Object.keys(truthCards)];
-const houseTruthCards = Object.entries(truthCards).flatMap(([theme, cards]) =>
+const truthDeck = addThemedCards(truthCards, themedTruth);
+
+const truthCategories = ['Misturar temas', ...Object.keys(truthDeck)];
+const houseTruthCards = Object.entries(truthDeck).flatMap(([theme, cards]) =>
   cards.map(([title, fact, lie1, lie2, source]) => ({ theme, title, statements: [fact, lie1, lie2], source })));
 
 function truthDraw(pool, seen, randomInt) {

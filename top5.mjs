@@ -1,6 +1,9 @@
 import { top5Questions } from './top5-questions.mjs';
+import { addThemedCards, themedTop5 } from './thematic-decks.mjs';
 
-const top5Categories = ['Misturar temas', ...Object.keys(top5Questions)];
+const top5Deck = addThemedCards(top5Questions, themedTop5);
+
+const top5Categories = ['Misturar temas', ...Object.keys(top5Deck)];
 const top5Modes = ['casa', 'votacao'];
 const top5Cycles = [1, 2, 3];
 const targetCount = 5;
@@ -27,7 +30,7 @@ function top5TeamIds(room) {
 
 function startTop5Round(room, randomInt) {
   const categories = room.category === top5Categories[0] ? top5Categories.slice(1) : [room.category];
-  const pool = categories.flatMap(theme => top5Questions[theme].map(([question, options]) => ({ theme, question, options })));
+  const pool = categories.flatMap(theme => top5Deck[theme].map(([question, options]) => ({ theme, question, options })));
   let available = pool.filter(card => !room.used.has(card.question) && !room.top5Cards.includes(card.question));
   if (!available.length) {
     for (const { question } of pool) room.used.delete(question);

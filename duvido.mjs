@@ -1,4 +1,7 @@
-const challengeDeck = {
+import { addThemedCards } from './thematic-decks.mjs';
+import { thematicLists } from './thematic-lists.mjs';
+
+const challengeDeck = addThemedCards({
   'Dia a dia': [
     'Objetos que cabem em uma mochila', 'Coisas que costumam ficar no banheiro',
     'Utensílios de cozinha', 'Motivos para usar um guarda-chuva', 'Objetos que funcionam com pilha',
@@ -55,7 +58,7 @@ const challengeDeck = {
     'Fabricantes de consoles de videogame', 'Jogos com mundo aberto', 'Jogos de plataforma em 2D',
     'Vilões de histórias em quadrinhos',
   ],
-};
+}, thematicLists);
 
 const auctionExtras = {
   'Dia a dia': ['Objetos que uma pessoa pode guardar num porta-luvas', 'Itens encontrados numa farmácia', 'Coisas que usam rosca para fechar'],
@@ -90,7 +93,7 @@ function duelItemKey(text) {
 function startDuel(room, randomInt) {
   const categories = room.category === duelCategories[0] ? duelCategories.slice(1) : [room.category];
   const deck = categories.flatMap(theme => [
-    ...challengeDeck[theme], ...(isAuction(room) ? auctionExtras[theme] : []),
+    ...challengeDeck[theme], ...(isAuction(room) ? auctionExtras[theme] ?? [] : []),
   ].map(prompt => ({ theme, prompt })));
   let available = deck.filter(card => !room.used.has(card.prompt) && !room.duelPrompts.includes(card.prompt));
   if (!available.length) {

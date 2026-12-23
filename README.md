@@ -43,3 +43,5 @@ As salas ficam na memória e expiram após seis horas sem atividade de jogo. Rei
 **Quem Mente Melhor?** Para 3 a 8 pessoas. Cada participante apresenta duas mentiras e uma verdade, com afirmações próprias ou uma das 48 cartas da casa. O grupo pode fazer perguntas antes do voto secreto. Acertar vale 2 pontos e cada pessoa enganada vale 1 ponto para quem apresentou.
 
 **Corrida das Pistas** para 2 a 8 pessoas. São 48 cartas originais com 5 pistas de valor decrescente. Cada pessoa pode passar ou usar seu único palpite, e cada acerto avança de 1 a 5 casas no tabuleiro. A sala pode escolher 15 ou 25 casas e um tema ou todos misturados.
+
+**Temas em todos os jogos.** Escolha Pokémon, Futebol, Futebol brasileiro, Animes, Desenhos clássicos, Basquete, Séries, Filmes, ARK: Survival Evolved, SMITE, Mitologia, Jogos de videogame, Jogos de sobrevivência ou Cultura geek e quadrinhos. O conteúdo é adaptado às regras de cada jogo. No Limite, os temas novos incluem desafios numéricos com dados no enunciado. No Top 5, o ranking pode vir da seleção da casa ou da votação da sala.

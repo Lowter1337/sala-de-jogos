@@ -1,3 +1,4 @@
+import { themedIdentityAliases } from './thematic-decks.mjs';
 import { extraIdentityAliases } from './identity-expansion.mjs';
 import { identityDeck } from './identity-deck.mjs';
 import { artworkUrl, identityArtwork, themeArtwork } from './artwork.mjs';
@@ -23,6 +24,9 @@ const identityAliases = {
   'Tintim': ['Tintin'],
   ...extraIdentityAliases,
 };
+for (const [answer, aliases] of Object.entries(themedIdentityAliases)) {
+  identityAliases[answer] = [...(identityAliases[answer] ?? []), ...aliases];
+}
 const identityCategories = Object.keys(identityDeck);
 const identityAnswers = ['sim', 'nao', 'nao-sei'];
 

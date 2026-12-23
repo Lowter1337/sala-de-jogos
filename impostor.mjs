@@ -1,4 +1,6 @@
-const spyDeck = {
+import { addThemedCards, themedSpy } from './thematic-decks.mjs';
+
+const spyDeck = addThemedCards({
   'Futebol brasileiro': [
     'Flamengo', 'Corinthians', 'Palmeiras', 'Vasco da Gama|Vasco', 'Maracanã', 'Vila Belmiro',
     'Mineirão', 'Brasileirão|Campeonato Brasileiro', 'Copa do Brasil', 'Fla-Flu|Flaflu', 'Grêmio', 'Bahia',
@@ -33,7 +35,7 @@ const spyDeck = {
     'Guarda-chuva|Sombrinha', 'Bússola', 'Ampulheta', 'Mochila', 'Cadeado', 'Ventilador',
     'Espelho', 'Fone de ouvido', 'Televisão|TV', 'Videogame|Console', 'Celular|Smartphone', 'Máquina de escrever',
   ],
-};
+}, themedSpy);
 
 const spyCategories = ['Misturar temas', ...Object.keys(spyDeck)];
 const spyLengths = [4, 6, 8];

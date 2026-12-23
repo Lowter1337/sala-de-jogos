@@ -1,4 +1,6 @@
-const forbiddenDeck = {
+import { addThemedCards, themedForbidden } from './thematic-decks.mjs';
+
+const forbiddenDeck = addThemedCards({
   'Comidas e bebidas': [
     ['Pizza', 'queijo', 'forno', 'fatia'], ['Brigadeiro', 'chocolate', 'doce', 'granulado'],
     ['Pão de queijo', 'mineiro', 'polvilho', 'forno'], ['Sushi', 'arroz', 'japonês', 'peixe'],
@@ -63,7 +65,7 @@ const forbiddenDeck = {
     ['Mágica', 'truque', 'mágico', 'cartola'], ['Festa surpresa', 'aniversário', 'esconder', 'convidado'],
     ['Passatempo', 'hobby', 'tempo', 'lazer'], ['Fotografia', 'câmera', 'foto', 'imagem'],
   ],
-};
+}, themedForbidden);
 
 const forbiddenCategories = ['Misturar temas', ...Object.keys(forbiddenDeck)];
 const forbiddenTimes = [45, 60, 90, 120];

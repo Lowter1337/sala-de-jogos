@@ -1,7 +1,8 @@
 import { additionalSportsQuestions, expansionQuestions } from './bluff-expansion.mjs';
 import { answerPrompts } from './answer-prompts.mjs';
+import { addThemedCards, themedBluff, themedCreative } from './thematic-decks.mjs';
 
-const questionBank = {
+const questionBank = addThemedCards({
   'Bichos e natureza': [
     ['Qual animal é o maior mamífero do planeta?', 'Baleia-azul'],
     ['Qual é a maior ave viva do mundo em altura?', 'Avestruz'],
@@ -88,11 +89,12 @@ const questionBank = {
     ['Como se chama a pessoa contratada para escrever um livro que será creditado a outra?', 'Escritor-fantasma'],
   ],
   ...expansionQuestions,
-};
+}, themedBluff);
+const creativeBank = addThemedCards(answerPrompts, themedCreative);
 
 export const bluffCategories = ['Misturar temas', ...Object.keys(questionBank)];
 export const bluffLengths = [4, 6, 8];
-const answerCategories = ['Misturar temas', ...Object.keys(answerPrompts)];
+const answerCategories = ['Misturar temas', ...Object.keys(creativeBank)];
 
 function creativeRound(room) {
   return room.game === 'respostas-sem-perguntas';
@@ -109,7 +111,7 @@ function startBluffRound(room, randomInt) {
   const categories = mixed ? choices.slice(1)
     : [room.category === 'Esportes' ? 'Esportes em geral' : room.category];
   const pool = categories.flatMap(theme => creative
-    ? answerPrompts[theme].map(question => ({ theme, question }))
+    ? creativeBank[theme].map(question => ({ theme, question }))
     : questionBank[theme].map(([question, answer]) => ({ theme, question, answer })));
   let available = pool.filter(card => !room.used.has(card.question) && !room.matchQuestions.includes(card.question));
   if (!available.length) {

@@ -1,4 +1,4 @@
-import { identityDeck } from './identity-deck.mjs';
+import { originalIdentityDeck } from './identity-deck.mjs';
 
 export const gameArtwork = {
   'nota-secreta': 'capa-nota-secreta',
@@ -45,9 +45,9 @@ function cardArtId(name) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-const portraitCards = new Set(identityDeck['Personagens de anime']);
+const portraitCards = new Set(originalIdentityDeck['Personagens de anime']);
 
-export const identityArtwork = Object.fromEntries(Object.values(identityDeck).flat().map(name =>
+export const identityArtwork = Object.fromEntries(Object.values(originalIdentityDeck).flat().map(name =>
   [name, originalIdentityArtwork[name] ?? cardArtId(name) + (portraitCards.has(name) ? '-retrato' : '')]));
 
 export const themeArtwork = {
@@ -65,12 +65,22 @@ export const themeArtwork = {
   'Jogos de videogame': 'tema-videogame',
   'Personagens de anime': 'tema-anime',
   'Pokémon': 'tema-pokemon',
+  'Futebol': 'tema-jogadores',
+  'Animes': 'tema-anime',
+  'Desenhos clássicos': 'tema-disney',
+  'Basquete': 'tema-esportes',
+  'Filmes': 'tema-series',
+  'ARK: Survival Evolved': 'tema-videogame',
+  'SMITE': 'tema-videogame',
+  'Mitologia': 'tema-personagens',
+  'Jogos de sobrevivência': 'tema-videogame',
+  'Cultura geek e quadrinhos': 'tema-memes-e-geek',
 };
 
 export function artworkUrl(id) {
   return '/midia/jogos/' + id + '.webp';
 }
 
-export const artworkAssets = [
+export const artworkAssets = [...new Set([
   ...Object.values(gameArtwork), ...Object.values(identityArtwork), ...Object.values(themeArtwork),
-].map(id => [artworkUrl(id), 'midia/jogos/' + id + '.webp', 'image/webp']);
+])].map(id => [artworkUrl(id), 'midia/jogos/' + id + '.webp', 'image/webp']);
