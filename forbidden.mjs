@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { addThemedCards, themedForbidden } from './thematic-decks.mjs';
 
 const forbiddenDeck = addThemedCards({
@@ -86,14 +87,14 @@ function forbiddenWordInHint(hint, word) {
 }
 
 function startForbiddenRound(room, randomInt) {
-  const categories = room.category === forbiddenCategories[0] ? forbiddenCategories.slice(1) : [room.category];
+  const categories = activeThemes(room, forbiddenCategories);
   const pool = categories.flatMap(theme => forbiddenDeck[theme].map(([word, ...forbidden]) => ({ theme, word, forbidden })));
   let available = pool.filter(card => !room.used.has(card.word) && !room.matchWords.includes(card.word));
   if (!available.length) {
     for (const card of pool) room.used.delete(card.word);
     available = pool.filter(card => !room.matchWords.includes(card.word));
   }
-  const card = available[randomInt(available.length)];
+  const card = drawThemedCard(room, available, randomInt);
   room.used.add(card.word);
   room.matchWords.push(card.word);
   room.round = {
@@ -135,8 +136,8 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
-      requireGame(forbiddenCategories.includes(data.category) && forbiddenTimes.includes(data.roundTime), 'Escolha um tema e o tempo da rodada.');
-      room.category = data.category;
+      requireGame(forbiddenTimes.includes(data.roundTime), 'Escolha o tempo da rodada.');
+      setGameThemes(room, data, forbiddenCategories, requireGame);
       room.roundTime = data.roundTime;
       room.matchWords = [];
       startForbiddenRound(room, randomInt);

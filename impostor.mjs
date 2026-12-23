@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { addThemedCards, themedSpy } from './thematic-decks.mjs';
 
 const spyDeck = addThemedCards({
@@ -50,14 +51,14 @@ function spyCardLabel(card) {
 }
 
 function startSpyRound(room, randomInt) {
-  const categories = room.category === spyCategories[0] ? spyCategories.slice(1) : [room.category];
+  const categories = activeThemes(room, spyCategories);
   const pool = categories.flatMap(theme => spyDeck[theme].map(card => ({ theme, card })));
   let available = pool.filter(({ card }) => !room.used.has(card) && !room.spyCards.includes(card));
   if (!available.length) {
     for (const { card } of pool) room.used.delete(card);
     available = pool.filter(({ card }) => !room.spyCards.includes(card));
   }
-  const { card, theme } = available[randomInt(available.length)];
+  const { card, theme } = drawThemedCard(room, available, randomInt);
   room.used.add(card);
   room.spyCards.push(card);
 
@@ -117,8 +118,8 @@ export function spyAct(room, player, data, { requireGame, randomInt }) {
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 4, 'A sala precisa de pelo menos 4 jogadores.');
-      requireGame(spyCategories.includes(data.category) && spyLengths.includes(data.total), 'Escolha o tema e a quantidade de rodadas.');
-      room.category = data.category;
+      requireGame(spyLengths.includes(data.total), 'Escolha a quantidade de rodadas.');
+      setGameThemes(room, data, spyCategories, requireGame);
       room.total = data.total;
       room.spyCards = [];
       room.spyPool = [];

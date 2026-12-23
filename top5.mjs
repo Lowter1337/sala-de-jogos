@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { top5Questions } from './top5-questions.mjs';
 import { addThemedCards, themedTop5 } from './thematic-decks.mjs';
 
@@ -29,14 +30,14 @@ function top5TeamIds(room) {
 }
 
 function startTop5Round(room, randomInt) {
-  const categories = room.category === top5Categories[0] ? top5Categories.slice(1) : [room.category];
+  const categories = activeThemes(room, top5Categories);
   const pool = categories.flatMap(theme => top5Deck[theme].map(([question, options]) => ({ theme, question, options })));
   let available = pool.filter(card => !room.used.has(card.question) && !room.top5Cards.includes(card.question));
   if (!available.length) {
     for (const { question } of pool) room.used.delete(question);
     available = pool.filter(card => !room.top5Cards.includes(card.question));
   }
-  const card = available[randomInt(available.length)];
+  const card = drawThemedCard(room, available, randomInt);
   room.used.add(card.question);
   room.top5Cards.push(card.question);
   const options = card.options.split(';').map(option => option.split('/'));
@@ -105,9 +106,9 @@ export function top5Act(room, player, data, { requireGame, randomInt }) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 4 && room.players.length % 2 === 0,
         'Forme duplas completas com 4, 6 ou 8 jogadores.');
-      requireGame(top5Categories.includes(data.category) && top5Modes.includes(data.rankingMode) && top5Cycles.includes(data.cycles),
-        'Escolha o tema, o tipo de ranking e as rodadas por dupla.');
-      room.category = data.category;
+      requireGame(top5Modes.includes(data.rankingMode) && top5Cycles.includes(data.cycles),
+        'Escolha o tipo de ranking e as rodadas por dupla.');
+      setGameThemes(room, data, top5Categories, requireGame);
       room.top5Mode = data.rankingMode;
       room.total = teams.length * data.cycles;
       room.top5Cards = [];

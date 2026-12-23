@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { themedIdentityAliases } from './thematic-decks.mjs';
 import { extraIdentityAliases } from './identity-expansion.mjs';
 import { identityDeck } from './identity-deck.mjs';
@@ -42,14 +43,14 @@ const guessImages = new Map([
 ]);
 
 function startIdentityRound(room, randomInt) {
-  const categories = room.categories ?? (identityCategories.includes(room.category) ? [room.category] : identityCategories);
+  const categories = activeThemes(room, identityCategories);
   const deck = categories.flatMap(theme => identityDeck[theme].map(secret => ({ theme, secret })));
   let available = deck.filter(card => !room.used.has(card.secret));
   if (!available.length) {
     for (const card of deck) room.used.delete(card.secret);
     available = deck.filter(card => card.secret !== room.round?.secret);
   }
-  const card = available[randomInt(available.length)];
+  const card = drawThemedCard(room, available, randomInt);
   room.used.add(card.secret);
   room.round = { ...card, guesser: room.players[room.index % room.players.length].id, questions: [], guesses: [], hints: [] };
   room.phase = 'identity';
@@ -98,11 +99,7 @@ export function identityAct(room, player, data, { requireGame, randomInt }) {
   switch (data.action) {
     case 'start': {
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
-      const categories = Array.isArray(data.categories) ? data.categories
-        : data.category === 'Misturar temas' ? identityCategories : [data.category];
-      requireGame(categories.length && categories.length <= identityCategories.length &&
-        categories.every(category => identityCategories.includes(category)), 'Escolha pelo menos um tema.');
-      room.categories = [...new Set(categories)];
+      setGameThemes(room, data, identityCategories, requireGame);
       startIdentityRound(room, randomInt);
       break;
     }

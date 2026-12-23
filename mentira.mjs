@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { personalTruthPrompts, truthCards } from './truth-cards.mjs';
 import { addThemedCards, themedTruth } from './thematic-decks.mjs';
 
@@ -69,8 +70,7 @@ export function truthAct(room, player, data, { requireGame, randomInt }) {
   switch (data.action) {
     case 'start':
       requireGame(host && phase === 'lobby' && room.players.length >= 3, 'A sala precisa de pelo menos 3 jogadores.');
-      requireGame(truthCategories.includes(data.category), 'Escolha um tema para as cartas da casa.');
-      room.category = data.category;
+      setGameThemes(room, data, truthCategories, requireGame);
       room.truthSeen ??= [];
       room.truthMatch = [];
       room.truthPrompts ??= [];
@@ -78,14 +78,15 @@ export function truthAct(room, player, data, { requireGame, randomInt }) {
       break;
     case 'truth-draw': {
       requireGame(current && presenter && phase === 'truth-prepare', 'Só a pessoa da vez pode sortear.');
-      const pool = room.category === truthCategories[0] ? houseTruthCards : houseTruthCards.filter(card => card.theme === room.category);
+      const categories = activeThemes(room, truthCategories);
+      const pool = houseTruthCards.filter(card => categories.includes(card.theme));
       const unused = pool.filter(card => !room.truthMatch.includes(card.title));
       let choices = unused.filter(card => !room.truthSeen.includes(card.title));
       if (!choices.length) {
         room.truthSeen = room.truthSeen.filter(title => !unused.some(card => card.title === title));
         choices = unused;
       }
-      const card = choices[randomInt(choices.length)];
+      const card = drawThemedCard(room, choices, randomInt);
       room.truthSeen.push(card.title);
       room.truthMatch.push(card.title);
       Object.assign(round, { title: card.title, theme: card.theme, source: card.source });

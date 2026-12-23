@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { raceDeck } from './race-deck.mjs';
 import { addThemedCards, themedRace } from './thematic-decks.mjs';
 
@@ -13,14 +14,15 @@ function raceNormalize(text) {
 }
 
 function startRaceCard(room, randomInt) {
+  const categories = activeThemes(room, raceCategories);
   const available = raceCards.filter(card =>
-    (room.category === raceCategories[0] || card.theme === room.category) && !room.used.has(card.theme + ':' + card.answers[0]));
+    categories.includes(card.theme) && !room.used.has(card.theme + ':' + card.answers[0]));
   if (!available.length) {
     room.phase = 'finished';
     room.round = null;
     return;
   }
-  const card = available[randomInt(available.length)];
+  const card = drawThemedCard(room, available, randomInt);
   room.used.add(card.theme + ':' + card.answers[0]);
   room.round = { card, stage: 1, replies: {}, attempts: {} };
   room.phase = 'race-clue';
@@ -76,10 +78,10 @@ export function raceAct(room, player, data, { requireGame, randomInt }) {
   switch (data.action) {
     case 'start':
       requireGame(host && phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
-      requireGame(raceGoals.includes(data.goal) && raceCategories.includes(data.category), 'Escolha o tema e a distância da corrida.');
-      room.category = data.category;
+      requireGame(raceGoals.includes(data.goal), 'Escolha a distância da corrida.');
+      setGameThemes(room, data, raceCategories, requireGame);
       room.raceGoal = data.goal;
-      room.raceDeckSize = data.category === raceCategories[0] ? raceCards.length : raceBank[data.category].length;
+      room.raceDeckSize = room.categories.reduce((total, theme) => total + raceBank[theme].length, 0);
       startRaceCard(room, randomInt);
       break;
     case 'race-pass':

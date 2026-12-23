@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { addThemedCards } from './thematic-decks.mjs';
 import { thematicLists } from './thematic-lists.mjs';
 
@@ -91,7 +92,7 @@ function duelItemKey(text) {
 }
 
 function startDuel(room, randomInt) {
-  const categories = room.category === duelCategories[0] ? duelCategories.slice(1) : [room.category];
+  const categories = activeThemes(room, duelCategories);
   const deck = categories.flatMap(theme => [
     ...challengeDeck[theme], ...(isAuction(room) ? auctionExtras[theme] ?? [] : []),
   ].map(prompt => ({ theme, prompt })));
@@ -100,7 +101,7 @@ function startDuel(room, randomInt) {
     for (const card of deck) room.used.delete(card.prompt);
     available = deck.filter(card => !room.duelPrompts.includes(card.prompt));
   }
-  const card = available[randomInt(available.length)];
+  const card = drawThemedCard(room, available, randomInt);
   room.used.add(card.prompt);
   room.duelPrompts.push(card.prompt);
   room.round = { ...card, turn: room.index % room.players.length, bids: [], items: [], votes: {}, passed: [] };
@@ -180,9 +181,9 @@ export function duvidoAct(room, player, data, { requireGame, randomInt }) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= (auction ? 2 : 3),
         auction ? 'A sala precisa de pelo menos 2 jogadores.' : 'A sala precisa de pelo menos 3 jogadores.');
-      requireGame(duelCategories.includes(data.category) && duelLengths.includes(data.total) && (auction || duelTimes.includes(data.roundTime)),
-        'Escolha o tema, a quantidade de rodadas e o tempo para listar.');
-      room.category = data.category;
+      requireGame(duelLengths.includes(data.total) && (auction || duelTimes.includes(data.roundTime)),
+        'Escolha o tempo e o número de rodadas.');
+      setGameThemes(room, data, duelCategories, requireGame);
       room.total = data.total;
       room.roundTime = auction ? auctionSeconds : data.roundTime;
       room.duelPrompts = [];

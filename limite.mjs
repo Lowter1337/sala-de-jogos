@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { limitQuestions } from './limit-questions.mjs';
 import { addThemedCards, themedLimits } from './thematic-decks.mjs';
 
@@ -8,8 +9,7 @@ const limitLengths = [4, 6, 8];
 const scale = 1000;
 
 function startLimitRound(room, randomInt) {
-  const mixed = room.category === limitCategories[0];
-  const categories = mixed ? limitCategories.slice(1) : [room.category];
+  const categories = activeThemes(room, limitCategories);
   const pool = categories.flatMap(theme => limitDeck[theme].map(([question, answer, unit, source]) =>
     ({ theme, question, target: Math.round(answer * scale), decimal: !Number.isInteger(answer), unit, source })));
   let available = pool.filter(card => !room.used.has(card.question) && !room.limitCards.includes(card.question));
@@ -17,15 +17,7 @@ function startLimitRound(room, randomInt) {
     for (const { question } of pool) room.used.delete(question);
     available = pool.filter(card => !room.limitCards.includes(card.question));
   }
-  if (mixed) {
-    const counts = new Map();
-    for (const card of pool) {
-      if (room.limitCards.includes(card.question)) counts.set(card.theme, (counts.get(card.theme) ?? 0) + 1);
-    }
-    const lowest = Math.min(...available.map(card => counts.get(card.theme) ?? 0));
-    available = available.filter(card => (counts.get(card.theme) ?? 0) === lowest);
-  }
-  const card = available[randomInt(available.length)];
+  const card = drawThemedCard(room, available, randomInt);
   room.used.add(card.question);
   room.limitCards.push(card.question);
   room.round = { ...card, guesses: {} };
@@ -78,8 +70,8 @@ export function limitAct(room, player, data, { requireGame, randomInt }) {
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
-      requireGame(limitCategories.includes(data.category) && limitLengths.includes(data.total), 'Escolha o tema e a quantidade de rodadas.');
-      room.category = data.category;
+      requireGame(limitLengths.includes(data.total), 'Escolha a quantidade de rodadas.');
+      setGameThemes(room, data, limitCategories, requireGame);
       room.total = data.total;
       room.limitCards = [];
       startLimitRound(room, randomInt);

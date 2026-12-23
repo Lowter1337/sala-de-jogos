@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { additionalSportsQuestions, expansionQuestions } from './bluff-expansion.mjs';
 import { answerPrompts } from './answer-prompts.mjs';
 import { addThemedCards, themedBluff, themedCreative } from './thematic-decks.mjs';
@@ -107,9 +108,7 @@ function normalize(text) {
 function startBluffRound(room, randomInt) {
   const creative = creativeRound(room);
   const choices = creative ? answerCategories : bluffCategories;
-  const mixed = room.category === choices[0];
-  const categories = mixed ? choices.slice(1)
-    : [room.category === 'Esportes' ? 'Esportes em geral' : room.category];
+  const categories = activeThemes(room, choices).map(theme => theme === 'Esportes' ? 'Esportes em geral' : theme);
   const pool = categories.flatMap(theme => creative
     ? creativeBank[theme].map(question => ({ theme, question }))
     : questionBank[theme].map(([question, answer]) => ({ theme, question, answer })));
@@ -118,15 +117,7 @@ function startBluffRound(room, randomInt) {
     for (const card of pool) room.used.delete(card.question);
     available = pool.filter(card => !room.matchQuestions.includes(card.question));
   }
-  if (mixed) {
-    const seen = new Map();
-    for (const card of pool) {
-      if (room.matchQuestions.includes(card.question)) seen.set(card.theme, (seen.get(card.theme) ?? 0) + 1);
-    }
-    const lowest = Math.min(...available.map(card => seen.get(card.theme) ?? 0));
-    available = available.filter(card => (seen.get(card.theme) ?? 0) === lowest);
-  }
-  const card = available[randomInt(available.length)];
+  const card = drawThemedCard(room, available, randomInt);
   room.used.add(card.question);
   room.matchQuestions.push(card.question);
   room.round = { ...card, clues: new Map(), votes: {} };
@@ -168,9 +159,8 @@ export function bluffAct(room, player, data, { requireGame, randomInt }) {
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 3, 'A sala precisa de pelo menos 3 jogadores.');
-      requireGame((creative ? answerCategories : bluffCategories).includes(data.category) && bluffLengths.includes(data.total),
-        'Escolha o tema e a quantidade de rodadas.');
-      room.category = data.category;
+      requireGame(bluffLengths.includes(data.total), 'Escolha a quantidade de rodadas.');
+      setGameThemes(room, data, creative ? answerCategories : bluffCategories, requireGame);
       room.total = data.total;
       room.matchQuestions = [];
       startBluffRound(room, randomInt);

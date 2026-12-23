@@ -16,7 +16,6 @@ const race = gameKey === 'corrida-das-pistas';
 const top5 = gameKey === 'top-5';
 const auction = gameKey === 'leilao-de-conhecimento';
 const listGame = duvido || auction;
-const noteGame = gameKey === 'nota-secreta';
 const minimumPlayers = impostor || top5 ? 4 : bluff || duvido || mentira ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
@@ -41,10 +40,9 @@ let busy = false;
 let polling = false;
 let revision = 0;
 let serverClock;
-let category = 'Misturar temas';
 let matchLength = 6;
 let roundTime = 60;
-let identityThemes;
+let selectedThemes;
 let rankingMode = 'casa';
 let top5Cycles = 2;
 let top5Ballot = new Set();
@@ -288,14 +286,20 @@ function identityContent({ phase, me, number, round, players }, owner, nameOf) {
   </form>${endButton ? `<div class="actions">${endButton}</div>` : ''}`;
 }
 
-function identitySettings(categories) {
-  identityThemes ??= new Set(categories);
+function roomThemeOptions() {
+  return state.categories.filter(theme => theme !== 'Misturar temas');
+}
+
+function themeSettings() {
+  const categories = roomThemeOptions();
+  selectedThemes ??= new Set(categories);
   return `<fieldset class="theme-picker">
-    <legend>Temas da partida</legend>
+    <legend>${mentira ? 'Temas das cartas da casa' : 'Temas da partida'}</legend>
+    <p class="muted" id="theme-count" aria-live="polite">${selectedThemes.size} de ${categories.length} selecionados</p>
     <div class="theme-options">${categories.map(theme => `<label>
-      <input type="checkbox" data-theme value="${escape(theme)}" ${identityThemes.has(theme) ? 'checked' : ''}>
+      <input type="checkbox" data-theme value="${escape(theme)}" ${selectedThemes.has(theme) ? 'checked' : ''}>
       ${escape(theme)}</label>`).join('')}</div>
-    <button class="text-button" type="button" data-all-themes>${identityThemes.size === categories.length ? 'Limpar seleção' : 'Misturar todos'}</button>
+    <button class="text-button" type="button" data-all-themes>${selectedThemes.size === categories.length ? 'Limpar seleção' : 'Selecionar todos'}</button>
   </fieldset>`;
 }
 
@@ -700,10 +704,7 @@ function render() {
   let content;
   if (phase === 'lobby') {
     let settings = '';
-    if (owner && identity) settings = identitySettings(state.categories);
     if (owner && top5) settings = `<div class="room-settings top5-settings">
-      <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
-        `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
       <div><label for="ranking-mode">Ranking</label><select id="ranking-mode">
         <option value="casa" ${rankingMode === 'casa' ? 'selected' : ''}>Seleção da casa</option>
         <option value="votacao" ${rankingMode === 'votacao' ? 'selected' : ''}>Votação da sala</option></select></div>
@@ -711,24 +712,20 @@ function render() {
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
     </div>${players.length >= 4 ? '<button class="text-button" data-action="top5-shuffle">Embaralhar duplas</button>' : ''}`;
     if (owner && race) settings = `<div class="room-settings">
-      <div><label for="category">Tema das cartas</label><select id="category">${state.categories.map(item =>
-        `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
-    if (owner && mentira) settings = `<div class="room-settings"><div><label for="category">Tema das cartas da casa</label>
-      <select id="category">${state.categories.map(item => `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div></div>`;
-    if (owner && (noteGame || bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
-      <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
-        `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
+    if (owner && (bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
       ${bluff || listGame || impostor || limite ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
         `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
     </div>`;
-    const canStart = players.length >= minimumPlayers && (!identity || identityThemes?.size > 0) && (!top5 || players.length % 2 === 0);
+    const themes = owner ? themeSettings() : '';
+    const canStart = players.length >= minimumPlayers && selectedThemes?.size > 0 && (!top5 || players.length % 2 === 0);
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
+      ${themes}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
         ${owner ? `<button class="primary" data-action="start" ${canStart ? '' : 'disabled'}>Começar partida</button>` : ''}
@@ -829,7 +826,6 @@ game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
-  if (event.target.id === 'category') category = event.target.value;
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
   if (event.target.id === 'ranking-mode') rankingMode = event.target.value;
@@ -844,16 +840,18 @@ game.addEventListener('change', event => {
     game.querySelector('#top5-poll-form button').disabled = !full;
   }
   if (event.target.hasAttribute('data-theme')) {
-    if (event.target.checked) identityThemes.add(event.target.value);
-    else identityThemes.delete(event.target.value);
+    if (event.target.checked) selectedThemes.add(event.target.value);
+    else selectedThemes.delete(event.target.value);
     updateThemeSelection();
   }
 });
 function updateThemeSelection() {
-  game.querySelector('[data-all-themes]').textContent = identityThemes.size === state.categories.length
-    ? 'Limpar seleção' : 'Misturar todos';
-  if (state.players.length < minimumPlayers) return;
-  const chosen = identityThemes.size > 0;
+  const total = roomThemeOptions().length;
+  game.querySelector('[data-all-themes]').textContent = selectedThemes.size === total
+    ? 'Limpar seleção' : 'Selecionar todos';
+  byId('theme-count').textContent = selectedThemes.size + ' de ' + total + ' selecionados';
+  if (state.players.length < minimumPlayers || (top5 && state.players.length % 2 !== 0)) return;
+  const chosen = selectedThemes.size > 0;
   game.querySelector('[data-action="start"]').disabled = !chosen;
   byId('lobby-status').textContent = chosen ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.';
 }
@@ -915,8 +913,9 @@ game.addEventListener('click', async event => {
     game.querySelector('[data-action="spy-vote"]').disabled = false;
   }
   if ('allThemes' in button.dataset) {
-    const selectAll = identityThemes.size !== state.categories.length;
-    identityThemes = new Set(selectAll ? state.categories : []);
+    const categories = roomThemeOptions();
+    const selectAll = selectedThemes.size !== categories.length;
+    selectedThemes = new Set(selectAll ? categories : []);
     for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectAll;
     updateThemeSelection();
   }
@@ -925,7 +924,8 @@ game.addEventListener('click', async event => {
     else send('answer', { answer: button.dataset.answer, questionNumber: state.round.questions.length });
   }
   if (button.dataset.action) send(button.dataset.action, {
-    guess: selection, target: selection, category, total: matchLength, roundTime, categories: identityThemes && [...identityThemes],
+    guess: selection, target: selection, total: matchLength, roundTime,
+    categories: button.dataset.action === 'start' ? [...selectedThemes] : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
     goal: raceGoal, stage: race ? state.round?.stage : undefined,
   });

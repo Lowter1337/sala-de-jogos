@@ -1,3 +1,4 @@
+import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { bluffAct, bluffView } from './bluff.mjs';
 import { identityAct, identityView } from './identity.mjs';
 import { forbiddenAct, forbiddenView } from './forbidden.mjs';
@@ -70,9 +71,10 @@ export function addPlayer(room, name) {
 }
 
 function startRound(room) {
-  const pool = room.category === noteCategories[0] ? Object.values(noteDeck).flat() : noteDeck[room.category];
-  const available = pool.filter(theme => !room.used.has(theme));
-  const theme = available[randomInt(available.length)];
+  const categories = activeThemes(room, noteCategories, 'Dia a dia');
+  const available = categories.flatMap(theme => noteDeck[theme]
+    .filter(prompt => !room.used.has(prompt)).map(prompt => ({ theme, prompt })));
+  const { prompt: theme } = drawThemedCard(room, available, randomInt);
   room.used.add(theme);
   room.round = {
     guesser: room.players[room.index].id,
@@ -155,8 +157,7 @@ export function act(room, player, data) {
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
-      requireGame(data.category === undefined || noteCategories.includes(data.category), 'Escolha um tema válido.');
-      room.category = data.category ?? 'Dia a dia';
+      setGameThemes(room, data, noteCategories, requireGame, 'Dia a dia');
       startRound(room);
       break;
     case 'clue': {
