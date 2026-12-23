@@ -1,0 +1,112 @@
+import { raceDeck } from './race-deck.mjs';
+
+const raceCategories = ['Misturar temas', ...Object.keys(raceDeck)];
+const raceGoals = [15, 25];
+const raceCards = Object.entries(raceDeck).flatMap(([theme, cards]) =>
+  cards.map(([answers, ...clues]) => ({ theme, answers: answers.split('|'), clues })));
+
+function raceNormalize(text) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]/g, '');
+}
+
+function startRaceCard(room, randomInt) {
+  const available = raceCards.filter(card =>
+    (room.category === raceCategories[0] || card.theme === room.category) && !room.used.has(card.answers[0]));
+  if (!available.length) {
+    room.phase = 'finished';
+    room.round = null;
+    return;
+  }
+  const card = available[randomInt(available.length)];
+  room.used.add(card.answers[0]);
+  room.round = { card, stage: 1, replies: {}, attempts: {} };
+  room.phase = 'race-clue';
+}
+
+export function raceView(room, player) {
+  const { round, phase } = room;
+  const revealed = phase === 'result';
+  return {
+    categories: raceCategories, goals: raceGoals, goal: room.raceGoal,
+    round: round && {
+      theme: round.card.theme,
+      clues: round.card.clues.slice(0, round.stage),
+      clueCount: round.card.clues.length,
+      stage: round.stage,
+      waiting: room.players.filter(member => !round.attempts[member.id] && !round.replies[member.id]).length,
+      replied: Boolean(round.replies[player.id]),
+      attempt: round.attempts[player.id],
+      answer: revealed ? round.card.answers[0] : undefined,
+      attempts: revealed ? round.attempts : undefined,
+      complete: revealed && raceComplete(room),
+    },
+  };
+}
+
+function raceComplete(room) {
+  return room.players.some(member => member.score >= room.raceGoal) || room.used.size === room.raceDeckSize;
+}
+
+function settleRaceStage(room) {
+  const { round } = room;
+  for (const player of room.players) {
+    const reply = round.replies[player.id];
+    if (reply?.guess) {
+      const correct = round.card.answers.some(answer => raceNormalize(answer) === raceNormalize(reply.guess));
+      const points = correct ? round.card.clues.length - round.stage + 1 : 0;
+      round.attempts[player.id] = { guess: reply.guess, points, stage: round.stage };
+      player.score += points;
+    }
+  }
+  if (round.stage === round.card.clues.length || Object.keys(round.attempts).length === room.players.length) {
+    room.phase = 'result';
+  } else {
+    round.stage++;
+    round.replies = {};
+  }
+}
+
+export function raceAct(room, player, data, { requireGame, randomInt }) {
+  const host = player === room.players[0];
+  const { phase, round } = room;
+  const current = data.number === room.index + 1;
+  switch (data.action) {
+    case 'start':
+      requireGame(host && phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
+      requireGame(raceGoals.includes(data.goal) && raceCategories.includes(data.category), 'Escolha o tema e a distância da corrida.');
+      room.category = data.category;
+      room.raceGoal = data.goal;
+      room.raceDeckSize = data.category === raceCategories[0] ? raceCards.length : raceDeck[data.category].length;
+      startRaceCard(room, randomInt);
+      break;
+    case 'race-pass':
+    case 'race-guess': {
+      requireGame(phase === 'race-clue' && current && data.stage === round.stage, 'Essa pista já passou.');
+      requireGame(!round.attempts[player.id] && !round.replies[player.id], 'Você já decidiu nesta pista.');
+      const guess = data.action === 'race-guess' && typeof data.clue === 'string' ? data.clue.trim() : '';
+      requireGame(data.action === 'race-pass' || (guess.length <= 100 && raceNormalize(guess)), 'Escreva um palpite de até 100 caracteres.');
+      round.replies[player.id] = { guess };
+      if (room.players.every(member => round.attempts[member.id] || round.replies[member.id])) settleRaceStage(room);
+      break;
+    }
+    case 'next':
+      requireGame(host && current && phase === 'result', 'A rodada ainda não pode avançar.');
+      if (raceComplete(room)) {
+        room.phase = 'finished';
+        room.round = null;
+      } else {
+        room.index++;
+        startRaceCard(room, randomInt);
+      }
+      break;
+    case 'reset':
+      requireGame(host && phase === 'finished', 'A corrida ainda não terminou.');
+      room.phase = 'lobby';
+      room.index = 0;
+      room.used.clear();
+      for (const member of room.players) member.score = 0;
+      break;
+    default:
+      requireGame(false, 'Ação inválida.');
+  }
+}

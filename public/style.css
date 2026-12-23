@@ -324,3 +324,87 @@ dialog li + li { margin-top: 9px; }
 .truth-interviews p {
   margin: .2rem 0;
 }
+
+.race-board {
+  margin-top: 1.5rem;
+  padding: clamp(.7rem, 3vw, 1.2rem);
+  border-radius: 1rem;
+  background: #173c38;
+  color: #fff8e9;
+}
+.race-board-heading, .race-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem .8rem;
+  margin-bottom: .65rem;
+}
+.race-board-heading h3 { margin: 0; }
+.race-board-heading > span { color: #d5f0e1; }
+.race-start {
+  justify-content: flex-start;
+  min-height: 2rem;
+}
+.race-track, .race-board-row {
+  display: flex;
+  gap: .3rem;
+}
+.race-track { flex-direction: column; }
+.race-board-row:nth-child(even) { flex-direction: row-reverse; }
+.race-square {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 3.2rem;
+  padding: .2rem .25rem;
+  border: 1px solid #c7d9bd;
+  border-radius: .4rem;
+  background: #f7edd5;
+  color: #254943;
+}
+.race-step { font-size: .8rem; font-weight: 800; }
+.race-arrival { background: #f7d367; border-color: #ffe9a1; }
+.race-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .15rem;
+}
+.race-token {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--race-token, #724297);
+  color: white;
+  font-size: .75rem;
+  font-weight: 800;
+}
+.race-token-0 { --race-token: #ad372e; }
+.race-token-1 { --race-token: #1e548e; }
+.race-token-2 { --race-token: #74501d; }
+.race-token-3 { --race-token: #704097; }
+.race-token-4 { --race-token: #126046; }
+.race-token-5 { --race-token: #943664; }
+.race-token-6 { --race-token: #46525e; }
+.race-token-7 { --race-token: #92491c; }
+.race-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+}
+.race-legend li { display: flex; align-items: center; gap: .35rem; overflow-wrap: anywhere; }
+.race-clues { padding-left: 1.85rem; }
+.race-clues li {
+  margin-bottom: .45rem;
+  padding: .45rem .65rem;
+  border-radius: .45rem;
+  background: #edf4e8;
+}
+.race-clues li:last-child { background: #d5eadc; }
+.race-clues li::marker { color: #24554a; font-weight: 800; }
+.race-status { font-weight: 700; }

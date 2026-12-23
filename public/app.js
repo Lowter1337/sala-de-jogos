@@ -12,6 +12,7 @@ const duvido = gameKey === 'duvido';
 const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
+const race = gameKey === 'corrida-das-pistas';
 const top5 = gameKey === 'top-5';
 const auction = gameKey === 'leilao-de-conhecimento';
 const listGame = duvido || auction;
@@ -49,6 +50,7 @@ let top5Ballot = new Set();
 let truthStatements = ['', '', ''];
 let truthIndex = '';
 let truthQuestion;
+let raceGoal = 15;
 
 function showError(message = '') {
   const inline = byId('word-feedback');
@@ -166,6 +168,7 @@ function update(next) {
     truthIndex = '';
     truthQuestion = undefined;
   }
+  if (race && state?.round?.stage !== next.round?.stage) draft = undefined;
   state = next;
   render();
 }
@@ -632,6 +635,56 @@ function truthContent({ phase, number, total, me, round }, owner, nameOf) {
   return content;
 }
 
+function raceBoard(players, goal) {
+  const positions = players.map((player, index) => ({ ...player, index, position: Math.min(player.score, goal) }));
+  const tokens = step => positions.filter(player => player.position === step).map(player =>
+    `<span class="race-token race-token-${player.index}" title="${escape(player.name)}">${player.index + 1}</span>`).join('');
+  const rows = Array.from({ length: goal / 5 }, (_, row) => `<div class="race-board-row">${Array.from({ length: 5 }, (_, cell) => {
+    const step = row * 5 + cell + 1;
+    return `<div class="race-square ${step === goal ? 'race-arrival' : ''}"><span class="race-step">${step}</span>
+      <div class="race-tokens">${tokens(step)}</div></div>`;
+  }).join('')}</div>`).join('');
+  return `<section class="race-board" aria-label="Tabuleiro">
+    <div class="race-board-heading"><h3>Tabuleiro</h3><span>Chegada na casa ${goal}</span></div>
+    <div class="race-start"><strong>Largada</strong><div class="race-tokens">${tokens(0)}</div></div>
+    <div class="race-track" aria-hidden="true">${rows}</div>
+    <ul class="race-legend" aria-label="Posições no tabuleiro">${positions.map(player =>
+      `<li><span class="race-token race-token-${player.index}" aria-hidden="true">${player.index + 1}</span>
+      <span>${escape(player.name)} <strong>· ${player.position === 0 ? 'Largada' : 'Casa ' + player.position}</strong></span></li>`).join('')}</ul></section>`;
+}
+
+function raceContent({ phase, number, players, round, goal }, owner, nameOf) {
+  const points = round.clueCount - round.stage + 1;
+  let content = `<p class="eyebrow">Carta ${number} · ${escape(round.theme)}</p>
+    <h2>${phase === 'result' ? escape(round.answer) : 'Que resposta encaixa?'}</h2>
+    <ol class="race-clues">${round.clues.map(clue => `<li>${escape(clue)}</li>`).join('')}</ol>
+    <p class="error" id="word-feedback" role="status" hidden></p>`;
+  if (phase === 'result') {
+    content += `<ul class="list">${players.map(player => {
+      const attempt = round.attempts[player.id];
+      return `<li><span><strong>${nameOf(player.id)}</strong>${attempt ? ' · ' + escape(attempt.guess) : ' · Passou'}</span>
+        <strong>${attempt?.points ? '+' + attempt.points + (attempt.points === 1 ? ' casa' : ' casas') : '0 casas'}</strong></li>`;
+    }).join('')}</ul>`;
+    content += owner ? `<div class="actions"><button class="primary" data-action="next">${round.complete ? 'Ver resultado final' : 'Próxima carta'}</button></div>`
+      : '<p class="muted">Aguardando o anfitrião avançar.</p>';
+  } else {
+    if (round.attempt) {
+      content += `<p class="race-status">${round.attempt.points ? 'Você acertou! Avançou ' + round.attempt.points + (round.attempt.points === 1 ? ' casa.' : ' casas.') : 'Seu palpite não bateu. Você volta a jogar na próxima carta.'}</p>`;
+    } else if (round.replied) {
+      content += '<p class="race-status">Sua decisão foi registrada.</p>';
+    } else {
+      content += `<form id="race-form">
+        <label for="clue">Seu palpite secreto · vale ${points} ${points === 1 ? 'casa' : 'casas'}</label>
+        <input id="clue" maxlength="100" value="${escape(draft ?? '')}" required autocomplete="off">
+        <div class="actions"><button class="primary">Palpitar</button>
+          <button type="button" class="secondary" data-action="race-pass">Passar</button></div>
+      </form>`;
+    }
+    content += `<p class="muted" aria-live="polite">Pista ${round.stage} de ${round.clueCount} · Faltam ${round.waiting} ${round.waiting === 1 ? 'jogador' : 'jogadores'} decidir.</p>`;
+  }
+  return content + raceBoard(players, goal);
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -656,6 +709,11 @@ function render() {
       <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
     </div>${players.length >= 4 ? '<button class="text-button" data-action="top5-shuffle">Embaralhar duplas</button>' : ''}`;
+    if (owner && race) settings = `<div class="room-settings">
+      <div><label for="category">Tema das cartas</label><select id="category">${state.categories.map(item =>
+        `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
+      <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
+        `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
     if (owner && mentira) settings = `<div class="room-settings"><div><label for="category">Tema das cartas da casa</label>
       <select id="category">${state.categories.map(item => `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div></div>`;
     if (owner && (bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
@@ -686,6 +744,9 @@ function render() {
     content = `<p class="eyebrow">Placar final</p><h2>${winners.length === 1 ? 'Vitória de ' + winners[0] : 'Empate entre ' + winners.join(', ')}</h2>
       <p>${best} ${best === 1 ? 'ponto' : 'pontos'}</p>
       ${owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : '<p class="muted">O anfitrião pode abrir uma revanche.</p>'}`;
+    if (race) content += raceBoard(players, state.goal);
+  } else if (race) {
+    content = raceContent(state, owner, nameOf);
   } else if (bluff) {
     content = bluffContent(state, owner, nameOf);
   } else if (identity) {
@@ -750,7 +811,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
-    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply'].includes(action)) draft = undefined;
+    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
     showError(error.message);
@@ -766,6 +827,7 @@ game.addEventListener('input', event => {
 game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
+  if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'category') category = event.target.value;
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
@@ -796,6 +858,7 @@ function updateThemeSelection() {
 }
 game.addEventListener('submit', event => {
   event.preventDefault();
+  if (event.target.id === 'race-form') send('race-guess', { clue: byId('clue').value, stage: state.round.stage });
   if (event.target.id === 'truth-write-form') send('truth-write', { statements: truthStatements, truth: Number(truthIndex) });
   if (event.target.id === 'truth-question-form') send('truth-question', { clue: byId('clue').value });
   if (event.target.id === 'truth-reply-form') send('truth-reply', { clue: byId('clue').value, question: Number(byId('truth-question').value) });
@@ -863,6 +926,7 @@ game.addEventListener('click', async event => {
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, category, total: matchLength, roundTime, categories: identityThemes && [...identityThemes],
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
+    goal: raceGoal, stage: race ? state.round?.stage : undefined,
   });
 });
 

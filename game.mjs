@@ -8,9 +8,11 @@ import { top5Act, top5View } from './top5.mjs';
 
 import { truthAct, truthView } from './mentira.mjs';
 
+import { raceAct, raceView } from './corrida.mjs';
+
 export function roomGame(game) {
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
-    'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor'].includes(game)
+    'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas'].includes(game)
     ? game : 'nota-secreta';
 }
 
@@ -19,7 +21,7 @@ function votingGame(game) {
 }
 
 export function roomCapacity(room) {
-  return votingGame(room.game) || ['duvido', 'impostor', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor'].includes(room.game) ? 8 : 10;
+  return votingGame(room.game) || ['duvido', 'impostor', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas'].includes(room.game) ? 8 : 10;
 }
 
 export const roomListLifetime = 2 * 60_000;
@@ -93,6 +95,7 @@ export function view(room, player) {
   if (common.game === 'impostor') return { ...common, ...spyView(room, player) };
   if (common.game === 'jogo-do-limite') return { ...common, ...limitView(room, player) };
   if (common.game === 'quem-mente-melhor') return { ...common, ...truthView(room, player) };
+  if (common.game === 'corrida-das-pistas') return { ...common, ...raceView(room, player) };
   if (common.game === 'top-5') return { ...common, ...top5View(room, player) };
   return {
     ...common,
@@ -134,6 +137,9 @@ export function act(room, player, data) {
   }
   if (roomGame(room.game) === 'quem-mente-melhor') {
     return truthAct(room, player, data, { requireGame, randomInt });
+  }
+  if (roomGame(room.game) === 'corrida-das-pistas') {
+    return raceAct(room, player, data, { requireGame, randomInt });
   }
   if (roomGame(room.game) === 'top-5') {
     return top5Act(room, player, data, { requireGame, randomInt });
