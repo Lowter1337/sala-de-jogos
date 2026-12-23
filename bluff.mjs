@@ -127,6 +127,15 @@ function bluffAnswerIdentity(theme, key) {
   return match && duelItemKey(match);
 }
 
+function similarBluffKey(key, previous) {
+  return Boolean(matchSpelledAnswer(new Map([[previous, new Set([previous])]]), key));
+}
+
+function repeatsCreativeQuestion(question, existing) {
+  const key = normalize(question);
+  return existing.some(text => similarBluffKey(key, normalize(text)));
+}
+
 function repeatsBluffAnswer(round, clue, existing) {
   const key = duelItemKey(clue);
   const guess = bluffAnswerIdentity(round.theme, key);
@@ -135,7 +144,7 @@ function repeatsBluffAnswer(round, clue, existing) {
     if (previous === key) return true;
     const original = bluffAnswerIdentity(round.theme, previous);
     if (guess && original) return guess === original;
-    return Boolean(matchSpelledAnswer(new Map([[previous, new Set([previous])]]), key));
+    return similarBluffKey(key, previous);
   });
 }
 
@@ -192,14 +201,16 @@ function shuffleAnswers(room, randomInt) {
   const options = round.answer === undefined ? [] : [{ text: round.answer }];
   for (const [author, text] of round.clues) options.push({ text, author });
   if (duoCreative(room)) {
-    const taken = new Set(options.map(({ text }) => normalize(text)));
-    const unused = text => !room.duoQuestions?.includes(text) && !taken.has(normalize(text));
-    const available = creativeDecoyQuestions(round.question, round.theme).filter(unused);
-    if (available.length < 2) available.push(...duoQuestionBank.filter(unused));
+    const preferred = creativeDecoyQuestions(round.question, round.theme);
     room.duoQuestions ??= [];
+    const taken = options.map(({ text }) => text);
     for (let i = 0; i < 2; i++) {
-      const [text] = available.splice(randomInt(available.length), 1);
+      const unused = text => !room.duoQuestions.includes(text) && !repeatsCreativeQuestion(text, taken);
+      let choices = preferred.filter(unused);
+      if (!choices.length) choices = duoQuestionBank.filter(unused);
+      const text = choices[randomInt(choices.length)];
       room.duoQuestions.push(text);
+      taken.push(text);
       options.push({ text });
     }
   }
@@ -251,8 +262,7 @@ export function bluffAct(room, player, data, { requireGame, randomInt }) {
       requireGame(clue.length <= 160 && normalize(clue), creative ? 'Escreva uma pergunta de até 160 caracteres.' : 'Escreva uma resposta de até 160 caracteres.');
       const existing = Array.from(round.clues).filter(([id]) => id !== player.id).map(([, text]) => text);
       if (creative) {
-        const key = normalize(clue);
-        requireGame(!existing.some(text => normalize(text) === key), 'Essa pergunta já está na rodada. Invente outra.');
+        requireGame(!repeatsCreativeQuestion(clue, existing), 'Essa pergunta já está na rodada. Invente outra.');
       } else {
         requireGame(!repeatsBluffAnswer(round, clue, existing), 'Essa opção já está na rodada. Invente outra resposta.');
       }
