@@ -55,6 +55,8 @@ p { line-height: 1.55; }
 .card-art .ticket-one { background: #fffdf7; }
 .card-art.bluff-art { background: var(--yellow); }
 .bluff-art .ticket-two { background: var(--violet); }
+.card-art.identity-art { background: #dfe8c9; }
+.identity-art .ticket-two { background: #dfe8c9; }
 .card-content { padding: 22px; }
 .card-content .eyebrow { margin-bottom: 8px; }
 .play-link { display: inline-flex; align-items: center; text-decoration: none; }
@@ -90,6 +92,10 @@ form .primary { width: 100%; margin-top: 16px; }
 .numbers button { min-width: 42px; padding-inline: 6px; }
 .numbers [aria-pressed="true"] { background: var(--violet); }
 .room-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(85px, auto); gap: 12px; }
+.room-settings.identity-settings { grid-template-columns: 1fr; }
+.secret-card { display: block; width: fit-content; max-width: 100%; margin-top: 6px; padding: 6px 12px; border-radius: 8px; background: #dfe8c9; font-size: 1.25rem; }
+.identity-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+#identity-form .primary { width: auto; margin-top: 0; }
 .answer-options { display: grid; gap: 9px; margin-top: 16px; }
 .answer-options button { text-align: left; overflow-wrap: anywhere; }
 .answer-options [aria-pressed="true"] { background: var(--violet); }

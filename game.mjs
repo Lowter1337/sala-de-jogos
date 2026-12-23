@@ -1,7 +1,8 @@
 import { bluffAct, bluffView } from './bluff.mjs';
+import { identityAct, identityView } from './identity.mjs';
 
 export function roomGame(game) {
-  return game === 'resposta-falsa' ? game : 'nota-secreta';
+  return ['resposta-falsa', 'quem-sou-eu'].includes(game) ? game : 'nota-secreta';
 }
 
 export function roomCapacity(room) {
@@ -60,6 +61,7 @@ export function view(room, player) {
     players: room.players.map(({ id, name, score }) => ({ id, name, score })),
   };
   if (common.game === 'resposta-falsa') return { ...common, ...bluffView(room, player) };
+  if (common.game === 'quem-sou-eu') return { ...common, ...identityView(room, player) };
   return {
     ...common,
     round: round && {
@@ -76,6 +78,9 @@ export function view(room, player) {
 export function act(room, player, data) {
   if (roomGame(room.game) === 'resposta-falsa') {
     return bluffAct(room, player, data, { requireGame, randomInt });
+  }
+  if (roomGame(room.game) === 'quem-sou-eu') {
+    return identityAct(room, player, data, { requireGame, randomInt });
   }
   const host = player === room.players[0];
   const round = room.round;

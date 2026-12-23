@@ -4,6 +4,7 @@ const game = byId('game');
 const errorBox = byId('error');
 const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const bluff = gameKey === 'resposta-falsa';
+const identity = gameKey === 'quem-sou-eu';
 const minimumPlayers = bluff ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 let mode = 'create';
@@ -152,6 +153,54 @@ function bluffContent({ phase, me, number, round, total, players }, owner, nameO
     : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
 }
 
+function identityContent({ phase, me, number, round, players, maxQuestions, maxGuesses }, owner, nameOf) {
+  const guessing = me === round.guesser;
+  const answers = { sim: 'Sim', nao: 'Não', 'nao-sei': 'Não sei' };
+  const pending = round.questions.at(-1);
+  const waiting = pending && !pending.reply;
+  const remaining = maxQuestions - round.questions.length;
+  let content = `<p class="eyebrow">Rodada ${number} de ${players.length} · ${escape(round.theme)}</p>
+    <h2>${phase === 'result' ? 'A identidade era ' + escape(round.secret) : guessing ? 'Quem é você?' : nameOf(round.guesser) + ' está adivinhando'}</h2>`;
+  if (phase === 'result') {
+    content += `<p>${round.matched ? (guessing ? 'Você acertou!' : nameOf(round.guesser) + ' acertou!') : 'A rodada terminou.'}
+      <strong>+${round.points} ${round.points === 1 ? 'ponto' : 'pontos'}</strong></p>`;
+  } else if (!guessing) {
+    content += `<p>Identidade secreta <strong class="secret-card">${escape(round.secret)}</strong></p>`;
+  }
+  if (round.questions.length) {
+    content += `<ol class="list identity-history" aria-label="Perguntas da rodada">${round.questions.map(question =>
+      `<li><span>${escape(question.text)}</span><strong>${question.reply ? answers[question.reply] : phase === 'result' ? 'Sem resposta' : 'Aguardando'}</strong></li>`).join('')}</ol>`;
+  }
+  if (round.guesses.length && (phase === 'result' || guessing)) {
+    content += `<p class="muted actions">Palpites: ${round.guesses.map(escape).join(', ')}</p>`;
+  }
+  if (phase === 'result') {
+    return content + `<div class="actions">${owner
+      ? `<button class="primary" data-action="next">${number === players.length ? 'Ver resultado final' : 'Próxima rodada'}</button>`
+      : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
+  }
+  if (waiting) {
+    content += `<p class="muted actions" aria-live="polite">${pending.received} de ${players.length - 1} respostas</p>`;
+  }
+  if (guessing) {
+    return content + `<p class="muted actions">${remaining} perguntas restantes · ${maxGuesses - round.guesses.length} palpites restantes</p>
+      <form id="identity-form">
+        <label for="clue">Sua pergunta ou palpite</label>
+        <input id="clue" maxlength="160" enterkeyhint="done" value="${escape(draft ?? '')}" required>
+        <div class="actions">
+          <button class="secondary" type="submit" data-command="ask" ${waiting || !remaining ? 'disabled' : ''}>Perguntar</button>
+          <button class="primary" type="submit" data-command="identify">Dar palpite</button>
+        </div>
+      </form>
+      <div class="actions"><button class="text-button" data-action="skip">Passar a vez</button></div>`;
+  }
+  if (!waiting || pending.ownAnswer) {
+    return content + `<p class="muted actions">${waiting ? 'Resposta enviada. Aguarde o restante do grupo.' : 'Aguardando a próxima pergunta ou o palpite.'}</p>`;
+  }
+  return content + `<div class="actions" aria-label="Responda à pergunta">${Object.entries(answers).map(([value, label]) =>
+    `<button class="secondary" data-answer="${value}">${label}</button>`).join('')}</div>`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -161,11 +210,11 @@ function render() {
   const roster = players.map(player => `<li><span>${escape(player.name)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : `<strong class="score">${player.score} pts</strong>`}</li>`).join('');
   let content;
   if (phase === 'lobby') {
-    const settings = owner && bluff ? `<div class="room-settings">
+    const settings = owner && (bluff || identity) ? `<div class="room-settings ${identity ? 'identity-settings' : ''}">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
-      <div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
-        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>
+      ${bluff ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
     </div>` : '';
     content = `<p class="eyebrow">Sala de espera</p><h2>Convide a galera</h2>
       <p class="muted">Compartilhe o link ou o código da sala.</p><div class="code">${code}</div>
@@ -184,6 +233,8 @@ function render() {
       ${owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : '<p class="muted">O anfitrião pode abrir uma revanche.</p>'}`;
   } else if (bluff) {
     content = bluffContent(state, owner, nameOf);
+  } else if (identity) {
+    content = identityContent(state, owner, nameOf);
   } else {
     content = `<p class="eyebrow">Rodada ${number} de ${players.length}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
@@ -228,7 +279,9 @@ async function send(action, extra = {}) {
   revision++;
   showError();
   try {
-    update(await api('action', { action, number: state.number, ...extra }));
+    const next = await api('action', { action, number: state.number, ...extra });
+    if (action === 'ask' || action === 'identify') draft = undefined;
+    update(next);
   } catch (error) {
     showError(error.message);
   } finally {
@@ -246,6 +299,9 @@ game.addEventListener('change', event => {
 game.addEventListener('submit', event => {
   event.preventDefault();
   if (event.target.id === 'clue-form') send('clue', { clue: byId('clue').value });
+  if (event.target.id === 'identity-form' && event.submitter) {
+    send(event.submitter.dataset.command, { clue: byId('clue').value });
+  }
 });
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
@@ -270,6 +326,7 @@ game.addEventListener('click', async event => {
     }
     game.querySelector(bluff ? '[data-action="vote"]' : '[data-action="guess"]').disabled = false;
   }
+  if (button.dataset.answer) send('answer', { answer: button.dataset.answer, questionNumber: state.round.questions.length });
   if (button.dataset.action) send(button.dataset.action, { guess: selection, category, total: matchLength });
 });
 
