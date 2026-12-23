@@ -1,3 +1,4 @@
+import { answerLabels, duelItemKey, knownAnswerAliases, knownAnswerKeys, matchSpelledAnswer } from './auction-spelling.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { raceDeck } from './race-deck.mjs';
 import { addThemedCards, themedRace } from './thematic-decks.mjs';
@@ -10,13 +11,16 @@ const raceOptionStage = 3;
 const raceCards = Object.entries(raceBank).flatMap(([theme, cards]) =>
   cards.map(([answers, ...clues]) => ({ theme, answers: answers.split('|'), clues })));
 
-function raceNormalize(text) {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]/g, '');
-}
+const raceNamesByTheme = new Map(Object.entries(raceBank).map(([theme, cards]) => [theme,
+  answerLabels(cards.map(([labels]) => {
+    const [canonical, ...aliases] = labels.split('|');
+    return [canonical, ...aliases, ...knownAnswerAliases(theme, canonical)];
+  })),
+]));
 
 function raceOptions(card, randomInt) {
   const others = raceCards.filter(candidate => candidate.theme === card.theme && candidate !== card &&
-    !candidate.answers.some(answer => card.answers.some(label => raceNormalize(label) === raceNormalize(answer))));
+    !candidate.answers.some(answer => card.answers.some(label => duelItemKey(label) === duelItemKey(answer))));
   const options = [];
   while (options.length < 3) {
     const index = randomInt(others.length);
@@ -72,7 +76,9 @@ function settleRaceStage(room) {
   for (const player of room.players) {
     const reply = round.replies[player.id];
     if (reply?.guess) {
-      const correct = round.card.answers.some(answer => raceNormalize(answer) === raceNormalize(reply.guess));
+      const { theme, answers } = round.card;
+      const match = matchSpelledAnswer(raceNamesByTheme.get(theme), duelItemKey(reply.guess), knownAnswerKeys(theme));
+      const correct = match === answers[0];
       const points = correct ? round.card.clues.length - round.stage + 1 : 0;
       round.attempts[player.id] = { guess: reply.guess, points, stage: round.stage };
       player.score += points;
@@ -105,7 +111,7 @@ export function raceAct(room, player, data, { requireGame, randomInt }) {
       requireGame(phase === 'race-clue' && current && data.stage === round.stage, 'Essa pista já passou.');
       requireGame(!round.attempts[player.id] && !round.replies[player.id], 'Você já decidiu nesta pista.');
       const guess = data.action === 'race-guess' && typeof data.clue === 'string' ? data.clue.trim() : '';
-      requireGame(data.action === 'race-pass' || (guess.length <= 100 && raceNormalize(guess)), 'Escreva um palpite de até 100 caracteres.');
+      requireGame(data.action === 'race-pass' || (guess.length <= 100 && duelItemKey(guess)), 'Escreva um palpite de até 100 caracteres.');
       round.replies[player.id] = { guess };
       if (room.players.every(member => round.attempts[member.id] || round.replies[member.id])) settleRaceStage(room);
       break;

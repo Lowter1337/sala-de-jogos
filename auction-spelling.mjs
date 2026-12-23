@@ -5,7 +5,7 @@ export function duelItemKey(text) {
     .replaceAll('♀', 'f').replaceAll('♂', 'm').replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-function auctionEditDistance(input, label) {
+function answerEditDistance(input, label) {
   let twoRowsBack;
   let previous = Array.from({ length: label.length + 1 }, (_, index) => index);
   for (let i = 1; i <= input.length; i++) {
@@ -23,23 +23,34 @@ function auctionEditDistance(input, label) {
   return previous[label.length];
 }
 
+export function answerLabels(entries, keyFor = duelItemKey) {
+  const labels = new Map();
+  for (const [canonical, ...aliases] of entries) {
+    for (const name of [canonical, ...aliases]) {
+      const key = keyFor(name);
+      if (!key) continue;
+      if (!labels.has(key)) labels.set(key, new Set());
+      labels.get(key).add(canonical);
+    }
+  }
+  return labels;
+}
+
 const auctionKnownKeys = new Map();
 const auctionKeysByTheme = new Map(Object.entries(auctionAnswerDeck).map(([theme, cards]) => {
-  const names = new Set();
-  auctionKnownKeys.set(theme, names);
+  const all = cards.flatMap(([, contents]) => contents.split(';').map(entry => entry.split('|')));
+  const names = answerLabels(all);
+  const aliases = new Map();
+  for (const [key, targets] of names) {
+    if (targets.size !== 1) continue;
+    const canonical = targets.values().next().value;
+    if (!aliases.has(canonical)) aliases.set(canonical, []);
+    aliases.get(canonical).push(key);
+  }
+  auctionKnownKeys.set(theme, { names, aliases });
   const prompts = new Map(cards.map(([prompt, contents]) => {
-    const labels = new Map();
-    const answers = contents.split(';');
-    for (const answer of answers) {
-      const [canonical, ...aliases] = answer.split('|');
-      for (const label of [canonical, ...aliases]) {
-        const key = duelItemKey(label);
-        names.add(key);
-        if (!labels.has(key)) labels.set(key, new Set());
-        labels.get(key).add(canonical);
-      }
-    }
-    return [prompt, { count: answers.length, labels }];
+    const answers = contents.split(';').map(answer => answer.split('|'));
+    return [prompt, { count: answers.length, labels: answerLabels(answers) }];
   }));
   return [theme, prompts];
 }));
@@ -48,19 +59,33 @@ export function auctionAnswerCard(theme, prompt) {
   return auctionKeysByTheme.get(theme)?.get(prompt);
 }
 
+export function knownAnswerKeys(theme) {
+  return auctionKnownKeys.get(theme)?.names;
+}
+
+export function knownAnswerAliases(theme, name) {
+  const catalog = auctionKnownKeys.get(theme);
+  const matches = catalog?.names.get(duelItemKey(name));
+  return matches?.size === 1 ? catalog.aliases.get(matches.values().next().value) : [];
+}
+
 export function matchAuctionAnswer(theme, card, input) {
-  const exact = card.labels.get(input);
+  return matchSpelledAnswer(card.labels, input, knownAnswerKeys(theme));
+}
+
+export function matchSpelledAnswer(labels, input, known) {
+  const exact = labels.get(input);
   if (exact) return exact.size === 1 ? exact.values().next().value : undefined;
-  if (input.length < 5 || auctionKnownKeys.get(theme)?.has(input)) return undefined;
+  if (input.length < 5 || known?.has(input)) return undefined;
 
   const digits = input.replace(/\D/g, '');
   let best = Infinity;
   const matches = new Set();
-  for (const [label, answers] of card.labels) {
+  for (const [label, answers] of labels) {
     const length = Math.min(input.length, label.length);
     const allowed = length >= 11 ? 2 : length >= 5 ? 1 : 0;
     if (allowed === 0 || Math.abs(label.length - input.length) > allowed || label.replace(/\D/g, '') !== digits) continue;
-    const distance = auctionEditDistance(input, label);
+    const distance = answerEditDistance(input, label);
     if (distance > allowed || distance > best) continue;
     if (distance < best) matches.clear();
     best = distance;

@@ -1,3 +1,4 @@
+import { answerLabels, duelItemKey, knownAnswerAliases, knownAnswerKeys, matchSpelledAnswer } from './auction-spelling.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { themedIdentityAliases } from './thematic-decks.mjs';
 import { extraIdentityAliases } from './identity-expansion.mjs';
@@ -32,9 +33,12 @@ const identityCategories = Object.keys(identityDeck);
 const identityAnswers = ['sim', 'nao', 'nao-sei'];
 
 function identityKey(text) {
-  return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
-    .trim().replace(/^(o|a|um|uma)\s+/, '').replace(/[^\p{L}\p{N}]/gu, '');
+  return duelItemKey(text.trim().replace(/^(o|a|um|uma)\s+/i, ''));
 }
+
+const identityNamesByTheme = new Map(Object.entries(identityDeck).map(([theme, cards]) => [theme,
+  answerLabels(cards.map(name => [name, ...(identityAliases[name] ?? []), ...knownAnswerAliases(theme, name)]), identityKey),
+]));
 
 const guessImages = new Map([
   ...Object.entries(identityArtwork).flatMap(([name, id]) =>
@@ -139,7 +143,8 @@ export function identityAct(room, player, data, { requireGame, randomInt }) {
       requireGame(key && text.length <= 160, 'Escreva um palpite de até 160 caracteres.');
       requireGame(!round.guesses.some(guess => identityKey(guess) === key), 'Você já deu esse palpite.');
       round.guesses.push(text);
-      const matched = [round.secret, ...(identityAliases[round.secret] ?? [])].some(answer => identityKey(answer) === key);
+      const match = matchSpelledAnswer(identityNamesByTheme.get(round.theme), key, knownAnswerKeys(round.theme));
+      const matched = match === round.secret;
       if (matched) finishIdentityRound(room, player, true);
       break;
     }
