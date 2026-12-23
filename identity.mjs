@@ -43,9 +43,7 @@ const identityAliases = {
   'Princesa Leia': ['Leia', 'Leia Organa'],
   'Mario': ['Super Mario'],
 };
-const identityCategories = ['Misturar temas', ...Object.keys(identityDeck)];
-const maxQuestions = 8;
-const maxGuesses = 3;
+const identityCategories = Object.keys(identityDeck);
 const identityAnswers = ['sim', 'nao', 'nao-sei'];
 
 function identityKey(text) {
@@ -54,23 +52,22 @@ function identityKey(text) {
 }
 
 function startIdentityRound(room, randomInt) {
-  const categories = room.category === identityCategories[0] ? identityCategories.slice(1) : [room.category];
+  const categories = room.categories ?? (identityCategories.includes(room.category) ? [room.category] : identityCategories);
   const deck = categories.flatMap(theme => identityDeck[theme].map(secret => ({ theme, secret })));
-  let available = deck.filter(card => !room.used.has(card.secret) && !room.matchCards.includes(card.secret));
+  let available = deck.filter(card => !room.used.has(card.secret));
   if (!available.length) {
     for (const card of deck) room.used.delete(card.secret);
-    available = deck.filter(card => !room.matchCards.includes(card.secret));
+    available = deck.filter(card => card.secret !== room.round?.secret);
   }
   const card = available[randomInt(available.length)];
   room.used.add(card.secret);
-  room.matchCards.push(card.secret);
-  room.round = { ...card, guesser: room.players[room.index].id, questions: [], guesses: [] };
+  room.round = { ...card, guesser: room.players[room.index % room.players.length].id, questions: [], guesses: [], hints: [] };
   room.phase = 'identity';
 }
 
 function finishIdentityRound(room, player, matched) {
   room.round.matched = matched;
-  room.round.points = matched ? maxGuesses + 1 - room.round.guesses.length : 0;
+  room.round.points = matched ? Math.max(1, 4 - room.round.guesses.length) : 0;
   player.score += room.round.points;
   room.phase = 'result';
 }
@@ -78,7 +75,7 @@ function finishIdentityRound(room, player, matched) {
 export function identityView(room, player) {
   const { phase, round } = room;
   return {
-    categories: identityCategories, maxQuestions, maxGuesses,
+    categories: identityCategories,
     round: round && {
       theme: round.theme,
       guesser: round.guesser,
@@ -86,6 +83,7 @@ export function identityView(room, player) {
       points: round.points,
       matched: round.matched,
       guesses: round.guesses,
+      hints: round.hints ?? [],
       questions: round.questions.map(({ text, reply, votes }) => ({
         text, reply, received: Object.keys(votes).length, ownAnswer: votes[player.id],
       })),
@@ -101,15 +99,18 @@ export function identityAct(room, player, data, { requireGame, randomInt }) {
   const guessing = playing && player.id === round.guesser;
   const question = round?.questions.at(-1);
   switch (data.action) {
-    case 'start':
+    case 'start': {
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
-      requireGame(identityCategories.includes(data.category), 'Escolha um tema.');
-      room.category = data.category;
-      room.matchCards = [];
+      const categories = Array.isArray(data.categories) ? data.categories
+        : data.category === 'Misturar temas' ? identityCategories : [data.category];
+      requireGame(categories.length && categories.length <= identityCategories.length &&
+        categories.every(category => identityCategories.includes(category)), 'Escolha pelo menos um tema.');
+      room.categories = [...new Set(categories)];
       startIdentityRound(room, randomInt);
       break;
+    }
     case 'ask': {
-      requireGame(guessing && (!question || question.reply) && round.questions.length < maxQuestions,
+      requireGame(guessing && (!question || question.reply),
         'Aguarde a resposta do grupo ou mande um palpite.');
       const text = typeof data.clue === 'string' ? data.clue.trim() : '';
       requireGame(text.length && text.length <= 160, 'Escreva uma pergunta de até 160 caracteres.');
@@ -129,6 +130,14 @@ export function identityAct(room, player, data, { requireGame, randomInt }) {
       }
       break;
     }
+    case 'hint': {
+      requireGame(playing && !guessing, 'Só quem vê a carta pode mandar dicas nesta rodada.');
+      const text = typeof data.clue === 'string' ? data.clue.trim() : '';
+      requireGame(text.length && text.length <= 160, 'Escreva uma dica de até 160 caracteres.');
+      round.hints ??= [];
+      round.hints.push({ author: player.id, text });
+      break;
+    }
     case 'identify': {
       requireGame(guessing, 'Ainda não é sua vez de palpitar.');
       const text = typeof data.clue === 'string' ? data.clue.trim() : '';
@@ -137,7 +146,7 @@ export function identityAct(room, player, data, { requireGame, randomInt }) {
       requireGame(!round.guesses.some(guess => identityKey(guess) === key), 'Você já deu esse palpite.');
       round.guesses.push(text);
       const matched = [round.secret, ...(identityAliases[round.secret] ?? [])].some(answer => identityKey(answer) === key);
-      if (matched || round.guesses.length === maxGuesses) finishIdentityRound(room, player, matched);
+      if (matched) finishIdentityRound(room, player, true);
       break;
     }
     case 'skip':
@@ -146,13 +155,13 @@ export function identityAct(room, player, data, { requireGame, randomInt }) {
       break;
     case 'next':
       requireGame(host && current && room.phase === 'result', 'A rodada ainda não pode avançar.');
-      if (room.index + 1 === room.players.length) {
-        room.round = null;
-        room.phase = 'finished';
-      } else {
-        room.index++;
-        startIdentityRound(room, randomInt);
-      }
+      room.index++;
+      startIdentityRound(room, randomInt);
+      break;
+    case 'finish':
+      requireGame(host && current && ['identity', 'result'].includes(room.phase), 'Só o anfitrião pode encerrar esta partida.');
+      room.round = null;
+      room.phase = 'finished';
       break;
     case 'reset':
       requireGame(host && room.phase === 'finished', 'A partida ainda não terminou.');
