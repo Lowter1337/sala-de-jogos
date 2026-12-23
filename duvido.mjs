@@ -57,10 +57,30 @@ const challengeDeck = {
   ],
 };
 
+const auctionExtras = {
+  'Dia a dia': ['Objetos que uma pessoa pode guardar num porta-luvas', 'Itens encontrados numa farmácia', 'Coisas que usam rosca para fechar'],
+  'Comidas e bebidas': ['Recheios salgados de pastel', 'Ingredientes que podem entrar numa sopa', 'Tipos de massa italiana'],
+  'Bichos e natureza': ['Animais que podem mudar de cor', 'Animais com nomes de duas palavras', 'Árvores encontradas no Brasil'],
+  'Brasil e mundo': ['Capitais da América do Sul', 'Países que falam português oficialmente', 'Estados brasileiros que começam com a letra M'],
+  'Futebol brasileiro': ['Times que já jogaram a Série A do Brasileirão', 'Clubes brasileiros que já disputaram a Série B', 'Brasileiros que disputaram a Copa do Mundo masculina de 1994'],
+  'Esportes': ['Equipes que já venceram um Grande Prêmio de Fórmula 1', 'Provas de natação em piscina olímpica', 'Campeões de simples do torneio de Wimbledon'],
+  'Séries e cinema': ['Filmes com Adam Sandler no elenco', 'Filmes de animação da Pixar', 'Séries que têm nome de personagem no título'],
+  'Cultura geek': ['Jogos que saíram para Nintendo 64', 'Jogos com modo para dois jogadores no mesmo console', 'Personagens que aparecem em filmes de Star Wars'],
+};
+
 const duelCategories = ['Misturar temas', ...Object.keys(challengeDeck)];
 const duelLengths = [4, 6, 8];
 const duelTimes = [45, 60, 90];
 const maxBid = 20;
+const auctionSeconds = 30;
+
+function isAuction(room) {
+  return room.game === 'leilao-de-conhecimento';
+}
+
+function duelPoints(room) {
+  return isAuction(room) ? 1 : 2;
+}
 
 function duelItemKey(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
@@ -69,7 +89,9 @@ function duelItemKey(text) {
 
 function startDuel(room, randomInt) {
   const categories = room.category === duelCategories[0] ? duelCategories.slice(1) : [room.category];
-  const deck = categories.flatMap(theme => challengeDeck[theme].map(prompt => ({ theme, prompt })));
+  const deck = categories.flatMap(theme => [
+    ...challengeDeck[theme], ...(isAuction(room) ? auctionExtras[theme] : []),
+  ].map(prompt => ({ theme, prompt })));
   let available = deck.filter(card => !room.used.has(card.prompt) && !room.duelPrompts.includes(card.prompt));
   if (!available.length) {
     for (const card of deck) room.used.delete(card.prompt);
@@ -78,8 +100,29 @@ function startDuel(room, randomInt) {
   const card = available[randomInt(available.length)];
   room.used.add(card.prompt);
   room.duelPrompts.push(card.prompt);
-  room.round = { ...card, turn: room.index % room.players.length, bids: [], items: [], votes: {} };
+  room.round = { ...card, turn: room.index % room.players.length, bids: [], items: [], votes: {}, passed: [] };
   room.phase = 'duel-bid';
+}
+
+function beginDuelList(room, opponent) {
+  room.round.challenger = opponent;
+  room.round.deadline = Date.now() + room.roundTime * 1000;
+  room.phase = 'duel-list';
+}
+
+function advanceAuction(room) {
+  const round = room.round;
+  const leader = round.bids.at(-1).player;
+  for (let offset = 1; offset <= room.players.length; offset++) {
+    const index = (round.turn + offset) % room.players.length;
+    const candidate = room.players[index].id;
+    if (candidate !== leader && !round.passed.includes(candidate)) {
+      round.turn = index;
+      return;
+    }
+  }
+  const runnerUp = round.bids.findLast(bid => bid.player !== leader)?.player ?? round.passed.at(-1);
+  beginDuelList(room, runnerUp);
 }
 
 function duelExpired(room) {
@@ -89,7 +132,7 @@ function duelExpired(room) {
 function settleDuel(room, outcome, winner) {
   room.round.outcome = outcome;
   room.round.winner = winner;
-  if (winner) room.players.find(player => player.id === winner).score += 2;
+  if (winner) room.players.find(player => player.id === winner).score += duelPoints(room);
   room.phase = 'result';
 }
 
@@ -101,10 +144,12 @@ export function duvidoView(room, player) {
   const bidder = round?.bids.at(-1)?.player;
   const votes = Object.values(round?.votes ?? {});
   const result = {
-    categories: duelCategories, lengths: duelLengths, times: duelTimes, total: room.total, maxBid, phase,
+    categories: duelCategories, lengths: duelLengths, times: isAuction(room) ? [auctionSeconds] : duelTimes,
+    points: duelPoints(room), total: room.total, maxBid, phase,
     round: round && {
       theme: round.theme, prompt: round.prompt, turn: room.players[round.turn].id,
       bids: round.bids, challenger: round.challenger, deadline: round.deadline,
+      passed: isAuction(room) ? round.passed : undefined,
       items: phase === 'duel-list' && bidder !== player.id ? undefined : round.items,
       listed: round.items.length, voted: votes.length, ownVote: round.votes[player.id],
       approvals: reveal ? votes.filter(vote => vote === 'valid').length : undefined,
@@ -115,7 +160,7 @@ export function duvidoView(room, player) {
   };
   if (expired) {
     result.players = room.players.map(({ id, name, score }) => ({
-      id, name, score: score + (id === round.challenger ? 2 : 0),
+      id, name, score: score + (id === round.challenger ? duelPoints(room) : 0),
     }));
   }
   return result;
@@ -126,15 +171,17 @@ export function duvidoAct(room, player, data, { requireGame, randomInt }) {
   const { round } = room;
   const current = data.number === room.index + 1;
   const last = round?.bids.at(-1);
+  const auction = isAuction(room);
   if (duelExpired(room)) settleDuel(room, 'timeout', round.challenger);
   switch (data.action) {
     case 'start':
-      requireGame(host && room.phase === 'lobby' && room.players.length >= 3, 'A sala precisa de pelo menos 3 jogadores.');
-      requireGame(duelCategories.includes(data.category) && duelLengths.includes(data.total) && duelTimes.includes(data.roundTime),
+      requireGame(host && room.phase === 'lobby' && room.players.length >= (auction ? 2 : 3),
+        auction ? 'A sala precisa de pelo menos 2 jogadores.' : 'A sala precisa de pelo menos 3 jogadores.');
+      requireGame(duelCategories.includes(data.category) && duelLengths.includes(data.total) && (auction || duelTimes.includes(data.roundTime)),
         'Escolha o tema, a quantidade de rodadas e o tempo para listar.');
       room.category = data.category;
       room.total = data.total;
-      room.roundTime = data.roundTime;
+      room.roundTime = auction ? auctionSeconds : data.roundTime;
       room.duelPrompts = [];
       startDuel(room, randomInt);
       break;
@@ -142,14 +189,19 @@ export function duvidoAct(room, player, data, { requireGame, randomInt }) {
       requireGame(current && room.phase === 'duel-bid' && player === room.players[round.turn], 'Aguarde sua vez de dar um lance.');
       requireGame(Number.isInteger(data.bid) && data.bid > (last?.count ?? 0) && data.bid <= maxBid, 'Dê um lance maior que o anterior, até 20.');
       round.bids.push({ player: player.id, count: data.bid });
-      round.turn = (round.turn + 1) % room.players.length;
+      if (auction) advanceAuction(room);
+      else round.turn = (round.turn + 1) % room.players.length;
       break;
     case 'doubt':
-      requireGame(current && room.phase === 'duel-bid' && player === room.players[round.turn] && last,
+      requireGame(!auction && current && room.phase === 'duel-bid' && player === room.players[round.turn] && last,
         'Aguarde sua vez e o primeiro lance.');
-      round.challenger = player.id;
-      round.deadline = Date.now() + room.roundTime * 1000;
-      room.phase = 'duel-list';
+      beginDuelList(room, player.id);
+      break;
+    case 'auction-pass':
+      requireGame(auction && current && room.phase === 'duel-bid' && player === room.players[round.turn] && last,
+        'Só é possível passar na sua vez, depois de um lance.');
+      round.passed.push(player.id);
+      advanceAuction(room);
       break;
     case 'duel-item': {
       requireGame(current && room.phase === 'duel-list' && player.id === last.player, 'A lista não está aceitando seus itens.');
@@ -174,9 +226,9 @@ export function duvidoAct(room, player, data, { requireGame, randomInt }) {
       if (votes.length === room.players.length - 1) {
         const approvals = votes.filter(vote => vote === 'valid').length;
         const rejections = votes.length - approvals;
-        if (approvals === rejections) settleDuel(room, 'tie');
+        if (approvals === rejections && !auction) settleDuel(room, 'tie');
         else if (approvals > rejections) settleDuel(room, 'approved', last.player);
-        else settleDuel(room, 'rejected', round.challenger);
+        else settleDuel(room, approvals === rejections ? 'unconfirmed' : 'rejected', round.challenger);
       }
       break;
     }

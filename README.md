@@ -20,6 +20,8 @@ No **Jogo do Limite**, de 2 a 10 pessoas, cada jogador escreve um palpite numér
 
 No **Jogo do Top 5**, com 4, 6 ou 8 pessoas, as duplas tentam revelar as cinco respostas antes de errar pela segunda vez. São 60 perguntas de variedades e futebol. O painel pode usar a Seleção da casa ou os votos das outras duplas.
 
+No **Leilão de Conhecimento**, de 2 a 8 pessoas, cada jogador aumenta o lance ou passa. O maior lance tem 30 segundos para montar a lista. São 120 desafios em oito temas. Em caso de falha, o ponto vai para o segundo maior lance ou, se só houve um lance, para o último a passar.
+
 As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
 
 ## Rodar no computador

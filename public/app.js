@@ -12,6 +12,8 @@ const duvido = gameKey === 'duvido';
 const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
 const top5 = gameKey === 'top-5';
+const auction = gameKey === 'leilao-de-conhecimento';
+const listGame = duvido || auction;
 const minimumPlayers = impostor || top5 ? 4 : bluff || duvido ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
@@ -336,7 +338,7 @@ function forbiddenContent({ phase, me, number, round, players }, owner, nameOf) 
   </form>${giving ? '<button class="text-button" data-action="word-skip">Passar a vez</button>' : ''}`;
 }
 
-function duvidoContent({ phase, me, number, total, round, players, maxBid }, owner, nameOf) {
+function duvidoContent({ phase, me, number, total, round, players, maxBid, points }, owner, nameOf) {
   const last = round.bids.at(-1);
   const turn = round.turn === me;
   const listing = phase === 'duel-list';
@@ -351,9 +353,13 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid }, own
       content += `<div class="duel-bid"><span>Último lance · ${nameOf(last.player)}</span>
         <strong>${last.count} ${last.count === 1 ? 'item' : 'itens'}</strong></div>`;
     }
+    if (auction && round.passed.length) {
+      content += `<p class="muted">Passaram: ${round.passed.map(nameOf).join(', ')}.</p>`;
+    }
     if (!turn) return content + `<p class="muted">É a vez de ${nameOf(round.turn)}.</p>`;
+    const choice = auction ? 'passar' : 'desafiar';
     content += `<p>${!last ? 'É sua vez de abrir os lances.'
-      : minimum > maxBid ? 'O lance chegou ao máximo. É hora de desafiar.' : 'É sua vez de aumentar o lance ou desafiar.'}</p>`;
+      : minimum > maxBid ? `O lance chegou ao máximo. É hora de ${choice}.` : `É sua vez de aumentar o lance ou ${choice}.`}</p>`;
     if (minimum <= maxBid) {
       content += `<form id="duel-bid-form">
         <label for="duel-count">Quantos itens você consegue citar?</label>
@@ -364,10 +370,13 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid }, own
         <p class="error" id="word-feedback" role="status" hidden></p>
       </form>`;
     }
-    return content + (last ? '<div class="actions"><button class="secondary" data-action="doubt">Duvido!</button></div>' : '');
+    return content + (last ? `<div class="actions"><button class="secondary" data-action="${auction ? 'auction-pass' : 'doubt'}">${auction ? 'Passar' : 'Duvido!'}</button></div>` : '');
   }
 
-  content += `<p class="muted">${nameOf(round.challenger)} desafiou ${nameOf(last.player)} a citar ${last.count} ${last.count === 1 ? 'item' : 'itens'}.</p>`;
+  const goal = `citar ${last.count} ${last.count === 1 ? 'item' : 'itens'}`;
+  content += auction
+    ? `<p class="muted">${nameOf(last.player)} venceu o leilão e precisa ${goal}. Se não cumprir, o ponto vai para ${nameOf(round.challenger)}.</p>`
+    : `<p class="muted">${nameOf(round.challenger)} desafiou ${nameOf(last.player)} a ${goal}.</p>`;
   if (listing) content += `<p class="duel-progress" aria-live="polite">${round.listed} de ${last.count} itens</p>`;
   if (round.items?.length) {
     content += `<ol class="duel-items">${round.items.map(item => `<li>${escape(item)}</li>`).join('')}</ol>`;
@@ -395,8 +404,10 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid }, own
     approved: 'O grupo aprovou a lista.',
     rejected: 'O grupo rejeitou a lista.',
     tie: 'A votação empatou. Ninguém pontuou nesta rodada.',
+    unconfirmed: 'A lista não obteve maioria.',
   };
-  content += `<p>${messages[round.outcome]}${round.winner ? ` <strong>${nameOf(round.winner)} ganhou 2 pontos.</strong>` : ''}</p>`;
+  content += `<p>${messages[round.outcome]}${round.winner
+    ? ` <strong>${nameOf(round.winner)} ganhou ${points} ${points === 1 ? 'ponto' : 'pontos'}.</strong>` : ''}</p>`;
   if (round.approvals + round.rejections > 0) {
     content += `<p class="muted">${round.approvals} a favor · ${round.rejections} contra</p>`;
   }
@@ -564,10 +575,10 @@ function render() {
       <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
     </div>${players.length >= 4 ? '<button class="text-button" data-action="top5-shuffle">Embaralhar duplas</button>' : ''}`;
-    if (owner && (bluff || forbidden || duvido || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
+    if (owner && (bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
-      ${bluff || duvido || impostor || limite ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+      ${bluff || listGame || impostor || limite ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
         `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
@@ -598,7 +609,7 @@ function render() {
     content = identityContent(state, owner, nameOf);
   } else if (forbidden) {
     content = forbiddenContent(state, owner, nameOf);
-  } else if (duvido) {
+  } else if (listGame) {
     content = duvidoContent(state, owner, nameOf);
   } else if (impostor) {
     content = spyContent(state, owner, nameOf);
@@ -640,7 +651,7 @@ function render() {
   game.innerHTML = `<section class="panel">${content}</section><aside class="panel game-sidebar">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? top5 ? 'Duplas' : 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
-  if (forbidden || duvido) refreshRoundClock();
+  if (forbidden || listGame) refreshRoundClock();
   if (cursor && byId('clue')) {
     byId('clue').focus();
     byId('clue').setSelectionRange(...cursor);
@@ -750,7 +761,7 @@ game.addEventListener('click', async event => {
     updateThemeSelection();
   }
   if (button.dataset.answer) {
-    if (duvido) send('duel-vote', { answer: button.dataset.answer });
+    if (listGame) send('duel-vote', { answer: button.dataset.answer });
     else send('answer', { answer: button.dataset.answer, questionNumber: state.round.questions.length });
   }
   if (button.dataset.action) send(button.dataset.action, {
@@ -792,4 +803,4 @@ if (token) {
   poll();
 }
 setInterval(poll, 1200);
-if (forbidden || duvido) setInterval(refreshRoundClock, 250);
+if (forbidden || listGame) setInterval(refreshRoundClock, 250);

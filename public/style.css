@@ -43,6 +43,8 @@ p { line-height: 1.55; }
   object-fit: cover; border: 1px solid var(--line); border-radius: 20px; margin-top: 20px;
 }
 .long-game-title { font-size: clamp(2.6rem, 6vw, 5.5rem); line-height: .94; }
+.auction-title { font-size: clamp(2.2rem, 5.6vw, 5rem); overflow-wrap: anywhere; }
+[data-game="leilao-de-conhecimento"] .logo { flex: 0 0 30px; }
 [data-game="respostas-sem-perguntas"] header .brand { overflow-wrap: anywhere; }
 [data-game="respostas-sem-perguntas"] .logo { flex: 0 0 30px; }
 .answer-prompt {

@@ -7,7 +7,8 @@ import { limitAct, limitView } from './limite.mjs';
 import { top5Act, top5View } from './top5.mjs';
 
 export function roomGame(game) {
-  return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite', 'top-5'].includes(game)
+  return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
+    'top-5', 'leilao-de-conhecimento'].includes(game)
     ? game : 'nota-secreta';
 }
 
@@ -16,7 +17,7 @@ function votingGame(game) {
 }
 
 export function roomCapacity(room) {
-  return votingGame(room.game) || ['duvido', 'impostor', 'top-5'].includes(room.game) ? 8 : 10;
+  return votingGame(room.game) || ['duvido', 'impostor', 'top-5', 'leilao-de-conhecimento'].includes(room.game) ? 8 : 10;
 }
 
 export const roomListLifetime = 2 * 60_000;
@@ -86,7 +87,7 @@ export function view(room, player) {
   if (votingGame(common.game)) return { ...common, ...bluffView(room, player) };
   if (common.game === 'quem-sou-eu') return { ...common, ...identityView(room, player) };
   if (common.game === 'palavra-proibida') return { ...common, ...forbiddenView(room, player) };
-  if (common.game === 'duvido') return { ...common, ...duvidoView(room, player) };
+  if (['duvido', 'leilao-de-conhecimento'].includes(common.game)) return { ...common, ...duvidoView(room, player) };
   if (common.game === 'impostor') return { ...common, ...spyView(room, player) };
   if (common.game === 'jogo-do-limite') return { ...common, ...limitView(room, player) };
   if (common.game === 'top-5') return { ...common, ...top5View(room, player) };
@@ -119,7 +120,7 @@ export function act(room, player, data) {
   if (roomGame(room.game) === 'palavra-proibida') {
     return forbiddenAct(room, player, data, { requireGame, randomInt });
   }
-  if (roomGame(room.game) === 'duvido') {
+  if (['duvido', 'leilao-de-conhecimento'].includes(room.game)) {
     return duvidoAct(room, player, data, { requireGame, randomInt });
   }
   if (roomGame(room.game) === 'impostor') {

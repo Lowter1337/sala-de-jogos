@@ -10,6 +10,7 @@ export const gameArtwork = {
   impostor: 'capa-impostor',
   'jogo-do-limite': 'capa-jogo-do-limite',
   'top-5': 'capa-top-5',
+  'leilao-de-conhecimento': 'capa-leilao-de-conhecimento',
 };
 
 export const originalIdentityArtwork = {
