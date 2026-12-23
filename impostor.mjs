@@ -1,3 +1,4 @@
+import { answerLabels, knownAnswerAliases, knownAnswerKeys, matchSpelledAnswer } from './auction-spelling.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { addThemedCards, themedSpy } from './thematic-decks.mjs';
 
@@ -41,6 +42,12 @@ const spyDeck = addThemedCards({
 const spyCategories = ['Misturar temas', ...Object.keys(spyDeck)];
 const spyLengths = [4, 6, 8];
 const spyWaves = 3;
+const spyNames = new Map(Object.entries(spyDeck).map(([theme, cards]) => [theme,
+  answerLabels(cards.map(card => {
+    const [word, ...aliases] = card.split('|');
+    return [word, ...aliases, ...knownAnswerAliases(theme, word)];
+  }), spyKey),
+]));
 
 function spyKey(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
@@ -80,7 +87,8 @@ function finishSpyRound(room, guess) {
   for (const [, target] of votes) counts.set(target, (counts.get(target) ?? 0) + 1);
   const spyVotes = counts.get(round.spy) ?? 0;
   const caught = spyVotes > 0 && [...counts].every(([id, count]) => id === round.spy || count < spyVotes);
-  const guessed = Boolean(guess && round.card.split('|').some(word => spyKey(word) === spyKey(guess)));
+  const answer = guess && matchSpelledAnswer(spyNames.get(round.theme), spyKey(guess), knownAnswerKeys(round.theme));
+  const guessed = answer === spyCardLabel(round.card);
   for (const player of room.players) {
     if (player.id === round.spy) player.score += (caught ? 0 : 2) + (guessed ? 2 : 0);
     else if (caught && round.votes[player.id] === round.spy) player.score += 2;

@@ -41,11 +41,11 @@ const auctionKeysByTheme = new Map(Object.entries(auctionAnswerDeck).map(([theme
   const all = cards.flatMap(([, contents]) => contents.split(';').map(entry => entry.split('|')));
   const names = answerLabels(all);
   const aliases = new Map();
-  for (const [key, targets] of names) {
-    if (targets.size !== 1) continue;
-    const canonical = targets.values().next().value;
-    if (!aliases.has(canonical)) aliases.set(canonical, []);
-    aliases.get(canonical).push(key);
+  for (const [canonical, ...variants] of all) {
+    if (!aliases.has(canonical)) aliases.set(canonical, new Set());
+    for (const name of [canonical, ...variants]) {
+      if (names.get(duelItemKey(name)).size === 1) aliases.get(canonical).add(name);
+    }
   }
   auctionKnownKeys.set(theme, { names, aliases });
   const prompts = new Map(cards.map(([prompt, contents]) => {

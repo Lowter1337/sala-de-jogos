@@ -1,6 +1,7 @@
+import { answerLabels, knownAnswerAliases, knownAnswerKeys, matchSpelledAnswer } from './auction-spelling.mjs';
 import { expandForbiddenCards } from './forbidden-pairs.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
-import { addThemedCards, themedForbidden } from './thematic-decks.mjs';
+import { addThemedCards, themedCards, themedForbidden } from './thematic-decks.mjs';
 
 const forbiddenDeck = addThemedCards(expandForbiddenCards({
   'Comidas e bebidas': [
@@ -72,6 +73,14 @@ const forbiddenDeck = addThemedCards(expandForbiddenCards({
 const forbiddenCategories = ['Misturar temas', ...Object.keys(forbiddenDeck)];
 const forbiddenTimes = [45, 60, 90, 120];
 const forbiddenLengths = [4, 6, 8, 10, 12];
+
+const forbiddenAliases = new Map(Object.entries(forbiddenDeck).map(([theme, cards]) => {
+  const themeAliases = new Map((themedCards[theme] ?? []).map(({ answer, aliases }) => [answer, aliases]));
+  return [theme, new Map(cards.map(([word]) =>
+    [word, [...(themeAliases.get(word) ?? []), ...knownAnswerAliases(theme, word)]]))];
+}));
+const forbiddenNames = new Map([...forbiddenAliases].map(([theme, entries]) =>
+  [theme, answerLabels([...entries].map(([word, aliases]) => [word, ...aliases]), wordKey)]));
 
 function wordPhrase(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
@@ -150,7 +159,8 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
       requireGame(active && player.id === round.giver, 'Ainda não é sua vez de mandar pistas.');
       const text = forbiddenText(data, requireGame);
       const clue = ' ' + wordPhrase(text) + ' ';
-      requireGame(![round.word, ...round.forbidden].some(word => forbiddenWordInHint(clue, word)),
+      const aliases = forbiddenAliases.get(round.theme).get(round.word) ?? [];
+      requireGame(![round.word, ...aliases, ...round.forbidden].some(word => forbiddenWordInHint(clue, word)),
         'A pista contém a palavra secreta ou um termo proibido. Tente outra.');
       round.hints.push(text);
       break;
@@ -162,7 +172,8 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
       const key = wordKey(text);
       requireGame(!round.guesses.some(guess => guess.player === player.id && wordKey(guess.text) === key), 'Você já deu esse palpite.');
       round.guesses.push({ player: player.id, text });
-      if (key === wordKey(round.word)) {
+      const answer = matchSpelledAnswer(forbiddenNames.get(round.theme), key, knownAnswerKeys(round.theme));
+      if (answer === round.word) {
         player.score += 2;
         room.players.find(member => member.id === round.giver).score += 1;
         round.winner = player.id;
