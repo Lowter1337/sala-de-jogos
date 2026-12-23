@@ -44,6 +44,7 @@ function startTop5Round(room, randomInt) {
   const indexes = options.map((_, i) => i);
   room.round = {
     question: card.question, theme: card.theme, options, surveyOrder: shuffleTop5(indexes, randomInt),
+    suggestionOrder: room.top5Assist ? shuffleTop5(indexes, randomInt) : undefined,
     team: room.index % top5TeamIds(room).length, votes: {}, hits: [], attempts: [], misses: 0,
   };
   if (room.top5Mode === 'votacao') {
@@ -78,6 +79,9 @@ export function top5View(room, player) {
       voters: room.players.length - teamIds[round.team].length,
       voted: Object.keys(round.votes).length, ownVote: round.votes[player.id],
       options: polling ? round.surveyOrder.map(index => ({ index, label: round.options[index][0] })) : undefined,
+      suggestions: plays && phase === 'top5-play' ? round.suggestionOrder
+        ?.filter(index => !round.attempts.some(({ text }) => round.options[index].some(label => top5Key(label) === top5Key(text))))
+        .map(index => round.options[index][0]) : undefined,
       attempts: round.attempts,
       rows: Array.from({ length: targetCount }, (_, place) => {
         const index = round.ranking?.[place];
@@ -110,6 +114,7 @@ export function top5Act(room, player, data, { requireGame, randomInt }) {
         'Escolha o tipo de ranking e as rodadas por dupla.');
       setGameThemes(room, data, top5Categories, requireGame);
       room.top5Mode = data.rankingMode;
+      room.top5Assist = data.assist !== false;
       room.total = teams.length * data.cycles;
       room.top5Cards = [];
       room.teamScores = teams.map(() => 0);

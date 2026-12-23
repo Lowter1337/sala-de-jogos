@@ -74,12 +74,12 @@ function startRound(room) {
   const categories = activeThemes(room, noteCategories, 'Dia a dia');
   const available = categories.flatMap(theme => noteDeck[theme]
     .filter(prompt => !room.used.has(prompt)).map(prompt => ({ theme, prompt })));
-  const { prompt: theme } = drawThemedCard(room, available, randomInt);
+  const { prompt: theme, theme: category } = drawThemedCard(room, available, randomInt);
   room.used.add(theme);
   room.round = {
     guesser: room.players[room.index].id,
     note: randomInt(11),
-    theme,
+    theme, category,
     clues: new Map(),
   };
   room.phase = 'clues';
@@ -108,7 +108,7 @@ export function view(room, player) {
     ...common,
     categories: noteCategories,
     round: round && {
-      guesser: round.guesser, theme: round.theme,
+      guesser: round.guesser, theme: round.theme, category: round.category,
       note: revealed || player.id !== round.guesser ? round.note : undefined,
       guess: round.guess, points: round.points,
       clues: Array.from(round.clues, ([id, clue]) => ({

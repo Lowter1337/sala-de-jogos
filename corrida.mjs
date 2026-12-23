@@ -6,11 +6,24 @@ const raceBank = addThemedCards(raceDeck, themedRace);
 
 const raceCategories = ['Misturar temas', ...Object.keys(raceBank)];
 const raceGoals = [15, 25];
+const raceOptionStage = 3;
 const raceCards = Object.entries(raceBank).flatMap(([theme, cards]) =>
   cards.map(([answers, ...clues]) => ({ theme, answers: answers.split('|'), clues })));
 
 function raceNormalize(text) {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]/g, '');
+}
+
+function raceOptions(card, randomInt) {
+  const others = raceCards.filter(candidate => candidate.theme === card.theme && candidate !== card &&
+    !candidate.answers.some(answer => card.answers.some(label => raceNormalize(label) === raceNormalize(answer))));
+  const options = [];
+  while (options.length < 3) {
+    const index = randomInt(others.length);
+    options.push(others.splice(index, 1)[0].answers[0]);
+  }
+  options.splice(randomInt(4), 0, card.answers[0]);
+  return options;
 }
 
 function startRaceCard(room, randomInt) {
@@ -24,7 +37,8 @@ function startRaceCard(room, randomInt) {
   }
   const card = drawThemedCard(room, available, randomInt);
   room.used.add(card.theme + ':' + card.answers[0]);
-  room.round = { card, stage: 1, replies: {}, attempts: {} };
+  room.round = { card, stage: 1, replies: {}, attempts: {},
+    options: room.raceAssist ? raceOptions(card, randomInt) : undefined };
   room.phase = 'race-clue';
 }
 
@@ -42,6 +56,7 @@ export function raceView(room, player) {
       replied: Boolean(round.replies[player.id]),
       attempt: round.attempts[player.id],
       answer: revealed ? round.card.answers[0] : undefined,
+      options: round.stage >= raceOptionStage ? round.options : undefined,
       attempts: revealed ? round.attempts : undefined,
       complete: revealed && raceComplete(room),
     },
@@ -81,6 +96,7 @@ export function raceAct(room, player, data, { requireGame, randomInt }) {
       requireGame(raceGoals.includes(data.goal), 'Escolha a distância da corrida.');
       setGameThemes(room, data, raceCategories, requireGame);
       room.raceGoal = data.goal;
+      room.raceAssist = data.assist !== false;
       room.raceDeckSize = room.categories.reduce((total, theme) => total + raceBank[theme].length, 0);
       startRaceCard(room, randomInt);
       break;

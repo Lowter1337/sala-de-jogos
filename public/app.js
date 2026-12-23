@@ -16,6 +16,14 @@ const race = gameKey === 'corrida-das-pistas';
 const top5 = gameKey === 'top-5';
 const auction = gameKey === 'leilao-de-conhecimento';
 const listGame = duvido || auction;
+const themeLooks = {"Pokémon":["pokemon","sun"],"Animes":["anime","violet"],"Personagens de anime":["anime","violet"],"Desenhos clássicos":["disney","rose"],"Personagens da Disney":["disney","rose"],"Futebol":["jogadores","green"],"Futebol brasileiro":["futebol-brasileiro","green"],"Jogadores famosos de futebol":["jogadores","green"],"Basquete":["esportes","sun"],"Esportes":["esportes","sun"],"Esportes em geral":["esportes","sun"],"Séries":["series","blue"],"Filmes":["series","blue"],"Cinema e séries":["series","blue"],"ARK: Survival Evolved":["videogame","green"],"SMITE":["personagens","violet"],"Mitologia":["personagens","sun"],"Jogos de videogame":["videogame","blue"],"Jogos de sobrevivência":["videogame","green"],"Cultura geek e quadrinhos":["memes-e-geek","violet"],"Memes e cultura geek":["memes-e-geek","violet"],"Animais":["animais","green"],"Natureza":["animais","green"],"Comidas":["comidas","rose"],"Objetos":["objetos","blue"],"Profissões":["profissoes","sun"],"Personagens":["personagens","violet"]};
+const themeFromLink = new URL(location.href).searchParams.get('tema');
+
+function themeArt(theme) {
+  const look = Object.hasOwn(themeLooks, theme) ? themeLooks[theme] : undefined;
+  return look && '/midia/jogos/tema-' + look[0] + '.webp';
+}
+
 const minimumPlayers = impostor || top5 ? 4 : bluff || duvido || mentira ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
@@ -50,6 +58,7 @@ let truthStatements = ['', '', ''];
 let truthIndex = '';
 let truthQuestion;
 let raceGoal = 15;
+let assist = true;
 
 function showError(message = '') {
   const inline = byId('word-feedback');
@@ -292,13 +301,17 @@ function roomThemeOptions() {
 
 function themeSettings() {
   const categories = roomThemeOptions();
-  selectedThemes ??= new Set(categories);
+  selectedThemes ??= new Set(categories.includes(themeFromLink) ? [themeFromLink] : categories);
   return `<fieldset class="theme-picker">
     <legend>${mentira ? 'Temas das cartas da casa' : 'Temas da partida'}</legend>
     <p class="muted" id="theme-count" aria-live="polite">${selectedThemes.size} de ${categories.length} selecionados</p>
-    <div class="theme-options">${categories.map(theme => `<label>
-      <input type="checkbox" data-theme value="${escape(theme)}" ${selectedThemes.has(theme) ? 'checked' : ''}>
-      ${escape(theme)}</label>`).join('')}</div>
+    <div class="theme-options">${categories.map(theme => {
+      const art = themeArt(theme);
+      return `<label class="theme-option">
+        <input type="checkbox" data-theme value="${escape(theme)}" ${selectedThemes.has(theme) ? 'checked' : ''}>
+        ${art ? `<img src="${art}" alt="" width="32" height="32" loading="lazy">` : ''}
+        <span>${escape(theme)}</span></label>`;
+    }).join('')}</div>
     <button class="text-button" type="button" data-all-themes>${selectedThemes.size === categories.length ? 'Limpar seleção' : 'Selecionar todos'}</button>
   </fieldset>`;
 }
@@ -524,6 +537,15 @@ function limitContent({ phase, me, number, total, players, round }, owner, nameO
     : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
 }
 
+function guessChoices(options) {
+  if (!options?.length) return '';
+  return `<fieldset class="guess-choices">
+    <legend>Escolha uma opção ou escreva abaixo</legend>
+    <div>${options.map(option => `<button type="button" class="secondary" data-guess-choice="${escape(option)}"
+      aria-pressed="${draft === option}">${escape(option)}</button>`).join('')}</div>
+  </fieldset>`;
+}
+
 function top5Content({ phase, number, total, round, teams, rankingMode }, owner, nameOf) {
   const revealed = phase === 'result';
   const pair = teams[round.team].members.map(nameOf).join(' e ');
@@ -562,7 +584,7 @@ function top5Content({ phase, number, total, round, teams, rankingMode }, owner,
       : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
   }
   if (!round.plays) return content + '<p class="muted">Aguarde enquanto a dupla da vez dá os palpites.</p>';
-  return content + `<form id="top5-guess-form">
+  return content + `<form id="top5-guess-form">${guessChoices(round.suggestions)}
     <label for="clue">Palpite da dupla</label>
     <input id="clue" maxlength="100" enterkeyhint="send" value="${escape(draft ?? '')}" required>
     <p class="error" id="word-feedback" role="status" hidden></p>
@@ -678,7 +700,7 @@ function raceContent({ phase, number, players, round, goal }, owner, nameOf) {
     } else if (round.replied) {
       content += '<p class="race-status">Sua decisão foi registrada.</p>';
     } else {
-      content += `<form id="race-form">
+      content += `<form id="race-form">${guessChoices(round.options)}
         <label for="clue">Seu palpite secreto · vale ${points} ${points === 1 ? 'casa' : 'casas'}</label>
         <input id="clue" maxlength="100" value="${escape(draft ?? '')}" required autocomplete="off">
         <div class="actions"><button class="primary">Palpitar</button>
@@ -720,6 +742,10 @@ function render() {
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
     </div>`;
+    if (owner && (race || top5)) settings += `<label class="assist-option">
+      <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
+      <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
+    </label>`;
     const themes = owner ? themeSettings() : '';
     const canStart = players.length >= minimumPlayers && selectedThemes?.size > 0 && (!top5 || players.length % 2 === 0);
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
@@ -792,7 +818,13 @@ function render() {
   const cursor = focusedClue && [focusedClue.selectionStart, focusedClue.selectionEnd];
   home.hidden = true;
   game.hidden = false;
-  game.innerHTML = `<section class="panel">${content}</section><aside class="panel game-sidebar">
+  const theme = round?.category ?? round?.theme;
+  const look = Object.hasOwn(themeLooks, theme) ? themeLooks[theme] : undefined;
+  document.body.dataset.palette = look?.[1] ?? '';
+  const banner = look ? `<div class="round-theme-art" aria-hidden="true">
+    <img src="${themeArt(theme)}" width="384" height="384" alt="">
+  </div>` : '';
+  game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? top5 ? 'Duplas' : 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
   if (forbidden || listGame) refreshRoundClock();
@@ -819,12 +851,18 @@ async function send(action, extra = {}) {
 }
 
 game.addEventListener('input', event => {
-  if (event.target.id === 'clue') draft = event.target.value;
+  if (event.target.id === 'clue') {
+    draft = event.target.value;
+    for (const button of game.querySelectorAll('[data-guess-choice]')) {
+      button.setAttribute('aria-pressed', button.dataset.guessChoice === draft);
+    }
+  }
   if ('truthText' in event.target.dataset) truthStatements[Number(event.target.dataset.truthText)] = event.target.value;
 });
 game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
+  if (event.target.id === 'answer-assist') assist = event.target.checked;
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
@@ -893,6 +931,12 @@ game.addEventListener('click', async event => {
       }
     }
   }
+  if ('guessChoice' in button.dataset) {
+    const input = byId('clue');
+    input.value = button.dataset.guessChoice;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
   if ('number' in button.dataset) {
     selection = Number(button.dataset.number);
     for (const option of game.querySelectorAll('[data-number]')) {
@@ -927,7 +971,7 @@ game.addEventListener('click', async event => {
     guess: selection, target: selection, total: matchLength, roundTime,
     categories: button.dataset.action === 'start' ? [...selectedThemes] : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
-    goal: raceGoal, stage: race ? state.round?.stage : undefined,
+    goal: raceGoal, assist, stage: race ? state.round?.stage : undefined,
   });
 });
 

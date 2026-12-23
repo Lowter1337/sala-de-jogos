@@ -31,6 +31,37 @@
         <img class="hero-die" src="/midia/dado.gif" alt="" width="80" height="80">
       </figure>
     </section>
+    <section class="theme-shelf" aria-labelledby="themes-title">
+      <div class="section-heading">
+        <div><h2 id="themes-title">Escolha um tema</h2><p>Abra a Corrida das Pistas com seu tema favorito já selecionado.</p></div>
+      </div>
+      <div class="theme-shelf-grid">
+        <a class="theme-tile" data-tone="sun" href="/corrida-das-pistas?tema=Pok%C3%A9mon">
+          <img src="/midia/jogos/tema-pokemon.webp" alt="" width="384" height="384" loading="lazy">
+          <span>Pokémon</span>
+        </a>
+        <a class="theme-tile" data-tone="violet" href="/corrida-das-pistas?tema=Animes">
+          <img src="/midia/jogos/tema-anime.webp" alt="" width="384" height="384" loading="lazy">
+          <span>Animes</span>
+        </a>
+        <a class="theme-tile" data-tone="green" href="/corrida-das-pistas?tema=Futebol%20brasileiro">
+          <img src="/midia/jogos/tema-futebol-brasileiro.webp" alt="" width="384" height="384" loading="lazy">
+          <span>Futebol brasileiro</span>
+        </a>
+        <a class="theme-tile" data-tone="rose" href="/corrida-das-pistas?tema=Desenhos%20cl%C3%A1ssicos">
+          <img src="/midia/jogos/tema-disney.webp" alt="" width="384" height="384" loading="lazy">
+          <span>Desenhos clássicos</span>
+        </a>
+        <a class="theme-tile" data-tone="blue" href="/corrida-das-pistas?tema=Jogos%20de%20sobreviv%C3%AAncia">
+          <img src="/midia/jogos/tema-videogame.webp" alt="" width="384" height="384" loading="lazy">
+          <span>Jogos de sobrevivência</span>
+        </a>
+        <a class="theme-tile" data-tone="sun" href="/corrida-das-pistas?tema=Mitologia">
+          <img src="/midia/jogos/tema-personagens.webp" alt="" width="384" height="384" loading="lazy">
+          <span>Mitologia</span>
+        </a>
+      </div>
+    </section>
     <section class="room-directory" id="salas" aria-labelledby="rooms-title">
       <div class="section-heading">
         <div>
@@ -64,7 +95,7 @@
       <div><h2 id="games-title">Escolha seu jogo</h2><p class="muted">Crie uma sala pública ou convide só os seus amigos.</p></div>
     </div>
     <div class="catalog-grid">
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="nota-secreta">
         <img class="game-cover" src="/midia/jogos/capa-nota-secreta.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–10 pessoas</p>
@@ -73,7 +104,7 @@
           <a class="primary play-link" href="/nota-secreta">Jogar Nota Secreta</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="resposta-falsa">
         <img class="game-cover" src="/midia/jogos/capa-resposta-falsa.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">3–8 pessoas</p>
@@ -82,7 +113,7 @@
           <a class="primary play-link" href="/resposta-falsa">Jogar Resposta Falsa</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="quem-sou-eu">
         <img class="game-cover" src="/midia/jogos/capa-quem-sou-eu.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–10 pessoas</p>
@@ -91,7 +122,7 @@
           <a class="primary play-link" href="/quem-sou-eu">Jogar Quem Sou Eu?</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="palavra-proibida">
         <img class="game-cover" src="/midia/jogos/capa-palavra-proibida.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–10 pessoas</p>
@@ -100,7 +131,7 @@
           <a class="primary play-link" href="/palavra-proibida">Jogar Palavra Proibida</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="respostas-sem-perguntas">
         <img class="game-cover" src="/midia/jogos/capa-respostas-sem-perguntas.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">3–8 pessoas</p>
@@ -109,7 +140,7 @@
           <a class="primary play-link" href="/respostas-sem-perguntas">Jogar Respostas Sem Perguntas</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="duvido">
         <img class="game-cover" src="/midia/jogos/capa-duvido.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">3–8 pessoas</p>
@@ -118,7 +149,7 @@
           <a class="primary play-link" href="/duvido">Jogar Duvido</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="impostor">
         <img class="game-cover" src="/midia/jogos/capa-impostor.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">4–8 pessoas</p>
@@ -127,7 +158,7 @@
           <a class="primary play-link" href="/impostor">Jogar Impostor</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="jogo-do-limite">
         <img class="game-cover" src="/midia/jogos/capa-jogo-do-limite.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–10 pessoas</p>
@@ -136,7 +167,7 @@
           <a class="primary play-link" href="/jogo-do-limite">Jogar Jogo do Limite</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="top-5">
         <img class="game-cover" src="/midia/jogos/capa-top-5.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">4, 6 ou 8 pessoas</p>
@@ -145,7 +176,7 @@
           <a class="primary play-link" href="/top-5">Jogar Jogo do Top 5</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="leilao-de-conhecimento">
         <img class="game-cover" src="/midia/jogos/capa-leilao-de-conhecimento.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–8 pessoas</p>
@@ -154,7 +185,7 @@
           <a class="primary play-link" href="/leilao-de-conhecimento">Jogar Leilão de Conhecimento</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="quem-mente-melhor">
         <img class="game-cover" src="/midia/jogos/capa-quem-mente-melhor.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">3–8 pessoas</p>
@@ -163,7 +194,7 @@
           <a class="primary play-link" href="/quem-mente-melhor">Jogar Quem Mente Melhor?</a>
         </div>
       </article>
-      <article class="panel game-card">
+      <article class="panel game-card" data-game-card="corrida-das-pistas">
         <img class="game-cover" src="/midia/jogos/capa-corrida-das-pistas.webp" alt="" width="384" height="384" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–8 pessoas</p>
