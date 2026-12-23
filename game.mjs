@@ -1,0 +1,106 @@
+export function randomInt(max) {
+  const values = new Uint32Array(1);
+  const limit = Math.floor(2 ** 32 / max) * max;
+  do {
+    crypto.getRandomValues(values);
+  } while (values[0] >= limit);
+  return values[0] % max;
+}
+
+const themes = [
+  'Um motivo para cancelar um encontro', 'Um presente de aniversário', 'Uma desculpa para chegar atrasado',
+  'Uma cobertura de pizza', 'Um programa de domingo', 'Uma mensagem para receber às três da manhã',
+  'Um lugar para ficar sem bateria', 'Uma habilidade para ter num apocalipse', 'Um nome para uma banda',
+  'Um item para levar para uma ilha deserta', 'Um emprego de verão', 'Um vizinho para se ter',
+  'Uma maneira de gastar cem reais', 'Um assunto para puxar no elevador', 'Uma comida para levar numa viagem',
+  'Uma fantasia de festa', 'Um superpoder no dia a dia', 'Um lugar para fazer um piquenique',
+  'Um motivo para sair de um grupo', 'Uma coisa para achar no bolso de um casaco',
+];
+export class GameError extends Error {}
+export function requireGame(ok, message) {
+  if (!ok) throw new GameError(message);
+}
+
+export function addPlayer(room, name) {
+  const player = { id: crypto.randomUUID(), token: crypto.randomUUID(), name, score: 0 };
+  room.players.push(player);
+  return player;
+}
+
+function startRound(room) {
+  const available = themes.filter(theme => !room.used.has(theme));
+  const theme = available[randomInt(available.length)];
+  room.used.add(theme);
+  room.round = {
+    guesser: room.players[room.index].id,
+    note: randomInt(11),
+    theme,
+    clues: new Map(),
+  };
+  room.phase = 'clues';
+}
+
+export function view(room, player) {
+  const round = room.round;
+  const revealed = room.phase === 'result';
+  return {
+    code: room.code, phase: room.phase, me: player.id, host: room.players[0].id,
+    number: room.index + 1,
+    players: room.players.map(({ id, name, score }) => ({ id, name, score })),
+    round: round && {
+      guesser: round.guesser, theme: round.theme,
+      note: revealed || player.id !== round.guesser ? round.note : undefined,
+      guess: round.guess, points: round.points,
+      clues: Array.from(round.clues, ([id, clue]) => ({
+        id, clue: room.phase !== 'clues' || id === player.id ? clue : undefined,
+      })),
+    },
+  };
+}
+
+export function act(room, player, data) {
+  const host = player === room.players[0];
+  const round = room.round;
+  switch (data.action) {
+    case 'start':
+      requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
+      startRound(room);
+      break;
+    case 'clue': {
+      requireGame(room.phase === 'clues' && data.number === room.index + 1 && player.id !== round.guesser, 'A rodada não está aceitando pistas.');
+      const clue = typeof data.clue === 'string' ? data.clue.trim() : '';
+      requireGame(clue.length && clue.length <= 160, 'Escreva uma pista de até 160 caracteres.');
+      round.clues.set(player.id, clue);
+      if (round.clues.size === room.players.length - 1) room.phase = 'guess';
+      break;
+    }
+    case 'guess':
+      requireGame(room.phase === 'guess' && data.number === room.index + 1 && player.id === round.guesser, 'Ainda não é sua vez de palpitar.');
+      requireGame(Number.isInteger(data.guess) && data.guess >= 0 && data.guess <= 10, 'Escolha uma nota de 0 a 10.');
+      round.guess = data.guess;
+      round.points = Math.max(0, 5 - Math.abs(round.note - round.guess));
+      player.score += round.points;
+      room.phase = 'result';
+      break;
+    case 'next':
+      requireGame(host && room.phase === 'result' && data.number === room.index + 1, 'A rodada ainda não pode avançar.');
+      if (room.index + 1 === room.players.length) {
+        room.round = null;
+        room.phase = 'finished';
+      } else {
+        room.index++;
+        startRound(room);
+      }
+      break;
+    case 'reset':
+      requireGame(host && room.phase === 'finished', 'A partida ainda não terminou.');
+      room.phase = 'lobby';
+      room.index = 0;
+      room.used.clear();
+      for (const member of room.players) member.score = 0;
+      break;
+    default:
+      throw new GameError('Ação inválida.');
+  }
+}
+
