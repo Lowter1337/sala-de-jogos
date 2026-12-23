@@ -11,10 +11,11 @@ const forbidden = gameKey === 'palavra-proibida';
 const duvido = gameKey === 'duvido';
 const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
+const mentira = gameKey === 'quem-mente-melhor';
 const top5 = gameKey === 'top-5';
 const auction = gameKey === 'leilao-de-conhecimento';
 const listGame = duvido || auction;
-const minimumPlayers = impostor || top5 ? 4 : bluff || duvido ? 3 : 2;
+const minimumPlayers = impostor || top5 ? 4 : bluff || duvido || mentira ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -45,6 +46,9 @@ let identityThemes;
 let rankingMode = 'casa';
 let top5Cycles = 2;
 let top5Ballot = new Set();
+let truthStatements = ['', '', ''];
+let truthIndex = '';
+let truthQuestion;
 
 function showError(message = '') {
   const inline = byId('word-feedback');
@@ -158,6 +162,9 @@ function update(next) {
     selection = undefined;
     draft = undefined;
     top5Ballot = new Set();
+    truthStatements = ['', '', ''];
+    truthIndex = '';
+    truthQuestion = undefined;
   }
   state = next;
   render();
@@ -555,6 +562,76 @@ function top5Content({ phase, number, total, round, teams, rankingMode }, owner,
   </form>`;
 }
 
+function truthContent({ phase, number, total, me, round }, owner, nameOf) {
+  const presenter = me === round.presenter;
+  const heading = `<p class="eyebrow">Rodada ${number} de ${total} · ${presenter ? 'Sua vez' : nameOf(round.presenter)}</p>`;
+  const feedback = '<p class="error" id="word-feedback" role="status" hidden></p>';
+  if (phase === 'truth-prepare') {
+    if (!presenter) return heading + '<h2>Preparando as afirmações</h2><p class="muted">Assim que as três aparecerem, você poderá fazer perguntas.</p>';
+    return heading + `<h2>Duas mentiras e uma verdade</h2>
+      <p class="muted">Ideia para uma história sua: ${escape(round.prompt)}</p>
+      <form id="truth-write-form">
+        ${truthStatements.map((text, index) => `<label for="truth-text-${index}">Afirmação ${index + 1}</label>
+          <input id="truth-text-${index}" data-truth-text="${index}" maxlength="160" value="${escape(text)}" required>`).join('')}
+        <label for="truth-index">Qual é a única verdadeira?</label>
+        <select id="truth-index" required><option value="">Escolha uma afirmação</option>
+          ${truthStatements.map((_, index) => `<option value="${index}" ${truthIndex === String(index) ? 'selected' : ''}>Afirmação ${index + 1}</option>`).join('')}
+        </select>
+        ${feedback}<button class="primary">Mostrar ao grupo</button>
+      </form>
+      <div class="actions"><button class="secondary" data-action="truth-draw">Sortear uma carta da casa</button></div>`;
+  }
+  const revealed = phase === 'result';
+  const canVote = phase === 'truth-vote' && !presenter && round.ownVote === undefined;
+  const status = phase === 'truth-interview' ? 'Interrogatório' : revealed ? 'A verdade revelada' : 'Qual é a verdadeira?';
+  const cards = round.statements.map((statement, index) => {
+    const tag = revealed ? (index === round.truth ? 'Verdade' : 'Mentira') :
+      presenter && index === round.truth ? 'Verdade · só você vê' :
+      round.ownVote === index ? 'Seu voto' : '';
+    const label = `<span class="truth-card-number">${index + 1}</span><span>${escape(statement)}
+      ${tag ? `<small>${tag}</small>` : ''}</span>`;
+    return `<li>${canVote
+      ? `<button class="secondary truth-statement" data-truth-choice="${index}" aria-pressed="${selection === index}">${label}</button>`
+      : `<div class="truth-statement ${index === round.truth ? 'truth-correct' : ''}">${label}</div>`}</li>`;
+  }).join('');
+  let content = heading + `<h2>${status}</h2>${round.title ? `<p class="muted">${escape(round.theme)} · ${escape(round.title)}</p>` : ''}
+    <ol class="truth-statements">${cards}</ol>${feedback}`;
+  if (phase === 'truth-interview') {
+    const pending = round.interviews.map((entry, index) => ({ ...entry, index })).filter(entry => !entry.reply);
+    if (presenter) {
+      const selected = pending.some(entry => entry.index === truthQuestion) ? truthQuestion : pending[0]?.index;
+      if (pending.length) content += `<form id="truth-reply-form">
+        <label for="truth-question">Pergunta para responder</label><select id="truth-question">${pending.map(entry =>
+          `<option value="${entry.index}" ${entry.index === selected ? 'selected' : ''}>${escape(entry.question)}</option>`).join('')}</select>
+        <label for="clue">Sua resposta</label><input id="clue" maxlength="200" value="${escape(draft ?? '')}" required>
+        <button class="secondary">Responder</button></form>`;
+      content += '<div class="actions"><button class="primary" data-action="truth-open">Abrir votação</button></div>';
+    } else if (round.interviews.length < 40) {
+      content += `<form id="truth-question-form"><label for="clue">O que você quer perguntar?</label>
+        <input id="clue" maxlength="200" value="${escape(draft ?? '')}" required>
+        <button class="secondary">Enviar pergunta</button></form>`;
+    }
+  }
+  if (phase === 'truth-vote') {
+    if (canVote) content += `<button class="primary" data-action="truth-vote" ${selection === undefined ? 'disabled' : ''}>Confirmar voto</button>`;
+    content += `<p class="muted actions" aria-live="polite">${round.voted} de ${total - 1} votos recebidos</p>`;
+  }
+  if (revealed) {
+    const votes = Object.entries(round.votes);
+    const fooled = votes.filter(([, vote]) => vote !== round.truth).length;
+    content += `<p><strong>${nameOf(round.presenter)} +${fooled} ${fooled === 1 ? 'ponto' : 'pontos'}</strong></p>
+      <ul class="list">${votes.map(([id, vote]) => `<li><span>${nameOf(id)} · Afirmação ${vote + 1}</span>
+        <strong>${vote === round.truth ? '+2 pontos' : '0 pontos'}</strong></li>`).join('')}</ul>
+      ${round.source ? `<p class="actions"><a class="text-button" href="${escape(round.source)}" target="_blank" rel="noopener noreferrer">Conferir a fonte</a></p>` : ''}`;
+    content += owner ? `<button class="primary" data-action="next">${number === total ? 'Ver resultado final' : 'Próxima rodada'}</button>`
+      : '<p class="muted">Aguardando o anfitrião avançar.</p>';
+  }
+  if (round.interviews.length) content += `<section class="truth-interviews"><h3>Perguntas da rodada</h3>
+    <ul class="list">${round.interviews.map(({ player, question, reply }) => `<li><div><strong>${nameOf(player)}</strong>
+      <p>${escape(question)}</p><p class="muted">${reply ? nameOf(round.presenter) + ' respondeu: ' + escape(reply) : 'Aguardando resposta'}</p></div></li>`).join('')}</ul></section>`;
+  return content;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -579,6 +656,8 @@ function render() {
       <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
     </div>${players.length >= 4 ? '<button class="text-button" data-action="top5-shuffle">Embaralhar duplas</button>' : ''}`;
+    if (owner && mentira) settings = `<div class="room-settings"><div><label for="category">Tema das cartas da casa</label>
+      <select id="category">${state.categories.map(item => `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div></div>`;
     if (owner && (bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
@@ -619,6 +698,8 @@ function render() {
     content = spyContent(state, owner, nameOf);
   } else if (limite) {
     content = limitContent(state, owner, nameOf);
+  } else if (mentira) {
+    content = truthContent(state, owner, nameOf);
   } else if (top5) {
     content = top5Content(state, owner, nameOf);
   } else {
@@ -669,7 +750,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
-    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess'].includes(action)) draft = undefined;
+    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
     showError(error.message);
@@ -680,8 +761,11 @@ async function send(action, extra = {}) {
 
 game.addEventListener('input', event => {
   if (event.target.id === 'clue') draft = event.target.value;
+  if ('truthText' in event.target.dataset) truthStatements[Number(event.target.dataset.truthText)] = event.target.value;
 });
 game.addEventListener('change', event => {
+  if (event.target.id === 'truth-index') truthIndex = event.target.value;
+  if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'category') category = event.target.value;
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
@@ -712,6 +796,9 @@ function updateThemeSelection() {
 }
 game.addEventListener('submit', event => {
   event.preventDefault();
+  if (event.target.id === 'truth-write-form') send('truth-write', { statements: truthStatements, truth: Number(truthIndex) });
+  if (event.target.id === 'truth-question-form') send('truth-question', { clue: byId('clue').value });
+  if (event.target.id === 'truth-reply-form') send('truth-reply', { clue: byId('clue').value, question: Number(byId('truth-question').value) });
   if (event.target.id === 'clue-form') send('clue', { clue: byId('clue').value });
   if (event.target.id === 'word-form') {
     send(state.me === state.round.giver ? 'word-hint' : 'word-guess', { clue: byId('clue').value });
@@ -750,6 +837,11 @@ game.addEventListener('click', async event => {
       option.setAttribute('aria-pressed', option === button);
     }
     game.querySelector(bluff ? '[data-action="vote"]' : '[data-action="guess"]').disabled = false;
+  }
+  if ('truthChoice' in button.dataset) {
+    selection = Number(button.dataset.truthChoice);
+    for (const option of game.querySelectorAll('[data-truth-choice]')) option.setAttribute('aria-pressed', option === button);
+    game.querySelector('[data-action="truth-vote"]').disabled = false;
   }
   if (button.dataset.suspect) {
     selection = button.dataset.suspect;

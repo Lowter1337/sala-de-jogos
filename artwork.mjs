@@ -8,6 +8,7 @@ export const gameArtwork = {
   'respostas-sem-perguntas': 'capa-respostas-sem-perguntas',
   duvido: 'capa-duvido',
   impostor: 'capa-impostor',
+  'quem-mente-melhor': 'capa-quem-mente-melhor',
   'jogo-do-limite': 'capa-jogo-do-limite',
   'top-5': 'capa-top-5',
   'leilao-de-conhecimento': 'capa-leilao-de-conhecimento',

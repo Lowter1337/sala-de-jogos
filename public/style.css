@@ -273,3 +273,54 @@ dialog li + li { margin-top: 9px; }
   .hero-die { display: none; }
   .catalog-page .game-card { transition: none; }
 }
+.truth-statements {
+  display: grid;
+  gap: .65rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+.truth-statement {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: start;
+  gap: .65rem;
+  width: 100%;
+  padding: .8rem;
+  border: 1px solid #d7cce3;
+  border-radius: .8rem;
+  background: #f5eff9;
+  color: #2f223c;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.truth-card-number {
+  display: grid;
+  place-items: center;
+  min-height: 2rem;
+  border-radius: .55rem;
+  background: #e7daef;
+  font-weight: 700;
+}
+.truth-statement small {
+  display: block;
+  margin-top: .3rem;
+  font-weight: 700;
+}
+.truth-statement[aria-pressed="true"] {
+  background: #e7daef;
+  border-color: #6a4784;
+}
+.truth-correct,
+.truth-correct .truth-card-number {
+  background: #dbeee2;
+  border-color: #90b49d;
+  color: #193c27;
+}
+.truth-interviews {
+  margin-top: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.truth-interviews p {
+  margin: .2rem 0;
+}

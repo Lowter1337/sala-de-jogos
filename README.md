@@ -39,3 +39,5 @@ Abra o [catálogo em localhost:3000](http://localhost:3000) e escolha Nota Secre
 Hospede a pasta `nota-secreta` em um serviço que mantenha um processo Node.js ativo. Use `npm start` como comando de início. O app lê a porta da variável `PORT` fornecida pelo serviço. Use uma única instância e abra o endereço HTTPS do serviço para criar a sala. O botão **Copiar convite** usa esse mesmo endereço.
 
 As salas ficam na memória e expiram após seis horas sem atividade de jogo. Reiniciar o servidor encerra as salas abertas. Durante a partida, recarregar a aba mantém o jogador na mesma sala.
+
+**Quem Mente Melhor?** Para 3 a 8 pessoas. Cada participante apresenta duas mentiras e uma verdade, com afirmações próprias ou uma das 48 cartas da casa. O grupo pode fazer perguntas antes do voto secreto. Acertar vale 2 pontos e cada pessoa enganada vale 1 ponto para quem apresentou.
