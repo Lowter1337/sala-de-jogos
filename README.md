@@ -6,6 +6,8 @@ O catálogo também inclui **Resposta Falsa**, para 3 a 8 pessoas. Todos inventa
 
 Em **Quem Sou Eu?**, de 2 a 10 pessoas, cada jogador tenta adivinhar sua identidade com perguntas, palpites e dicas dos amigos. A vez continua rodando até o anfitrião encerrar a partida. As 312 cartas estão divididas em 14 temas, que podem ser combinados livremente.
 
+As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
+
 ## Rodar no computador
 
 Com Node.js 22 ou superior, execute na pasta do app:

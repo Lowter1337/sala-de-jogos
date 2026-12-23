@@ -9,6 +9,18 @@ export function roomCapacity(room) {
   return roomGame(room.game) === 'resposta-falsa' ? 8 : 10;
 }
 
+export const roomListLifetime = 2 * 60_000;
+export const roomHeartbeatInterval = 30_000;
+
+export function publicRoomSummary(room) {
+  const capacity = roomCapacity(room);
+  if (!room.publicRoom || room.phase !== 'lobby' || room.players.length >= capacity) return null;
+  return {
+    code: room.code, game: roomGame(room.game), host: room.players[0].name,
+    players: room.players.length, capacity,
+  };
+}
+
 export function randomInt(max) {
   const values = new Uint32Array(1);
   const limit = Math.floor(2 ** 32 / max) * max;
@@ -57,6 +69,7 @@ export function view(room, player) {
   const common = {
     code: room.code, phase: room.phase, me: player.id, host: room.players[0].id,
     game: roomGame(room.game),
+    publicRoom: room.publicRoom === true,
     number: room.index + 1,
     players: room.players.map(({ id, name, score }) => ({ id, name, score })),
   };
@@ -76,6 +89,12 @@ export function view(room, player) {
 }
 
 export function act(room, player, data) {
+  if (data.action === 'visibility') {
+    requireGame(player === room.players[0] && room.phase === 'lobby' && typeof data.publicRoom === 'boolean',
+      'Só o anfitrião pode mudar a visibilidade na sala de espera.');
+    room.publicRoom = data.publicRoom;
+    return;
+  }
   if (roomGame(room.game) === 'resposta-falsa') {
     return bluffAct(room, player, data, { requireGame, randomInt });
   }

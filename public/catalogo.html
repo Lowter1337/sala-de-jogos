@@ -3,17 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f5ec">
+  <meta name="theme-color" content="#27183d">
   <title>Sala de Jogos</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/catalogo.js" defer></script>
 </head>
-<body>
+<body class="catalog-page">
   <header>
     <a class="brand" href="/"><span class="logo" aria-hidden="true">✦</span> Sala de Jogos</a>
+    <nav class="site-nav" aria-label="Navegação">
+      <a class="text-button" href="#salas">Salas abertas</a>
+      <a class="text-button" href="#jogos">Jogos</a>
+    </nav>
   </header>
   <main class="catalog">
-    <h1>Jogos pra<br>jogar juntos.</h1>
-    <p class="subtitle">Escolha um jogo, crie uma sala e chame seus amigos.</p>
+    <section class="catalog-hero" aria-labelledby="catalog-title">
+      <div class="hero-copy">
+        <h1 id="catalog-title">Jogos pra<br>jogar juntos.</h1>
+        <p>Entre em uma sala aberta ou crie a sua para jogar com a galera.</p>
+        <div class="hero-actions">
+          <a class="primary play-link" href="#salas">Ver salas abertas</a>
+          <a class="secondary play-link" href="#jogos">Escolher um jogo</a>
+        </div>
+      </div>
+      <figure class="hero-media">
+        <img class="hero-photo" src="/midia/noite-de-jogos.webp" alt="Mãos de amigos pegando cartas coloridas numa mesa de jogos" width="1080" height="720" fetchpriority="high">
+        <img class="hero-die" src="/midia/dado.gif" alt="" width="80" height="80">
+      </figure>
+    </section>
+    <section class="room-directory" id="salas" aria-labelledby="rooms-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="rooms-title">Salas abertas</h2>
+          <p class="muted">Escolha uma sala e entre com seu apelido.</p>
+        </div>
+        <div>
+          <label for="room-filter">Filtrar por jogo</label>
+          <select id="room-filter">
+            <option value="">Todos os jogos</option>
+            <option value="nota-secreta">Nota Secreta</option>
+            <option value="resposta-falsa">Resposta Falsa</option>
+            <option value="quem-sou-eu">Quem Sou Eu?</option>
+          </select>
+        </div>
+      </div>
+      <p class="room-status" id="room-status" role="status">Carregando salas abertas…</p>
+      <ul class="room-list" id="room-list" hidden></ul>
+    </section>
+    <section id="jogos" class="catalog-games" aria-labelledby="games-title">
+    <div class="section-heading">
+      <div><h2 id="games-title">Escolha seu jogo</h2><p class="muted">Crie uma sala pública ou convide só os seus amigos.</p></div>
+    </div>
     <div class="catalog-grid">
       <article class="panel game-card">
         <div class="card-art" aria-hidden="true">
@@ -55,6 +95,7 @@
         </div>
       </article>
     </div>
+    </section>
   </main>
 </body>
 </html>

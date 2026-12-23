@@ -4,5 +4,8 @@ export const assets = [
   ['/resposta-falsa', 'resposta-falsa.html', 'text/html'],
   ['/quem-sou-eu', 'quem-sou-eu.html', 'text/html'],
   ['/app.js', 'app.js', 'text/javascript'],
+  ['/catalogo.js', 'catalogo.js', 'text/javascript'],
   ['/style.css', 'style.css', 'text/css'],
+  ['/midia/noite-de-jogos.webp', 'midia/noite-de-jogos.webp', 'image/webp'],
+  ['/midia/dado.gif', 'midia/dado.gif', 'image/gif'],
 ];

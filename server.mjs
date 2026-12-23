@@ -1,4 +1,7 @@
-import { GameError, requireGame, addPlayer, view, act, roomGame, roomCapacity } from './game.mjs';
+import {
+  GameError, requireGame, addPlayer, view, act, roomGame, roomCapacity,
+  publicRoomSummary, roomHeartbeatInterval, roomListLifetime,
+} from './game.mjs';
 import { createServer } from 'node:http';
 import { randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -51,15 +54,31 @@ const server = createServer(async (req, res) => {
   }
   const file = files.get(path);
   if (file && req.method === 'GET') {
-    res.writeHead(200, { 'Content-Type': file.type + '; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, {
+      'Content-Type': file.type.startsWith('text/') ? file.type + '; charset=utf-8' : file.type,
+      'Cache-Control': file.type.startsWith('image/') ? 'public, max-age=86400' : 'no-cache',
+    });
     return res.end(file.body);
   }
   try {
+    if (req.method === 'GET' && path === '/api/rooms') {
+      const recent = Date.now() - roomListLifetime;
+      const visible = Array.from(rooms.values())
+        .filter(room => room.touched >= recent)
+        .sort((a, b) => b.touched - a.touched)
+        .map(publicRoomSummary)
+        .filter(Boolean)
+        .slice(0, 50);
+      return json(res, 200, { rooms: visible });
+    }
     if (req.method === 'GET' && path === '/api/state') {
       const room = rooms.get(req.headers['x-room']);
       if (!room) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
       const player = room.players.find(member => member.token === req.headers['x-player']);
       if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
+      if (player === room.players[0] && publicRoomSummary(room) && Date.now() - room.touched >= roomHeartbeatInterval) {
+        room.touched = Date.now();
+      }
       return json(res, 200, view(room, player));
     }
     if (req.method !== 'POST' || !['/api/create', '/api/join', '/api/action'].includes(path)) {
@@ -82,7 +101,7 @@ const server = createServer(async (req, res) => {
       requireGame(rooms.size < 1000, 'O servidor está cheio. Tente mais tarde.');
       let code;
       do { code = randomInt(36 ** 6).toString(36).padStart(6, '0').toUpperCase(); } while (rooms.has(code));
-      room = { code, game: roomGame(data.game), phase: 'lobby', index: 0, players: [], used: new Set() };
+      room = { code, game: roomGame(data.game), publicRoom: data.publicRoom === true, phase: 'lobby', index: 0, players: [], used: new Set() };
       rooms.set(code, room);
     } else {
       room = rooms.get(typeof data.code === 'string' ? data.code.trim().toUpperCase() : '');

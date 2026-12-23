@@ -7,6 +7,19 @@ const bluff = gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
 const minimumPlayers = bluff ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
+const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
+const visibility = document.createElement('label');
+visibility.className = 'public-room-option';
+const publicRoom = document.createElement('input');
+publicRoom.type = 'checkbox';
+publicRoom.checked = true;
+visibility.append(publicRoom, 'Mostrar sala e apelido do anfitrião na lista pública');
+byId('entry-submit').before(visibility);
+const directory = document.createElement('a');
+directory.className = 'text-button directory-link';
+directory.href = '/#salas';
+directory.textContent = 'Ver salas abertas';
+byId('entry-form').after(directory);
 let mode = 'create';
 let session;
 let state;
@@ -30,17 +43,20 @@ function setMode(next) {
   byId('create-tab').setAttribute('aria-pressed', !joining);
   byId('join-tab').setAttribute('aria-pressed', joining);
   byId('entry-title').textContent = joining ? 'Entre na sala' : 'Monte sua sala';
-  byId('entry-description').textContent = joining ? 'Use o código que seu amigo compartilhou.' : 'Crie uma sala e mande o link para seus amigos.';
+  byId('entry-description').textContent = joining
+    ? hasInvite ? 'Digite seu apelido para entrar nesta sala.' : 'Use o código que seu amigo compartilhou.'
+    : 'Abra sua sala para a galera ou compartilhe só o convite.';
   byId('entry-submit').textContent = joining ? 'Entrar na sala' : 'Criar sala';
-  byId('code-field').hidden = !joining;
-  byId('code').required = joining;
+  byId('code-field').hidden = !joining || hasInvite;
+  byId('code').required = joining && !hasInvite;
+  visibility.hidden = joining;
   showError();
 }
 
 byId('rules-button').onclick = () => byId('rules').showModal();
 byId('create-tab').onclick = () => setMode('create');
 byId('join-tab').onclick = () => setMode('join');
-if (invite && /^[A-Z0-9]{6}$/.test(invite)) {
+if (hasInvite) {
   byId('code').value = invite;
   setMode('join');
 }
@@ -85,7 +101,7 @@ byId('entry-form').onsubmit = async event => {
   byId('entry-submit').disabled = true;
   showError();
   try {
-    const data = await api(mode, { name: byId('name').value, code: byId('code').value, game: gameKey });
+    const data = await api(mode, { name: byId('name').value, code: byId('code').value, game: gameKey, publicRoom: publicRoom.checked });
     session = { code: data.state.code, token: data.token };
     sessionStorage.setItem('nota-secreta:' + session.code, session.token);
     history.replaceState(null, '', roomLink());
@@ -240,13 +256,14 @@ function render() {
         `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>
     </div>`;
     const canStart = players.length >= minimumPlayers && (!identity || identityThemes?.size > 0);
-    content = `<p class="eyebrow">Sala de espera</p><h2>Convide a galera</h2>
-      <p class="muted">Compartilhe o link ou o código da sala.</p><div class="code">${code}</div>
+    content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
+      <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
         ${owner ? `<button class="primary" data-action="start" ${canStart ? '' : 'disabled'}>Começar partida</button>` : ''}
       </div>
+      ${owner ? `<button class="text-button" data-action="visibility">${state.publicRoom ? 'Tirar sala da lista pública' : 'Mostrar sala e meu apelido na lista pública'}</button>` : ''}
       <input id="invite-link" aria-label="Link de convite" readonly hidden>
       <p class="muted actions" id="lobby-status">${players.length < minimumPlayers ? `Aguardando pelo menos ${minimumPlayers} jogadores.` : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
   } else if (phase === 'finished') {
@@ -371,7 +388,7 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.answer) send('answer', { answer: button.dataset.answer, questionNumber: state.round.questions.length });
   if (button.dataset.action) send(button.dataset.action, {
-    guess: selection, category, total: matchLength, categories: identityThemes && [...identityThemes],
+    guess: selection, category, total: matchLength, categories: identityThemes && [...identityThemes], publicRoom: !state.publicRoom,
   });
 });
 
