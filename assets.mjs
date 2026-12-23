@@ -9,6 +9,7 @@ export const assets = [
   ['/respostas-sem-perguntas', 'respostas-sem-perguntas.html', 'text/html'],
   ['/duvido', 'duvido.html', 'text/html'],
   ['/impostor', 'impostor.html', 'text/html'],
+  ['/jogo-do-limite', 'jogo-do-limite.html', 'text/html'],
   ['/creditos-imagens', 'creditos-imagens.html', 'text/html'],
   ['/app.js', 'app.js', 'text/javascript'],
   ['/catalogo.js', 'catalogo.js', 'text/javascript'],

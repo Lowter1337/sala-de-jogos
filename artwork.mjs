@@ -8,6 +8,7 @@ export const gameArtwork = {
   'respostas-sem-perguntas': 'capa-respostas-sem-perguntas',
   duvido: 'capa-duvido',
   impostor: 'capa-impostor',
+  'jogo-do-limite': 'capa-jogo-do-limite',
 };
 
 export const originalIdentityArtwork = {

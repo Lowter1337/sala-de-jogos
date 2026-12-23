@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ec">
+  <title>Jogo do Limite</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-game="jogo-do-limite">
+  <header>
+    <a class="brand" href="/jogo-do-limite"><span class="logo" aria-hidden="true">≈</span> Jogo do Limite</a>
+    <nav class="site-nav" aria-label="Navegação">
+      <a class="text-button" href="/">Jogos</a>
+      <button class="text-button" id="rules-button" type="button">Como jogar</button>
+    </nav>
+  </header>
+  <main>
+    <section class="home" id="home">
+      <div class="intro">
+        <p class="eyebrow">Jogo de palpites online · 2–10 pessoas</p>
+        <h1>Jogo do<br><em>Limite</em></h1>
+        <p class="subtitle">Escreva seu palpite na lousa. Quanto mais perto do número certo, melhor, desde que você não passe dele.</p>
+        <img class="game-illustration" src="/midia/jogos/capa-jogo-do-limite.webp" alt="" width="384" height="384">
+      </div>
+      <div class="panel entry">
+        <div class="tabs" aria-label="Opções de sala">
+          <button id="create-tab" type="button" aria-pressed="true">Criar sala</button>
+          <button id="join-tab" type="button" aria-pressed="false">Entrar na sala</button>
+        </div>
+        <h2 id="entry-title">Monte sua sala</h2>
+        <p id="entry-description">Crie uma sala e mande o link para seus amigos.</p>
+        <form id="entry-form">
+          <label for="name">Seu apelido</label>
+          <input id="name" maxlength="24" placeholder="Ex.: Bia" required autocomplete="nickname">
+          <div id="code-field" hidden>
+            <label for="code">Código da sala</label>
+            <input id="code" maxlength="6" placeholder="Ex.: A7C4W9" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z0-9]{6}">
+          </div>
+          <button class="primary" id="entry-submit">Criar sala</button>
+        </form>
+      </div>
+    </section>
+    <section class="game" id="game" hidden></section>
+    <p class="error" id="error" role="status" hidden></p>
+  </main>
+  <dialog id="rules">
+    <h2>Como jogar</h2>
+    <ol>
+      <li>Todo mundo recebe a mesma pergunta e escreve um número na própria lousa.</li>
+      <li>Os palpites ficam ocultos até todos enviarem. Quando as lousas viram, quem mais se aproximou da resposta sem ultrapassá-la ganha 1 ponto.</li>
+      <li>Se o melhor palpite empatar, cada pessoa empatada ganha 1 ponto. Se todos passarem da resposta, ninguém pontua.</li>
+      <li>Quem somar mais pontos ao fim da partida vence.</li>
+    </ol>
+    <form method="dialog"><button class="primary">Fechar</button></form>
+  </dialog>
+</body>
+</html>

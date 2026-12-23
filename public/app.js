@@ -10,6 +10,7 @@ const identity = gameKey === 'quem-sou-eu';
 const forbidden = gameKey === 'palavra-proibida';
 const duvido = gameKey === 'duvido';
 const impostor = gameKey === 'impostor';
+const limite = gameKey === 'jogo-do-limite';
 const minimumPlayers = impostor ? 4 : bluff || duvido ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
@@ -449,6 +450,45 @@ function spyContent({ phase, me, number, total, players, round }, owner, nameOf)
     : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
 }
 
+const limitNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+
+function limitContent({ phase, me, number, total, players, round }, owner, nameOf) {
+  let content = `<p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
+    <h2>${escape(round.question)}</h2>`;
+  if (phase === 'limit-guess') {
+    const own = round.guesses.find(guess => guess.id === me);
+    const input = own ? String(own.value).replace('.', ',') : '';
+    return content + `<form id="limit-form" class="limit-board">
+      <label for="clue">${own ? 'Seu palpite foi guardado. Você pode editar enquanto aguarda.' : 'Escreva seu palpite na lousa'}</label>
+      <div class="limit-input-row">
+        <input id="clue" inputmode="${round.decimal ? 'decimal' : 'numeric'}" maxlength="16" enterkeyhint="send"
+          value="${escape(draft ?? input)}" placeholder="—" required aria-describedby="limit-input-help">
+        <span>${escape(round.unit)}</span>
+      </div>
+      <p id="limit-input-help">${round.decimal ? 'Use vírgula para casas decimais, sem separador de milhar.' : 'Use apenas números inteiros, sem separador de milhar.'}</p>
+      <p class="error" id="word-feedback" role="status" hidden></p>
+      <button class="primary">${own ? 'Atualizar palpite' : 'Enviar palpite'}</button>
+    </form><p class="muted actions" aria-live="polite">${round.guesses.length} de ${players.length} lousas prontas</p>`;
+  }
+  const winners = round.guesses.filter(guess => guess.winner);
+  const headline = winners.length === 0 ? 'Todo mundo estourou. Ninguém pontuou.'
+    : winners.length === 1 ? nameOf(winners[0].id) + ' venceu a rodada.'
+    : 'Empate entre ' + winners.map(guess => nameOf(guess.id)).join(', ') + '.';
+  const sorted = [...round.guesses].sort((a, b) => Number(a.bust) - Number(b.bust) ||
+    (a.bust ? a.value - b.value : b.value - a.value));
+  content += `<div class="limit-board limit-answer"><span>Resposta certa</span>
+    <strong>${limitNumber.format(round.target)} <small>${escape(round.unit)}</small></strong>
+    ${round.source ? `<a href="${escape(round.source)}" target="_blank" rel="noopener noreferrer">Ver fonte da resposta</a>` : ''}
+    </div><p class="limit-headline">${headline}</p>
+    <ul class="limit-lousas" aria-label="Lousas reveladas">${sorted.map(({ id, value, bust, winner }) => `<li>
+      <span>${nameOf(id)}${id === me ? ' (você)' : ''}</span><strong>${limitNumber.format(value)}</strong>
+      <small class="${bust ? 'limit-bust' : winner ? 'limit-win' : ''}">${bust ? 'Estourou' : winner ? '+1 ponto' : 'Dentro do limite'}</small>
+    </li>`).join('')}</ul>`;
+  return content + `<div class="actions">${owner
+    ? `<button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima rodada'}</button>`
+    : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -460,10 +500,10 @@ function render() {
   if (phase === 'lobby') {
     let settings = '';
     if (owner && identity) settings = identitySettings(state.categories);
-    if (owner && (bluff || forbidden || duvido || impostor)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
+    if (owner && (bluff || forbidden || duvido || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
-      ${bluff || duvido || impostor ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+      ${bluff || duvido || impostor || limite ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
         `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
@@ -495,6 +535,8 @@ function render() {
     content = duvidoContent(state, owner, nameOf);
   } else if (impostor) {
     content = spyContent(state, owner, nameOf);
+  } else if (limite) {
+    content = limitContent(state, owner, nameOf);
   } else {
     content = `<p class="eyebrow">Rodada ${number} de ${players.length}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
@@ -543,7 +585,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
-    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess'].includes(action)) draft = undefined;
+    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
     showError(error.message);
@@ -584,6 +626,7 @@ game.addEventListener('submit', event => {
   if (event.target.id === 'spy-form') {
     send(state.phase === 'spy-clues' ? 'spy-clue' : 'spy-guess', { clue: byId('clue').value });
   }
+  if (event.target.id === 'limit-form') send('limit-guess', { clue: byId('clue').value });
   if (event.target.id === 'identity-form' && event.submitter) {
     send(event.submitter.dataset.command, { clue: byId('clue').value });
   }

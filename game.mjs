@@ -3,9 +3,10 @@ import { identityAct, identityView } from './identity.mjs';
 import { forbiddenAct, forbiddenView } from './forbidden.mjs';
 import { duvidoAct, duvidoView } from './duvido.mjs';
 import { spyAct, spyView } from './impostor.mjs';
+import { limitAct, limitView } from './limite.mjs';
 
 export function roomGame(game) {
-  return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor'].includes(game)
+  return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite'].includes(game)
     ? game : 'nota-secreta';
 }
 
@@ -86,6 +87,7 @@ export function view(room, player) {
   if (common.game === 'palavra-proibida') return { ...common, ...forbiddenView(room, player) };
   if (common.game === 'duvido') return { ...common, ...duvidoView(room, player) };
   if (common.game === 'impostor') return { ...common, ...spyView(room, player) };
+  if (common.game === 'jogo-do-limite') return { ...common, ...limitView(room, player) };
   return {
     ...common,
     round: round && {
@@ -120,6 +122,9 @@ export function act(room, player, data) {
   }
   if (roomGame(room.game) === 'impostor') {
     return spyAct(room, player, data, { requireGame, randomInt });
+  }
+  if (roomGame(room.game) === 'jogo-do-limite') {
+    return limitAct(room, player, data, { requireGame, randomInt });
   }
   const host = player === room.players[0];
   const round = room.round;
