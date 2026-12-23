@@ -91,17 +91,18 @@ function duelPoints(room) {
 
 function startDuel(room, randomInt) {
   const categories = activeThemes(room, duelCategories);
-  const deck = categories.flatMap(theme => [
-    ...new Set([...challengeDeck[theme], ...(isAuction(room) ? [
-      ...(auctionExtras[theme] ?? []), ...(auctionAnswerDeck[theme] ?? []).map(([prompt]) => prompt),
-    ] : [])]),
-  ].map(prompt => ({ theme, prompt })));
+  const deck = categories.flatMap(theme => {
+    const extra = isAuction(room) ? auctionExtras[theme] ?? [] : [];
+    const verified = (auctionAnswerDeck[theme] ?? []).map(([prompt]) => prompt);
+    const prompts = new Set([...challengeDeck[theme], ...extra, ...verified]);
+    return [...prompts].map(prompt => ({ theme, prompt }));
+  });
   let available = deck.filter(card => !room.used.has(card.prompt) && !room.duelPrompts.includes(card.prompt));
   if (!available.length) {
     for (const card of deck) room.used.delete(card.prompt);
     available = deck.filter(card => !room.duelPrompts.includes(card.prompt));
   }
-  const checked = isAuction(room) ? available.filter(card => auctionAnswerList(card)) : [];
+  const checked = available.filter(card => duelAnswerCard(card));
   const card = drawThemedCard(room, checked.length ? checked : available, randomInt);
   room.used.add(card.prompt);
   room.duelPrompts.push(card.prompt);
@@ -109,12 +110,12 @@ function startDuel(room, randomInt) {
   room.phase = 'duel-bid';
 }
 
-function auctionAnswerList(round) {
+function duelAnswerCard(round) {
   return auctionAnswerCard(round.theme, round.prompt);
 }
 
 function auctionBidCap(round) {
-  const answers = round && auctionAnswerList(round);
+  const answers = round && duelAnswerCard(round);
   return answers ? Math.min(auctionMaxBid, answers.count) : auctionMaxBid;
 }
 
@@ -165,7 +166,7 @@ export function duvidoView(room, player) {
     round: round && {
       theme: round.theme, prompt: round.prompt, turn: room.players[round.turn].id,
       bids: round.bids, challenger: round.challenger, deadline: preparing ? round.startsAt : round.deadline,
-      preparing, automatic: isAuction(room) && Boolean(auctionAnswerList(round)),
+      preparing, automatic: Boolean(duelAnswerCard(round)),
       passed: isAuction(room) ? round.passed : undefined,
       items: phase === 'duel-list' && bidder !== player.id ? undefined : round.items,
       listed: round.items.length, voted: votes.length, ownVote: round.votes[player.id],
@@ -227,7 +228,7 @@ export function duvidoAct(room, player, data, { requireGame, randomInt }) {
       const item = typeof data.clue === 'string' ? data.clue.trim() : '';
       const key = duelItemKey(item);
       requireGame(key && item.length <= 72, 'Escreva um item de até 72 caracteres.');
-      const answers = auction ? auctionAnswerList(round) : undefined;
+      const answers = duelAnswerCard(round);
       const canonical = answers ? matchAuctionAnswer(round.theme, answers, key) : item;
       requireGame(canonical, 'Não encontrei uma resposta única no gabarito. Confira a grafia ou tente outro nome.');
       requireGame(!round.items.some(existing => duelItemKey(existing) === duelItemKey(canonical)), 'Esse item já está na lista.');
