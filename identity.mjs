@@ -1,4 +1,5 @@
 import { extraIdentityAliases, extraIdentityDeck } from './identity-expansion.mjs';
+import { artworkUrl, identityArtwork, themeArtwork } from './artwork.mjs';
 
 const identityDeck = {
   'Animais': [
@@ -56,6 +57,9 @@ function identityKey(text) {
     .trim().replace(/^(o|a|um|uma)\s+/, '').replace(/[^\p{L}\p{N}]/gu, '');
 }
 
+const guessImages = new Map(Object.entries(identityArtwork).flatMap(([name, id]) =>
+  [name, ...(identityAliases[name] ?? [])].map(label => [identityKey(label), artworkUrl(id)])));
+
 function startIdentityRound(room, randomInt) {
   const categories = room.categories ?? (identityCategories.includes(room.category) ? [room.category] : identityCategories);
   const deck = categories.flatMap(theme => identityDeck[theme].map(secret => ({ theme, secret })));
@@ -79,15 +83,19 @@ function finishIdentityRound(room, player, matched) {
 
 export function identityView(room, player) {
   const { phase, round } = room;
+  const showCard = round && (phase === 'result' || round.guesser !== player.id);
+  const exactArt = showCard && identityArtwork[round.secret];
   return {
     categories: identityCategories,
     round: round && {
       theme: round.theme,
       guesser: round.guesser,
-      secret: phase === 'result' || round.guesser !== player.id ? round.secret : undefined,
+      secret: showCard ? round.secret : undefined,
+      artwork: showCard ? { url: artworkUrl(exactArt ?? themeArtwork[round.theme]), exact: Boolean(exactArt) } : undefined,
       points: round.points,
       matched: round.matched,
       guesses: round.guesses,
+      guessImages: round.guesses.map(guess => guessImages.get(identityKey(guess)) ?? null),
       hints: round.hints ?? [],
       questions: round.questions.map(({ text, reply, votes }) => ({
         text, reply, received: Object.keys(votes).length, ownAnswer: votes[player.id],

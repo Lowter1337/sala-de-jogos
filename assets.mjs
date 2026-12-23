@@ -1,3 +1,5 @@
+import { artworkAssets } from './artwork.mjs';
+
 export const assets = [
   ['/', 'catalogo.html', 'text/html'],
   ['/nota-secreta', 'index.html', 'text/html'],
@@ -8,4 +10,5 @@ export const assets = [
   ['/style.css', 'style.css', 'text/css'],
   ['/midia/noite-de-jogos.webp', 'midia/noite-de-jogos.webp', 'image/webp'],
   ['/midia/dado.gif', 'midia/dado.gif', 'image/gif'],
+  ...artworkAssets,
 ];

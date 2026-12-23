@@ -38,16 +38,10 @@ h1 em { color: #bb3d1d; font-weight: inherit; }
 h2 { font-size: clamp(1.45rem, 3vw, 2rem); letter-spacing: -.045em; margin-bottom: 8px; }
 p { line-height: 1.55; }
 .subtitle { color: var(--muted); font-size: 1.1rem; max-width: 360px; }
-.art { position: relative; height: 155px; margin-top: 18px; width: min(100%, 330px); }
-.ticket {
-  position: absolute; display: grid; place-items: center; width: 28%; height: 110px;
-  border: 2px solid var(--ink); border-radius: 14px; box-shadow: 3px 4px var(--ink);
-  font: bold 3.7rem/1 Georgia, serif;
+.game-illustration {
+  display: block; width: min(100%, 360px); height: auto; aspect-ratio: 1.7;
+  object-fit: cover; border: 1px solid var(--line); border-radius: 20px; margin-top: 20px;
 }
-.ticket-one { left: 5%; top: 24px; background: var(--violet); transform: rotate(-16deg); }
-.ticket-two { left: 28%; top: 8px; z-index: 1; background: var(--yellow); transform: rotate(-5deg); }
-.ticket-three { left: 53%; top: 27px; background: var(--orange); transform: rotate(15deg); }
-.spark { position: absolute; right: 1%; top: 0; font-size: 2.5rem; }
 .catalog h1 { font-size: clamp(52px, 9vw, 112px); }
 .catalog-page { --paper: #f7f5ed; --ink: #231b32; --muted: #584f64; --line: #d9d2e0; --orange: #dfff78; background: var(--paper); }
 .catalog-page header { max-width: 1240px; border-bottom: 0; }
@@ -89,22 +83,24 @@ p { line-height: 1.55; }
 .room-list .play-link:hover, .catalog-page .card-content .play-link:hover { background: #edffa9; }
 .catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px; }
 .panel.game-card { overflow: hidden; padding: 0; }
-.card-art { position: relative; height: 156px; background: var(--violet); border-bottom: 1px solid var(--line); }
-.card-art .ticket-one { background: #fffdf7; }
-.card-art.bluff-art { background: var(--yellow); }
-.bluff-art .ticket-two { background: var(--violet); }
-.card-art.identity-art { background: #dfe8c9; }
-.identity-art .ticket-two { background: #dfe8c9; }
+.game-cover {
+  display: block; width: 100%; height: auto; aspect-ratio: 1.95;
+  object-fit: cover; border-bottom: 1px solid var(--line); background: #efe8f5;
+}
 .card-content { padding: 22px; }
 .card-content .eyebrow { margin-bottom: 8px; }
 .catalog-page .game-card { display: flex; flex-direction: column; }
 .catalog-page .card-content { flex: 1; display: flex; flex-direction: column; align-items: start; }
 .catalog-page .card-content .play-link { margin-top: auto; }
-.catalog-page .ticket { transition: translate .22s ease, rotate .22s ease; }
-.catalog-page .game-card:hover .ticket-two, .catalog-page .game-card:focus-within .ticket-two { translate: 0 -7px; rotate: 5deg; }
+.catalog-page .game-card { transition: translate .22s ease; }
+.catalog-page .game-card:hover, .catalog-page .game-card:focus-within { translate: 0 -4px; }
 .play-link { display: inline-flex; align-items: center; text-decoration: none; }
 .play-link:hover { background: #ff805a; }
 .panel, dialog { background: #fffdf7; border: 1px solid var(--line); border-radius: 22px; padding: clamp(20px, 4vw, 34px); box-shadow: 5px 6px 0 #e8dfcd; }
+.sidebar-art {
+  display: block; width: 100%; height: auto; aspect-ratio: 2.1;
+  object-fit: cover; border-radius: 12px; margin-bottom: 16px;
+}
 .entry > p, .muted { color: var(--muted); }
 .public-room-option {
   display: flex; align-items: center; gap: 9px; padding: 8px 0; min-height: 44px;
@@ -146,7 +142,26 @@ form .primary { width: 100%; margin-top: 16px; }
 .theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
 .theme-options label { display: flex; align-items: center; gap: 7px; min-height: 44px; margin: 0; font-weight: 600; cursor: pointer; }
 .theme-options input { width: auto; accent-color: #6547ac; }
-.secret-card { display: block; width: fit-content; max-width: 100%; margin-top: 6px; padding: 6px 12px; border-radius: 8px; background: #dfe8c9; font-size: 1.25rem; }
+.identity-card {
+  display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); align-items: center;
+  gap: clamp(10px, 3vw, 20px); margin: 16px 0; padding: 10px;
+  background: #edf2e3; border: 1px solid #cad8b8; border-radius: 14px;
+}
+.identity-card img { width: 100%; height: auto; border-radius: 9px; }
+.identity-card figcaption { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.identity-card figcaption span { color: #4f5948; font-size: .85rem; }
+.identity-card figcaption strong { font-size: clamp(1.12rem, 3vw, 1.65rem); line-height: 1.15; }
+.identity-card .theme-art-label { margin-top: 3px; }
+.guess-panel { margin-top: 16px; }
+.guess-panel h3 { margin: 0 0 8px; font-size: 1rem; }
+.guess-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.guess-strip li {
+  display: flex; gap: 8px; align-items: center; max-width: 100%; padding: 6px 9px;
+  background: #f1ebde; border: 1px solid var(--line); border-radius: 9px; overflow-wrap: anywhere;
+}
+.guess-strip li.guess-correct { background: #e6efc8; }
+.guess-strip img { flex: 0 0 42px; object-fit: cover; border-radius: 6px; }
+.guess-strip small { display: block; color: var(--muted); }
 .identity-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .identity-hints { margin-top: 14px; padding: 0 12px; background: #f1ebde; border-radius: 8px; }
 #identity-form .primary { width: auto; margin-top: 0; }
@@ -165,7 +180,9 @@ dialog li + li { margin-top: 9px; }
   main { padding: 24px 16px; }
   .home, .game { grid-template-columns: minmax(0, 1fr); }
   .home { gap: 18px; }
-  .art { display: none; }
+  .game-illustration { aspect-ratio: 3; margin-top: 12px; }
+  .sidebar-art { display: none; }
+  .identity-card { grid-template-columns: minmax(0, 100px) minmax(0, 1fr); }
   h1 { font-size: clamp(52px, 13vw, 78px); margin-bottom: 15px; }
   .subtitle { margin-bottom: 0; }
   .numbers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
@@ -183,5 +200,5 @@ dialog li + li { margin-top: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-die { display: none; }
-  .catalog-page .ticket { transition: none; }
+  .catalog-page .game-card { transition: none; }
 }

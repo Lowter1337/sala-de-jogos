@@ -1,0 +1,55 @@
+export const gameArtwork = {
+  'nota-secreta': 'capa-nota-secreta',
+  'resposta-falsa': 'capa-resposta-falsa',
+  'quem-sou-eu': 'capa-quem-sou-eu',
+};
+
+export const identityArtwork = {
+  'Capivara': 'capivara',
+  'Pinguim': 'pinguim',
+  'Girafa': 'girafa',
+  'Brigadeiro': 'brigadeiro',
+  'Guarda-chuva': 'guarda-chuva',
+  'Ampulheta': 'ampulheta',
+  'Lontra': 'lontra',
+  'Tucano': 'tucano',
+  'Camaleão': 'camaleao',
+  'Coruja': 'coruja',
+  'Pão de queijo': 'pao-de-queijo',
+  'Açaí': 'acai',
+  'Pastel': 'pastel',
+  'Pudim': 'pudim',
+  'Microfone': 'microfone',
+  'Bússola': 'bussola',
+  'Cadeado': 'cadeado',
+  'Mochila': 'mochila',
+  'Astronauta': 'astronauta',
+  'Bombeiro': 'bombeiro',
+  'Futebol': 'futebol',
+  'Basquete': 'basquete',
+};
+
+export const themeArtwork = {
+  'Animais': 'tema-animais',
+  'Comidas': 'tema-comidas',
+  'Profissões': 'tema-profissoes',
+  'Objetos': 'tema-objetos',
+  'Personagens': 'tema-personagens',
+  'Esportes': 'tema-esportes',
+  'Futebol brasileiro': 'tema-futebol-brasileiro',
+  'Séries': 'tema-series',
+  'Memes e cultura geek': 'tema-memes-e-geek',
+  'Personagens da Disney': 'tema-disney',
+  'Jogadores famosos de futebol': 'tema-jogadores',
+  'Jogos de videogame': 'tema-videogame',
+  'Personagens de anime': 'tema-anime',
+  'Pokémon': 'tema-pokemon',
+};
+
+export function artworkUrl(id) {
+  return '/midia/jogos/' + id + '.webp';
+}
+
+export const artworkAssets = [
+  ...Object.values(gameArtwork), ...Object.values(identityArtwork), ...Object.values(themeArtwork),
+].map(id => [artworkUrl(id), 'midia/jogos/' + id + '.webp', 'image/webp']);

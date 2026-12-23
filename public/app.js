@@ -3,6 +3,7 @@ const home = byId('home');
 const game = byId('game');
 const errorBox = byId('error');
 const gameKey = document.body.dataset.game ?? 'nota-secreta';
+const cover = document.querySelector('.game-illustration').getAttribute('src');
 const bluff = gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
 const minimumPlayers = bluff ? 3 : 2;
@@ -177,12 +178,19 @@ function identityContent({ phase, me, number, round, players }, owner, nameOf) {
   const waiting = pending && !pending.reply;
   const endButton = owner ? '<button class="text-button" data-action="finish">Encerrar partida</button>' : '';
   let content = `<p class="eyebrow">Rodada ${number} · ${escape(round.theme)}</p>
-    <h2>${phase === 'result' ? 'A identidade era ' + escape(round.secret) : guessing ? 'Quem é você?' : nameOf(round.guesser) + ' está adivinhando'}</h2>`;
+    <h2>${phase === 'result' ? 'Identidade revelada' : guessing ? 'Quem é você?' : nameOf(round.guesser) + ' está adivinhando'}</h2>`;
+  if (round.secret) {
+    const art = round.artwork;
+    content += `<figure class="identity-card">
+      ${art ? `<img src="${escape(art.url)}" alt="" width="150" height="150">` : ''}
+      <figcaption><span>${phase === 'result' ? 'A carta da rodada' : 'Identidade secreta'}</span>
+        <strong>${escape(round.secret)}</strong>
+        ${art && !art.exact ? '<span class="theme-art-label">Ilustração do tema</span>' : ''}
+      </figcaption></figure>`;
+  }
   if (phase === 'result') {
     content += `<p>${round.matched ? (guessing ? 'Você acertou!' : nameOf(round.guesser) + ' acertou!') : 'A rodada terminou.'}
       <strong>+${round.points} ${round.points === 1 ? 'ponto' : 'pontos'}</strong></p>`;
-  } else if (!guessing) {
-    content += `<p>Identidade secreta <strong class="secret-card">${escape(round.secret)}</strong></p>`;
   }
   if (round.questions.length) {
     content += `<ol class="list identity-history" aria-label="Perguntas da rodada">${round.questions.map(question =>
@@ -193,7 +201,15 @@ function identityContent({ phase, me, number, round, players }, owner, nameOf) {
       `<li><strong>Dica de ${nameOf(author)}</strong>${escape(text)}</li>`).join('')}</ul>`;
   }
   if (round.guesses.length && (phase === 'result' || guessing)) {
-    content += `<p class="muted actions">Palpites: ${round.guesses.map(escape).join(', ')}</p>`;
+    content += `<div class="guess-panel">
+      <h3>Palpites da rodada</h3>
+      <ul class="guess-strip">${round.guesses.map((guess, index) => {
+        const correct = phase === 'result' && round.matched && index === round.guesses.length - 1;
+        const image = round.guessImages?.[index];
+        return `<li ${correct ? 'class="guess-correct"' : ''}>
+          ${image ? `<img src="${escape(image)}" alt="" width="42" height="42" loading="lazy">` : ''}
+          <span>${escape(guess)}<small>${correct ? 'Acertou' : 'Palpite incorreto'}</small></span></li>`;
+      }).join('')}</ul></div>`;
   }
   if (phase === 'result') {
     return content + `<div class="actions">${owner
@@ -307,7 +323,9 @@ function render() {
   const cursor = focusedClue && [focusedClue.selectionStart, focusedClue.selectionEnd];
   home.hidden = true;
   game.hidden = false;
-  game.innerHTML = `<section class="panel">${content}</section><aside class="panel"><h2>${phase === 'lobby' ? 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
+  game.innerHTML = `<section class="panel">${content}</section><aside class="panel game-sidebar">
+    <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
+    <h2>${phase === 'lobby' ? 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
   if (cursor && byId('clue')) {
     byId('clue').focus();
     byId('clue').setSelectionRange(...cursor);
