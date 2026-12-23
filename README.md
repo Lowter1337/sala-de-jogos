@@ -10,6 +10,8 @@ Cada carta do Quem Sou Eu? tem uma imagem própria. As pessoas que dão dicas ve
 
 No **Palavra Proibida**, de 2 a 10 pessoas, quem dá pistas vê uma palavra secreta e três termos proibidos. São 96 cartas em oito temas, com opção de misturar, e rodadas de 45, 60, 90 ou 120 segundos.
 
+No **Respostas Sem Perguntas**, de 3 a 8 pessoas, todos inventam uma pergunta para a mesma resposta e votam anonimamente na favorita. São 96 respostas em oito temas, com opção de misturar e partidas de 4, 6 ou 8 rodadas.
+
 As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
 
 ## Rodar no computador

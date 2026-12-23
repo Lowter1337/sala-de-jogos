@@ -1,4 +1,5 @@
 import { additionalSportsQuestions, expansionQuestions } from './bluff-expansion.mjs';
+import { answerPrompts } from './answer-prompts.mjs';
 
 const questionBank = {
   'Bichos e natureza': [
@@ -91,16 +92,25 @@ const questionBank = {
 
 export const bluffCategories = ['Misturar temas', ...Object.keys(questionBank)];
 export const bluffLengths = [4, 6, 8];
+const answerCategories = ['Misturar temas', ...Object.keys(answerPrompts)];
+
+function creativeRound(room) {
+  return room.game === 'respostas-sem-perguntas';
+}
 
 function normalize(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 function startBluffRound(room, randomInt) {
-  const mixed = room.category === bluffCategories[0];
-  const categories = mixed ? bluffCategories.slice(1)
+  const creative = creativeRound(room);
+  const choices = creative ? answerCategories : bluffCategories;
+  const mixed = room.category === choices[0];
+  const categories = mixed ? choices.slice(1)
     : [room.category === 'Esportes' ? 'Esportes em geral' : room.category];
-  const pool = categories.flatMap(theme => questionBank[theme].map(([question, answer]) => ({ theme, question, answer })));
+  const pool = categories.flatMap(theme => creative
+    ? answerPrompts[theme].map(question => ({ theme, question }))
+    : questionBank[theme].map(([question, answer]) => ({ theme, question, answer })));
   let available = pool.filter(card => !room.used.has(card.question) && !room.matchQuestions.includes(card.question));
   if (!available.length) {
     for (const card of pool) room.used.delete(card.question);
@@ -122,7 +132,7 @@ function startBluffRound(room, randomInt) {
 }
 
 function shuffleAnswers(round, randomInt) {
-  const options = [{ text: round.answer }];
+  const options = round.answer === undefined ? [] : [{ text: round.answer }];
   for (const [author, text] of round.clues) options.push({ text, author });
   for (let i = options.length - 1; i > 0; i--) {
     const pick = randomInt(i + 1);
@@ -134,7 +144,7 @@ function shuffleAnswers(round, randomInt) {
 export function bluffView(room, player) {
   const { round, phase } = room;
   return {
-    categories: bluffCategories, lengths: bluffLengths, total: room.total,
+    categories: creativeRound(room) ? answerCategories : bluffCategories, lengths: bluffLengths, total: room.total,
     round: round && {
       theme: round.theme,
       question: round.question,
@@ -152,10 +162,12 @@ export function bluffAct(room, player, data, { requireGame, randomInt }) {
   const host = player === room.players[0];
   const round = room.round;
   const current = data.number === room.index + 1;
+  const creative = creativeRound(room);
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 3, 'A sala precisa de pelo menos 3 jogadores.');
-      requireGame(bluffCategories.includes(data.category) && bluffLengths.includes(data.total), 'Escolha o tema e a quantidade de rodadas.');
+      requireGame((creative ? answerCategories : bluffCategories).includes(data.category) && bluffLengths.includes(data.total),
+        'Escolha o tema e a quantidade de rodadas.');
       room.category = data.category;
       room.total = data.total;
       room.matchQuestions = [];
@@ -163,12 +175,13 @@ export function bluffAct(room, player, data, { requireGame, randomInt }) {
       break;
     case 'clue': {
       requireGame(current && room.phase === 'clues', 'A rodada não está aceitando respostas.');
-      const clue = typeof data.clue === 'string' ? data.clue.trim() : '';
-      requireGame(clue.length <= 160 && normalize(clue), 'Escreva uma resposta de até 160 caracteres.');
+      let clue = typeof data.clue === 'string' ? data.clue.trim() : '';
+      if (creative && clue && !clue.endsWith('?')) clue += '?';
+      requireGame(clue.length <= 160 && normalize(clue), creative ? 'Escreva uma pergunta de até 160 caracteres.' : 'Escreva uma resposta de até 160 caracteres.');
       const key = normalize(clue);
-      requireGame(key !== normalize(round.answer) &&
+      requireGame((creative || key !== normalize(round.answer)) &&
         !Array.from(round.clues).some(([id, text]) => id !== player.id && normalize(text) === key),
-      'Essa opção já está na rodada. Invente outra resposta.');
+      creative ? 'Essa pergunta já está na rodada. Invente outra.' : 'Essa opção já está na rodada. Invente outra resposta.');
       round.clues.set(player.id, clue);
       if (round.clues.size === room.players.length) {
         round.options = shuffleAnswers(round, randomInt);
@@ -179,7 +192,8 @@ export function bluffAct(room, player, data, { requireGame, randomInt }) {
     case 'vote': {
       requireGame(current && room.phase === 'vote' && round.votes[player.id] === undefined, 'Seu voto já foi registrado ou a votação acabou.');
       const option = Number.isInteger(data.guess) && round.options[data.guess];
-      requireGame(option && option.author !== player.id, 'Escolha uma resposta de outra pessoa ou a verdadeira.');
+      requireGame(option && option.author !== player.id, creative
+        ? 'Vote na pergunta de outra pessoa.' : 'Escolha uma resposta de outra pessoa ou a verdadeira.');
       round.votes[player.id] = data.guess;
       if (Object.keys(round.votes).length === room.players.length) {
         for (const [voter, choice] of Object.entries(round.votes)) {

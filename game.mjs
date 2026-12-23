@@ -3,11 +3,15 @@ import { identityAct, identityView } from './identity.mjs';
 import { forbiddenAct, forbiddenView } from './forbidden.mjs';
 
 export function roomGame(game) {
-  return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida'].includes(game) ? game : 'nota-secreta';
+  return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas'].includes(game) ? game : 'nota-secreta';
+}
+
+function votingGame(game) {
+  return game === 'resposta-falsa' || game === 'respostas-sem-perguntas';
 }
 
 export function roomCapacity(room) {
-  return roomGame(room.game) === 'resposta-falsa' ? 8 : 10;
+  return votingGame(room.game) ? 8 : 10;
 }
 
 export const roomListLifetime = 2 * 60_000;
@@ -74,7 +78,7 @@ export function view(room, player) {
     number: room.index + 1,
     players: room.players.map(({ id, name, score }) => ({ id, name, score })),
   };
-  if (common.game === 'resposta-falsa') return { ...common, ...bluffView(room, player) };
+  if (votingGame(common.game)) return { ...common, ...bluffView(room, player) };
   if (common.game === 'quem-sou-eu') return { ...common, ...identityView(room, player) };
   if (common.game === 'palavra-proibida') return { ...common, ...forbiddenView(room, player) };
   return {
@@ -97,7 +101,7 @@ export function act(room, player, data) {
     room.publicRoom = data.publicRoom;
     return;
   }
-  if (roomGame(room.game) === 'resposta-falsa') {
+  if (votingGame(room.game)) {
     return bluffAct(room, player, data, { requireGame, randomInt });
   }
   if (roomGame(room.game) === 'quem-sou-eu') {

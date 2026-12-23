@@ -5,6 +5,7 @@ export const gameArtwork = {
   'resposta-falsa': 'capa-resposta-falsa',
   'quem-sou-eu': 'capa-quem-sou-eu',
   'palavra-proibida': 'capa-palavra-proibida',
+  'respostas-sem-perguntas': 'capa-respostas-sem-perguntas',
 };
 
 export const originalIdentityArtwork = {

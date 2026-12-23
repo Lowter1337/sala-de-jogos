@@ -1,0 +1,58 @@
+export const answerPrompts = {
+  'Dia a dia': [
+    'Só depois que eu achar a tampa.', 'Já estava assim quando eu cheguei.', 'Coube na mochila, mas por pouco.',
+    'Entre cinco minutos e a próxima terça.', 'Eu até anotei. O problema é onde.', 'Deixei em modo silencioso por precaução.',
+    'Dá pra consertar com fita, confiança e mais fita.', 'No papel, era bem mais simples.', 'No segundo toque eu lembrei quem era.',
+    'Acho que foi o vizinho de cima.', 'Funcionou de primeira, o que é suspeito.', 'Nem o manual teve coragem de explicar.',
+  ],
+  'Comida': [
+    'É de queijo, se você acreditar bastante.', 'Eu medi de olho. O olho errou.', 'Só sobrou o guardanapo.',
+    'Na minha defesa, o plástico parecia comestível.', 'Duas colheres e um pedido de desculpas.', 'Foi parar na air fryer.',
+    'O molho fez mais sucesso que o resto.', 'Nada que um pouco de farofa não resolva.', 'A última fatia já tinha dono.',
+    'Comi frio pra não dar chance a ninguém.', 'Deveria ser doce. Deveria.', 'O chef recomendou pedir outra coisa.',
+  ],
+  'Futebol e esportes': [
+    'O VAR pediu pra ver de novo, só pela diversão.', 'Só contou porque a bola bateu no meu ombro.',
+    'O goleiro já tinha ido embora.', 'Ganhei na categoria espírito de equipe.', 'A torcida começou a cantar meu nome. Era cobrança.',
+    'Foi o aquecimento mais longo da minha carreira.', 'O juiz deu cartão pro banco inteiro.',
+    'A medalha veio pelo correio, depois de uma desculpa.', 'Corri menos que a mascote.',
+    'O técnico falou pra eu entrar com calma. Eu entrei no intervalo errado.', 'No melhor de três eu perdi as quatro.',
+    'Ainda estou esperando a bola voltar.',
+  ],
+  'Séries e cinema': [
+    'A cena pós-créditos explicou menos ainda.', 'Dá pra perceber pela peruca.', 'O vilão tinha um ótimo plano de saúde.',
+    'Na terceira temporada virou um musical.', 'O orçamento acabou antes da explosão.', 'A protagonista fugiu de ônibus.',
+    'Todo mundo desconfiava menos o detetive.', 'O episódio especial foi gravado na lavanderia.',
+    'A continuação se passa no mesmo estacionamento.', 'O dublê resolveu ficar com o papel.',
+    'Tinha uma porta secreta atrás do sofá.', 'Na versão do diretor tinha mais um pato.',
+  ],
+  'Internet e jogos': [
+    'Troquei o apelido e o problema continuou.', 'O tutorial pulou justamente essa parte.', 'Desliguei, liguei e pedi desculpa.',
+    'Foi o único comentário que minha mãe curtiu.', 'Parece que o chefe final estava de férias.',
+    'Com a atualização, agora ele faz barulho.', 'Apareceu no histórico com meu nome completo.',
+    'Foi o único item que não dava pra vender.', 'Só carregou depois que eu parei de olhar.',
+    'O grupo tinha 392 mensagens não lidas.', 'O botão estava lá, mas eu cliquei no mais brilhante.',
+    'Meu avatar se vestia melhor do que eu.',
+  ],
+  'Viagens e rolês': [
+    'O mapa dizia que era uma caminhada curta.', 'Levei chinelo e voltei de bota.', 'O melhor lugar era o banco da praça.',
+    'A mala chegou antes de mim.', 'Se chama vista parcial porque só dá pra ver a cortina.',
+    'Tinha café grátis, então eu fiquei.', 'O motorista achou que era surpresa.', 'A gente entrou pela saída e saiu pela cozinha.',
+    'Fui lá só comprar gelo.', 'A placa dizia fechado e o portão concordava.',
+    'O passeio incluiu uma parada não planejada na delegacia.', 'Quando chegamos, os pombos já tinham reservado a mesa.',
+  ],
+  'Escola e trabalho': [
+    'Era pra ser uma reunião de quinze minutos.', 'O campo era obrigatório, então escrevi batata.',
+    'Eu não sabia que a apresentação era em pé.', 'Coloquei na pasta final-agora-vai.', 'A professora riu e pediu a fonte.',
+    'O estagiário já tinha resolvido na semana passada.', 'Todo mundo respondeu, mas ninguém respondeu o que eu perguntei.',
+    'A planilha tinha opinião própria.', 'Assinei usando o nome da impressora.',
+    'A nota veio acompanhada de uma carinha triste.', 'A pauta acabou no primeiro slide.', 'Meu crachá finalmente serviu de régua.',
+  ],
+  'Coisas improváveis': [
+    'Foi o pato quem pediu a palavra.', 'Só funcionava à luz da lua.', 'O fantasma pagava aluguel adiantado.',
+    'Tinham três réplicas e todas usavam chapéu.', 'Era um segredo entre mim e o elevador.', 'O robô quis trocar por duas bananas.',
+    'Uma vez no ano, perto da estátua.', 'A gravidade folgava às quartas.', 'A caixa veio com um bilhete dizendo boa sorte.',
+    'O unicórnio não passou no teste prático.', 'O espelho pediu pra repetir mais devagar.',
+    'O mapa do tesouro era, na verdade, um cardápio.',
+  ],
+};

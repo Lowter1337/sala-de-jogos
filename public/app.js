@@ -4,7 +4,8 @@ const game = byId('game');
 const errorBox = byId('error');
 const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration').getAttribute('src');
-const bluff = gameKey === 'resposta-falsa';
+const creative = gameKey === 'respostas-sem-perguntas';
+const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
 const forbidden = gameKey === 'palavra-proibida';
 const minimumPlayers = bluff ? 3 : 2;
@@ -150,32 +151,42 @@ function update(next) {
 }
 
 function clueCount({ round, players }) {
-  return bluff ? `${round.clues.length} de ${players.length} respostas enviadas`
+  return bluff ? `${round.clues.length} de ${players.length} ${creative ? 'perguntas' : 'respostas'} enviadas`
     : `${round.clues.length} de ${players.length - 1} pistas enviadas`;
 }
 
 function bluffContent({ phase, me, number, round, total, players }, owner, nameOf) {
   const heading = `<p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
-    <h2>${escape(round.question)}</h2>`;
+    ${creative ? `<h2>A resposta da rodada</h2><blockquote class="answer-prompt">${escape(round.question)}</blockquote>`
+    : `<h2>${escape(round.question)}</h2>`}`;
   if (phase === 'clues') {
     const own = round.clues.find(clue => clue.id === me);
+    const title = creative
+      ? own ? 'Pergunta enviada. Você pode editar enquanto aguarda.' : 'Qual pergunta levaria a essa resposta?'
+      : own ? 'Resposta enviada. Você pode editar enquanto aguarda.' : 'Invente uma resposta convincente.';
     return heading + `<form id="clue-form">
-      <label for="clue">${own ? 'Resposta enviada. Você pode editar enquanto aguarda.' : 'Invente uma resposta convincente.'}</label>
+      <label for="clue">${title}</label>
       <input id="clue" maxlength="160" enterkeyhint="send" value="${escape(draft ?? own?.clue ?? '')}" required>
-      <button class="primary">${own ? 'Atualizar resposta' : 'Enviar resposta'}</button>
+      <button class="primary">${own ? 'Atualizar' : 'Enviar'} ${creative ? 'pergunta' : 'resposta'}</button>
     </form><p class="muted actions" id="clue-count" aria-live="polite">${clueCount(state)}</p>`;
   }
   if (phase === 'vote') {
     const voted = round.ownVote !== undefined;
-    return heading + `<p class="muted">${voted ? 'Voto enviado. Aguarde o restante do grupo.' : 'Qual resposta você acha verdadeira?'}</p>
+    return heading + `<p class="muted">${voted ? 'Voto enviado. Aguarde o restante do grupo.' :
+      creative ? 'Qual pergunta merece seu voto?' : 'Qual resposta você acha verdadeira?'}</p>
       <div class="answer-options">${round.options.map(({ text, own }, index) =>
-        `<button class="secondary" data-number="${index}" aria-pressed="${(round.ownVote ?? selection) === index}" ${own || voted ? 'disabled' : ''}>${escape(text)}${own ? ' (seu blefe)' : ''}</button>`).join('')}</div>
+        `<button class="secondary" data-number="${index}" aria-pressed="${(round.ownVote ?? selection) === index}" ${own || voted ? 'disabled' : ''}>${escape(text)}${own ? creative ? ' (sua pergunta)' : ' (seu blefe)' : ''}</button>`).join('')}</div>
       ${voted ? '' : `<div class="actions"><button class="primary" data-action="vote" ${selection === undefined ? 'disabled' : ''}>Confirmar voto</button></div>`}
       <p class="muted actions" aria-live="polite">${round.voted} de ${players.length} votos</p>`;
   }
-  const results = round.options.map(({ text, author, voters }) => `<li class="${author ? '' : 'correct-answer'}">
-    <strong>${author ? 'Blefe de ' + nameOf(author) : 'Resposta verdadeira'}</strong>${escape(text)}
-    <p class="muted">${voters.length ? 'Votos de ' + voters.map(nameOf).join(', ') : 'Nenhum voto'}</p></li>`).join('');
+  const topVotes = Math.max(...round.options.map(option => option.voters.length));
+  const results = round.options.map(({ text, author, voters }) => {
+    const highlight = creative ? voters.length === topVotes && topVotes > 0 : !author;
+    const label = creative ? 'Pergunta de ' + nameOf(author) : author ? 'Blefe de ' + nameOf(author) : 'Resposta verdadeira';
+    return `<li class="${highlight ? 'correct-answer' : ''}">
+      <strong>${label}</strong>${escape(text)}
+      <p class="muted">${voters.length ? 'Votos de ' + voters.map(nameOf).join(', ') : 'Nenhum voto'}</p></li>`;
+  }).join('');
   return heading + `<ul class="list clues">${results}</ul><div class="actions">${owner
     ? `<button class="primary" data-action="next">${number === total ? 'Ver resultado final' : 'Próxima rodada'}</button>`
     : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
