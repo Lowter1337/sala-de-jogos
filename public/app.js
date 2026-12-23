@@ -24,7 +24,7 @@ function themeArt(theme) {
   return look && '/midia/jogos/tema-' + look[0] + '.webp';
 }
 
-const minimumPlayers = impostor || top5 ? 4 : bluff || duvido || mentira ? 3 : 2;
+const minimumPlayers = impostor || top5 ? 4 : (bluff && !creative) || duvido || mentira ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -186,7 +186,7 @@ function clueCount({ round, players }) {
     : `${round.clues.length} de ${players.length - 1} pistas enviadas`;
 }
 
-function bluffContent({ phase, me, number, round, total, players }, owner, nameOf) {
+function bluffContent({ phase, me, number, round, total, players, duo }, owner, nameOf) {
   const heading = `<p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
     ${creative ? `<h2>A resposta da rodada</h2><blockquote class="answer-prompt">${escape(round.question)}</blockquote>`
     : `<h2>${escape(round.question)}</h2>`}`;
@@ -204,21 +204,22 @@ function bluffContent({ phase, me, number, round, total, players }, owner, nameO
   if (phase === 'vote') {
     const voted = round.ownVote !== undefined;
     return heading + `<p class="muted">${voted ? 'Voto enviado. Aguarde o restante do grupo.' :
-      creative ? 'Qual pergunta merece seu voto?' : 'Qual resposta você acha verdadeira?'}</p>
+      duo ? 'Qual pergunta a outra pessoa escreveu? As outras são da casa.' : creative ? 'Qual pergunta merece seu voto?' : 'Qual resposta você acha verdadeira?'}</p>
       <div class="answer-options">${round.options.map(({ text, own }, index) =>
-        `<button class="secondary" data-number="${index}" aria-pressed="${(round.ownVote ?? selection) === index}" ${own || voted ? 'disabled' : ''}>${escape(text)}${own ? creative ? ' (sua pergunta)' : ' (seu blefe)' : ''}</button>`).join('')}</div>
+        duo && own ? '' : `<button class="secondary" data-number="${index}" aria-pressed="${(round.ownVote ?? selection) === index}" ${own || voted ? 'disabled' : ''}>${escape(text)}${own ? creative ? ' (sua pergunta)' : ' (seu blefe)' : ''}</button>`).join('')}</div>
       ${voted ? '' : `<div class="actions"><button class="primary" data-action="vote" ${selection === undefined ? 'disabled' : ''}>Confirmar voto</button></div>`}
       <p class="muted actions" aria-live="polite">${round.voted} de ${players.length} votos</p>`;
   }
+  const duoFeedback = duo ? `<p><strong>${round.options[round.ownVote]?.author ? 'Você acertou! +1 ponto' : 'Você escolheu uma pergunta da casa.'}</strong></p>` : '';
   const topVotes = Math.max(...round.options.map(option => option.voters.length));
   const results = round.options.map(({ text, author, voters }) => {
-    const highlight = creative ? voters.length === topVotes && topVotes > 0 : !author;
-    const label = creative ? 'Pergunta de ' + nameOf(author) : author ? 'Blefe de ' + nameOf(author) : 'Resposta verdadeira';
+    const highlight = duo ? author && author !== me : creative ? voters.length === topVotes && topVotes > 0 : !author;
+    const label = duo && !author ? 'Pergunta da casa' : creative ? 'Pergunta de ' + nameOf(author) : author ? 'Blefe de ' + nameOf(author) : 'Resposta verdadeira';
     return `<li class="${highlight ? 'correct-answer' : ''}">
       <strong>${label}</strong>${escape(text)}
       <p class="muted">${voters.length ? 'Votos de ' + voters.map(nameOf).join(', ') : 'Nenhum voto'}</p></li>`;
   }).join('');
-  return heading + `<ul class="list clues">${results}</ul><div class="actions">${owner
+  return heading + duoFeedback + `<ul class="list clues">${results}</ul><div class="actions">${owner
     ? `<button class="primary" data-action="next">${number === total ? 'Ver resultado final' : 'Próxima rodada'}</button>`
     : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
 }
