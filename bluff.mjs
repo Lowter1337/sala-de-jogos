@@ -1,8 +1,10 @@
+import { answerLabels, duelItemKey, knownAnswerAliases, knownAnswerKeys, matchSpelledAnswer } from './auction-spelling.mjs';
+import { extraIdentityAliases } from './identity-expansion.mjs';
 import { correctCreativeQuestion, creativeDecoyQuestions } from './creative-revisions.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { additionalSportsQuestions, expansionQuestions } from './bluff-expansion.mjs';
 import { answerPrompts } from './answer-prompts.mjs';
-import { addThemedCards, themedBluff, themedCreative } from './thematic-decks.mjs';
+import { addThemedCards, themedBluff, themedCards, themedCreative } from './thematic-decks.mjs';
 
 const questionBank = addThemedCards({
   'Bichos e natureza': [
@@ -104,6 +106,37 @@ function creativeRound(room) {
 
 function normalize(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+const bluffNamesByTheme = new Map(Object.entries(questionBank).map(([theme, questions]) => {
+  const catalog = knownAnswerKeys(theme);
+  const themedAliases = new Map((themedCards[theme] ?? []).map(({ answer, aliases }) => [answer, aliases]));
+  return [theme, answerLabels(questions.map(([, answer]) => {
+    const matches = catalog?.get(duelItemKey(answer));
+    const canonical = matches?.size === 1 ? matches.values().next().value : answer;
+    const identityAliases = Object.hasOwn(extraIdentityAliases, answer) ? extraIdentityAliases[answer] : [];
+    return [canonical, answer, ...identityAliases, ...(themedAliases.get(answer) ?? []), ...knownAnswerAliases(theme, answer)];
+  }))];
+}));
+
+function bluffAnswerIdentity(theme, key) {
+  const names = bluffNamesByTheme.get(theme);
+  const catalog = knownAnswerKeys(theme);
+  const match = (names && matchSpelledAnswer(names, key, catalog)) ??
+    (catalog && matchSpelledAnswer(catalog, key, names));
+  return match && duelItemKey(match);
+}
+
+function repeatsBluffAnswer(round, clue, existing) {
+  const key = duelItemKey(clue);
+  const guess = bluffAnswerIdentity(round.theme, key);
+  return [round.answer, ...existing].some(text => {
+    const previous = duelItemKey(text);
+    if (previous === key) return true;
+    const original = bluffAnswerIdentity(round.theme, previous);
+    if (guess && original) return guess === original;
+    return Boolean(matchSpelledAnswer(new Map([[previous, new Set([previous])]]), key));
+  });
 }
 
 function startBluffRound(room, randomInt) {
@@ -216,10 +249,13 @@ export function bluffAct(room, player, data, { requireGame, randomInt }) {
       let clue = typeof data.clue === 'string' ? data.clue.trim() : '';
       if (creative && clue) clue = correctCreativeQuestion(clue);
       requireGame(clue.length <= 160 && normalize(clue), creative ? 'Escreva uma pergunta de até 160 caracteres.' : 'Escreva uma resposta de até 160 caracteres.');
-      const key = normalize(clue);
-      requireGame((creative || key !== normalize(round.answer)) &&
-        !Array.from(round.clues).some(([id, text]) => id !== player.id && normalize(text) === key),
-      creative ? 'Essa pergunta já está na rodada. Invente outra.' : 'Essa opção já está na rodada. Invente outra resposta.');
+      const existing = Array.from(round.clues).filter(([id]) => id !== player.id).map(([, text]) => text);
+      if (creative) {
+        const key = normalize(clue);
+        requireGame(!existing.some(text => normalize(text) === key), 'Essa pergunta já está na rodada. Invente outra.');
+      } else {
+        requireGame(!repeatsBluffAnswer(round, clue, existing), 'Essa opção já está na rodada. Invente outra resposta.');
+      }
       round.clues.set(player.id, clue);
       if (round.clues.size === room.players.length) {
         round.options = shuffleAnswers(room, randomInt);
