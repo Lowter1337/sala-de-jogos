@@ -9,6 +9,7 @@ export const gameArtwork = {
   duvido: 'capa-duvido',
   impostor: 'capa-impostor',
   'jogo-do-limite': 'capa-jogo-do-limite',
+  'top-5': 'capa-top-5',
 };
 
 export const originalIdentityArtwork = {

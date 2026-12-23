@@ -215,6 +215,20 @@ form .primary { width: 100%; margin-top: 16px; }
 .limit-lousas small { width: fit-content; padding: 2px 5px; border-radius: 5px; background: #fcf7ff; }
 .limit-lousas .limit-bust { background: #ffddd5; color: #7d241c; }
 .limit-lousas .limit-win { background: #dff3cb; color: #244a29; }
+.room-settings.top5-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.top5-status { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0; }
+.top5-board { list-style: none; margin: 0 0 13px; padding: 0; display: grid; gap: 7px; }
+.top5-board li {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px;
+  background: #eee5f7; border: 1px solid #b8a2cc; border-radius: 8px; overflow-wrap: anywhere;
+}
+.top5-board strong { flex: 1 1 110px; }
+.top5-board .top5-hit { background: #e7f1d8; border-color: #a6bb8e; }
+.top5-place { display: grid; place-items: center; width: 27px; height: 27px; color: #fffaf5; background: #533b6d; border-radius: 5px; font-weight: 750; }
+.top5-point { color: #355425; font-weight: 750; }
+.top5-poll-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 6px; }
+.top5-poll-options label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; margin: 0; overflow-wrap: anywhere; }
+.top5-poll-options input { width: auto; accent-color: #6547ac; }
 .identity-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .identity-hints { margin-top: 14px; padding: 0 12px; background: #f1ebde; border-radius: 8px; }
 #identity-form .primary { width: auto; margin-top: 0; }

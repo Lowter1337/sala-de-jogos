@@ -18,6 +18,8 @@ No **Impostor**, de 4 a 8 pessoas, a turma recebe a mesma palavra secreta e uma 
 
 No **Jogo do Limite**, de 2 a 10 pessoas, cada jogador escreve um palpite numérico em sua lousa. O melhor palpite sem ultrapassar a resposta recebe 1 ponto, incluindo cada jogador empatado. São 96 perguntas em oito temas, com partidas de 4, 6 ou 8 rodadas.
 
+No **Jogo do Top 5**, com 4, 6 ou 8 pessoas, as duplas tentam revelar as cinco respostas antes de errar pela segunda vez. São 60 perguntas de variedades e futebol. O painel pode usar a Seleção da casa ou os votos das outras duplas.
+
 As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
 
 ## Rodar no computador

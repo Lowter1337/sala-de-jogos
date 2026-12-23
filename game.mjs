@@ -4,9 +4,10 @@ import { forbiddenAct, forbiddenView } from './forbidden.mjs';
 import { duvidoAct, duvidoView } from './duvido.mjs';
 import { spyAct, spyView } from './impostor.mjs';
 import { limitAct, limitView } from './limite.mjs';
+import { top5Act, top5View } from './top5.mjs';
 
 export function roomGame(game) {
-  return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite'].includes(game)
+  return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite', 'top-5'].includes(game)
     ? game : 'nota-secreta';
 }
 
@@ -15,7 +16,7 @@ function votingGame(game) {
 }
 
 export function roomCapacity(room) {
-  return votingGame(room.game) || ['duvido', 'impostor'].includes(room.game) ? 8 : 10;
+  return votingGame(room.game) || ['duvido', 'impostor', 'top-5'].includes(room.game) ? 8 : 10;
 }
 
 export const roomListLifetime = 2 * 60_000;
@@ -88,6 +89,7 @@ export function view(room, player) {
   if (common.game === 'duvido') return { ...common, ...duvidoView(room, player) };
   if (common.game === 'impostor') return { ...common, ...spyView(room, player) };
   if (common.game === 'jogo-do-limite') return { ...common, ...limitView(room, player) };
+  if (common.game === 'top-5') return { ...common, ...top5View(room, player) };
   return {
     ...common,
     round: round && {
@@ -125,6 +127,9 @@ export function act(room, player, data) {
   }
   if (roomGame(room.game) === 'jogo-do-limite') {
     return limitAct(room, player, data, { requireGame, randomInt });
+  }
+  if (roomGame(room.game) === 'top-5') {
+    return top5Act(room, player, data, { requireGame, randomInt });
   }
   const host = player === room.players[0];
   const round = room.round;

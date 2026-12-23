@@ -11,7 +11,8 @@ const forbidden = gameKey === 'palavra-proibida';
 const duvido = gameKey === 'duvido';
 const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
-const minimumPlayers = impostor ? 4 : bluff || duvido ? 3 : 2;
+const top5 = gameKey === 'top-5';
+const minimumPlayers = impostor || top5 ? 4 : bluff || duvido ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -38,6 +39,9 @@ let category = 'Misturar temas';
 let matchLength = 6;
 let roundTime = 60;
 let identityThemes;
+let rankingMode = 'casa';
+let top5Cycles = 2;
+let top5Ballot = new Set();
 
 function showError(message = '') {
   const inline = byId('word-feedback');
@@ -148,6 +152,7 @@ function update(next) {
   if (!state || state.phase !== next.phase || state.number !== next.number) {
     selection = undefined;
     draft = undefined;
+    top5Ballot = new Set();
   }
   state = next;
   render();
@@ -489,17 +494,76 @@ function limitContent({ phase, me, number, total, players, round }, owner, nameO
     : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
 }
 
+function top5Content({ phase, number, total, round, teams, rankingMode }, owner, nameOf) {
+  const revealed = phase === 'result';
+  const pair = teams[round.team].members.map(nameOf).join(' e ');
+  let content = `<p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
+    <h2>${escape(round.question)}</h2><p class="muted">Dupla da vez: ${pair}</p>`;
+  if (phase === 'top5-poll') {
+    const progress = `<p class="muted" aria-live="polite">${round.voted} de ${round.voters} votos enviados</p>`;
+    if (round.plays) return content + '<p>As outras duplas estão escolhendo as respostas do painel.</p>' + progress;
+    if (round.ownVote) return content + '<p>Voto enviado. Aguarde a turma.</p>' + progress;
+    return content + `<form id="top5-poll-form">
+      <fieldset class="theme-picker">
+        <legend>Escolha as cinco respostas mais prováveis</legend>
+        <div class="top5-poll-options">${round.options.map(({ index, label }) => `<label>
+          <input type="checkbox" data-top5-option value="${index}" ${top5Ballot.has(index) ? 'checked' : ''}
+            ${top5Ballot.size === 5 && !top5Ballot.has(index) ? 'disabled' : ''}>
+          <span>${escape(label)}</span></label>`).join('')}</div>
+      </fieldset>
+      <p id="top5-ballot-count" class="muted actions" aria-live="polite">${top5Ballot.size} de 5 selecionadas</p>
+      <button class="primary" ${top5Ballot.size === 5 ? '' : 'disabled'}>Enviar voto</button>
+    </form>` + progress;
+  }
+  const hits = round.rows.filter(row => row.guessed).length;
+  content += `<div class="top5-status"><strong>${hits} de 5 acertos</strong><strong>${round.misses} de 2 erros</strong></div>
+    <ol class="top5-board" aria-label="Painel das cinco respostas">${round.rows.map(({ place, label, guessed, votes }) => `<li class="${guessed ? 'top5-hit' : ''}">
+      <span class="top5-place">${place}</span><strong>${label ? escape(label) : 'Resposta escondida'}</strong>
+      ${votes !== undefined ? `<small>${votes} ${votes === 1 ? 'voto' : 'votos'}</small>` : ''}
+      ${guessed ? '<small class="top5-point">+1 ponto</small>' : ''}</li>`).join('')}</ol>`;
+  if (round.attempts.length) {
+    const last = round.attempts.at(-1);
+    content += `<p class="muted" role="status">Último palpite de ${nameOf(last.player)}: ${escape(last.text)} · ${last.hit ? 'Acertou' : 'Fora do painel'}</p>`;
+  }
+  if (revealed) {
+    const source = rankingMode === 'votacao' ? 'As outras duplas votaram neste painel.' : 'Painel da Seleção da casa.';
+    return content + `<p><strong>${hits === 5 ? 'A dupla completou o Top 5!' : 'A dupla chegou a dois erros.'}</strong> ${source}</p>
+      <div class="actions">${owner ? `<button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima rodada'}</button>`
+      : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
+  }
+  if (!round.plays) return content + '<p class="muted">Aguarde enquanto a dupla da vez dá os palpites.</p>';
+  return content + `<form id="top5-guess-form">
+    <label for="clue">Palpite da dupla</label>
+    <input id="clue" maxlength="100" enterkeyhint="send" value="${escape(draft ?? '')}" required>
+    <p class="error" id="word-feedback" role="status" hidden></p>
+    <button class="primary">Enviar palpite</button>
+  </form>`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
   const owner = me === host;
   const guessing = round?.guesser === me;
   const nameOf = id => escape(players.find(player => player.id === id).name);
-  const roster = players.map(player => `<li><span>${escape(player.name)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : `<strong class="score">${player.score} pts</strong>`}</li>`).join('');
+  const pairName = team => team.members.map(nameOf).join(' e ');
+  const roster = top5 ? state.teams.map((team, index) => `<li><span><strong>Dupla ${index + 1}</strong><br>
+    ${team.members.map(id => nameOf(id) + (id === me ? ' (você)' : '')).join(' e ')}${team.members.length === 1 ? ' · faltando par' : ''}</span>
+    ${phase === 'lobby' ? '' : `<strong class="score">${team.score} pts</strong>`}</li>`).join('')
+    : players.map(player => `<li><span>${escape(player.name)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : `<strong class="score">${player.score} pts</strong>`}</li>`).join('');
   let content;
   if (phase === 'lobby') {
     let settings = '';
     if (owner && identity) settings = identitySettings(state.categories);
+    if (owner && top5) settings = `<div class="room-settings top5-settings">
+      <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
+        `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
+      <div><label for="ranking-mode">Ranking</label><select id="ranking-mode">
+        <option value="casa" ${rankingMode === 'casa' ? 'selected' : ''}>Seleção da casa</option>
+        <option value="votacao" ${rankingMode === 'votacao' ? 'selected' : ''}>Votação da sala</option></select></div>
+      <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
+        `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
+    </div>${players.length >= 4 ? '<button class="text-button" data-action="top5-shuffle">Embaralhar duplas</button>' : ''}`;
     if (owner && (bluff || forbidden || duvido || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
@@ -508,7 +572,7 @@ function render() {
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
     </div>`;
-    const canStart = players.length >= minimumPlayers && (!identity || identityThemes?.size > 0);
+    const canStart = players.length >= minimumPlayers && (!identity || identityThemes?.size > 0) && (!top5 || players.length % 2 === 0);
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
@@ -518,10 +582,13 @@ function render() {
       </div>
       ${owner ? `<button class="text-button" data-action="visibility">${state.publicRoom ? 'Tirar sala da lista pública' : 'Mostrar sala e meu apelido na lista pública'}</button>` : ''}
       <input id="invite-link" aria-label="Link de convite" readonly hidden>
-      <p class="muted actions" id="lobby-status">${players.length < minimumPlayers ? `Aguardando pelo menos ${minimumPlayers} jogadores.` : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
+      <p class="muted actions" id="lobby-status">${players.length < minimumPlayers ? `Aguardando pelo menos ${minimumPlayers} jogadores.`
+      : top5 && players.length % 2 !== 0 ? 'Aguardando mais uma pessoa para completar a última dupla.'
+      : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
   } else if (phase === 'finished') {
-    const best = Math.max(...players.map(player => player.score));
-    const winners = players.filter(player => player.score === best).map(player => escape(player.name));
+    const roster = top5 ? state.teams : players;
+    const best = Math.max(...roster.map(member => member.score));
+    const winners = roster.filter(member => member.score === best).map(member => top5 ? pairName(member) : escape(member.name));
     content = `<p class="eyebrow">Placar final</p><h2>${winners.length === 1 ? 'Vitória de ' + winners[0] : 'Empate entre ' + winners.join(', ')}</h2>
       <p>${best} ${best === 1 ? 'ponto' : 'pontos'}</p>
       ${owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : '<p class="muted">O anfitrião pode abrir uma revanche.</p>'}`;
@@ -537,6 +604,8 @@ function render() {
     content = spyContent(state, owner, nameOf);
   } else if (limite) {
     content = limitContent(state, owner, nameOf);
+  } else if (top5) {
+    content = top5Content(state, owner, nameOf);
   } else {
     content = `<p class="eyebrow">Rodada ${number} de ${players.length}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
@@ -570,7 +639,7 @@ function render() {
   game.hidden = false;
   game.innerHTML = `<section class="panel">${content}</section><aside class="panel game-sidebar">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
-    <h2>${phase === 'lobby' ? 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
+    <h2>${phase === 'lobby' ? top5 ? 'Duplas' : 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
   if (forbidden || duvido) refreshRoundClock();
   if (cursor && byId('clue')) {
     byId('clue').focus();
@@ -585,7 +654,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
-    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess'].includes(action)) draft = undefined;
+    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
     showError(error.message);
@@ -601,6 +670,17 @@ game.addEventListener('change', event => {
   if (event.target.id === 'category') category = event.target.value;
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
+  if (event.target.id === 'ranking-mode') rankingMode = event.target.value;
+  if (event.target.id === 'top5-cycles') top5Cycles = Number(event.target.value);
+  if (event.target.hasAttribute('data-top5-option')) {
+    const index = Number(event.target.value);
+    if (event.target.checked) top5Ballot.add(index);
+    else top5Ballot.delete(index);
+    const full = top5Ballot.size === 5;
+    byId('top5-ballot-count').textContent = top5Ballot.size + ' de 5 selecionadas';
+    for (const option of game.querySelectorAll('[data-top5-option]')) option.disabled = full && !option.checked;
+    game.querySelector('#top5-poll-form button').disabled = !full;
+  }
   if (event.target.hasAttribute('data-theme')) {
     if (event.target.checked) identityThemes.add(event.target.value);
     else identityThemes.delete(event.target.value);
@@ -627,6 +707,8 @@ game.addEventListener('submit', event => {
     send(state.phase === 'spy-clues' ? 'spy-clue' : 'spy-guess', { clue: byId('clue').value });
   }
   if (event.target.id === 'limit-form') send('limit-guess', { clue: byId('clue').value });
+  if (event.target.id === 'top5-poll-form') send('top5-poll', { ballot: [...top5Ballot] });
+  if (event.target.id === 'top5-guess-form') send('top5-guess', { clue: byId('clue').value });
   if (event.target.id === 'identity-form' && event.submitter) {
     send(event.submitter.dataset.command, { clue: byId('clue').value });
   }
@@ -673,7 +755,7 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, category, total: matchLength, roundTime, categories: identityThemes && [...identityThemes],
-    publicRoom: !state.publicRoom,
+    publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
   });
 });
 
