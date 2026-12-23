@@ -166,6 +166,15 @@ form .primary { width: 100%; margin-top: 16px; }
 .game-footer a, .credits a { color: inherit; text-underline-offset: 3px; }
 .credits-list li { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(0, 3fr); overflow-wrap: anywhere; }
 @media (max-width: 520px) { .credits-list li { grid-template-columns: 1fr; gap: 4px; } }
+.word-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.word-clock { flex: none; color: #35234c; background: #e9ddf8; padding: 6px 10px; border-radius: 9px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.word-clock.clock-ending { color: #7d241c; background: #ffddd5; }
+.word-card { background: #fff0e4; border: 1px solid #e6bea8; border-radius: 12px; padding: 10px 14px; margin: 12px 0; }
+.word-card p { margin-bottom: 4px; color: #603a32; }
+.word-card strong { display: block; color: var(--ink); font-size: 1.4rem; }
+.word-card ul { display: flex; flex-wrap: wrap; gap: 7px; list-style: none; padding: 0; margin: 0; }
+.word-card li { background: #ffe0d8; border: 1px solid #dcb4ac; border-radius: 6px; padding: 3px 8px; }
+.word-messages li { display: block; }
 .identity-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .identity-hints { margin-top: 14px; padding: 0 12px; background: #f1ebde; border-radius: 8px; }
 #identity-form .primary { width: auto; margin-top: 0; }

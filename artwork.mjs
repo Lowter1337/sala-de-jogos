@@ -4,6 +4,7 @@ export const gameArtwork = {
   'nota-secreta': 'capa-nota-secreta',
   'resposta-falsa': 'capa-resposta-falsa',
   'quem-sou-eu': 'capa-quem-sou-eu',
+  'palavra-proibida': 'capa-palavra-proibida',
 };
 
 export const originalIdentityArtwork = {

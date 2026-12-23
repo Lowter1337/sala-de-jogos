@@ -6,6 +6,7 @@ const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration').getAttribute('src');
 const bluff = gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
+const forbidden = gameKey === 'palavra-proibida';
 const minimumPlayers = bluff ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
@@ -31,9 +32,18 @@ let polling = false;
 let revision = 0;
 let category = 'Misturar temas';
 let matchLength = 6;
+let roundTime = 60;
 let identityThemes;
 
 function showError(message = '') {
+  const inline = byId('word-feedback');
+  if (inline) {
+    inline.textContent = message;
+    inline.hidden = !message;
+    errorBox.textContent = '';
+    errorBox.hidden = true;
+    return;
+  }
   errorBox.textContent = message;
   errorBox.hidden = !message;
 }
@@ -254,6 +264,59 @@ function identitySettings(categories) {
   </fieldset>`;
 }
 
+function refreshWordClock() {
+  const clock = byId('word-clock');
+  if (!clock || !state?.round) return;
+  const seconds = Math.max(0, Math.ceil((state.round.deadline - Date.now()) / 1000));
+  const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  if (clock.textContent !== time) clock.textContent = time;
+  clock.classList.toggle('clock-ending', seconds <= 10);
+}
+
+function forbiddenContent({ phase, me, number, round, players }, owner, nameOf) {
+  const giving = me === round.giver;
+  const revealed = phase === 'result';
+  const heading = revealed ? 'A palavra era ' + escape(round.word)
+    : giving ? 'Dê pistas à turma' : 'Descubra a palavra';
+  let content = `<div class="word-heading"><div>
+    <p class="eyebrow">Rodada ${number} de ${players.length} · ${escape(round.theme)}</p>
+    <h2>${heading}</h2></div>
+    ${revealed ? '' : '<time class="word-clock" id="word-clock" aria-label="Tempo restante"></time>'}</div>`;
+  if (giving || revealed) {
+    content += `<div class="word-card">
+      ${revealed ? '' : `<p>Palavra secreta <strong>${escape(round.word)}</strong></p>`}
+      <p>Termos proibidos</p>
+      <ul>${round.forbidden.map(word => `<li>${escape(word)}</li>`).join('')}</ul>
+    </div>`;
+  }
+  if (revealed) {
+    const outcome = round.outcome === 'solved'
+      ? nameOf(round.winner) + ' acertou e ganhou 2 pontos. ' + nameOf(round.giver) + ' ganhou 1 ponto pela pista.'
+      : round.outcome === 'timeout' ? 'O tempo acabou.' : 'Quem dava pistas passou a vez.';
+    content += `<p>${outcome}</p>`;
+  } else if (!giving) {
+    content += `<p class="muted">${nameOf(round.giver)} dá as pistas nesta rodada.</p>`;
+  }
+  if (round.hints.length) {
+    content += `<h3>Pistas</h3><ul class="list word-messages">${round.hints.slice(-12).map(hint =>
+      `<li>${escape(hint)}</li>`).join('')}</ul>`;
+  }
+  if (revealed) {
+    return content + `<div class="actions">${owner
+      ? `<button class="primary" data-action="next">${number === players.length ? 'Ver placar final' : 'Próxima rodada'}</button>`
+      : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
+  }
+  const latest = round.guesses.filter(guess => guess.player === me).at(-1);
+  if (latest) content += `<p class="muted actions" role="status">Último palpite: ${escape(latest.text)}. Tente outro.</p>`;
+  if (!giving && !round.hints.length) return content + '<p>Aguarde a primeira pista para palpitar.</p>';
+  return content + `<form id="word-form">
+    <label for="clue">${giving ? 'Sua pista' : 'Seu palpite'}</label>
+    <input id="clue" maxlength="160" enterkeyhint="send" value="${escape(draft ?? '')}" required>
+    <p class="error" id="word-feedback" role="status" hidden></p>
+    <button class="primary">${giving ? 'Mandar pista' : 'Enviar palpite'}</button>
+  </form>${giving ? '<button class="text-button" data-action="word-skip">Passar a vez</button>' : ''}`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -265,11 +328,13 @@ function render() {
   if (phase === 'lobby') {
     let settings = '';
     if (owner && identity) settings = identitySettings(state.categories);
-    if (owner && bluff) settings = `<div class="room-settings">
+    if (owner && (bluff || forbidden)) settings = `<div class="room-settings">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
-      <div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
-        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>
+      ${bluff ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>`
+      : `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
+        `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>`}
     </div>`;
     const canStart = players.length >= minimumPlayers && (!identity || identityThemes?.size > 0);
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
@@ -292,6 +357,8 @@ function render() {
     content = bluffContent(state, owner, nameOf);
   } else if (identity) {
     content = identityContent(state, owner, nameOf);
+  } else if (forbidden) {
+    content = forbiddenContent(state, owner, nameOf);
   } else {
     content = `<p class="eyebrow">Rodada ${number} de ${players.length}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
@@ -326,6 +393,7 @@ function render() {
   game.innerHTML = `<section class="panel">${content}</section><aside class="panel game-sidebar">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
+  if (forbidden) refreshWordClock();
   if (cursor && byId('clue')) {
     byId('clue').focus();
     byId('clue').setSelectionRange(...cursor);
@@ -339,7 +407,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
-    if (action === 'ask' || action === 'identify' || action === 'hint') draft = undefined;
+    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
     showError(error.message);
@@ -354,6 +422,7 @@ game.addEventListener('input', event => {
 game.addEventListener('change', event => {
   if (event.target.id === 'category') category = event.target.value;
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
+  if (event.target.id === 'round-time') roundTime = Number(event.target.value);
   if (event.target.hasAttribute('data-theme')) {
     if (event.target.checked) identityThemes.add(event.target.value);
     else identityThemes.delete(event.target.value);
@@ -371,6 +440,9 @@ function updateThemeSelection() {
 game.addEventListener('submit', event => {
   event.preventDefault();
   if (event.target.id === 'clue-form') send('clue', { clue: byId('clue').value });
+  if (event.target.id === 'word-form') {
+    send(state.me === state.round.giver ? 'word-hint' : 'word-guess', { clue: byId('clue').value });
+  }
   if (event.target.id === 'identity-form' && event.submitter) {
     send(event.submitter.dataset.command, { clue: byId('clue').value });
   }
@@ -406,7 +478,7 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.answer) send('answer', { answer: button.dataset.answer, questionNumber: state.round.questions.length });
   if (button.dataset.action) send(button.dataset.action, {
-    guess: selection, category, total: matchLength, categories: identityThemes && [...identityThemes], publicRoom: !state.publicRoom,
+    guess: selection, category, total: matchLength, roundTime, categories: identityThemes && [...identityThemes], publicRoom: !state.publicRoom,
   });
 });
 
@@ -422,7 +494,7 @@ async function poll() {
       return;
     }
     update(next);
-    if (errorBox.textContent.startsWith('Conexão indisponível')) showError();
+    if ((byId('word-feedback') ?? errorBox).textContent.startsWith('Conexão indisponível')) showError();
   } catch (error) {
     if (currentRevision !== revision) return;
     if (error.status === 401 || error.status === 404) {
@@ -443,3 +515,4 @@ if (token) {
   poll();
 }
 setInterval(poll, 1200);
+if (forbidden) setInterval(refreshWordClock, 250);

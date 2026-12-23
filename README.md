@@ -8,6 +8,8 @@ Em **Quem Sou Eu?**, de 2 a 10 pessoas, cada jogador tenta adivinhar sua identid
 
 Cada carta do Quem Sou Eu? tem uma imagem própria. As pessoas que dão dicas veem a imagem durante a rodada. Quem adivinha só a recebe na revelação. As licenças dos retratos e dos ícones estão em [Créditos das imagens](public/creditos-imagens.html).
 
+No **Palavra Proibida**, de 2 a 10 pessoas, quem dá pistas vê uma palavra secreta e três termos proibidos. São 96 cartas em oito temas, com opção de misturar, e rodadas de 45, 60, 90 ou 120 segundos.
+
 As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
 
 ## Rodar no computador
