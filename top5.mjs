@@ -1,3 +1,4 @@
+import { answerLabels, knownAnswerAliases, knownAnswerKeys, matchSpelledAnswer } from './auction-spelling.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { top5Questions } from './top5-questions.mjs';
 import { addThemedCards, themedTop5 } from './thematic-decks.mjs';
@@ -12,6 +13,16 @@ const targetCount = 5;
 function top5Key(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
     .trim().replace(/^(o|a|os|as|um|uma)\s+/, '').replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+function top5Resolver(round) {
+  const names = answerLabels(round.options.map(([label, ...aliases]) =>
+    [label, ...aliases, ...knownAnswerAliases(round.theme, label)]), top5Key);
+  const known = knownAnswerKeys(round.theme);
+  return key => {
+    const label = matchSpelledAnswer(names, key, known);
+    return round.options.findIndex(option => option[0] === label);
+  };
 }
 
 function shuffleTop5(items, randomInt) {
@@ -70,6 +81,12 @@ export function top5View(room, player) {
   const plays = round && teamIds[round.team].includes(player.id);
   const reveal = phase === 'result';
   const polling = phase === 'top5-poll' && !plays;
+  let suggestions;
+  if (plays && phase === 'top5-play' && round.suggestionOrder) {
+    const resolve = top5Resolver(round);
+    const tried = new Set(round.attempts.map(({ text }) => resolve(top5Key(text))));
+    suggestions = round.suggestionOrder.filter(index => !tried.has(index)).map(index => round.options[index][0]);
+  }
   return {
     categories: top5Categories, modes: top5Modes, cycles: top5Cycles, total: room.total,
     teams: teamIds.map((members, i) => ({ members, score: room.teamScores?.[i] ?? 0 })),
@@ -79,9 +96,7 @@ export function top5View(room, player) {
       voters: room.players.length - teamIds[round.team].length,
       voted: Object.keys(round.votes).length, ownVote: round.votes[player.id],
       options: polling ? round.surveyOrder.map(index => ({ index, label: round.options[index][0] })) : undefined,
-      suggestions: plays && phase === 'top5-play' ? round.suggestionOrder
-        ?.filter(index => !round.attempts.some(({ text }) => round.options[index].some(label => top5Key(label) === top5Key(text))))
-        .map(index => round.options[index][0]) : undefined,
+      suggestions,
       attempts: round.attempts,
       rows: Array.from({ length: targetCount }, (_, place) => {
         const index = round.ranking?.[place];
@@ -137,8 +152,13 @@ export function top5Act(room, player, data, { requireGame, randomInt }) {
       const text = typeof data.clue === 'string' ? data.clue.trim() : '';
       const key = top5Key(text);
       requireGame(key && text.length <= 100, 'Digite uma resposta de até 100 caracteres.');
-      requireGame(!round.attempts.some(attempt => top5Key(attempt.text) === key), 'A dupla já tentou essa resposta.');
-      const place = round.ranking.findIndex(index => round.options[index].some(label => top5Key(label) === key));
+      const resolve = top5Resolver(round);
+      const option = resolve(key);
+      requireGame(!round.attempts.some(attempt => {
+        const tried = top5Key(attempt.text);
+        return tried === key || (option !== -1 && resolve(tried) === option);
+      }), 'A dupla já tentou essa resposta.');
+      const place = round.ranking.indexOf(option);
       requireGame(place === -1 || !round.hits.includes(place), 'Essa resposta já foi descoberta.');
       round.attempts.push({ player: player.id, text, hit: place !== -1 });
       if (place === -1) {
