@@ -9,7 +9,8 @@ const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
 const forbidden = gameKey === 'palavra-proibida';
 const duvido = gameKey === 'duvido';
-const minimumPlayers = bluff || duvido ? 3 : 2;
+const impostor = gameKey === 'impostor';
+const minimumPlayers = impostor ? 4 : bluff || duvido ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -398,6 +399,56 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid }, own
     : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
 }
 
+function spyContent({ phase, me, number, total, players, round }, owner, nameOf) {
+  const result = phase === 'result';
+  const role = round.isSpy ? 'Você é o impostor' : 'Sua palavra secreta';
+  let content = `<p class="eyebrow">Rodada ${number} de ${total}</p>
+    <h2>${result ? nameOf(round.spy) + ' era o impostor' : phase === 'spy-clues' ? 'Sua carta' : phase === 'spy-vote' ? 'Quem está blefando?' : 'Último palpite'}</h2>`;
+  if (result) {
+    content += `<div class="spy-card"><span>Palavra da rodada · ${escape(round.theme)}</span><strong>${escape(round.word)}</strong></div>
+      <p>${round.caught ? 'A turma descobriu o impostor.' : 'O impostor passou despercebido.'}
+      ${round.guess ? `Palpite do impostor: <strong>${escape(round.guess)}</strong>. ${round.guessed ? 'Acertou a palavra.' : 'Errou a palavra.'}` : 'O impostor passou o palpite.'}</p>`;
+  } else {
+    content += round.isSpy
+      ? `<div class="spy-card spy-card-dark"><strong>${role}</strong><span>Improvise uma dica e tente descobrir a palavra pelas pistas da turma.</span></div>`
+      : `<div class="spy-card"><span>${role} · ${escape(round.theme)}</span><strong>${escape(round.word)}</strong></div>`;
+  }
+  if (phase === 'spy-clues') {
+    const own = round.clues.find(clue => clue.id === me);
+    return content + `<form id="spy-form">
+      <label for="clue">${own ? 'Dica enviada. Você pode editar enquanto aguarda.' : 'Escreva uma dica de uma palavra'}</label>
+      <input id="clue" maxlength="40" enterkeyhint="send" value="${escape(draft ?? own?.text ?? '')}" required>
+      <p class="error" id="word-feedback" role="status" hidden></p>
+      <button class="primary">${own ? 'Atualizar dica' : 'Enviar dica'}</button>
+    </form><p class="muted actions" aria-live="polite">${round.clues.length} de ${players.length} dicas enviadas</p>`;
+  }
+  content += `<h3>Dicas da turma</h3><ul class="list clues spy-clues">${round.clues.map(({ id, text }) => {
+    const voters = result ? Object.entries(round.votes).filter(([, target]) => target === id) : [];
+    return `<li><strong>${nameOf(id)}${result && id === round.spy ? ' · Impostor' : ''}</strong>${escape(text)}
+      ${voters.length ? `<p class="muted">Votos de ${voters.map(([voter]) => nameOf(voter)).join(', ')}</p>` : ''}</li>`;
+  }).join('')}</ul>`;
+  if (phase === 'spy-vote') {
+    const voted = Boolean(round.ownVote);
+    return content + `<p class="muted actions" aria-live="polite">${round.voted} de ${players.length} votos enviados</p>
+      ${voted ? '<p>Voto enviado. Aguarde a turma.</p>' : `<div class="answer-options" aria-label="Vote em quem parece o impostor">
+        ${players.filter(player => player.id !== me).map(player => `<button class="secondary"
+          data-suspect="${player.id}" aria-pressed="${selection === player.id}">${escape(player.name)}</button>`).join('')}
+      </div><div class="actions"><button class="primary" data-action="spy-vote" ${selection ? '' : 'disabled'}>Confirmar voto</button></div>`}`;
+  }
+  if (phase === 'spy-guess') {
+    return content + (round.isSpy ? `<form id="spy-form">
+      <label for="clue">Qual era a palavra secreta?</label>
+      <input id="clue" maxlength="72" enterkeyhint="send" value="${escape(draft ?? '')}" required>
+      <p class="error" id="word-feedback" role="status" hidden></p>
+      <button class="primary">Dar palpite</button>
+    </form><button class="text-button" data-action="spy-skip">Passar o palpite</button>`
+      : '<p class="muted actions">Aguardando o palpite do impostor.</p>');
+  }
+  return content + `<div class="actions">${owner
+    ? `<button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima rodada'}</button>`
+    : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -409,10 +460,10 @@ function render() {
   if (phase === 'lobby') {
     let settings = '';
     if (owner && identity) settings = identitySettings(state.categories);
-    if (owner && (bluff || forbidden || duvido)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
+    if (owner && (bluff || forbidden || duvido || impostor)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
       <div><label for="category">Tema</label><select id="category">${state.categories.map(item =>
         `<option ${item === category ? 'selected' : ''}>${escape(item)}</option>`).join('')}</select></div>
-      ${bluff || duvido ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+      ${bluff || duvido || impostor ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
         `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
@@ -442,6 +493,8 @@ function render() {
     content = forbiddenContent(state, owner, nameOf);
   } else if (duvido) {
     content = duvidoContent(state, owner, nameOf);
+  } else if (impostor) {
+    content = spyContent(state, owner, nameOf);
   } else {
     content = `<p class="eyebrow">Rodada ${number} de ${players.length}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
@@ -490,7 +543,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
-    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item'].includes(action)) draft = undefined;
+    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
     showError(error.message);
@@ -528,6 +581,9 @@ game.addEventListener('submit', event => {
   }
   if (event.target.id === 'duel-bid-form') send('bid', { bid: byId('duel-count').valueAsNumber });
   if (event.target.id === 'duel-item-form') send('duel-item', { clue: byId('clue').value });
+  if (event.target.id === 'spy-form') {
+    send(state.phase === 'spy-clues' ? 'spy-clue' : 'spy-guess', { clue: byId('clue').value });
+  }
   if (event.target.id === 'identity-form' && event.submitter) {
     send(event.submitter.dataset.command, { clue: byId('clue').value });
   }
@@ -555,6 +611,13 @@ game.addEventListener('click', async event => {
     }
     game.querySelector(bluff ? '[data-action="vote"]' : '[data-action="guess"]').disabled = false;
   }
+  if (button.dataset.suspect) {
+    selection = button.dataset.suspect;
+    for (const option of game.querySelectorAll('[data-suspect]')) {
+      option.setAttribute('aria-pressed', option === button);
+    }
+    game.querySelector('[data-action="spy-vote"]').disabled = false;
+  }
   if ('allThemes' in button.dataset) {
     const selectAll = identityThemes.size !== state.categories.length;
     identityThemes = new Set(selectAll ? state.categories : []);
@@ -566,7 +629,8 @@ game.addEventListener('click', async event => {
     else send('answer', { answer: button.dataset.answer, questionNumber: state.round.questions.length });
   }
   if (button.dataset.action) send(button.dataset.action, {
-    guess: selection, category, total: matchLength, roundTime, categories: identityThemes && [...identityThemes], publicRoom: !state.publicRoom,
+    guess: selection, target: selection, category, total: matchLength, roundTime, categories: identityThemes && [...identityThemes],
+    publicRoom: !state.publicRoom,
   });
 });
 

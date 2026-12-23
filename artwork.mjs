@@ -7,6 +7,7 @@ export const gameArtwork = {
   'palavra-proibida': 'capa-palavra-proibida',
   'respostas-sem-perguntas': 'capa-respostas-sem-perguntas',
   duvido: 'capa-duvido',
+  impostor: 'capa-impostor',
 };
 
 export const originalIdentityArtwork = {

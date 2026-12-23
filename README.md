@@ -14,6 +14,8 @@ No **Respostas Sem Perguntas**, de 3 a 8 pessoas, todos inventam uma pergunta pa
 
 No **Duvido**, de 3 a 8 pessoas, os jogadores aumentam o lance sobre quantos itens conseguem citar. Quando alguém desafia, quem deu o último lance monta a lista contra o relógio e o grupo decide se os itens valem. São 96 desafios em oito temas, com partidas de 4, 6 ou 8 rodadas.
 
+No **Impostor**, de 4 a 8 pessoas, a turma recebe a mesma palavra secreta e uma pessoa blefa com a carta de impostor. Todos enviam uma dica de uma palavra, votam em um suspeito e o impostor tem um palpite antes da revelação. São 96 cartas em oito temas, com partidas de 4, 6 ou 8 rodadas.
+
 As salas públicas aparecem no catálogo enquanto aguardam jogadores e o anfitrião está ativo. Quem entra pela lista só precisa informar um apelido. O anfitrião pode criar uma sala só por convite ou alterar a visibilidade na sala de espera.
 
 ## Rodar no computador

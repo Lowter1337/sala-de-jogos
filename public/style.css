@@ -192,6 +192,12 @@ form .primary { width: 100%; margin-top: 16px; }
 .duel-items { padding-left: 31px; }
 .duel-items li { padding: 4px 0; }
 .duel-progress { font-weight: 800; }
+.spy-card { display: grid; gap: 5px; margin: 14px 0; padding: 14px 16px; border: 1px solid #bdb0d1; border-radius: 12px; background: #efe5f8; }
+.spy-card strong { font-size: clamp(1.3rem, 3vw, 1.65rem); line-height: 1.2; }
+.spy-card span { color: #4d3b65; }
+.spy-card-dark { background: #311e48; color: #fff7e9; border-color: #311e48; }
+.spy-card-dark span { color: #ead9f6; }
+.spy-clues li { overflow-wrap: anywhere; }
 .identity-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .identity-hints { margin-top: 14px; padding: 0 12px; background: #f1ebde; border-radius: 8px; }
 #identity-form .primary { width: auto; margin-top: 0; }
