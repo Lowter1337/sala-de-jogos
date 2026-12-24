@@ -248,6 +248,7 @@ let atlasMusicGain;
 let atlasMusicTrack;
 let atlasMusicRegion;
 let atlasMusicPending;
+let atlasTutorialPlaying = false;
 let atlasPlayingSound;
 let atlasAudioVersion = 0;
 
@@ -310,7 +311,7 @@ async function atlasPlaySound(cue) {
 }
 
 function atlasApplyMusicVolume() {
-  if (atlasMusicGain) atlasMusicGain.gain.value = atlasMusicSettings.muted ? 0 : atlasMusicSettings.volume / 100;
+  if (atlasMusicGain) atlasMusicGain.gain.value = atlasMusicSettings.muted ? 0 : atlasMusicSettings.volume / 100 * (atlasTutorialPlaying ? .18 : 1);
 }
 
 function atlasFadeMusicOut() {
@@ -449,6 +450,15 @@ function atlasSetupSound() {
 
 atlasSetupSound();
 atlasSetupMusic();
+
+const atlasTutorial = document.querySelector('.atlas-tutorial');
+if (atlasTutorial) {
+  const updateTutorialAudio = () => {
+    atlasTutorialPlaying = !atlasTutorial.paused && !atlasTutorial.ended;
+    atlasApplyMusicVolume();
+  };
+  for (const event of ['play', 'pause', 'ended']) atlasTutorial.addEventListener(event, updateTutorialAudio);
+}
 
 function atlasClearEffects() {
   atlasStopSound();
