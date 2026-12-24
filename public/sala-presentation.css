@@ -16,6 +16,7 @@
 .sala-guide li + li { margin-top: .22rem; }
 .sala-guide p { font-size: .84rem; margin: .55rem 0 .4rem; color: #56465d; }
 .sala-guide audio { display: block; width: 100%; height: 36px; }
+.sala-video-tutorial { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #172b24; margin: .7rem 0; }
 .sala-guide-details { margin-bottom: .9rem; }
 .sala-guide-details summary { cursor: pointer; font-weight: 700; }
 .sala-scoreboard { --sala-ink: #f7f2d8; --sala-line: #90a69855; --sala-chalk: #f6d47f; }

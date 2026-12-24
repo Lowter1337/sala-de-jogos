@@ -12,6 +12,10 @@ export const assets = [
     const file = 'midia/sala/cartas/' + key + '.jpg';
     return ['/' + file, file, 'image/jpeg'];
   }),
+  ...salaCardGames.flatMap(key => {
+    const path = 'midia/sala/tutoriais/' + key;
+    return [['/' + path + '.mp4', path + '.mp4', 'video/mp4'], ['/' + path + '.jpg', path + '.jpg', 'image/jpeg']];
+  }),
   ...[...salaCardGames, 'atlas-dos-vinculos'].map(key => {
     const file = 'midia/sala/guias/' + key + '.mp3';
     return ['/' + file, file, 'audio/mpeg'];

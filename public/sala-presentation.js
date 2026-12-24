@@ -65,7 +65,20 @@ function salaSetupGuide(key, cover) {
     oldRules.before(panel, detail);
     detail.append(summary, oldRules);
   } else dialog.querySelector('h2')?.after(panel);
-  dialog.addEventListener('close', () => audio.pause());
+  const video = dialog.querySelector('video') ?? document.createElement('video');
+  if (!video.parentElement) {
+    video.className = 'sala-video-tutorial';
+    video.src = '/midia/sala/tutoriais/' + key + '.mp4';
+    video.poster = '/midia/sala/tutoriais/' + key + '.jpg';
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = 'none';
+    video.setAttribute('aria-label', 'Rodada de exemplo narrada de ' + name);
+    panel.before(video);
+  }
+  video.addEventListener('play', () => audio.pause());
+  audio.addEventListener('play', () => video.pause());
+  dialog.addEventListener('close', () => { audio.pause(); video.pause(); });
 }
 
 function salaScoreMarkup(id, score, unit = 'pts') {
