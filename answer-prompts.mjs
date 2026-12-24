@@ -4,6 +4,8 @@ export const answerPrompts = {
     'Entre cinco minutos e a próxima terça.', 'Eu até anotei. O problema é onde.', 'Deixei em modo silencioso por precaução.',
     'Dá pra consertar com fita, confiança e mais fita.', 'No papel, era bem mais simples.', 'No segundo toque eu lembrei quem era.',
     'Acho que foi o vizinho de cima.', 'Funcionou de primeira, o que é suspeito.', 'Nem o manual teve coragem de explicar.',
+    'Era pra ser sorvete, mas tinha feijão.', 'A mensagem chegou com um bom dia e doze flores.',
+    'O áudio de dois minutos começa com “rapidinho”.', 'Eu só saí para comprar pão e voltei com uma história.',
   ],
   'Comida': [
     'É de queijo, se você acreditar bastante.', 'Eu medi de olho. O olho errou.', 'Só sobrou o guardanapo.',

@@ -4,6 +4,9 @@ const game = byId('game');
 const errorBox = byId('error');
 const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration').getAttribute('src');
+salaSetupGuide(gameKey, cover);
+salaSetupDepth(gameKey);
+salaSetupMatchNarration(gameKey);
 const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
@@ -193,6 +196,8 @@ function update(next) {
   const previous = state;
   state = next;
   render();
+  const scored = salaShowScoreChanges(game, previous, next);
+  salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
@@ -817,8 +822,8 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   const { turn, rooms, room, tokens, mission, collection, log, card, winners, teams, partner, teamNotes } = archive;
   const playing = !finished && turn === me;
   const tabs = [['map', 'Mapa'], ['challenge', 'Desafio'], ['mission', 'Missão']];
-  const standings = teams ? teams.map(team => ({ name: team.members.map(nameOf).join(' e '), score: team.documents }))
-    : players.map(player => ({ name: nameOf(player.id), score: player.score }));
+  const standings = teams ? teams.map((team, index) => ({ id: 'team-' + index, name: team.members.map(nameOf).join(' e '), score: team.documents }))
+    : players.map(player => ({ id: 'player-' + player.id, name: nameOf(player.id), score: player.score }));
   let winTitle;
   if (finished) {
     winTitle = winners.includes(me) ? (partner ? 'Sua dupla cumpriu a missão!' : 'Você cumpriu sua missão!')
@@ -836,8 +841,8 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
           : `<div class="archive-room" ${current ? 'aria-current="location"' : ''}>${contents}</div>`}
       </div>`;
     }).join('')}</div>
-    <h4>${teams ? 'Duplas' : 'Exploradores'}</h4><ul class="archive-roster">${standings.map(({ name, score }) =>
-      `<li><strong>${name}</strong><span>${score} ${score === 1 ? 'documento' : 'documentos'}</span></li>`).join('')}</ul>
+    <h4>${teams ? 'Duplas' : 'Exploradores'}</h4><ul class="archive-roster sala-scoreboard">${standings.map(({ id, name, score }) =>
+      `<li><strong>${name}</strong>${salaScoreMarkup(id, score, score === 1 ? 'documento' : 'documentos')}</li>`).join('')}</ul>
   </section>`;
 
   const choices = card.choices.map((option, index) => {
@@ -1017,8 +1022,8 @@ function render() {
   const scoresByGroup = phase !== 'lobby' && (top5 ? state.teams : state.groupScores);
   const roster = scoresByGroup ? scoresByGroup.map((team, index) => `<li><span><strong>${team.name ?? 'Dupla ' + (index + 1)}</strong><br>
     ${team.members.map(id => nameOf(id) + (id === me ? ' (você)' : '')).join(' e ')}${team.members.length === 1 ? ' · faltando par' : ''}</span>
-    ${phase === 'lobby' ? '' : `<strong class="score">${team.score} pts</strong>`}</li>`).join('')
-    : players.map(player => `<li><span>${escape(player.name)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : `<strong class="score">${player.score} pts</strong>`}</li>`).join('');
+    ${phase === 'lobby' ? '' : salaScoreMarkup('team-' + index, team.score)}</li>`).join('')
+    : players.map(player => `<li><span>${escape(player.name)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : salaScoreMarkup('player-' + player.id, player.score, race ? 'casas' : 'pts')}</li>`).join('');
   let content;
   if (phase === 'lobby') {
     let settings = '';
@@ -1139,11 +1144,11 @@ function render() {
   const theme = round?.category ?? round?.theme;
   const look = Object.hasOwn(themeLooks, theme) ? themeLooks[theme] : undefined;
   document.body.dataset.palette = look?.[1] ?? '';
-  const banner = look ? `<div class="round-theme-art" aria-hidden="true">
-    <img src="${themeArt(theme)}" width="384" height="384" alt="">
+  const banner = phase !== 'lobby' ? `<div class="round-theme-art" aria-hidden="true">
+    <img src="${look ? themeArt(theme) : salaGuideArt(gameKey, cover)}" width="384" height="384" alt="">
   </div>` : '';
   game.classList.toggle('archive-active', archive && phase !== 'lobby');
-  game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar">
+  game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar${phase === 'lobby' ? '' : ' sala-scoreboard'}">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? 'Jogadores' : scoresByGroup ? 'Placar coletivo' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
   if (forbidden || listGame) refreshRoundClock();

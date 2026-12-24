@@ -64,6 +64,9 @@ const noteEveryday = [
   'Uma maneira de gastar cem reais', 'Um assunto para puxar no elevador', 'Uma comida para levar numa viagem',
   'Uma fantasia de festa', 'Um superpoder no dia a dia', 'Um lugar para fazer um piquenique',
   'Um motivo para sair de um grupo', 'Uma coisa para achar no bolso de um casaco',
+  'Uma desculpa para chegar atrasado no churrasco', 'Um prato que rouba a cena na festa junina',
+  'Uma reação quando a bola acerta a trave no último minuto', 'Um perrengue clássico no ônibus lotado',
+  'Uma mensagem que só aparece no grupo da família', 'Uma surpresa no pote de sorvete da geladeira',
 ];
 const noteCategories = ['Misturar temas', 'Dia a dia', ...Object.keys(themedNote)];
 const noteDeck = { 'Dia a dia': noteEveryday, ...themedNote };

@@ -1,0 +1,97 @@
+.sala-guide {
+  display: grid;
+  grid-template-columns: minmax(86px, 140px) minmax(0, 1fr);
+  align-items: start;
+  gap: .85rem;
+  padding: .9rem;
+  margin: .75rem 0;
+  background: #f0e9db;
+  border: 1px solid #d8cbb9;
+  border-radius: 12px;
+  color: #2d2331;
+}
+.sala-guide > img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid #ccbca9; border-radius: 8px; }
+.sala-guide h3 { margin: 0 0 .45rem; font-size: 1.05rem; }
+.sala-guide ol { margin: 0; padding-left: 1.2rem; font-size: .94rem; }
+.sala-guide li + li { margin-top: .22rem; }
+.sala-guide p { font-size: .84rem; margin: .55rem 0 .4rem; color: #56465d; }
+.sala-guide audio { display: block; width: 100%; height: 36px; }
+.sala-guide-details { margin-bottom: .9rem; }
+.sala-guide-details summary { cursor: pointer; font-weight: 700; }
+.sala-scoreboard { --sala-ink: #f7f2d8; --sala-line: #90a69855; --sala-chalk: #f6d47f; }
+.panel.game-sidebar.sala-scoreboard {
+  color: var(--sala-ink);
+  background: linear-gradient(150deg,#20342d,#12271f);
+  border: 4px solid #80644b;
+  box-shadow: 4px 6px 0 #3e3027;
+}
+.sala-scoreboard li { border-color: var(--sala-line); }
+.sala-scoreboard h2 { font-family: Georgia, serif; font-weight: 750; }
+.archive-roster.sala-scoreboard { padding: .45rem; border: 2px solid #927356; border-radius: 8px; background: #233c33; color: var(--sala-ink); }
+.archive-roster.sala-scoreboard li { background: #345349; }
+.sala-score-number {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  font: 750 1.18rem/1.1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--sala-chalk);
+}
+.sala-score-number small, .atlas-ranking .sala-score-number small { display: inline; color: inherit; font: 600 .68rem system-ui, sans-serif; }
+.sala-score-changed { animation: sala-score-ink .7s ease-out both; }
+.sala-score-changed::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 -.2rem;
+  border-bottom: 2px solid currentColor;
+  transform-origin: left;
+  animation: sala-score-stroke 1.9s ease-out both;
+}
+.sala-score-changed::after {
+  content: attr(data-score-delta);
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  padding: .14rem .3rem;
+  border-radius: 4px;
+  background: #f9d87b;
+  color: #253023;
+  font: 800 .72rem system-ui,sans-serif;
+  animation: sala-score-delta 1.9s ease-out both;
+  pointer-events: none;
+}
+@keyframes sala-score-ink {
+  0% { opacity: .34; transform: translateY(2px) rotate(-4deg); }
+  60% { transform: translateY(-2px) rotate(1deg) scale(1.14); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes sala-score-delta {
+  0% { opacity: 0; transform: translateY(4px); }
+  20%, 72% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-9px); }
+}
+@keyframes sala-score-stroke {
+  0% { transform: scaleX(0); opacity: 0; }
+  22%, 72% { transform: scaleX(1); opacity: .9; }
+  100% { opacity: 0; }
+}
+[data-sala-depth="on"] .race-track,
+[data-sala-depth="on"] .archive-map,
+[data-sala-depth="on"] .atlas-map {
+  transform: perspective(1100px) rotateX(6deg);
+  transform-origin: center bottom;
+}
+[data-sala-depth="on"] .race-square { box-shadow: 0 4px 0 #81684770; }
+[data-sala-depth="on"] .archive-room { box-shadow: 0 4px 0 #3b5f57a0; }
+[data-sala-depth="on"] .atlas-node { box-shadow: 0 4px 0 #081813; }
+[data-sala-depth="on"] .timeline-event { box-shadow: 0 4px 0 #9d826b66; }
+.sala-depth-toggle[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 520px) {
+  .sala-guide { grid-template-columns: minmax(0, 1fr); }
+  .sala-guide > img { width: 100%; max-height: 100px; aspect-ratio: 3/1; object-position: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sala-score-changed, .sala-score-changed::before, .sala-score-changed::after { animation: none; }
+  .sala-score-changed::after { opacity: 1; }
+  [data-sala-depth="on"] .race-track, [data-sala-depth="on"] .archive-map, [data-sala-depth="on"] .atlas-map { transform: none; }
+}

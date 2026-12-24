@@ -1,7 +1,25 @@
 import { artworkAssets } from './artwork.mjs';
 import { atlasCards } from './atlas.mjs';
 
+const salaCardGames = ['nota-secreta', 'resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas',
+  'duvido', 'impostor', 'jogo-do-limite', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas',
+  'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo', 'cidade-dorme'];
+
 export const assets = [
+  ['/sala-presentation.js', 'sala-presentation.js', 'text/javascript'],
+  ['/sala-presentation.css', 'sala-presentation.css', 'text/css'],
+  ...salaCardGames.map(key => {
+    const file = 'midia/sala/cartas/' + key + '.jpg';
+    return ['/' + file, file, 'image/jpeg'];
+  }),
+  ...[...salaCardGames, 'atlas-dos-vinculos'].map(key => {
+    const file = 'midia/sala/guias/' + key + '.mp3';
+    return ['/' + file, file, 'audio/mpeg'];
+  }),
+  ...['inicio', 'ponto', 'fim'].map(key => {
+    const file = 'midia/sala/locucao/' + key + '.mp3';
+    return ['/' + file, file, 'audio/mpeg'];
+  }),
   ['/cidade-dorme', 'cidade-dorme.html', 'text/html'],
   ['/cidade.css', 'cidade.css', 'text/css'],
   ['/cidade-ui.js', 'cidade-ui.js', 'text/javascript'],
