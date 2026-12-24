@@ -5,6 +5,11 @@ function cityRoleSettings(city, owner, escape) {
   </fieldset>`;
 }
 
+function citySky(state) {
+  if (!state) return undefined;
+  return state.phase === 'city-night' ? 'night' : 'day';
+}
+
 function cityHud(state, escape, message) {
   const { city, phase, players, me, host, code } = state;
   const { role, alive, log, targets, chosen } = city;
@@ -44,7 +49,7 @@ function cityHud(state, escape, message) {
     const prompts = { mafia: 'Escolha um alvo.', doctor: 'Quem você vai proteger?', detective: 'Quem você quer investigar?' };
     return `<p>${prompts[city.roleId]}</p>${choiceButtons('city-night-action')}`;
   }
-  return `<div class="city-hud" data-city-phase="${phase}">
+  return `<div class="city-hud" data-city-phase="${phase}" data-city-sky="${citySky(state)}">
     <div class="city-hero">
       <div><p class="eyebrow">Cidade Dorme · Sala ${escape(code)}</p><h1>${heading}</h1>
         <p>${phase === 'finished' ? 'Confira os papéis revelados na lista de jogadores.' : `Rodada ${city.day} · <span id="city-clock" data-until="${city.until}"></span>`}</p></div>
@@ -70,7 +75,12 @@ function cityHud(state, escape, message) {
       </section>
       <aside>
         <section class="city-panel city-role" data-team="${role.team}">
-          <p class="eyebrow">Seu papel</p><h2>${escape(role.name)}</h2><p>${escape(role.text)}</p>
+          <p class="eyebrow">Sua carta secreta</p>
+          <div class="city-role-card">
+            <img src="/midia/cidade/papeis/${escape(city.roleId)}.jpg" alt="" width="480" height="360" decoding="async">
+            <h2>${escape(role.name)}</h2>
+          </div>
+          <p>${escape(role.text)}</p>
           ${city.partner ? `<p>Seu vínculo secreto é com <strong>${nameOf(city.partner)}</strong>.</p>` : ''}
           ${city.mafia.length > 1 ? `<p>Aliados: ${city.mafia.filter(id => id !== me).map(nameOf).join(', ')}.</p>` : ''}
           ${city.reports.length ? `<h3>Investigações</h3><ul>${city.reports.map(report =>
@@ -94,6 +104,36 @@ let cityNarrationPhase;
 let cityNarrationCue;
 let cityNarrationVersion = 0;
 let cityNarrationEnabled = true;
+let citySkyLayer;
+
+function cityMountSkyTransition(container) {
+  if (citySkyLayer) container.querySelector('.city-hero')?.prepend(citySkyLayer);
+}
+
+function cityPrepareSkyTransition(from, to) {
+  if (citySkyLayer) { citySkyLayer.remove(); citySkyLayer = undefined; }
+  const hero = document.querySelector('.city-hero');
+  if (!from || !hero || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches || !hero.animate) return;
+  const layer = document.createElement('div');
+  layer.className = 'city-sky-transition';
+  layer.dataset.citySky = from;
+  layer.setAttribute('aria-hidden', 'true');
+  citySkyLayer = layer;
+  hero.prepend(layer);
+  let running = false;
+  const begin = () => {
+    if (running || citySkyLayer !== layer) return;
+    running = true;
+    const animation = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1350, easing: 'ease-in-out', fill: 'forwards' });
+    const remove = () => {
+      if (citySkyLayer === layer) citySkyLayer = undefined;
+      layer.remove();
+    };
+    animation.finished.then(remove, remove);
+  };
+  setTimeout(begin, 400);
+  return begin;
+}
 
 function cityStopNarration() {
   cityNarrationVersion++;
@@ -114,8 +154,8 @@ function cityLoadNarration(cue) {
   return cityNarrationBuffers.get(cue);
 }
 
-async function cityPlayNarration() {
-  if (!cityAudio || !cityNarrationEnabled || !cityNarrationCue) return;
+async function cityPlayNarration(beginTransition) {
+  if (!cityAudio || !cityNarrationEnabled || !cityNarrationCue) { beginTransition?.(); return; }
   const version = cityNarrationVersion;
   try {
     const buffer = await cityLoadNarration(cityNarrationCue);
@@ -126,16 +166,21 @@ async function cityPlayNarration() {
     source.onended = () => { if (cityNarration === source) cityNarration = undefined; };
     source.start();
     cityNarration = source;
-  } catch { /* The phase remains readable on screen. */ }
+    beginTransition?.();
+  } catch { beginTransition?.(); }
 }
 
-function citySyncNarration(state) {
+function citySyncNarration(state, previous) {
   const phase = state && state.phase !== 'lobby' ? state.code + ':' + state.number : undefined;
   if (phase === cityNarrationPhase) return;
   cityNarrationPhase = phase;
   cityNarrationCue = cityNarrationCues[state?.phase === 'city-night' ? state.city.nightRole : state?.phase];
   cityStopNarration();
-  cityPlayNarration();
+  const from = citySky(previous);
+  const to = citySky(state);
+  const transition = state?.phase === 'lobby' || !state ? cityPrepareSkyTransition(undefined, to) :
+    from !== to && state.phase !== 'finished' ? cityPrepareSkyTransition(from, to) : undefined;
+  cityPlayNarration(transition);
 }
 
 function cityUnlockNarration() {

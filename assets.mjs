@@ -6,6 +6,11 @@ export const assets = [
   ['/cidade.css', 'cidade.css', 'text/css'],
   ['/cidade-ui.js', 'cidade-ui.js', 'text/javascript'],
   ['/midia/jogos/capa-cidade-dorme.jpg', 'midia/jogos/capa-cidade-dorme.jpg', 'image/jpeg'],
+  ['/midia/cidade/amanhecer.jpg', 'midia/cidade/amanhecer.jpg', 'image/jpeg'],
+  ...['citizen', 'mafia', 'doctor', 'detective', 'witch', 'cupid', 'jester'].map(role => {
+    const file = 'midia/cidade/papeis/' + role + '.jpg';
+    return ['/' + file, file, 'image/jpeg'];
+  }),
   ...['noite', 'mafia', 'medico', 'detetive', 'dia', 'votacao', 'cupido', 'bruxa', 'amanhecer'].map(cue => {
     const file = 'midia/cidade/narracao/' + cue + '.mp3';
     return ['/' + file, file, 'audio/mpeg'];

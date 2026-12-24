@@ -197,7 +197,7 @@ function update(next) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
   }
-  if (cityGame) citySyncNarration(next);
+  if (cityGame) citySyncNarration(next, previous);
 }
 
 function clueCount({ round, players }) {
@@ -999,6 +999,7 @@ function render() {
     home.hidden = true;
     game.hidden = false;
     game.innerHTML = cityHud(state, escape, draft);
+    cityMountSkyTransition(game);
     const chat = byId('city-chat');
     if (chat) chat.scrollTop = chatOffset ?? chat.scrollHeight;
     if (historyOpen) game.querySelector('.city-history')?.setAttribute('open', '');
