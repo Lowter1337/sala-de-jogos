@@ -964,11 +964,13 @@ function render() {
   if (atlasGame && phase === 'lobby') atlasTimeoutTurn = undefined;
   if (atlasGame && phase !== 'lobby') {
     const openPanels = ['atlas-log', 'atlas-collection', 'atlas-types'].filter(panel => game.querySelector('.' + panel)?.open);
+    const openPreviews = new Set(Array.from(game.querySelectorAll('[data-atlas-preview][open]'), preview => preview.dataset.atlasPreview));
     const mapOffset = game.querySelector('.atlas-map-scroll')?.scrollLeft ?? 0;
     home.hidden = true;
     game.hidden = false;
     game.innerHTML = atlasHud(state, escape);
     for (const panel of openPanels) game.querySelector('.' + panel)?.setAttribute('open', '');
+    for (const preview of game.querySelectorAll('[data-atlas-preview]')) preview.open = openPreviews.has(preview.dataset.atlasPreview);
     game.querySelector('.atlas-map-scroll').scrollLeft = mapOffset;
     refreshAtlasClock();
     return;

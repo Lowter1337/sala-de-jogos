@@ -18,17 +18,22 @@ function atlasHud(state, escape) {
   const effects = ['Passos', 'Pesquisa', 'Força', 'Guarda'];
   const typeOf = card => atlas.types[card?.era];
   const canUse = playing && !finished;
+  const cardArt = card => `<img class="atlas-art" src="/midia/atlas/cartas/${card.id}.jpg" alt="" width="384" height="288" loading="lazy" decoding="async">`;
+  const artPair = (base, evolved) => `<div class="atlas-art-pair">${[base, evolved].map(card =>
+    `<figure>${cardArt(card)}<figcaption>${escape(card.name)}</figcaption></figure>`).join('')}</div>`;
   const cardView = (id, marketSlot) => {
     const card = atlas.cards[id];
     const type = typeOf(card);
     const inMarket = marketSlot !== undefined;
     return `<article class="atlas-card" data-era="${card.era}" data-evolved="${card.evolvedFrom !== undefined}">
+      ${cardArt(card)}
       <span class="atlas-era">${type?.name ?? 'Equipamento'}${card.evolvedFrom !== undefined ? ' · Evoluída' : ''}</span>
       <strong>${escape(card.name)}</strong>
       <ul>${card.effect.map((value, index) => value ? `<li>+${value} ${effects[index]}</li>` : '').join('')}
       ${card.bonus ? `<li>${card.bonus === 'draw' ? 'Compre uma carta' : 'Recupere 2 de vida'}</li>` : ''}</ul>
       ${card.evolvedFrom !== undefined ? `<p class="atlas-ability"><strong>${escape(type.ability)}</strong>${escape(type.text)}</p>` : ''}
-      ${inMarket && card.evolution ? `<small>Evolui para ${escape(atlas.cards[card.evolution.id].name)}</small>` : ''}
+      ${inMarket && card.evolution ? `<details class="atlas-card-preview" data-atlas-preview="${card.id}"><summary>Ver evolução</summary>
+        ${cardArt(atlas.cards[card.evolution.id])}<small>${escape(atlas.cards[card.evolution.id].name)}</small></details>` : ''}
       ${inMarket ? button(`Recrutar · ${card.cost}`, 'atlas-recruit', playing && resources.pesquisa >= card.cost, marketSlot + ':' + id)
         : button('Jogar carta', 'atlas-play', playing, id)}
     </article>`;
@@ -90,7 +95,7 @@ function atlasHud(state, escape) {
         </section>
         <section class="atlas-duels">
           <h2>Duelos</h2>
-          <p>${leading ? `Líder: <strong>${escape(leading.name)}</strong> · ${escape(typeOf(leading).name)}` : 'Jogue uma criatura para definir seu líder.'}</p>
+          ${leading ? `<div class="atlas-leader">${cardArt(leading)}<p>Líder<br><strong>${escape(leading.name)}</strong> · ${escape(typeOf(leading).name)}</p></div>` : '<p>Jogue uma criatura para definir seu líder.</p>'}
           <ul>${contenders.map(member => {
             const rival = atlas.cards[member.lead];
             const { modifier, blocked, damage } = atlas.duels[member.id];
@@ -126,6 +131,7 @@ function atlasHud(state, escape) {
           const next = card.evolution;
           const type = typeOf(card);
           return `<li><strong>${escape(card.name)} · ${escape(type.name)}</strong>
+            ${next ? artPair(card, atlas.cards[next.id]) : artPair(atlas.cards[card.evolvedFrom], card)}
             ${next ? `<p>Evolução: ${escape(atlas.cards[next.id].name)} · ${escape(type.ability)}. ${escape(type.text)}</p>` : ''}
             <div class="atlas-site-actions">
               ${button(mine.lead === card.id ? 'Líder atual' : 'Escolher como líder', 'atlas-lead', canUse && mine.lead !== card.id, card.id)}
@@ -135,7 +141,7 @@ function atlasHud(state, escape) {
         ${playing && safe && !atlas.trimmed && deckTotal > 7 && atlas.played.some(id => atlas.cards[id].era === -1) ? `<details class="atlas-trim"><summary>Aposentar equipamento · 2 pesquisa</summary>
           <div class="atlas-site-actions">${[...new Set(atlas.played)].filter(id => atlas.cards[id].era === -1).map(id => button('Retirar ' + escape(atlas.cards[id].name), 'atlas-trim', resources.pesquisa >= 2, id)).join('')}</div></details>` : ''}
         <details class="atlas-collection"><summary>Ver composição do baralho</summary>
-          <ul>${Object.entries(atlas.collection).map(([id, count]) => `<li>${count}× ${escape(atlas.cards[id].name)}</li>`).join('')}</ul></details>
+          <ul>${Object.entries(atlas.collection).map(([id, count]) => `<li>${cardArt(atlas.cards[id])}<span>${count}× ${escape(atlas.cards[id].name)}</span></li>`).join('')}</ul></details>
       </section>
       <section class="atlas-market" id="atlas-market"><div class="atlas-section-heading"><h2>Mercado de criaturas</h2><p>As cartas recrutadas vão para o descarte.</p></div>
         <div class="atlas-cards">${atlas.market.map((id, slot) => id === null ? '' : cardView(id, slot)).join('') || '<p>O mercado está vazio.</p>'}</div>

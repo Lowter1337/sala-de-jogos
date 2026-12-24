@@ -55,7 +55,7 @@ const atlasEvolutions = atlasCreatures.map(card => {
   card.evolution = { id, cost: card.cost >= 6 ? 4 : 3 };
   return { ...card, id, name, cost: null, evolution: undefined, evolvedFrom: card.id };
 });
-const atlasCards = [...atlasStarters, ...atlasCreatures, ...atlasEvolutions];
+export const atlasCards = [...atlasStarters, ...atlasCreatures, ...atlasEvolutions];
 const atlasDurations = [
   { minutes: 40, label: 'Travessia', turns: 40 },
   { minutes: 75, label: 'Expedição', turns: 60 },

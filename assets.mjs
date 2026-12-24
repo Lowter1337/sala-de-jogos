@@ -1,10 +1,15 @@
 import { artworkAssets } from './artwork.mjs';
+import { atlasCards } from './atlas.mjs';
 
 export const assets = [
   ['/atlas-dos-vinculos', 'atlas.html', 'text/html'],
   ['/atlas.css', 'atlas.css', 'text/css'],
   ['/atlas-ui.js', 'atlas-ui.js', 'text/javascript'],
   ['/midia/jogos/atlas-capa.png', 'midia/jogos/atlas-capa.png', 'image/png'],
+  ...atlasCards.map(({ id }) => {
+    const file = 'midia/atlas/cartas/' + id + '.jpg';
+    return ['/' + file, file, 'image/jpeg'];
+  }),
   ['/', 'catalogo.html', 'text/html'],
   ['/nota-secreta', 'index.html', 'text/html'],
   ['/resposta-falsa', 'resposta-falsa.html', 'text/html'],
