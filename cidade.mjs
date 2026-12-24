@@ -3,20 +3,30 @@ const cityRoles = {
   mafia: { name: 'Máfia', team: 'mafia', text: 'À noite, indique um alvo. De dia, tente convencer a cidade a votar em outra pessoa.' },
   doctor: { name: 'Médico', team: 'cidade', text: 'À noite, proteja alguém. Você pode se proteger, mas não pode escolher a mesma pessoa em noites seguidas.' },
   detective: { name: 'Detetive', team: 'cidade', text: 'À noite, descubra se uma pessoa pertence à máfia. Só você vê o resultado.' },
+  witch: { name: 'Bruxa', team: 'cidade', text: 'Tem uma poção para salvar o alvo da máfia e outra para eliminar alguém. Use no máximo uma por noite.' },
+  cupid: { name: 'Cupido', team: 'cidade', text: 'Na primeira noite, una duas pessoas. Se uma sair da partida, a outra também sai.' },
+  jester: { name: 'Bobo da Corte', team: 'solo', text: 'Vença sozinho se a cidade eliminar você na votação. Sair à noite ou pelo vínculo não conta.' },
 };
+const cityExtraRoles = ['witch', 'cupid', 'jester'];
 const cityTalkTimes = [45, 75, 120];
 const cityPhaseSeconds = { 'city-vote': 40 };
-const cityNightSteps = [
-  { role: 'opening', seconds: 5 },
-  { role: 'mafia', seconds: 18 },
-  { role: 'doctor', seconds: 18 },
-  { role: 'detective', seconds: 18 },
-];
+function cityNightPlan(match) {
+  const extras = match.extras ?? [];
+  return ['opening', ...(match.day === 1 && extras.includes('cupid') ? ['cupid'] : []),
+    'mafia', 'doctor', 'detective', ...(extras.includes('witch') ? ['witch'] : [])];
+}
+
+function cityNightRole(match) { return cityNightPlan(match)[match.nightStep]; }
+
+function cityMinimum(extras) {
+  return 4 + extras.length + (extras.length === 3 ? 1 : 0);
+}
 
 function cityPhase(room, phase) {
   room.phase = phase;
   room.index++;
-  const seconds = phase === 'city-night' ? cityNightSteps[room.city.nightStep].seconds : cityPhaseSeconds[phase] ?? room.city.talkTime;
+  const nightRole = cityNightRole(room.city);
+  const seconds = phase === 'city-night' ? ({ opening: 5, cupid: 24, witch: 22 }[nightRole] ?? 18) : cityPhaseSeconds[phase] ?? room.city.talkTime;
   room.city.until = Date.now() + 1000 * seconds;
 }
 
@@ -27,12 +37,31 @@ function cityAlive(room) {
 function cityAllowedTargets(room, id) {
   const match = room.city;
   const role = match.roles[id];
-  if (!match.alive.includes(id) || role !== cityNightSteps[match.nightStep]?.role) return [];
+  if (!match.alive.includes(id) || role !== cityNightRole(match)) return [];
   return match.alive.filter(target => {
     if (role === 'mafia') return match.roles[target] !== 'mafia';
     if (role === 'doctor') return target !== match.lastProtected;
+    if (role === 'cupid') return true;
+    if (role === 'witch') return target !== id || (match.potions.save && cityMafiaVictim(match) === id);
     return target !== id;
   });
+}
+
+function cityMafiaVictim(match) {
+  const choices = Object.fromEntries(Object.entries(match.night).filter(([id]) => match.roles[id] === 'mafia'));
+  const victim = cityTally(choices).winner;
+  const protectedId = match.alive.find(id => match.roles[id] === 'doctor');
+  return victim && victim !== match.night[protectedId] ? victim : null;
+}
+
+function cityEliminate(match, targets) {
+  const removed = [...new Set(targets.filter(id => id && match.alive.includes(id)))];
+  const linked = match.linked ?? [];
+  if (linked.some(id => removed.includes(id))) {
+    for (const id of linked) if (match.alive.includes(id) && !removed.includes(id)) removed.push(id);
+  }
+  match.alive = match.alive.filter(id => !removed.includes(id));
+  return { eliminated: removed[0] ?? null, also: removed.slice(1) };
 }
 
 function cityTally(choices) {
@@ -45,8 +74,8 @@ function cityTally(choices) {
 function cityCheckWin(room) {
   const match = room.city;
   const mafia = match.alive.filter(id => match.roles[id] === 'mafia').length;
-  if (!mafia) match.winner = 'cidade';
-  else if (mafia >= match.alive.length - mafia) match.winner = 'mafia';
+  if (!match.winner && !mafia) match.winner = 'cidade';
+  else if (!match.winner && mafia >= match.alive.length - mafia) match.winner = 'mafia';
   if (!match.winner) return false;
   room.phase = 'finished';
   room.index++;
@@ -57,24 +86,24 @@ function cityCheckWin(room) {
 function cityResolveNight(room) {
   const match = room.city;
   const alive = cityAlive(room);
-  const mafiaChoices = Object.fromEntries(Object.entries(match.night).filter(([id]) => match.roles[id] === 'mafia'));
-  const victim = cityTally(mafiaChoices).winner;
+  const victim = cityMafiaVictim(match);
   const doctor = alive.find(player => match.roles[player.id] === 'doctor');
   const detective = alive.find(player => match.roles[player.id] === 'detective');
   const protectedId = doctor && match.night[doctor.id];
   const investigated = detective && match.night[detective.id];
   match.lastProtected = protectedId ?? null;
   if (investigated) match.reports.unshift({ day: match.day, target: investigated, mafia: match.roles[investigated] === 'mafia' });
-  const eliminated = victim && victim !== protectedId ? victim : null;
-  if (eliminated) match.alive = match.alive.filter(id => id !== eliminated);
-  match.log.unshift({ day: match.day, kind: 'night', eliminated });
+  const removed = cityEliminate(match, [match.witchSaved === victim ? null : victim, match.witchPoisoned]);
+  match.log.unshift({ day: match.day, kind: 'night', ...removed });
+  match.witchSaved = null;
+  match.witchPoisoned = null;
   match.night = {};
   if (!cityCheckWin(room)) cityPhase(room, 'city-discuss');
 }
 
 function cityAdvanceNight(room) {
   room.city.nightStep++;
-  if (room.city.nightStep < cityNightSteps.length) cityPhase(room, 'city-night');
+  if (room.city.nightStep < cityNightPlan(room.city).length) cityPhase(room, 'city-night');
   else cityResolveNight(room);
 }
 
@@ -82,8 +111,9 @@ function cityResolveVote(room) {
   const match = room.city;
   const { tally, winner } = cityTally(match.votes);
   const eliminated = winner && winner !== 'abstain' ? winner : null;
-  if (eliminated) match.alive = match.alive.filter(id => id !== eliminated);
-  match.log.unshift({ day: match.day, kind: 'vote', eliminated, tally });
+  const removed = cityEliminate(match, [eliminated]);
+  if (eliminated && match.roles[eliminated] === 'jester') match.winner = 'jester';
+  match.log.unshift({ day: match.day, kind: 'vote', ...removed, tally });
   match.votes = {};
   if (!cityCheckWin(room)) {
     match.day++;
@@ -93,7 +123,11 @@ function cityResolveVote(room) {
 }
 
 export function cityView(room, player) {
-  if (room.phase === 'lobby') return { city: { talkTimes: cityTalkTimes } };
+  if (room.phase === 'lobby') {
+    const extras = room.cityExtras ?? [];
+    return { city: { talkTimes: cityTalkTimes, extras, minimum: cityMinimum(extras),
+      optionalRoles: cityExtraRoles.map(id => ({ id, ...cityRoles[id] })) } };
+  }
   const match = room.city;
   const role = match.roles[player.id];
   const alive = match.alive.includes(player.id);
@@ -101,14 +135,16 @@ export function cityView(room, player) {
   return {
     city: {
       day: match.day, until: match.until, alive: match.alive, winner: match.winner, log: match.log.slice(0, 12),
-      nightRole: room.phase === 'city-night' ? cityNightSteps[match.nightStep]?.role : undefined,
-      role: cityRoles[role], reports: role === 'detective' ? match.reports : [],
+      nightRole: room.phase === 'city-night' ? cityNightRole(match) : undefined,
+      role: cityRoles[role], roleId: role, reports: role === 'detective' ? match.reports : [],
+      partner: match.linked?.includes(player.id) ? match.linked.find(id => id !== player.id) : undefined,
+      witch: role === 'witch' ? { ...match.potions, victim: room.phase === 'city-night' && alive && cityNightRole(match) === 'witch' && match.potions.save ? cityMafiaVictim(match) : null } : undefined,
       mafia: role === 'mafia' ? room.players.filter(member => match.roles[member.id] === 'mafia').map(member => member.id) : [],
       roster: Object.fromEntries(room.players.filter(member => finished || !match.alive.includes(member.id))
         .map(member => [member.id, cityRoles[match.roles[member.id]].name])),
       targets: room.phase === 'city-night' ? cityAllowedTargets(room, player.id) :
         room.phase === 'city-vote' && alive ? match.alive.filter(id => id !== player.id) : [],
-      chosen: room.phase === 'city-night' ? (role === cityNightSteps[match.nightStep]?.role ? match.night[player.id] : undefined) : match.votes[player.id],
+      chosen: room.phase === 'city-night' ? (role === cityNightRole(match) ? match.night[player.id] : undefined) : match.votes[player.id],
       chat: match.chat.slice(-40),
     },
   };
@@ -116,6 +152,14 @@ export function cityView(room, player) {
 
 export function cityAct(room, player, data, { requireGame, randomInt }) {
   const host = player === room.players[0];
+  if (data.action === 'city-role-setting') {
+    requireGame(host && room.phase === 'lobby' && cityExtraRoles.includes(data.role) && typeof data.enabled === 'boolean', 'Só o anfitrião pode escolher papéis na sala de espera.');
+    const extras = new Set(room.cityExtras ?? []);
+    if (data.enabled) extras.add(data.role);
+    else extras.delete(data.role);
+    room.cityExtras = cityExtraRoles.filter(role => extras.has(role));
+    return;
+  }
   if (data.action === 'reset') {
     requireGame(host && room.phase === 'finished', 'Só o anfitrião pode abrir outra partida após o fim.');
     room.city = undefined;
@@ -128,7 +172,10 @@ export function cityAct(room, player, data, { requireGame, randomInt }) {
     const talkTime = data.cityTalkTime ?? 75;
     requireGame(cityTalkTimes.includes(talkTime), 'Escolha um tempo de discussão válido.');
     const roles = ['mafia', 'doctor', 'detective'];
+    const extras = room.cityExtras ?? [];
+    requireGame(room.players.length >= cityMinimum(extras), 'Com esses papéis, a sala precisa de pelo menos ' + cityMinimum(extras) + ' pessoas.');
     if (room.players.length >= 7) roles.push('mafia');
+    roles.push(...extras);
     while (roles.length < room.players.length) roles.push('citizen');
     for (let i = roles.length - 1; i > 0; i--) {
       const other = randomInt(i + 1);
@@ -137,6 +184,7 @@ export function cityAct(room, player, data, { requireGame, randomInt }) {
     room.city = {
       roles: Object.fromEntries(room.players.map((member, i) => [member.id, roles[i]])),
       alive: room.players.map(member => member.id), talkTime, day: 1, nightStep: 0, night: {}, votes: {}, chat: [], reports: [], log: [],
+      extras, linked: [], potions: { save: true, poison: true },
     };
     room.index = -1;
     cityPhase(room, 'city-night');
@@ -154,8 +202,25 @@ export function cityAct(room, player, data, { requireGame, randomInt }) {
   requireGame(Date.now() < match.until, 'O tempo acabou. Avance para a próxima fase.');
   requireGame(match.alive.includes(player.id), 'Você pode acompanhar a partida como espectador.');
   if (data.action === 'city-night-action') {
-    requireGame(room.phase === 'city-night' && !match.night[player.id] && cityAllowedTargets(room, player.id).includes(data.target),
+    const role = match.roles[player.id];
+    const targets = cityAllowedTargets(room, player.id);
+    requireGame(room.phase === 'city-night' && !match.night[player.id] && targets.includes(data.target),
       'Escolha um alvo disponível para sua ação noturna.');
+    if (role === 'cupid') {
+      requireGame(!match.linked.length && data.other !== data.target && targets.includes(data.other), 'Escolha duas pessoas diferentes.');
+      match.linked = [data.target, data.other];
+    }
+    if (role === 'witch') {
+      if (data.potion === 'save') {
+        requireGame(match.potions.save && data.target === cityMafiaVictim(match), 'A poção de cura precisa de um alvo ameaçado pela máfia.');
+        match.potions.save = false;
+        match.witchSaved = data.target;
+      } else {
+        requireGame(data.potion === 'poison' && match.potions.poison && data.target !== player.id, 'Escolha um alvo válido para a poção de veneno.');
+        match.potions.poison = false;
+        match.witchPoisoned = data.target;
+      }
+    }
     match.night[player.id] = data.target;
   } else if (data.action === 'city-vote') {
     requireGame(room.phase === 'city-vote' && !match.votes[player.id] &&

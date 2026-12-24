@@ -1,3 +1,10 @@
+function cityRoleSettings(city, owner, escape) {
+  return `<fieldset class="city-role-settings"><legend>Papéis opcionais</legend>
+    ${city.optionalRoles.map(role => `<label><input type="checkbox" data-city-role="${role.id}" ${city.extras.includes(role.id) ? 'checked' : ''} ${owner ? '' : 'disabled'}>
+      <span><strong>${escape(role.name)}</strong><small>${escape(role.text)}</small></span></label>`).join('')}
+  </fieldset>`;
+}
+
 function cityHud(state, escape, message) {
   const { city, phase, players, me, host, code } = state;
   const { role, alive, log, targets, chosen } = city;
@@ -8,16 +15,35 @@ function cityHud(state, escape, message) {
     'city-night': 'A cidade dorme',
     'city-discuss': 'A cidade acorda',
     'city-vote': 'Hora de votar',
-    finished: city.winner === 'mafia' ? 'A máfia venceu' : 'A cidade venceu',
+    finished: city.winner === 'jester' ? 'O Bobo da Corte venceu' : city.winner === 'mafia' ? 'A máfia venceu' : 'A cidade venceu',
   }[phase];
   const latest = log[0];
   const nightCall = { opening: 'A cidade dorme. Aguardem a primeira chamada.', mafia: 'A máfia acorda.',
-    doctor: 'O médico acorda.', detective: 'O detetive acorda.' }[city.nightRole];
-  const death = event => event.eliminated ? nameOf(event.eliminated) + ' saiu da partida. Papel revelado: ' + escape(city.roster[event.eliminated]) + '.' :
+    doctor: 'O médico acorda.', detective: 'O detetive acorda.', cupid: 'O Cupido acorda.', witch: 'A bruxa acorda.' }[city.nightRole];
+  const death = event => event.eliminated ? [event.eliminated, ...(event.also ?? [])].map(id =>
+    nameOf(id) + ' saiu da partida. Papel: ' + escape(city.roster[id]) + '.').join(' ') :
     event.kind === 'night' ? 'Ninguém saiu durante a noite.' : 'A votação não eliminou ninguém.';
-  const button = (label, action, target = '') =>
-    `<button class="secondary city-action" type="button" data-city-action="${action}" data-city-target="${target}">${label}</button>`;
+  const button = (label, action, target = '', potion = '') =>
+    `<button class="secondary city-action" type="button" data-city-action="${action}" data-city-target="${target}" data-city-potion="${potion}">${label}</button>`;
   const choiceButtons = action => `<div class="city-choices">${targets.map(id => button(nameOf(id), action, id)).join('')}</div>`;
+  const options = () => `<option value="">Selecione</option>${targets.map(id => `<option value="${id}">${nameOf(id)}</option>`).join('')}`;
+  function nightAction() {
+    if (!active || !targets.length) return '<p>Aguarde a próxima fase.</p>';
+    if (chosen) return '<p>Sua ação está registrada. Aguarde a próxima chamada.</p>';
+    if (city.roleId === 'cupid') return `<form id="city-cupid-form"><p>Escolha duas pessoas para unir em segredo.</p>
+      <label for="city-cupid-first">Primeira pessoa</label><select id="city-cupid-first" name="first" required>${options()}</select>
+      <label for="city-cupid-second">Segunda pessoa</label><select id="city-cupid-second" name="second" required>${options()}</select>
+      <button class="primary">Confirmar vínculo</button></form>`;
+    if (city.roleId === 'witch') {
+      const { save, poison, victim } = city.witch;
+      return `<p>Você pode usar até uma poção nesta noite ou aguardar.</p>
+        ${victim ? button('Salvar ' + nameOf(victim), 'city-night-action', victim, 'save') : save ? '<p>Ninguém precisa da poção de cura nesta noite.</p>' : '<p>Poção de cura já usada.</p>'}
+        ${poison ? `<p>Alvo da poção de veneno</p><div class="city-choices">${targets.filter(id => id !== me).map(id =>
+          button(nameOf(id), 'city-night-action', id, 'poison')).join('')}</div>` : '<p>Poção de veneno já usada.</p>'}`;
+    }
+    const prompts = { mafia: 'Escolha um alvo.', doctor: 'Quem você vai proteger?', detective: 'Quem você quer investigar?' };
+    return `<p>${prompts[city.roleId]}</p>${choiceButtons('city-night-action')}`;
+  }
   return `<div class="city-hud" data-city-phase="${phase}">
     <div class="city-hero">
       <div><p class="eyebrow">Cidade Dorme · Sala ${escape(code)}</p><h1>${heading}</h1>
@@ -29,9 +55,7 @@ function cityHud(state, escape, message) {
       <section class="city-panel">
         ${latest ? `<p class="city-outcome">${death(latest)}</p>` : ''}
         ${!active && phase !== 'finished' ? '<p class="city-outcome">Você saiu da partida. Acompanhe como espectador.</p>' : ''}
-        ${phase === 'city-night' ? `<h2>${nightCall ?? 'Ações da noite'}</h2>${!active || !targets.length ?
-          '<p>Aguarde a próxima fase.</p>' : chosen ? '<p>Sua ação está registrada. Aguarde a próxima chamada.</p>' :
-          `<p>${role.name === 'Máfia' ? 'Escolha um alvo.' : role.name === 'Médico' ? 'Quem você vai proteger?' : 'Quem você quer investigar?'}</p>${choiceButtons('city-night-action')}`}` : ''}
+        ${phase === 'city-night' ? `<h2>${nightCall ?? 'Ações da noite'}</h2>${nightAction()}` : ''}
         ${phase === 'city-discuss' ? `<h2>Discussão</h2><p>Compartilhem suspeitas. Os votos abrem ao final da discussão.</p>
           <div class="city-chat" id="city-chat" role="log" aria-label="Discussão da cidade">${city.chat.filter(line => line.day === city.day).map(line =>
             `<p><strong>${nameOf(line.id)}</strong> ${escape(line.text)}</p>`).join('') || '<p>Ainda não há mensagens nesta rodada.</p>'}</div>
@@ -47,6 +71,7 @@ function cityHud(state, escape, message) {
       <aside>
         <section class="city-panel city-role" data-team="${role.team}">
           <p class="eyebrow">Seu papel</p><h2>${escape(role.name)}</h2><p>${escape(role.text)}</p>
+          ${city.partner ? `<p>Seu vínculo secreto é com <strong>${nameOf(city.partner)}</strong>.</p>` : ''}
           ${city.mafia.length > 1 ? `<p>Aliados: ${city.mafia.filter(id => id !== me).map(nameOf).join(', ')}.</p>` : ''}
           ${city.reports.length ? `<h3>Investigações</h3><ul>${city.reports.map(report =>
             `<li>Noite ${report.day} · ${nameOf(report.target)} ${report.mafia ? 'é da máfia' : 'é da cidade'}.</li>`).join('')}</ul>` : ''}
@@ -61,7 +86,7 @@ function cityHud(state, escape, message) {
 const cityNarratorButton = document.getElementById('city-narrator');
 const cityNarrationBuffers = new Map();
 const cityNarrationCues = {
-  opening: 'noite', mafia: 'mafia', doctor: 'medico', detective: 'detetive', 'city-discuss': 'dia', 'city-vote': 'votacao',
+  opening: 'noite', cupid: 'cupido', mafia: 'mafia', doctor: 'medico', detective: 'detetive', witch: 'bruxa', 'city-discuss': 'amanhecer', 'city-vote': 'votacao',
 };
 let cityAudio;
 let cityNarration;

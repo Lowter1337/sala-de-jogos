@@ -1023,6 +1023,7 @@ function render() {
     let settings = '';
     if (owner && cityGame) settings = `<label for="city-discussion-time">Tempo de discussão</label><select id="city-discussion-time">${state.city.talkTimes.map(seconds =>
       `<option value="${seconds}" ${seconds === cityTalkTime ? 'selected' : ''}>${seconds} s</option>`).join('')}</select>`;
+    if (cityGame) settings += cityRoleSettings(state.city, owner, escape);
     if (owner && atlasGame) {
       const profile = state.atlas.durations.find(({ minutes }) => minutes === atlasDuration);
       settings = `<div><label for="atlas-duration">Duração estimada</label><select id="atlas-duration" aria-describedby="atlas-duration-info">${state.atlas.durations.map(({ minutes, label }) =>
@@ -1054,7 +1055,8 @@ function render() {
     </label>`;
     const themes = owner && !atlasGame && !cityGame ? themeSettings() : '';
     const groupSetup = state.groupSetup;
-    const canStart = players.length >= minimumPlayers && (atlasGame || cityGame || selectedThemes?.size > 0) && groupSetup.canStart;
+    const requiredPlayers = cityGame ? state.city.minimum : minimumPlayers;
+    const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || selectedThemes?.size > 0) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
@@ -1066,7 +1068,7 @@ function render() {
       </div>
       ${owner ? `<button class="text-button" data-action="visibility">${state.publicRoom ? 'Tirar sala da lista pública' : 'Mostrar sala e meu apelido na lista pública'}</button>` : ''}
       <input id="invite-link" aria-label="Link de convite" readonly hidden>
-      <p class="muted actions" id="lobby-status">${players.length < minimumPlayers ? `Aguardando pelo menos ${minimumPlayers} jogadores.`
+      <p class="muted actions" id="lobby-status">${players.length < requiredPlayers ? `Aguardando pelo menos ${requiredPlayers} jogadores.`
       : !groupSetup.canStart ? 'Aguardando a formação dos grupos.'
       : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
   } else if (archive) {
@@ -1181,6 +1183,7 @@ game.addEventListener('input', event => {
   if ('truthText' in event.target.dataset) truthStatements[Number(event.target.dataset.truthText)] = event.target.value;
 });
 game.addEventListener('change', event => {
+  if (event.target.dataset.cityRole) send('city-role-setting', { role: event.target.dataset.cityRole, enabled: event.target.checked });
   if (event.target.id === 'city-discussion-time') cityTalkTime = Number(event.target.value);
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
@@ -1229,6 +1232,10 @@ function updateThemeSelection() {
 }
 game.addEventListener('submit', event => {
   event.preventDefault();
+  if (event.target.id === 'city-cupid-form') {
+    const pair = new FormData(event.target);
+    send('city-night-action', { target: pair.get('first'), other: pair.get('second') });
+  }
   if (event.target.id === 'city-chat-form') send('city-talk', { text: byId('city-message').value });
   if (event.target.id === 'race-form') send('race-guess', { clue: byId('clue').value, stage: state.round.stage });
   if (event.target.id === 'truth-write-form') send('truth-write', { statements: truthStatements, truth: Number(truthIndex) });
@@ -1254,7 +1261,7 @@ game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.cityAction) {
-    send(button.dataset.cityAction, { target: button.dataset.cityTarget });
+    send(button.dataset.cityAction, { target: button.dataset.cityTarget, potion: button.dataset.cityPotion });
     return;
   }
   if (button.dataset.atlasAction) {
