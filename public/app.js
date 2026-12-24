@@ -12,6 +12,7 @@ const duvido = gameKey === 'duvido';
 const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
+const archive = gameKey === 'expedicao-ao-arquivo';
 const intruder = gameKey === 'o-intruso';
 const timeline = gameKey === 'linha-do-tempo';
 const race = gameKey === 'corrida-das-pistas';
@@ -59,6 +60,7 @@ let top5Ballot = new Set();
 let truthStatements = ['', '', ''];
 let truthIndex = '';
 let truthQuestion;
+let archiveTab = 'map';
 let timelineLapCount = 2;
 let raceGoal = 15;
 let assist = true;
@@ -798,6 +800,92 @@ function intruderContent({ phase, number, total, players, round }, owner, nameOf
       : '<p class="muted">Aguardando o anfitrião avançar.</p>'}`;
 }
 
+function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
+  const { turn, rooms, room, tokens, mission, collection, log, card, winner } = archive;
+  const playing = !finished && turn === me;
+  const tabs = [['map', 'Mapa'], ['challenge', 'Desafio'], ['mission', 'Missão']];
+  const map = `<section class="archive-map-panel" data-archive-pane="map" aria-labelledby="archive-map-title">
+    <h3 id="archive-map-title">Mapa do arquivo</h3>
+    <p class="muted">Você está em ${escape(rooms[room].name)}. ${playing ? 'Escolha uma sala ligada antes de agir.' : 'O mapa mostra onde está a turma.'}</p>
+    <div class="archive-map">${rooms.map(({ name, theme, players, reachable }, index) => {
+      const current = index === room;
+      const contents = `<strong>${escape(name)}</strong><small>${escape(theme)}</small>
+        <span class="archive-occupants">${players.length ? players.map(nameOf).join(', ') : 'Vazia'}</span>`;
+      return `<div class="archive-node ${current ? 'archive-current' : ''}">
+        ${reachable && !finished ? `<button class="archive-room" type="button" data-archive-room="${index}">${contents}</button>`
+          : `<div class="archive-room" ${current ? 'aria-current="location"' : ''}>${contents}</div>`}
+      </div>`;
+    }).join('')}</div>
+    <h4>Exploradores</h4><ul class="archive-roster">${players.map(player =>
+      `<li><strong>${nameOf(player.id)}</strong><span>${player.score} ${player.score === 1 ? 'documento' : 'documentos'}</span></li>`).join('')}</ul>
+  </section>`;
+
+  const choices = card.choices.map((option, index) => {
+    const isPublic = card.eliminated.includes(index);
+    const isPrivate = card.privateHint?.eliminated === index;
+    const unavailable = isPublic || isPrivate;
+    return `<button class="secondary archive-choice" type="button" data-archive-choice="${index}"
+      aria-pressed="${selection === index}" ${!playing || unavailable ? 'disabled' : ''}>
+      ${escape(option)}${unavailable ? `<small>${isPublic ? 'Descartada' : 'Sua pista descarta esta'}</small>` : ''}
+    </button>`;
+  }).join('');
+  const challenge = `<section class="archive-challenge" data-archive-pane="challenge" aria-labelledby="archive-card-title">
+    <p class="eyebrow">${escape(rooms[room].name)} · ${escape(card.theme)}</p>
+    <h3 id="archive-card-title">${escape(card.prompt)}</h3>
+    ${card.detail ? `<p class="archive-detail">${escape(card.detail)}</p>` : ''}
+    ${card.privateHint ? `<p class="archive-private"><strong>Sua investigação</strong>
+      ${card.privateHint.text ? escape(card.privateHint.text) : 'Uma opção foi descartada para você.'}</p>` : ''}
+    ${card.publicHint !== null ? `<p class="muted">Consulta pública descartou <strong>${escape(card.choices[card.publicHint])}</strong>.</p>` : ''}
+    <div class="archive-choices" aria-label="Alternativas do documento">${choices}</div>
+    ${playing ? `<div class="archive-claim"><button class="primary" data-action="archive-claim" ${selection === undefined ? 'disabled' : ''}>Reivindicar documento</button></div>
+      <p class="muted archive-action-note">Cada ação encerra seu turno.</p><div class="archive-tools">
+        <button class="secondary" data-action="archive-investigate" ${card.canInvestigate ? '' : 'disabled'}>Investigar em segredo</button>
+        <button class="secondary" data-action="archive-consult" ${card.canConsult ? '' : 'disabled'}>Consultar · 1 ficha</button>
+        <button class="text-button" data-action="archive-pass">Passar a vez</button>
+      </div>` : ''}
+  </section>`;
+
+  const personal = `<section class="archive-mission" data-archive-pane="mission" aria-labelledby="archive-mission-title">
+    <p class="eyebrow">Só você vê</p><h3 id="archive-mission-title">${escape(mission.title)}</h3>
+    <p>${escape(mission.description)}</p>
+    <dl class="archive-progress">
+      <div><dt>Documentos</dt><dd>${Math.min(mission.documents, mission.documentTarget)} / ${mission.documentTarget}</dd></div>
+      <div><dt>${escape(mission.label)}</dt><dd>${Math.min(mission.value, mission.target)} / ${mission.target}</dd></div>
+    </dl>
+    ${collection.length ? `<div class="archive-collection">${collection.map(({ answer, theme, roomName }) =>
+      `<div><strong>${escape(answer)}</strong><small>${escape(theme)} · ${escape(roomName)}</small></div>`).join('')}</div>` : ''}
+  </section>`;
+  const events = log.slice().reverse().map(({ player, kind, label }) => {
+    const name = nameOf(player);
+    const subject = label ? escape(label) : '';
+    const descriptions = {
+      claim: ' arquivou ' + subject,
+      miss: ' descartou ' + subject + ' após um palpite',
+      investigate: ' investigou na sala ' + subject,
+      consult: ' consultou o arquivo e descartou ' + subject,
+      pass: ' passou a vez',
+    };
+    return `<li><span><strong>${name}</strong>${descriptions[kind]}</span></li>`;
+  }).join('');
+  return `<section class="archive-hud" data-archive-tab="${archiveTab}">
+    <div class="archive-status">
+      <div><p class="eyebrow">${finished ? 'Fim da expedição' : 'Turno ' + number}</p>
+        <h2>${finished ? (winner === me ? 'Você cumpriu sua missão!' : nameOf(winner) + ' cumpriu a missão!') : playing ? 'É sua vez de explorar' : 'Vez de ' + nameOf(turn)}</h2></div>
+      <div class="archive-wallet"><strong>${tokens}</strong> ${tokens === 1 ? 'ficha' : 'fichas'}</div>
+      ${finished && owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : ''}
+    </div>
+    <p class="error" id="word-feedback" role="status" hidden></p>
+    <nav aria-label="Painéis da expedição" class="archive-tabs">${tabs.map(([key, label]) =>
+      `<button type="button" class="secondary" data-archive-tab-button="${key}" aria-pressed="${archiveTab === key}">${label}</button>`).join('')}</nav>
+    <div class="archive-grid">${map}${challenge}${personal}
+      <section class="archive-history" data-archive-pane="mission">
+        <h3>Registro da expedição</h3>
+        ${events ? `<ul class="list">${events}</ul>` : '<p class="muted">O registro começa após a primeira ação.</p>'}
+      </section>
+    </div>
+  </section>`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -850,6 +938,8 @@ function render() {
       <p class="muted actions" id="lobby-status">${players.length < minimumPlayers ? `Aguardando pelo menos ${minimumPlayers} jogadores.`
       : top5 && players.length % 2 !== 0 ? 'Aguardando mais uma pessoa para completar a última dupla.'
       : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
+  } else if (archive) {
+    content = archiveHUD(state.archive, players, me, number, owner, phase === 'finished', nameOf);
   } else if (phase === 'finished') {
     const roster = top5 ? state.teams : players;
     const best = Math.max(...roster.map(member => member.score));
@@ -918,6 +1008,7 @@ function render() {
   const banner = look ? `<div class="round-theme-art" aria-hidden="true">
     <img src="${themeArt(theme)}" width="384" height="384" alt="">
   </div>` : '';
+  game.classList.toggle('archive-active', archive && phase !== 'lobby');
   game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? top5 ? 'Duplas' : 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
@@ -1031,6 +1122,23 @@ game.addEventListener('click', async event => {
     input.value = button.dataset.guessChoice;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     return;
+  }
+  if (button.dataset.archiveTabButton) {
+    archiveTab = button.dataset.archiveTabButton;
+    game.querySelector('.archive-hud').dataset.archiveTab = archiveTab;
+    for (const tab of game.querySelectorAll('[data-archive-tab-button]')) tab.setAttribute('aria-pressed', tab === button);
+    return;
+  }
+  if ('archiveRoom' in button.dataset) {
+    selection = undefined;
+    archiveTab = 'challenge';
+    send('archive-move', { destination: Number(button.dataset.archiveRoom) });
+    return;
+  }
+  if ('archiveChoice' in button.dataset) {
+    selection = Number(button.dataset.archiveChoice);
+    for (const choice of game.querySelectorAll('[data-archive-choice]')) choice.setAttribute('aria-pressed', choice === button);
+    game.querySelector('[data-action="archive-claim"]').disabled = false;
   }
   if ('intruderChoice' in button.dataset) {
     selection = Number(button.dataset.intruderChoice);

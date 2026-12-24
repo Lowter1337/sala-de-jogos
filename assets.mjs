@@ -10,6 +10,7 @@ export const assets = [
   ['/duvido', 'duvido.html', 'text/html'],
   ['/impostor', 'impostor.html', 'text/html'],
   ['/quem-mente-melhor', 'quem-mente-melhor.html', 'text/html'],
+  ['/expedicao-ao-arquivo', 'expedicao-ao-arquivo.html', 'text/html'],
   ['/o-intruso', 'o-intruso.html', 'text/html'],
   ['/linha-do-tempo', 'linha-do-tempo.html', 'text/html'],
   ['/corrida-das-pistas', 'corrida-das-pistas.html', 'text/html'],

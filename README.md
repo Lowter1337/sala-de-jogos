@@ -49,3 +49,5 @@ As salas ficam na memória e expiram após seis horas sem atividade de jogo. Rei
 **Linha do Tempo** para 2 a 8 pessoas. São 354 acontecimentos em 14 temas combináveis. Mitologia reúne 60 cartas de tradições grega, nórdica e egípcia, com anos de descobertas, publicações e adaptações. Posicione cada carta numa linha compartilhada antes do ano aparecer. Cada acerto vale 1 ponto e cartas do mesmo ano admitem mais de uma posição.
 
 **O Intruso** para 2 a 8 pessoas. São 104 grupos em 13 temas combináveis, com o intruso sorteado. Vote na opção que foge da regra e ganhe 1 ponto. Quem acerta pode ganhar mais 1 ponto ao identificar a regra.
+
+**Expedição ao Arquivo** para 2 a 8 pessoas. São 316 desafios em 15 temas combináveis. Navegue por seis salas, investigue em segredo, gaste fichas para publicar pistas ou reivindique documentos. Vence quem cumprir primeiro a própria missão.

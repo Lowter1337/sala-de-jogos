@@ -12,11 +12,12 @@ import { truthAct, truthView } from './mentira.mjs';
 import { raceAct, raceView } from './corrida.mjs';
 import { timelineAct, timelineView } from './timeline.mjs';
 import { intruderAct, intruderView } from './intruder.mjs';
+import { archiveAct, archiveView } from './arquivo.mjs';
 import { themedNote } from './thematic-decks.mjs';
 
 export function roomGame(game) {
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
-    'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso'].includes(game)
+    'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(game)
     ? game : 'nota-secreta';
 }
 
@@ -25,7 +26,7 @@ function votingGame(game) {
 }
 
 export function roomCapacity(room) {
-  return votingGame(room.game) || ['duvido', 'impostor', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso'].includes(room.game) ? 8 : 10;
+  return votingGame(room.game) || ['duvido', 'impostor', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(room.game) ? 8 : 10;
 }
 
 export const roomListLifetime = 2 * 60_000;
@@ -104,6 +105,7 @@ export function view(room, player) {
   if (common.game === 'impostor') return { ...common, ...spyView(room, player) };
   if (common.game === 'jogo-do-limite') return { ...common, ...limitView(room, player) };
   if (common.game === 'quem-mente-melhor') return { ...common, ...truthView(room, player) };
+  if (common.game === 'expedicao-ao-arquivo') return { ...common, ...archiveView(room, player) };
   if (common.game === 'o-intruso') return { ...common, ...intruderView(room, player) };
   if (common.game === 'linha-do-tempo') return { ...common, ...timelineView(room) };
   if (common.game === 'corrida-das-pistas') return { ...common, ...raceView(room, player) };
@@ -149,6 +151,9 @@ export function act(room, player, data) {
   }
   if (roomGame(room.game) === 'quem-mente-melhor') {
     return truthAct(room, player, data, { requireGame, randomInt });
+  }
+  if (roomGame(room.game) === 'expedicao-ao-arquivo') {
+    return archiveAct(room, player, data, { requireGame, randomInt });
   }
   if (roomGame(room.game) === 'o-intruso') {
     return intruderAct(room, player, data, { requireGame, randomInt });
