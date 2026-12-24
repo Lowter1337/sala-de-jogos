@@ -173,6 +173,160 @@ function escape(value) {
   return span.innerHTML.replaceAll('"', '&quot;');
 }
 
+const practicePanel = document.createElement('aside');
+practicePanel.className = 'practice-panel';
+practicePanel.hidden = true;
+practicePanel.innerHTML = '<div class="practice-copy"><strong>Modo treino</strong><p role="status"></p></div><div class="practice-actions"><button class="secondary" type="button" data-practice-audio aria-pressed="true">Narração ligada</button><button class="secondary" type="button" data-practice-replay hidden>Treinar de novo</button><a class="text-button" href="/' + gameKey + '">Sair do treino</a></div>';
+game.before(practicePanel);
+const practiceStartButton = document.createElement('button');
+practiceStartButton.className = 'secondary practice-start';
+practiceStartButton.type = 'button';
+practiceStartButton.textContent = 'Treinar sozinho';
+byId('entry-form').after(practiceStartButton);
+let practiceAudioEnabled = localStorage.getItem('sala:practice-audio') !== 'off';
+let practiceAudioContext;
+let practiceAudioSource;
+let lastPracticeHint;
+const practiceAudioBuffers = new Map();
+
+function unlockPracticeAudio() {
+  const Context = window.AudioContext ?? window.webkitAudioContext;
+  if (!practiceAudioEnabled || !Context) return;
+  practiceAudioContext ??= new Context();
+  practiceAudioContext.resume().catch(() => {});
+}
+
+function stopPracticeAudio() {
+  practiceAudioSource?.stop();
+  practiceAudioSource = undefined;
+}
+
+async function playPracticeCue(cue, key) {
+  stopPracticeAudio();
+  if (!practiceAudioEnabled || !practiceAudioContext || cue === undefined) return;
+  try {
+    if (!practiceAudioBuffers.has(cue)) {
+      const response = await fetch('/midia/sala/treino/' + cue + '.mp3');
+      if (!response.ok) return;
+      practiceAudioBuffers.set(cue, await practiceAudioContext.decodeAudioData(await response.arrayBuffer()));
+    }
+    if (!practiceAudioEnabled || lastPracticeHint !== key || !state?.practice || byId('rules').open) return;
+    const source = practiceAudioContext.createBufferSource();
+    source.buffer = practiceAudioBuffers.get(cue);
+    source.connect(practiceAudioContext.destination);
+    practiceAudioSource = source;
+    source.onended = () => {
+      source.disconnect();
+      if (practiceAudioSource === source) practiceAudioSource = undefined;
+    };
+    source.start();
+  } catch { /* Written guidance stays available if audio is blocked. */ }
+}
+
+async function enterPractice() {
+  if (busy) return;
+  unlockPracticeAudio();
+  busy = true;
+  revision++;
+  practiceStartButton.disabled = true;
+  practicePanel.querySelector('[data-practice-replay]').disabled = true;
+  showError();
+  try {
+    const data = await api('practice', { game: gameKey, name: byId('name').value.trim() || 'Jogador' });
+    session = { code: data.state.code, token: data.token };
+    sessionStorage.setItem('nota-secreta:' + session.code, session.token);
+    history.replaceState(null, '', roomLink());
+    update(data.state);
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    busy = false;
+    practiceStartButton.disabled = false;
+    practicePanel.querySelector('[data-practice-replay]').disabled = false;
+  }
+}
+
+practiceStartButton.onclick = enterPractice;
+practicePanel.querySelector('[data-practice-replay]').onclick = enterPractice;
+practicePanel.querySelector('[data-practice-audio]').onclick = () => {
+  practiceAudioEnabled = !practiceAudioEnabled;
+  localStorage.setItem('sala:practice-audio', practiceAudioEnabled ? 'on' : 'off');
+  lastPracticeHint = undefined;
+  if (practiceAudioEnabled) unlockPracticeAudio();
+  else stopPracticeAudio();
+  showPracticeHint();
+};
+
+function practiceInstruction() {
+  const { phase, practice, round } = state;
+  if (practice.done) return ['Confira o resultado e escolha Treinar de novo para repetir a prática.', '', 3];
+  const write = (tip, field) => [tip, field, 0];
+  const pick = (tip, field) => [tip, field, 1];
+  const click = (tip, field) => [tip, field, 2];
+  switch (phase) {
+    case 'guess': return pick('Leia a pista do bot, escolha a nota de 0 a 10 que ela representa e confirme.', '[data-number], [data-action="guess"]');
+    case 'clues': return write(gameKey === 'respostas-sem-perguntas' ? 'Escreva uma pergunta que combine com a resposta exibida e envie.' : 'Invente uma resposta convincente para a pergunta e envie seu blefe.', '#clue-form');
+    case 'vote': return pick(gameKey === 'respostas-sem-perguntas' ? 'Vote na pergunta do bot que melhor combina com a resposta.' : 'Procure a resposta verdadeira entre os blefes e confirme seu voto.', '[data-number], [data-action="vote"]');
+    case 'identity': return write(round.questions.length ? 'Use a resposta do bot e a pista da carta para tentar um palpite. Você também pode fazer outra pergunta.' : 'Pergunte algo que possa ser respondido com sim ou não. Leia também a pista que o bot deixou.', '#identity-form');
+    case 'word-live': return write('Leia a pista do bot, escreva a palavra que você acha que ela descreve e envie.', '#word-form');
+    case 'duel-bid': return write('Escolha quantas capitais brasileiras você consegue listar e clique em Dar lance. Para começar, tente uma ou duas.', '#duel-bid-form');
+    case 'duel-list': return round.preparing
+      ? ['O bot duvidou. Pense nas capitais enquanto passam os cinco segundos.']
+      : write('Digite uma capital brasileira por vez e clique em Adicionar item até alcançar seu lance.', '#duel-item-form');
+    case 'spy-clues': return write('Leia sua carta e envie uma única palavra relacionada a ela. A cada etapa, dê uma dica diferente.', '#spy-form');
+    case 'spy-vote': return pick('Compare as dicas. Selecione quem parece saber menos sobre a palavra secreta e confirme o voto.', '[data-suspect], [data-action="spy-vote"]');
+    case 'limit-guess': return write('Digite sua estimativa. Tente chegar perto da resposta sem passar do valor real.', '#limit-form');
+    case 'top5-play': return write('Sugira uma resposta popular para a pergunta. Use as sugestões ou escreva a sua. A rodada termina com cinco acertos ou dois erros.', '#top5-guess-form');
+    case 'truth-prepare': return click('Clique em Sortear para receber três afirmações. Repare em qual delas aparece marcada como verdadeira.', '[data-action="truth-draw"]');
+    case 'truth-interview': return byId('truth-reply-form')
+      ? write('O bot fez uma pergunta. Escreva sua resposta ou abra a votação quando estiver pronto.', '#truth-reply-form')
+      : click('Clique em Abrir votação. Os bots tentarão descobrir qual afirmação é verdadeira.', '[data-action="truth-open"]');
+    case 'race-clue': return round.stage === 1
+      ? click('Leia a primeira pista. Se quiser mais informação, clique para passar e abrir outra pista.', '#race-form, [data-action="race-pass"]')
+      : write('Use as pistas acumuladas para mandar seu palpite. Você pode passar se precisar de mais uma pista.', '#race-form, [data-action="race-pass"]');
+    case 'timeline-place': return pick('Escolha o espaço onde o evento se encaixa, do mais antigo para o mais recente, e confirme.', '[data-timeline-slot], [data-action="timeline-place"]');
+    case 'intruder-vote': return pick('Escolha o item que foge à regra dos outros e confirme seu palpite.', '[data-intruder-choice], [data-action="intruder-guess"]');
+    case 'intruder-bonus': return pick('Escolha a explicação que mostra por que aquele item é o intruso e confirme.', '[data-intruder-choice], [data-action="intruder-explain"]');
+    case 'archive-turn': return practice.moved
+      ? pick('Leia o desafio da sala, escolha uma resposta e clique em Reivindicar documento.', '[data-archive-choice], [data-action="archive-claim"]')
+      : click('Clique em uma sala disponível no mapa para mover sua peça e encontrar um desafio.', '[data-archive-room]');
+    case 'atlas-play':
+      if (!practice.played) return click('Clique em Jogar todas para usar as cartas da mão e gerar recursos para o turno.', '[data-atlas-action="atlas-play-all"]');
+      if (!practice.moved && game.querySelector('[data-atlas-action="atlas-move"]:enabled')) return click('Escolha uma casa acessível no tabuleiro para mover sua peça.', '[data-atlas-action="atlas-move"]');
+      return click('Explore as ações disponíveis ou clique em Encerrar turno. O bot joga em seguida.', '[data-atlas-action="atlas-recruit"], [data-atlas-action="atlas-end"]');
+    case 'city-night': return pick('Você é o médico. Escolha um jogador para proteger durante esta noite.', '[data-city-action="city-night-action"]');
+    case 'city-discuss': return click('A cidade acordou. Leia o relato da noite e clique em Abrir votação.', '#city-advance');
+    case 'city-vote': return pick('Escolha quem você suspeita que faz parte da máfia. Os votos dos bots também contam.', '[data-city-action="city-vote"]');
+    default: return ['Observe o resultado desta etapa antes da próxima jogada.'];
+  }
+}
+
+function showPracticeHint() {
+  practicePanel.hidden = !state?.practice;
+  if (practicePanel.hidden) return;
+  const [tip, target, cue] = practiceInstruction();
+  const audioToggle = practicePanel.querySelector('[data-practice-audio]');
+  audioToggle.textContent = practiceAudioEnabled ? 'Narração ligada' : 'Narração desligada';
+  audioToggle.setAttribute('aria-pressed', practiceAudioEnabled);
+  practicePanel.querySelector('p').textContent = tip;
+  practicePanel.querySelector('[data-practice-replay]').hidden = !state.practice.done;
+  for (const old of game.querySelectorAll('.practice-target')) old.classList.remove('practice-target');
+  if (target) for (const element of game.querySelectorAll(target)) {
+    if (!element.disabled) element.classList.add('practice-target');
+  }
+  if (state.practice.done) {
+    for (const element of game.querySelectorAll('[data-action="next"], [data-action="reset"], [data-atlas-action], [data-city-action], [data-archive-room], [data-archive-choice], [data-action^="archive-"]')) {
+      element.disabled = true;
+    }
+  }
+  const key = state.code + ':' + tip;
+  if (lastPracticeHint !== key) {
+    lastPracticeHint = key;
+    playPracticeCue(cue, key);
+  }
+}
+
+
 function update(next) {
   if (JSON.stringify(next) === JSON.stringify(state)) return;
   if (state?.phase === 'clues' && next.phase === 'clues' && state.number === next.number) {
@@ -197,12 +351,12 @@ function update(next) {
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
-  salaNarrateMatch(previous, next, scored);
+  if (!next.practice) salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
   }
-  if (cityGame) citySyncNarration(next, previous);
+  if (cityGame && !next.practice) citySyncNarration(next, previous);
 }
 
 function clueCount({ round, players }) {
@@ -973,6 +1127,11 @@ function groupLobbySettings(setup, players, me, owner, nameOf) {
 }
 
 function render() {
+  renderGame();
+  showPracticeHint();
+}
+
+function renderGame() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
   game.classList.toggle('atlas-active', atlasGame && phase !== 'lobby');
@@ -1394,6 +1553,8 @@ async function poll() {
         atlasSyncRegion(null);
       }
       if (cityGame) citySyncNarration(null);
+      stopPracticeAudio();
+      practicePanel.hidden = true;
       game.hidden = true;
       home.hidden = false;
     }
