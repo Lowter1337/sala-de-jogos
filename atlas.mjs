@@ -414,6 +414,7 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
         kind: 'advantage', player: player.id, target: rival.id, attackerCard: member.lead, defenderCard: target.lead,
         place: place.id, damage, blocked,
       });
+      else atlasVisualEvent(match, { kind: 'duel' });
       if (target.life <= 0) {
         member.cargo += Math.ceil(target.cargo / 2) + 2;
         target.cargo = Math.floor(target.cargo / 2);

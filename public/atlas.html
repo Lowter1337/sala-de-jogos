@@ -15,6 +15,15 @@
     <a class="brand" href="/atlas-dos-vinculos"><span class="logo" aria-hidden="true">✦</span> Atlas dos Vínculos</a>
     <nav class="site-nav" aria-label="Navegação">
       <a class="text-button" href="/">Jogos</a>
+      <details class="atlas-sound-settings" id="atlas-sound-settings">
+        <summary>Som</summary>
+        <div>
+          <label for="atlas-volume">Volume <output id="atlas-volume-value" for="atlas-volume">45%</output></label>
+          <input type="range" id="atlas-volume" min="0" max="100" value="45">
+          <label class="atlas-mute"><input type="checkbox" id="atlas-mute"> Silenciar</label>
+          <button type="button" id="atlas-sound-test" class="secondary">Testar som</button>
+        </div>
+      </details>
       <button class="text-button" id="rules-button" type="button">Como jogar</button>
     </nav>
   </header>

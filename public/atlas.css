@@ -2,6 +2,28 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
 [data-game="atlas-dos-vinculos"] .home .intro h1 em { color: #1c6854; }
 [data-game="atlas-dos-vinculos"] .home .game-illustration { width: 100%; aspect-ratio: 1.65; }
 [data-game="atlas-dos-vinculos"] .logo { background: #e7c783; }
+.atlas-sound-settings { position: relative; }
+.atlas-sound-settings summary { cursor: pointer; padding: 10px 8px; font-weight: 700; }
+.atlas-sound-settings > div {
+  position: absolute;
+  z-index: 6;
+  inset: 100% 0 auto auto;
+  display: grid;
+  gap: .45rem;
+  width: min(200px, 52vw);
+  padding: .75rem;
+  border: 1px solid #54766a;
+  border-radius: 9px;
+  background: #162924;
+  color: #fff7e4;
+  text-align: left;
+  box-shadow: 0 6px 22px #17302540;
+}
+.atlas-sound-settings [for="atlas-volume"] { display: flex; justify-content: space-between; gap: .3rem; margin: 0; }
+.atlas-sound-settings input[type="range"] { width: 100%; margin: 0; padding: 0; accent-color: #f3ce87; }
+.atlas-sound-settings .atlas-mute { display: flex; align-items: center; gap: .3rem; margin: 0; }
+.atlas-sound-settings input[type="checkbox"] { width: auto; margin: 0; }
+.atlas-sound-settings .secondary { min-height: 35px; padding: .35rem .5rem; }
 [data-game="atlas-dos-vinculos"] main:has(.atlas-active:not([hidden])) {
   max-width: 1580px;
   padding: clamp(10px, 2.5vw, 36px);

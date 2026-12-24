@@ -10,6 +10,10 @@ export const assets = [
     const file = 'midia/atlas/cartas/' + id + '.jpg';
     return ['/' + file, file, 'image/jpeg'];
   }),
+  ...['raiz', 'mare', 'forja', 'eter', 'evolucao', 'duelo'].map(cue => {
+    const file = 'midia/atlas/som/' + cue + '.wav';
+    return ['/' + file, file, 'audio/wav'];
+  }),
   ['/', 'catalogo.html', 'text/html'],
   ['/nota-secreta', 'index.html', 'text/html'],
   ['/resposta-falsa', 'resposta-falsa.html', 'text/html'],

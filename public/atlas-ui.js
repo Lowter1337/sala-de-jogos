@@ -152,8 +152,104 @@ function atlasHud(state, escape) {
 
 const atlasEffectQueue = [];
 let atlasEffectTimer;
+const atlasSoundFiles = ['raiz', 'mare', 'forja', 'eter', 'evolucao', 'duelo'];
+const atlasSoundSettings = { volume: 45, muted: false };
+const atlasSoundBuffers = new Map();
+let atlasAudio;
+let atlasGain;
+let atlasPlayingSound;
+let atlasAudioVersion = 0;
+
+function atlasStopSound() {
+  atlasAudioVersion++;
+  atlasPlayingSound?.stop();
+  atlasPlayingSound = undefined;
+}
+
+function atlasApplyVolume() {
+  if (atlasGain) atlasGain.gain.value = atlasSoundSettings.muted ? 0 : atlasSoundSettings.volume / 100;
+}
+
+function atlasUnlockSound() {
+  if (!atlasAudio) {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    atlasAudio = new Context();
+    atlasGain = atlasAudio.createGain();
+    atlasGain.connect(atlasAudio.destination);
+    atlasApplyVolume();
+    if (!atlasSoundSettings.muted) for (const cue of atlasSoundFiles) atlasLoadSound(cue).catch(() => {});
+  }
+  if (atlasAudio.state === 'suspended') atlasAudio.resume().catch(() => {});
+}
+
+function atlasLoadSound(cue) {
+  if (!atlasSoundBuffers.has(cue)) {
+    const buffer = fetch('/midia/atlas/som/' + cue + '.wav').then(response => {
+      if (!response.ok) throw new Error('Som indisponível');
+      return response.arrayBuffer();
+    }).then(data => atlasAudio.decodeAudioData(data)).catch(error => {
+      atlasSoundBuffers.delete(cue);
+      throw error;
+    });
+    atlasSoundBuffers.set(cue, buffer);
+  }
+  return atlasSoundBuffers.get(cue);
+}
+
+async function atlasPlaySound(cue) {
+  if (!atlasAudio || atlasSoundSettings.muted || atlasSoundSettings.volume === 0 || !cue) return;
+  atlasStopSound();
+  const version = atlasAudioVersion;
+  try {
+    if (atlasAudio.state === 'suspended') await atlasAudio.resume();
+    const buffer = await atlasLoadSound(cue);
+    if (version !== atlasAudioVersion || atlasSoundSettings.muted || atlasSoundSettings.volume === 0) return;
+    const source = atlasAudio.createBufferSource();
+    source.buffer = buffer;
+    source.connect(atlasGain);
+    source.onended = () => { if (atlasPlayingSound === source) atlasPlayingSound = undefined; };
+    source.start();
+    atlasPlayingSound = source;
+  } catch { /* The game remains usable if audio is unavailable. */ }
+}
+
+function atlasSetupSound() {
+  const volume = document.getElementById('atlas-volume');
+  const mute = document.getElementById('atlas-mute');
+  const output = document.getElementById('atlas-volume-value');
+  const test = document.getElementById('atlas-sound-test');
+  if (!volume || !mute || !output || !test) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem('atlas:sound'));
+    if (Number.isInteger(saved?.volume) && saved.volume >= 0 && saved.volume <= 100) atlasSoundSettings.volume = saved.volume;
+    if (typeof saved?.muted === 'boolean') atlasSoundSettings.muted = saved.muted;
+  } catch { /* Private browsing can disable local storage. */ }
+  volume.value = atlasSoundSettings.volume;
+  mute.checked = atlasSoundSettings.muted;
+  const update = () => {
+    output.value = atlasSoundSettings.volume + '%';
+    test.disabled = atlasSoundSettings.muted || atlasSoundSettings.volume === 0;
+    if (test.disabled) atlasStopSound();
+    atlasApplyVolume();
+  };
+  const save = () => {
+    atlasSoundSettings.volume = Number(volume.value);
+    atlasSoundSettings.muted = mute.checked;
+    update();
+    try { localStorage.setItem('atlas:sound', JSON.stringify(atlasSoundSettings)); } catch { /* Optional persistence. */ }
+  };
+  update();
+  volume.addEventListener('input', save);
+  mute.addEventListener('change', save);
+  test.addEventListener('click', () => { atlasUnlockSound(); atlasPlaySound('duelo'); });
+  for (const gesture of ['pointerdown', 'keydown']) document.addEventListener(gesture, atlasUnlockSound, { passive: true });
+}
+
+atlasSetupSound();
 
 function atlasClearEffects() {
+  atlasStopSound();
   atlasEffectQueue.length = 0;
   clearTimeout(atlasEffectTimer);
   atlasEffectTimer = undefined;
@@ -176,6 +272,14 @@ function atlasNextEffect(escape) {
   const queued = atlasEffectQueue.shift();
   if (!queued) return;
   const { event, atlas } = queued;
+  if (event.kind === 'duel') {
+    atlasPlaySound('duelo');
+    atlasEffectTimer = setTimeout(() => {
+      atlasEffectTimer = undefined;
+      atlasNextEffect(escape);
+    }, 700);
+    return;
+  }
   const stage = document.getElementById('atlas-effects');
   if (!stage) return;
   const playerName = id => escape(atlas.members.find(member => member.id === id)?.name ?? 'Jogador');
@@ -198,6 +302,7 @@ function atlasNextEffect(escape) {
   const start = () => {
     if (!frame.isConnected || frame.dataset.running) return;
     frame.dataset.running = 'true';
+    atlasPlaySound(evolution ? 'evolucao' : atlasSoundFiles[card.era]);
     tile?.setAttribute('data-atlas-hit', card.era);
     clearTimeout(atlasEffectTimer);
     atlasEffectTimer = setTimeout(() => {
