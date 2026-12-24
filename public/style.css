@@ -799,3 +799,6 @@ button.archive-room:hover { background: #e6f6ed; }
 .group-member-grid > div { min-width: 0; }
 .group-member-grid label { overflow-wrap: anywhere; }
 @media (max-width: 420px) { .group-member-grid { grid-template-columns: minmax(0, 1fr); } }
+.pair-invites .list > li, .pair-actions { flex-wrap: wrap; gap: .5rem; }
+.pair-actions { display: flex; }
+.pair-invites .list span { overflow-wrap: anywhere; }

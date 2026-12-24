@@ -902,7 +902,26 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   </section>`;
 }
 
-function groupLobbySettings(setup, players, owner, nameOf) {
+function pairInviteSettings({ groups, incoming, outgoing }, players, me, nameOf) {
+  const paired = groups.flatMap(group => group.members);
+  const team = groups.find(group => group.members.includes(me));
+  const button = (action, label, member = '') =>
+    `<button type="button" class="secondary" data-pair-action="${action}" data-pair-member="${member}">${label}</button>`;
+  const candidates = players.filter(({ id }) => id !== me && !paired.includes(id) && !incoming.includes(id));
+  return `<div class="pair-invites">
+    ${team ? `<p>Sua dupla com <strong>${nameOf(team.members.find(id => id !== me))}</strong> está confirmada.</p>
+      ${button('pair-leave', 'Desfazer dupla')}` : `
+      ${incoming.length ? `<ul class="list">${incoming.map(id => `<li><span>Convite de <strong>${nameOf(id)}</strong></span>
+        <div class="pair-actions">${button('pair-accept', 'Aceitar', id)}${button('pair-decline', 'Recusar', id)}</div></li>`).join('')}</ul>` : ''}
+      ${outgoing ? `<p>Convite enviado para <strong>${nameOf(outgoing)}</strong>.</p>${button('pair-cancel', 'Cancelar convite')}` :
+        candidates.length ? `<ul class="list">${candidates.map(({ id }) => `<li><span>${nameOf(id)}</span>${button('pair-send', 'Convidar', id)}</li>`).join('')}</ul>` :
+          incoming.length ? '' : '<p class="muted">Aguardando alguém disponível para formar dupla.</p>'}`}
+    ${paired.length ? `<ul class="list">${groups.filter(group => group.members.length).map(group =>
+      `<li><strong>${group.name}</strong><span>${group.members.map(nameOf).join(' e ')}</span></li>`).join('')}</ul>` : ''}
+  </div>`;
+}
+
+function groupLobbySettings(setup, players, me, owner, nameOf) {
   const { modes, mode, method, groups } = setup;
   const labels = { solo: 'Individual', duplas: 'Duplas', equipes: 'Duas equipes' };
   if (!owner && mode === 'solo') return '';
@@ -915,8 +934,10 @@ function groupLobbySettings(setup, players, owner, nameOf) {
     ${mode !== 'solo' ? `${owner ? `<label for="group-method">Formação</label><select id="group-method">
       ${top5 ? `<option value="ordem" ${method === 'ordem' ? 'selected' : ''}>Ordem de entrada</option>` : ''}
       <option value="sorteio" ${method === 'sorteio' ? 'selected' : ''}>Sortear ao começar</option>
+      ${mode === 'duplas' ? `<option value="convite" ${method === 'convite' ? 'selected' : ''}>Convites entre jogadores</option>` : ''}
       <option value="manual" ${method === 'manual' ? 'selected' : ''}>Montar manualmente</option>
-    </select>` : `<p class="muted">${{ sorteio: 'O jogo sorteia os grupos ao começar.', manual: 'O anfitrião está montando os grupos.', ordem: 'As duplas seguem a ordem de entrada.' }[method]}</p>`}
+    </select>` : `<p class="muted">${{ sorteio: 'O jogo sorteia os grupos ao começar.', manual: 'O anfitrião está montando os grupos.', ordem: 'As duplas seguem a ordem de entrada.', convite: 'Convide alguém da sala para fazer dupla.' }[method]}</p>`}
+    ${method === 'convite' ? pairInviteSettings(setup, players, me, nameOf) : ''}
     ${!archive && !top5 ? '<p class="muted">Cada pessoa joga sua vez. Os pontos dos integrantes somam no placar do grupo.</p>' : ''}
     ${method === 'manual' ? owner ? `<div class="group-member-grid">${players.map(({ id }) => {
       const assigned = groups.findIndex(group => group.members.includes(id));
@@ -977,7 +998,7 @@ function render() {
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
-      ${groupLobbySettings(groupSetup, players, owner, nameOf)}
+      ${groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -1080,7 +1101,7 @@ async function send(action, extra = {}) {
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
-    if (action.startsWith('group-')) render();
+    if (action.startsWith('group-') || action.startsWith('pair-')) render();
     showError(error.message);
   } finally {
     if (activeGroupField) byId(activeGroupField)?.focus({ preventScroll: true });
@@ -1163,6 +1184,10 @@ game.addEventListener('submit', event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.dataset.pairAction) {
+    send(button.dataset.pairAction, { member: button.dataset.pairMember });
+    return;
+  }
   if ('copy' in button.dataset) {
     try {
       await navigator.clipboard.writeText(roomLink().href);

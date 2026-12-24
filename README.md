@@ -53,3 +53,5 @@ As salas ficam na memória e expiram após seis horas sem atividade de jogo. Rei
 **Expedição ao Arquivo** para 2 a 8 pessoas. São 316 desafios em 15 temas combináveis. Navegue por seis salas, investigue em segredo, gaste fichas para publicar pistas ou reivindique documentos. No modo individual, vence quem cumprir primeiro a própria missão. O modo em duplas aceita 4, 6 ou 8 pessoas, permite montar ou sortear os pares e compartilha a missão, a coleção e as pistas das investigações apenas entre os parceiros.
 
 **Duplas e equipes.** O anfitrião pode formar duplas ou duas equipes equilibradas nos jogos com placar individual. O placar coletivo soma os pontos de cada integrante. A Expedição ao Arquivo e o Top 5 usam as duplas nas próprias regras de jogo.
+
+Em **Convites entre jogadores**, cada pessoa pode convidar alguém da sala. A dupla se forma quando o convite é aceito. Dá para recusar ou cancelar um convite e desfazer uma dupla até a partida começar. O sorteio continua disponível na sala de espera.

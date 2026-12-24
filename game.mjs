@@ -1,4 +1,4 @@
-import { configureRoomGroups, prepareRoomGroups, roomGroupsView } from './room-groups.mjs';
+import { configureRoomGroups, handlePairInvite, prepareRoomGroups, roomGroupsView } from './room-groups.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { bluffAct, bluffView } from './bluff.mjs';
 import { identityAct, identityView } from './identity.mjs';
@@ -91,7 +91,7 @@ function startRound(room) {
 
 export function view(room, player) {
   const state = gameView(room, player);
-  return { ...state, ...roomGroupsView(room, state) };
+  return { ...state, ...roomGroupsView(room, state, player) };
 }
 
 function gameView(room, player) {
@@ -131,6 +131,9 @@ function gameView(room, player) {
 }
 
 export function act(room, player, data) {
+  if (['pair-send', 'pair-accept', 'pair-decline', 'pair-cancel', 'pair-leave'].includes(data.action)) {
+    return handlePairInvite(room, player, data, requireGame);
+  }
   if (['group-mode', 'group-method', 'group-shuffle', 'group-assign'].includes(data.action)) {
     return configureRoomGroups(room, player, data, { requireGame, randomInt });
   }
