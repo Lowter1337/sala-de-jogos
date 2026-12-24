@@ -319,4 +319,66 @@ export const timelineDeck = {
 2003|A Image Comics publica a primeira edição de The Walking Dead
 2011|Miles Morales estreia nos quadrinhos na edição nº 4 de Ultimate Fallout
 `,
+  "Mitologia": `
+1639|O primeiro dos Chifres de Ouro de Gallehus é encontrado na Dinamarca
+1643|O bispo Brynjólfur Sveinsson recebe o Codex Regius que preserva os poemas da Edda Poética
+1665|Peder Hansen Resen publica em Copenhague uma edição impressa da Edda em Prosa
+1734|O segundo Chifre de Ouro de Gallehus é encontrado na Dinamarca
+1787|É publicado em Copenhague o primeiro volume da edição da Edda Poética intitulada Edda Sæmundar
+1799|A Pedra de Roseta é encontrada no Egito durante a expedição francesa
+1802|A Pedra de Roseta entra em exibição no Museu Britânico
+1802|Os dois Chifres de Ouro de Gallehus originais são roubados e derretidos
+1816|O governo britânico compra as esculturas do Partenon reunidas por Lord Elgin para o Museu Britânico
+1822|Jean-François Champollion anuncia sua descoberta sobre como ler os hieróglifos egípcios
+1851|Auguste Mariette localiza a entrada do Serapeu de Sacará, ligado ao culto do touro Ápis
+1876|As escavações de Heinrich Schliemann em Micenas revelam a peça apelidada de Máscara de Agamêmnon
+1876|O ciclo O Anel do Nibelungo, de Wagner, é apresentado na íntegra em Bayreuth pela primeira vez
+1881|A equipe do serviço de antiguidades egípcio retira as múmias reais do esconderijo de Deir el-Bahari
+1888|O Museu Britânico adquire o Papiro de Ani, que reúne textos do Livro dos Mortos egípcio
+1900|Arthur Evans inicia as escavações em Cnossos, palácio de Creta associado à lenda do Minotauro
+1904|É escavado o navio funerário viking de Oseberg, na Noruega
+1922|A equipe de Howard Carter localiza a tumba de Tutancâmon no Vale dos Reis
+1922|James Joyce publica Ulisses em livro, inspirado na jornada de Odisseu
+1925|A equipe de Howard Carter expõe a máscara funerária de ouro de Tutancâmon ao abrir seu caixão
+1932|O filme A Múmia da Universal chega aos cinemas com Boris Karloff como Imhotep
+1952|Michael Ventris anuncia a decifração da escrita Linear B dos palácios micênicos
+1954|Ulisses, o filme que traz Kirk Douglas no papel do herói da Odisseia, estreia na Itália
+1959|Orfeu Negro, adaptação do mito de Orfeu e Eurídice ambientada no Rio, ganha a Palma de Ouro em Cannes
+1962|A versão da Marvel de Thor estreia na edição nº 83 de Journey into Mystery
+1963|Jasão e os Argonautas chega aos cinemas com os efeitos de Ray Harryhausen
+1968|A transferência dos templos de Abu Simbel termina, a salvo da subida das águas do Nilo
+1971|O Codex Regius da Edda Poética retorna à Islândia depois de ficar na Dinamarca
+1979|Os monumentos núbios de Abu Simbel a Filas, que incluem o santuário de Ísis, entram na lista do Patrimônio Mundial
+1981|O primeiro Fúria de Titãs chega aos cinemas com o herói Perseu
+1997|A animação Hércules da Disney chega aos cinemas
+1999|A Múmia, com Brendan Fraser e a ressurreição de Imhotep, chega aos cinemas
+2002|Age of Mythology é lançado com Rá, Ísis e Set entre as divindades jogáveis
+2004|Troia, o filme com Brad Pitt no papel de Aquiles, chega aos cinemas
+2005|O Ladrão de Raios, primeiro livro de Percy Jackson, é publicado nos Estados Unidos
+2005|O primeiro God of War chega ao PlayStation 2, com Kratos enfrentando Ares
+2010|A nova versão de Fúria de Titãs chega aos cinemas com Sam Worthington no papel de Perseu
+2011|O primeiro filme solo de Thor da Marvel Studios chega aos cinemas
+2012|Kid Icarus: Uprising chega ao Nintendo 3DS, com Pit a serviço da deusa Palutena
+2013|Thor: O Mundo Sombrio chega aos cinemas com Malekith como antagonista
+2016|Deuses do Egito chega aos cinemas, com Hórus e Set em conflito
+2017|A Múmia, com a princesa fictícia Ahmanet, chega aos cinemas
+2017|Assassin’s Creed Origins é lançado com Bayek no Egito da época de Cleópatra
+2017|Thor: Ragnarok chega aos cinemas com Hela como antagonista
+2017|É publicado o livro Mitologia Nórdica, de Neil Gaiman
+2018|Assassin’s Creed Odyssey é lançado e leva a série a uma Grécia que mistura história e mitologia
+2018|God of War leva Kratos e Atreus aos reinos da mitologia nórdica
+2020|A série norueguesa Ragnarok estreia na Netflix
+2020|Assassin’s Creed Valhalla é lançado, com sequências em Asgard
+2020|Hades recebe sua versão completa, com Zagreu tentando escapar do mundo dos mortos
+2021|A Parada Dourada dos Faraós transporta múmias reais pelas ruas do Cairo
+2021|O primeiro volume impresso de Lore Olympus, releitura de Perséfone e Hades, chega às livrarias
+2022|A expansão Dawn of Ragnarök chega a Assassin’s Creed Valhalla
+2022|Cavaleiro da Lua estreia no Disney+, com Khonshu no enredo
+2022|God of War Ragnarök chega ao PlayStation
+2022|Thor: Amor e Trovão chega aos cinemas
+2023|A série Percy Jackson e os Olimpianos estreia no Disney+
+2024|Age of Mythology: Retold é lançado e recria a campanha que passa pelo Egito
+2024|Hades II estreia em acesso antecipado com Melinoë como protagonista
+2025|O Grande Museu Egípcio é inaugurado perto das pirâmides de Gizé, com galerias dedicadas a Tutancâmon
+`,
 };
