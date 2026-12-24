@@ -197,6 +197,7 @@ function update(next) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
   }
+  if (cityGame) citySyncNarration(next);
 }
 
 function clueCount({ round, players }) {
@@ -1379,6 +1380,7 @@ async function poll() {
         atlasClearEffects();
         atlasSyncRegion(null);
       }
+      if (cityGame) citySyncNarration(null);
       game.hidden = true;
       home.hidden = false;
     }

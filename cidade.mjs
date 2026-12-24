@@ -5,12 +5,19 @@ const cityRoles = {
   detective: { name: 'Detetive', team: 'cidade', text: 'À noite, descubra se uma pessoa pertence à máfia. Só você vê o resultado.' },
 };
 const cityTalkTimes = [45, 75, 120];
-const cityPhaseSeconds = { 'city-night': 45, 'city-vote': 40 };
+const cityPhaseSeconds = { 'city-vote': 40 };
+const cityNightSteps = [
+  { role: 'opening', seconds: 5 },
+  { role: 'mafia', seconds: 18 },
+  { role: 'doctor', seconds: 18 },
+  { role: 'detective', seconds: 18 },
+];
 
 function cityPhase(room, phase) {
   room.phase = phase;
   room.index++;
-  room.city.until = Date.now() + 1000 * (cityPhaseSeconds[phase] ?? room.city.talkTime);
+  const seconds = phase === 'city-night' ? cityNightSteps[room.city.nightStep].seconds : cityPhaseSeconds[phase] ?? room.city.talkTime;
+  room.city.until = Date.now() + 1000 * seconds;
 }
 
 function cityAlive(room) {
@@ -20,7 +27,7 @@ function cityAlive(room) {
 function cityAllowedTargets(room, id) {
   const match = room.city;
   const role = match.roles[id];
-  if (!match.alive.includes(id) || role === 'citizen') return [];
+  if (!match.alive.includes(id) || role !== cityNightSteps[match.nightStep]?.role) return [];
   return match.alive.filter(target => {
     if (role === 'mafia') return match.roles[target] !== 'mafia';
     if (role === 'doctor') return target !== match.lastProtected;
@@ -65,6 +72,12 @@ function cityResolveNight(room) {
   if (!cityCheckWin(room)) cityPhase(room, 'city-discuss');
 }
 
+function cityAdvanceNight(room) {
+  room.city.nightStep++;
+  if (room.city.nightStep < cityNightSteps.length) cityPhase(room, 'city-night');
+  else cityResolveNight(room);
+}
+
 function cityResolveVote(room) {
   const match = room.city;
   const { tally, winner } = cityTally(match.votes);
@@ -74,6 +87,7 @@ function cityResolveVote(room) {
   match.votes = {};
   if (!cityCheckWin(room)) {
     match.day++;
+    match.nightStep = 0;
     cityPhase(room, 'city-night');
   }
 }
@@ -87,13 +101,14 @@ export function cityView(room, player) {
   return {
     city: {
       day: match.day, until: match.until, alive: match.alive, winner: match.winner, log: match.log.slice(0, 12),
+      nightRole: room.phase === 'city-night' ? cityNightSteps[match.nightStep]?.role : undefined,
       role: cityRoles[role], reports: role === 'detective' ? match.reports : [],
       mafia: role === 'mafia' ? room.players.filter(member => match.roles[member.id] === 'mafia').map(member => member.id) : [],
       roster: Object.fromEntries(room.players.filter(member => finished || !match.alive.includes(member.id))
         .map(member => [member.id, cityRoles[match.roles[member.id]].name])),
       targets: room.phase === 'city-night' ? cityAllowedTargets(room, player.id) :
         room.phase === 'city-vote' && alive ? match.alive.filter(id => id !== player.id) : [],
-      chosen: room.phase === 'city-night' ? match.night[player.id] : match.votes[player.id],
+      chosen: room.phase === 'city-night' ? (role === cityNightSteps[match.nightStep]?.role ? match.night[player.id] : undefined) : match.votes[player.id],
       chat: match.chat.slice(-40),
     },
   };
@@ -121,7 +136,7 @@ export function cityAct(room, player, data, { requireGame, randomInt }) {
     }
     room.city = {
       roles: Object.fromEntries(room.players.map((member, i) => [member.id, roles[i]])),
-      alive: room.players.map(member => member.id), talkTime, day: 1, night: {}, votes: {}, chat: [], reports: [], log: [],
+      alive: room.players.map(member => member.id), talkTime, day: 1, nightStep: 0, night: {}, votes: {}, chat: [], reports: [], log: [],
     };
     room.index = -1;
     cityPhase(room, 'city-night');
@@ -131,7 +146,7 @@ export function cityAct(room, player, data, { requireGame, randomInt }) {
   const match = room.city;
   if (data.action === 'city-advance') {
     requireGame(Date.now() >= match.until || (host && room.phase === 'city-discuss'), 'Aguarde o fim desta fase.');
-    if (room.phase === 'city-night') cityResolveNight(room);
+    if (room.phase === 'city-night') cityAdvanceNight(room);
     else if (room.phase === 'city-discuss') cityPhase(room, 'city-vote');
     else if (room.phase === 'city-vote') cityResolveVote(room);
     return;
@@ -142,8 +157,6 @@ export function cityAct(room, player, data, { requireGame, randomInt }) {
     requireGame(room.phase === 'city-night' && !match.night[player.id] && cityAllowedTargets(room, player.id).includes(data.target),
       'Escolha um alvo disponível para sua ação noturna.');
     match.night[player.id] = data.target;
-    const actors = cityAlive(room).filter(member => cityAllowedTargets(room, member.id).length);
-    if (actors.every(member => match.night[member.id])) cityResolveNight(room);
   } else if (data.action === 'city-vote') {
     requireGame(room.phase === 'city-vote' && !match.votes[player.id] &&
       (data.target === 'abstain' || (data.target !== player.id && match.alive.includes(data.target))), 'Escolha um voto válido.');

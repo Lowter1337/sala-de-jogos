@@ -6,6 +6,10 @@ export const assets = [
   ['/cidade.css', 'cidade.css', 'text/css'],
   ['/cidade-ui.js', 'cidade-ui.js', 'text/javascript'],
   ['/midia/jogos/capa-cidade-dorme.jpg', 'midia/jogos/capa-cidade-dorme.jpg', 'image/jpeg'],
+  ...['noite', 'mafia', 'medico', 'detetive', 'dia', 'votacao'].map(cue => {
+    const file = 'midia/cidade/narracao/' + cue + '.mp3';
+    return ['/' + file, file, 'audio/mpeg'];
+  }),
   ['/atlas-dos-vinculos', 'atlas.html', 'text/html'],
   ['/atlas.css', 'atlas.css', 'text/css'],
   ['/atlas-ui.js', 'atlas-ui.js', 'text/javascript'],

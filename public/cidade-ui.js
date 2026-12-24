@@ -11,6 +11,8 @@ function cityHud(state, escape, message) {
     finished: city.winner === 'mafia' ? 'A máfia venceu' : 'A cidade venceu',
   }[phase];
   const latest = log[0];
+  const nightCall = { opening: 'A cidade dorme. Aguardem a primeira chamada.', mafia: 'A máfia acorda.',
+    doctor: 'O médico acorda.', detective: 'O detetive acorda.' }[city.nightRole];
   const death = event => event.eliminated ? nameOf(event.eliminated) + ' saiu da partida. Papel revelado: ' + escape(city.roster[event.eliminated]) + '.' :
     event.kind === 'night' ? 'Ninguém saiu durante a noite.' : 'A votação não eliminou ninguém.';
   const button = (label, action, target = '') =>
@@ -27,8 +29,8 @@ function cityHud(state, escape, message) {
       <section class="city-panel">
         ${latest ? `<p class="city-outcome">${death(latest)}</p>` : ''}
         ${!active && phase !== 'finished' ? '<p class="city-outcome">Você saiu da partida. Acompanhe como espectador.</p>' : ''}
-        ${phase === 'city-night' ? `<h2>Ações da noite</h2>${!active || !targets.length ?
-          '<p>Aguarde a cidade acordar.</p>' : chosen ? '<p>Sua ação está registrada. Aguarde o amanhecer.</p>' :
+        ${phase === 'city-night' ? `<h2>${nightCall ?? 'Ações da noite'}</h2>${!active || !targets.length ?
+          '<p>Aguarde a próxima fase.</p>' : chosen ? '<p>Sua ação está registrada. Aguarde a próxima chamada.</p>' :
           `<p>${role.name === 'Máfia' ? 'Escolha um alvo.' : role.name === 'Médico' ? 'Quem você vai proteger?' : 'Quem você quer investigar?'}</p>${choiceButtons('city-night-action')}`}` : ''}
         ${phase === 'city-discuss' ? `<h2>Discussão</h2><p>Compartilhem suspeitas. Os votos abrem ao final da discussão.</p>
           <div class="city-chat" id="city-chat" role="log" aria-label="Discussão da cidade">${city.chat.filter(line => line.day === city.day).map(line =>
@@ -54,4 +56,90 @@ function cityHud(state, escape, message) {
       </aside>
     </div>
   </div>`;
+}
+
+const cityNarratorButton = document.getElementById('city-narrator');
+const cityNarrationBuffers = new Map();
+const cityNarrationCues = {
+  opening: 'noite', mafia: 'mafia', doctor: 'medico', detective: 'detetive', 'city-discuss': 'dia', 'city-vote': 'votacao',
+};
+let cityAudio;
+let cityNarration;
+let cityNarrationPhase;
+let cityNarrationCue;
+let cityNarrationVersion = 0;
+let cityNarrationEnabled = true;
+
+function cityStopNarration() {
+  cityNarrationVersion++;
+  cityNarration?.stop();
+  cityNarration = undefined;
+}
+
+function cityLoadNarration(cue) {
+  if (!cityNarrationBuffers.has(cue)) {
+    cityNarrationBuffers.set(cue, fetch('/midia/cidade/narracao/' + cue + '.mp3').then(response => {
+      if (!response.ok) throw new Error('Narração indisponível.');
+      return response.arrayBuffer();
+    }).then(data => cityAudio.decodeAudioData(data)).catch(error => {
+      cityNarrationBuffers.delete(cue);
+      throw error;
+    }));
+  }
+  return cityNarrationBuffers.get(cue);
+}
+
+async function cityPlayNarration() {
+  if (!cityAudio || !cityNarrationEnabled || !cityNarrationCue) return;
+  const version = cityNarrationVersion;
+  try {
+    const buffer = await cityLoadNarration(cityNarrationCue);
+    if (version !== cityNarrationVersion) return;
+    const source = cityAudio.createBufferSource();
+    source.buffer = buffer;
+    source.connect(cityAudio.destination);
+    source.onended = () => { if (cityNarration === source) cityNarration = undefined; };
+    source.start();
+    cityNarration = source;
+  } catch { /* The phase remains readable on screen. */ }
+}
+
+function citySyncNarration(state) {
+  const phase = state && state.phase !== 'lobby' ? state.code + ':' + state.number : undefined;
+  if (phase === cityNarrationPhase) return;
+  cityNarrationPhase = phase;
+  cityNarrationCue = cityNarrationCues[state?.phase === 'city-night' ? state.city.nightRole : state?.phase];
+  cityStopNarration();
+  cityPlayNarration();
+}
+
+function cityUnlockNarration() {
+  if (!cityNarrationEnabled) return;
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
+  if (!cityAudio) {
+    cityAudio = new Context();
+    for (const cue of Object.values(cityNarrationCues)) cityLoadNarration(cue).catch(() => {});
+    cityPlayNarration();
+  }
+  if (cityAudio.state === 'suspended') cityAudio.resume().catch(() => {});
+}
+
+if (cityNarratorButton) {
+  try { cityNarrationEnabled = localStorage.getItem('cidade:narracao') !== 'off'; } catch { /* Optional persistence. */ }
+  const updateButton = () => {
+    cityNarratorButton.setAttribute('aria-pressed', cityNarrationEnabled);
+    cityNarratorButton.textContent = cityNarrationEnabled ? 'Narração ligada' : 'Narração desligada';
+  };
+  updateButton();
+  cityNarratorButton.addEventListener('click', () => {
+    cityNarrationEnabled = !cityNarrationEnabled;
+    updateButton();
+    try { localStorage.setItem('cidade:narracao', cityNarrationEnabled ? 'on' : 'off'); } catch { /* Optional persistence. */ }
+    if (cityNarrationEnabled) {
+      if (cityAudio) cityPlayNarration();
+      cityUnlockNarration();
+    } else cityStopNarration();
+  });
+  for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, cityUnlockNarration, { passive: true });
 }
