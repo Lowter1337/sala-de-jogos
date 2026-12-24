@@ -128,6 +128,7 @@ export function top5Act(room, player, data, { requireGame, randomInt }) {
       requireGame(top5Modes.includes(data.rankingMode) && top5Cycles.includes(data.cycles),
         'Escolha o tipo de ranking e as rodadas por dupla.');
       setGameThemes(room, data, top5Categories, requireGame);
+      room.teamOrder = data.groupMembers.flat();
       room.top5Mode = data.rankingMode;
       room.top5Assist = data.assist !== false;
       room.total = teams.length * data.cycles;

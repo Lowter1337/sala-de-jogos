@@ -793,3 +793,9 @@ button.archive-room:hover { background: #e6f6ed; }
 
 .archive-partner { margin: .35rem 0 0; color: #c8e8df; font-size: .87rem; }
 .archive-team-notes p { margin: .25rem 0; }
+
+.group-picker > p { margin: .45rem 0; }
+.group-member-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .32rem .7rem; }
+.group-member-grid > div { min-width: 0; }
+.group-member-grid label { overflow-wrap: anywhere; }
+@media (max-width: 420px) { .group-member-grid { grid-template-columns: minmax(0, 1fr); } }

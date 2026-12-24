@@ -61,7 +61,6 @@ let truthStatements = ['', '', ''];
 let truthIndex = '';
 let truthQuestion;
 let archiveTab = 'map';
-let archiveMode = 'solo';
 let timelineLapCount = 2;
 let raceGoal = 15;
 let assist = true;
@@ -903,6 +902,36 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   </section>`;
 }
 
+function groupLobbySettings(setup, players, owner, nameOf) {
+  const { modes, mode, method, groups } = setup;
+  const labels = { solo: 'Individual', duplas: 'Duplas', equipes: 'Duas equipes' };
+  if (!owner && mode === 'solo') return '';
+  return `<fieldset class="theme-picker group-picker">
+    <legend>Duplas e equipes</legend>
+    ${owner && modes.length > 1 ? `<label for="group-mode">Formato</label>
+      <select id="group-mode">${modes.map(value =>
+        `<option value="${value}" ${value === mode ? 'selected' : ''}>${labels[value]}</option>`).join('')}</select>` :
+      `<p><strong>${labels[mode]}</strong></p>`}
+    ${mode !== 'solo' ? `${owner ? `<label for="group-method">Formação</label><select id="group-method">
+      <option value="sorteio" ${method === 'sorteio' ? 'selected' : ''}>Sortear ao começar</option>
+      <option value="manual" ${method === 'manual' ? 'selected' : ''}>Montar manualmente</option>
+    </select>` : `<p class="muted">${method === 'sorteio' ? 'O jogo sorteia os grupos ao começar.' : 'O anfitrião está montando os grupos.'}</p>`}
+    ${!archive && !top5 ? '<p class="muted">Cada pessoa joga sua vez. Os pontos dos integrantes somam no placar do grupo.</p>' : ''}
+    ${method === 'manual' ? owner ? `<div class="group-member-grid">${players.map(({ id }) => {
+      const assigned = groups.findIndex(group => group.members.includes(id));
+      const capacity = mode === 'duplas' ? 2 : Math.ceil(players.length / 2);
+      return `<div><label for="group-${id}">${nameOf(id)}</label><select id="group-${id}" data-group-member="${id}">
+        <option value="">Sem grupo</option>${groups.map(({ name, members }, index) =>
+          `<option value="${index}" ${index === assigned ? 'selected' : ''} ${index !== assigned && members.length >= capacity ? 'disabled' : ''}>${name}</option>`).join('')}
+      </select></div>`;
+    }).join('')}</div>
+    <button class="text-button" data-action="group-shuffle" ${players.length < 4 || players.length % 2 !== 0 ? 'disabled' : ''}>Sortear agora</button>`
+      : `<ul class="list">${groups.map(group => `<li><strong>${group.name}</strong><span>${group.members.length ? group.members.map(nameOf).join(', ') : 'Vazia'}</span></li>`).join('')}</ul>` : ''}
+    ${mode !== 'solo' && !setup.canStart ? '<p class="muted">Para começar, os grupos precisam ter o mesmo número de pessoas e a sala precisa ter pelo menos quatro jogadores.</p>' : ''}
+    ` : ''}
+  </fieldset>`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -910,7 +939,8 @@ function render() {
   const guessing = round?.guesser === me;
   const nameOf = id => escape(players.find(player => player.id === id).name);
   const pairName = team => team.members.map(nameOf).join(' e ');
-  const roster = top5 ? state.teams.map((team, index) => `<li><span><strong>Dupla ${index + 1}</strong><br>
+  const scoresByGroup = phase !== 'lobby' && (top5 ? state.teams : state.groupScores);
+  const roster = scoresByGroup ? scoresByGroup.map((team, index) => `<li><span><strong>${team.name ?? 'Dupla ' + (index + 1)}</strong><br>
     ${team.members.map(id => nameOf(id) + (id === me ? ' (você)' : '')).join(' e ')}${team.members.length === 1 ? ' · faltando par' : ''}</span>
     ${phase === 'lobby' ? '' : `<strong class="score">${team.score} pts</strong>`}</li>`).join('')
     : players.map(player => `<li><span>${escape(player.name)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : `<strong class="score">${player.score} pts</strong>`}</li>`).join('');
@@ -923,12 +953,7 @@ function render() {
         <option value="votacao" ${rankingMode === 'votacao' ? 'selected' : ''}>Votação da sala</option></select></div>
       <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
-    </div>${players.length >= 4 ? '<button class="text-button" data-action="top5-shuffle">Embaralhar duplas</button>' : ''}`;
-    if (owner && archive) settings = `<div class="room-settings">
-      <div><label for="archive-mode">Modo da expedição</label><select id="archive-mode">
-        <option value="solo" ${archiveMode === 'solo' ? 'selected' : ''}>Individual</option>
-        <option value="duplas" ${archiveMode === 'duplas' ? 'selected' : ''}>Duplas sorteadas</option>
-      </select></div></div>`;
+    </div>`;
     if (owner && timeline) settings = `<div class="room-settings">
       <div><label for="timeline-laps">Cartas por pessoa</label><select id="timeline-laps">${state.laps.map(laps =>
         `<option value="${laps}" ${laps === timelineLapCount ? 'selected' : ''}>${laps}</option>`).join('')}</select></div></div>`;
@@ -946,11 +971,12 @@ function render() {
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
     </label>`;
     const themes = owner ? themeSettings() : '';
-    const archiveTeamsPending = archive && owner && archiveMode === 'duplas' && (players.length < 4 || players.length % 2 !== 0);
-    const canStart = players.length >= minimumPlayers && selectedThemes?.size > 0 && (!top5 || players.length % 2 === 0) && !archiveTeamsPending;
+    const groupSetup = state.groupSetup;
+    const canStart = players.length >= minimumPlayers && selectedThemes?.size > 0 && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
+      ${groupLobbySettings(groupSetup, players, owner, nameOf)}
       ${themes}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -959,15 +985,14 @@ function render() {
       ${owner ? `<button class="text-button" data-action="visibility">${state.publicRoom ? 'Tirar sala da lista pública' : 'Mostrar sala e meu apelido na lista pública'}</button>` : ''}
       <input id="invite-link" aria-label="Link de convite" readonly hidden>
       <p class="muted actions" id="lobby-status">${players.length < minimumPlayers ? `Aguardando pelo menos ${minimumPlayers} jogadores.`
-      : archiveTeamsPending ? 'O modo em duplas precisa de 4, 6 ou 8 jogadores.'
-      : top5 && players.length % 2 !== 0 ? 'Aguardando mais uma pessoa para completar a última dupla.'
+      : !groupSetup.canStart ? 'Aguardando a formação dos grupos.'
       : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
   } else if (archive) {
     content = archiveHUD(state.archive, players, me, number, owner, phase === 'finished', nameOf);
   } else if (phase === 'finished') {
-    const roster = top5 ? state.teams : players;
+    const roster = scoresByGroup || players;
     const best = Math.max(...roster.map(member => member.score));
-    const winners = roster.filter(member => member.score === best).map(member => top5 ? pairName(member) : escape(member.name));
+    const winners = roster.filter(member => member.score === best).map(member => scoresByGroup ? member.name ?? pairName(member) : escape(member.name));
     content = `<p class="eyebrow">Placar final</p><h2>${winners.length === 1 ? 'Vitória de ' + winners[0] : 'Empate entre ' + winners.join(', ')}</h2>
       <p>${best} ${best === 1 ? 'ponto' : 'pontos'}</p>
       ${owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : '<p class="muted">O anfitrião pode abrir uma revanche.</p>'}`;
@@ -1035,7 +1060,7 @@ function render() {
   game.classList.toggle('archive-active', archive && phase !== 'lobby');
   game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
-    <h2>${phase === 'lobby' ? top5 ? 'Duplas' : 'Jogadores' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
+    <h2>${phase === 'lobby' ? 'Jogadores' : scoresByGroup ? 'Placar coletivo' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
   if (forbidden || listGame) refreshRoundClock();
   if (cursor && byId('clue')) {
     byId('clue').focus();
@@ -1045,6 +1070,7 @@ function render() {
 
 async function send(action, extra = {}) {
   if (busy) return;
+  const activeGroupField = action.startsWith('group-') ? document.activeElement?.id : '';
   busy = true;
   revision++;
   showError();
@@ -1053,8 +1079,10 @@ async function send(action, extra = {}) {
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
+    if (action.startsWith('group-')) render();
     showError(error.message);
   } finally {
+    if (activeGroupField) byId(activeGroupField)?.focus({ preventScroll: true });
     busy = false;
   }
 }
@@ -1072,11 +1100,12 @@ game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'answer-assist') assist = event.target.checked;
-  if (event.target.id === 'archive-mode') {
-    archiveMode = event.target.value;
-    render();
-    byId('archive-mode').focus();
-  }
+  if (event.target.id === 'group-mode') send('group-mode', { mode: event.target.value });
+  if (event.target.id === 'group-method') send('group-method', { method: event.target.value });
+  if (event.target.dataset.groupMember) send('group-assign', {
+    member: event.target.dataset.groupMember,
+    group: event.target.value === '' ? null : Number(event.target.value),
+  });
   if (event.target.id === 'timeline-laps') timelineLapCount = Number(event.target.value);
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
@@ -1103,8 +1132,7 @@ function updateThemeSelection() {
   game.querySelector('[data-all-themes]').textContent = selectedThemes.size === total
     ? 'Limpar seleção' : 'Selecionar todos';
   byId('theme-count').textContent = selectedThemes.size + ' de ' + total + ' selecionados';
-  if (state.players.length < minimumPlayers || (top5 && state.players.length % 2 !== 0) ||
-    (archive && archiveMode === 'duplas' && (state.players.length < 4 || state.players.length % 2 !== 0))) return;
+  if (state.players.length < minimumPlayers || !state.groupSetup.canStart) return;
   const chosen = selectedThemes.size > 0;
   game.querySelector('[data-action="start"]').disabled = !chosen;
   byId('lobby-status').textContent = chosen ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.';
@@ -1214,7 +1242,7 @@ game.addEventListener('click', async event => {
     guess: selection, target: selection, total: matchLength, roundTime,
     categories: button.dataset.action === 'start' ? [...selectedThemes] : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
-    goal: raceGoal, assist, archiveMode: archive ? archiveMode : undefined, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
+    goal: raceGoal, assist, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
   });
 });
 

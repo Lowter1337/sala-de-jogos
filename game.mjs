@@ -1,3 +1,4 @@
+import { configureRoomGroups, prepareRoomGroups, roomGroupsView } from './room-groups.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { bluffAct, bluffView } from './bluff.mjs';
 import { identityAct, identityView } from './identity.mjs';
@@ -89,6 +90,11 @@ function startRound(room) {
 }
 
 export function view(room, player) {
+  const state = gameView(room, player);
+  return { ...state, ...roomGroupsView(room, state) };
+}
+
+function gameView(room, player) {
   const round = room.round;
   const revealed = room.phase === 'result';
   const common = {
@@ -125,6 +131,24 @@ export function view(room, player) {
 }
 
 export function act(room, player, data) {
+  if (['group-mode', 'group-method', 'group-shuffle', 'group-assign'].includes(data.action)) {
+    return configureRoomGroups(room, player, data, { requireGame, randomInt });
+  }
+  if (data.action === 'start' && player === room.players[0] && room.phase === 'lobby') {
+    const setup = prepareRoomGroups(room, data, { requireGame, randomInt });
+    const nativeGroups = room.game === 'top-5' || room.game === 'expedicao-ao-arquivo';
+    gameAct(room, player, {
+      ...data,
+      archiveMode: room.game === 'expedicao-ao-arquivo' && room.groupSetup ? setup.mode : data.archiveMode,
+      groupMembers: nativeGroups ? setup.groups?.map(group => group.members) : undefined,
+    });
+    room.matchGroups = nativeGroups ? undefined : setup.groups;
+    return;
+  }
+  return gameAct(room, player, data);
+}
+
+function gameAct(room, player, data) {
   if (data.action === 'visibility') {
     requireGame(player === room.players[0] && room.phase === 'lobby' && typeof data.publicRoom === 'boolean',
       'Só o anfitrião pode mudar a visibilidade na sala de espera.');

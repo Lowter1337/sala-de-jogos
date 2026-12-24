@@ -183,9 +183,9 @@ export function archiveAct(room, player, data, { requireGame, randomInt }) {
       }])),
     };
     if (duo) {
-      const partners = archiveShuffle(room.players.map(member => member.id), randomInt);
-      room.archive.teams = Array.from({ length: partners.length / 2 }, (_, index) => ({
-        members: partners.slice(index * 2, index * 2 + 2),
+      const members = data.groupMembers;
+      room.archive.teams = members.map((pair, index) => ({
+        members: pair,
         mission: missions[index],
         collection: [],
       }));
