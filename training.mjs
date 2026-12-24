@@ -3,18 +3,24 @@ import { act, addPlayer, view, requireGame } from './game.mjs';
 
 const practiceCounts = {
   'resposta-falsa': 3, duvido: 3, impostor: 4, 'top-5': 4,
-  'quem-mente-melhor': 3, 'cidade-dorme': 4,
+  'quem-mente-melhor': 3, 'cidade-dorme': 10,
 };
 
 const practiceDo = (room, player, action, data = {}) =>
   act(room, player, { ...data, action, number: room.index + 1 });
 
-export function startPractice(room, human) {
+export function startPractice(room, human, options = {}) {
   room.practice = { done: false };
   room.publicRoom = false;
-  const bots = ['Bia', 'Caio', 'Duda'].slice(0, (practiceCounts[room.game] ?? 2) - 1)
+  const bots = ['Bia', 'Caio', 'Duda', 'Lia', 'Rafa', 'Nina', 'Ivo', 'Júlia', 'Leo'].slice(0, (practiceCounts[room.game] ?? 2) - 1)
     .map(name => addPlayer(room, name + ' (bot)'));
   const [bot] = bots;
+  if (room.game === 'cidade-dorme') {
+    requireGame(cityPracticeRoles.includes(options.cityRole ?? 'doctor'), 'Escolha um papel válido para o treino.');
+    for (const role of ['witch', 'cupid', 'jester']) {
+      practiceDo(room, human, 'city-role-setting', { role, enabled: true });
+    }
+  }
   practiceDo(room, human, 'start', {
     category: 'Misturar temas', total: 6, roundTime: 60, goal: 15, laps: 1,
     rankingMode: 'casa', cycles: 2, assist: true, atlasDuration: 40,
@@ -47,10 +53,12 @@ export function startPractice(room, human) {
       startArchiveLesson(room, human, bot);
       break;
     case 'cidade-dorme': {
+      const role = options.cityRole ?? 'doctor';
       const roles = room.city.roles;
-      const doctor = room.players.find(member => roles[member.id] === 'doctor');
-      [roles[doctor.id], roles[human.id]] = [roles[human.id], roles[doctor.id]];
-      break;
+      const actor = room.players.find(member => roles[member.id] === role);
+      [roles[actor.id], roles[human.id]] = [roles[human.id], roles[actor.id]];
+      room.practice.cityCycles = 3;
+      return;
     }
   }
   advancePractice(room, human);
@@ -143,26 +151,6 @@ function practiceBotStep(room, human) {
     case 'intruder-vote':
       return round.guesses[bot.id] === undefined &&
         play(bot, 'intruder-guess', { guess: (round.odd + 1) % round.options.length });
-    case 'city-night': {
-      if (room.city.day > 1) return false;
-      const role = view(room, human).city.nightRole;
-      if (role === 'doctor' && !room.city.night[human.id]) {
-        room.city.until = Date.now() + 10 * 60_000;
-        return false;
-      }
-      const player = bots.find(member => room.city.roles[member.id] === role);
-      if (player && !room.city.night[player.id]) {
-        const targets = view(room, player).city.targets;
-        if (targets.length) return play(player, 'city-night-action', { target: targets.find(id => id !== human.id) ?? targets[0] });
-      }
-      room.city.until = Date.now() - 1;
-      return play(human, 'city-advance');
-    }
-    case 'city-vote': {
-      const player = bots.find(member => room.city.alive.includes(member.id) && !room.city.votes[member.id]);
-      const mafia = bots.find(member => room.city.roles[member.id] === 'mafia');
-      return player && play(player, 'city-vote', { target: player === mafia ? 'abstain' : mafia.id });
-    }
     default:
       return false;
   }
@@ -272,10 +260,105 @@ function actArchiveLesson(room, human, data) {
 }
 
 
+const cityPracticeRoles = ['citizen', 'mafia', 'doctor', 'detective', 'witch', 'cupid', 'jester'];
+
+function cityPracticeAdvance(room, human) {
+  room.city.until = Date.now() - 1;
+  practiceDo(room, human, 'city-advance');
+}
+
+function cityPracticeNightBots(room, human, role) {
+  const { city } = room;
+  const bots = room.players.slice(1);
+  for (const [index, player] of bots.entries()) {
+    if (city.roles[player.id] !== role || !city.alive.includes(player.id) || city.night[player.id]) continue;
+    const snapshot = view(room, player).city;
+    const targets = snapshot.targets.filter(id => id !== human.id || city.day > 2);
+    if (role === 'cupid') {
+      if (targets.length >= 2) practiceDo(room, player, 'city-night-action', { target: targets[0], other: targets[1] });
+    } else if (role === 'witch') {
+      if (snapshot.witch.victim && city.day === 2) {
+        practiceDo(room, player, 'city-night-action', { target: snapshot.witch.victim, potion: 'save' });
+      }
+    } else if (targets.length) {
+      const offset = role === 'mafia' ? city.day - 1 : city.day + index;
+      practiceDo(room, player, 'city-night-action', { target: targets[offset % targets.length] });
+    }
+  }
+}
+
+function cityPracticeDiscuss(room, human) {
+  const { city } = room;
+  const bots = room.players.slice(1).filter(player => city.alive.includes(player.id));
+  const recent = city.log[0];
+  const voices = [
+    recent.eliminated ? 'Olhem o papel de quem saiu antes de votar.' : 'Ninguém saiu à noite. Vou esperar para ouvir as suspeitas.',
+    city.day === 1 ? 'Na primeira rodada, ainda temos pouca informação.' : 'Vale comparar os votos de ontem com as suspeitas de hoje.',
+    'Se estiver em dúvida, a abstenção também é uma opção.',
+  ];
+  for (const [index, bot] of bots.slice(0, 3).entries()) {
+    practiceDo(room, bot, 'city-talk', { text: voices[index] });
+  }
+}
+
+function cityPracticeVote(room, human) {
+  const { city } = room;
+  const bots = room.players.slice(1).filter(player => city.alive.includes(player.id));
+  const live = room.players.filter(player => city.alive.includes(player.id));
+  const humanSpoke = city.chat.some(line => line.day === city.day && line.id === human.id);
+  for (const [index, bot] of bots.entries()) {
+    if (room.phase !== 'city-vote') break;
+    const legal = live.filter(player => player !== bot &&
+      (player !== human || city.day > 2 || humanSpoke) &&
+      (city.roles[bot.id] !== 'mafia' || city.roles[player.id] !== 'mafia'));
+    const target = legal[(index + city.day) % legal.length]?.id;
+    practiceDo(room, bot, 'city-vote', { target: index % 5 === 4 ? 'abstain' : target ?? 'abstain' });
+  }
+  if (room.phase === 'city-vote') cityPracticeAdvance(room, human);
+  if (room.phase === 'city-night' && city.day > room.practice.cityCycles) {
+    city.day = room.practice.cityCycles;
+    city.until = null;
+    room.phase = 'finished';
+  }
+}
+
+function actCityPractice(room, human, data) {
+  const { city, phase } = room;
+  const snapshot = view(room, human).city;
+  requireGame(data.number === room.index + 1, 'Esta fase já terminou.');
+  requireGame(['city-advance', 'city-night-action', 'city-talk', 'city-vote'].includes(data.action),
+    'Use os controles destacados para avançar no treino.');
+  city.until = Date.now() + 30 * 60_000;
+  if (phase === 'city-night' && data.action === 'city-advance') {
+    requireGame(snapshot.nightRole === 'opening' || snapshot.chosen || snapshot.roleId === 'witch',
+      'Escolha sua ação antes de avançar.');
+    cityPracticeNightBots(room, human, snapshot.nightRole);
+    cityPracticeAdvance(room, human);
+    while (room.phase === 'city-night') {
+      const current = view(room, human).city;
+      if (current.targets.length && (current.roleId !== 'cupid' || current.targets.length > 1)) break;
+      cityPracticeNightBots(room, human, current.nightRole);
+      cityPracticeAdvance(room, human);
+    }
+    if (room.phase === 'city-discuss') cityPracticeDiscuss(room, human);
+    return;
+  }
+  if (phase === 'city-vote' && data.action === 'city-advance') {
+    requireGame(!city.alive.includes(human.id), 'Registre seu voto ou escolha se abster.');
+    cityPracticeVote(room, human);
+    return;
+  }
+  requireGame(data.action !== 'city-advance' || phase === 'city-discuss', 'Aguarde a próxima fase.');
+  act(room, human, data);
+  if (phase === 'city-vote') cityPracticeVote(room, human);
+}
+
+
 export function actPractice(room, human, data) {
   const state = view(room, human);
   requireGame(!room.practice.done && !practiceFinished(room, state), 'Este treino terminou. Inicie outro para jogar de novo.');
   requireGame(data.action !== 'next' && data.action !== 'reset', 'Inicie outro treino para jogar de novo.');
+  if (room.game === 'cidade-dorme') return actCityPractice(room, human, data);
   if (room.game === 'atlas-dos-vinculos') return actAtlasLesson(room, human, data);
   if (room.game === 'expedicao-ao-arquivo') return actArchiveLesson(room, human, data);
   act(room, human, data);
@@ -283,10 +366,10 @@ export function actPractice(room, human, data) {
 }
 
 function practiceFinished(room, state) {
-  return room.practice.done || ['result', 'finished'].includes(state.phase) || room.city?.day > 1;
+  return room.practice.done || ['result', 'finished'].includes(state.phase);
 }
 
 export function viewPractice(room, human) {
   const state = view(room, human);
-  return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step } };
+  return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step, cityCycles: room.practice.cityCycles } };
 }

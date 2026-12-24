@@ -223,7 +223,7 @@ async function playPracticeCue(cue, key) {
   } catch { /* Written guidance stays available if audio is blocked. */ }
 }
 
-async function enterPractice() {
+async function enterPractice(cityRole) {
   if (busy) return;
   unlockPracticeAudio();
   busy = true;
@@ -232,7 +232,7 @@ async function enterPractice() {
   practicePanel.querySelector('[data-practice-replay]').disabled = true;
   showError();
   try {
-    const data = await api('practice', { game: gameKey, name: byId('name').value.trim() || 'Jogador' });
+    const data = await api('practice', { game: gameKey, name: byId('name').value.trim() || 'Jogador', cityRole });
     session = { code: data.state.code, token: data.token };
     sessionStorage.setItem('nota-secreta:' + session.code, session.token);
     history.replaceState(null, '', roomLink());
@@ -246,13 +246,42 @@ async function enterPractice() {
   }
 }
 
-practiceStartButton.onclick = enterPractice;
+const cityPracticeDialog = cityGame ? document.createElement('dialog') : undefined;
+if (cityPracticeDialog) {
+  cityPracticeDialog.className = 'city-practice-dialog';
+  cityPracticeDialog.setAttribute('aria-labelledby', 'city-practice-title');
+  cityPracticeDialog.innerHTML = `<form method="dialog">
+    <h2 id="city-practice-title">Escolha seu papel</h2>
+    <p>Jogue até três ciclos de dia e noite com bots. A partida pode terminar antes se alguém cumprir a condição de vitória.</p>
+    <label for="city-practice-role">Seu papel no treino</label>
+    <select id="city-practice-role" name="role">
+      <option value="citizen">Morador</option>
+      <option value="mafia">Máfia</option>
+      <option value="doctor" selected>Médico</option>
+      <option value="detective">Detetive</option>
+      <option value="witch">Bruxa</option>
+      <option value="cupid">Cupido</option>
+      <option value="jester">Bobo da Corte</option>
+    </select>
+    <div class="actions"><button class="secondary" value="cancel" formnovalidate>Cancelar</button>
+      <button class="primary" value="start">Começar treino</button></div>
+  </form>`;
+  document.body.append(cityPracticeDialog);
+  cityPracticeDialog.querySelector('form').onsubmit = event => {
+    if (event.submitter?.value === 'cancel') return;
+    event.preventDefault();
+    cityPracticeDialog.close();
+    enterPractice(byId('city-practice-role').value);
+  };
+}
+const openPractice = () => cityPracticeDialog ? cityPracticeDialog.showModal() : enterPractice();
+practiceStartButton.onclick = openPractice;
 practicePanel.querySelector('[data-practice-jump]').onclick = () => {
   const target = [...game.querySelectorAll('.practice-target')].find(element => element.getClientRects().length);
   target?.scrollIntoView({ block: 'center' });
   target?.focus({ preventScroll: true });
 };
-practicePanel.querySelector('[data-practice-replay]').onclick = enterPractice;
+practicePanel.querySelector('[data-practice-replay]').onclick = openPractice;
 practicePanel.querySelector('[data-practice-audio]').onclick = () => {
   practiceAudioEnabled = !practiceAudioEnabled;
   localStorage.setItem('sala:practice-audio', practiceAudioEnabled ? 'on' : 'off');
@@ -285,8 +314,38 @@ const archivePracticeSteps = [
   ['Responda ao último desafio e clique em Reivindicar documento para completar a missão.', '[data-archive-choice], [data-action="archive-claim"]', 23, 'challenge'],
 ];
 
+function cityPracticeInstruction({ city, phase, me, practice }) {
+  const advance = '#city-advance';
+  if (practice.done) return ['Confira quem venceu, o histórico de cada ciclo e os papéis revelados na lista de jogadores.', '.city-history, .city-roster', 35];
+  if (phase === 'city-night') {
+    if (city.nightRole === 'opening') {
+      const waits = !city.alive.includes(me) || ['citizen', 'jester'].includes(city.roleId) || (city.roleId === 'cupid' && city.day > 1);
+      const instruction = waits ? 'Você não tem ação nesta noite. Os bots jogam antes do amanhecer.'
+        : 'Os bots jogam até chegar a hora da sua ação.';
+      return [`Clique em Começar a noite. ${instruction}`, advance, city.day === 1 ? 24 : 34];
+    }
+    if (city.chosen) return ['Sua ação foi registrada em segredo. Clique em Avançar para o amanhecer para ver o que aconteceu.', advance, 30];
+    const night = {
+      mafia: ['Escolha um alvo da máfia. Seu aliado também vota em segredo. Se os votos empatarem, a máfia não elimina ninguém.', '[data-city-action="city-night-action"]', 25],
+      doctor: ['Escolha quem proteger. Você pode se proteger, mas não pode repetir a pessoa da noite anterior.', '[data-city-action="city-night-action"]', 26],
+      detective: ['Escolha quem investigar. O resultado aparece na sua carta ao amanhecer e só você pode vê-lo.', '[data-city-action="city-night-action"]', 27],
+      cupid: ['Escolha duas pessoas diferentes e confirme o vínculo. Se uma sair da partida, a outra sai junto.', '#city-cupid-form select, #city-cupid-form button', 28],
+      witch: ['Use uma poção disponível ou clique em Passar sem usar poção. Cada poção pode ser usada uma vez na partida.', '[data-city-action="city-night-action"], #city-advance', 29],
+    };
+    return night[city.roleId];
+  }
+  if (phase === 'city-discuss') {
+    const extra = city.roleId === 'detective' && city.reports.length ? ' Seu relatório secreto está na sua carta.'
+      : city.roleId === 'jester' ? ' Seu objetivo é sair pela votação da cidade.' : '';
+    return ['Confira o relato da noite e o que os bots comentaram. Você pode escrever no chat antes de abrir a votação.' + extra, '#city-chat-form, #city-advance', 31];
+  }
+  if (!city.alive.includes(me)) return ['Você está como espectador. Clique em Apurar votos para ver o que a cidade decidiu.', advance, 33];
+  return ['Vote em quem quer eliminar ou clique em Abster-se. Depois, confira o resultado antes da próxima noite.', '[data-city-action="city-vote"]', 32];
+}
+
 function practiceInstruction() {
   const { phase, practice, round } = state;
+  if (practice.cityCycles) return cityPracticeInstruction(state);
   if (Number.isInteger(practice.step) && atlasGame) {
     if (practice.done) return ['Treino concluído. Você recrutou e evoluiu Triscasca e duelou com vantagem de tipo. Veja o efeito e o registro do duelo.', '', 3];
     return atlasPracticeSteps[practice.step];
@@ -338,11 +397,12 @@ function showPracticeHint() {
   practicePanel.hidden = !state?.practice;
   if (practicePanel.hidden) return;
   const [tip, target, cue] = practiceInstruction();
-  const guided = Number.isInteger(state.practice.step);
+  const cityGuided = Boolean(state.practice.cityCycles);
+  const guided = cityGuided || Number.isInteger(state.practice.step);
   const steps = atlasGame ? atlasPracticeSteps.length : archivePracticeSteps.length;
   practicePanel.classList.toggle('practice-panel-guided', guided);
   practicePanel.querySelector('[data-practice-heading]').textContent = guided
-    ? state.practice.done ? 'Treino concluído' : 'Modo treino · Etapa ' + (state.practice.step + 1) + ' de ' + steps
+    ? state.practice.done ? 'Treino concluído' : cityGuided ? 'Modo treino · Ciclo ' + state.city.day + ' de ' + state.practice.cityCycles : 'Modo treino · Etapa ' + (state.practice.step + 1) + ' de ' + steps
     : 'Modo treino';
   practicePanel.querySelector('[data-practice-jump]').hidden = !guided || !target;
   const audioToggle = practicePanel.querySelector('[data-practice-audio]');
@@ -359,7 +419,7 @@ function showPracticeHint() {
       element.disabled = true;
     }
   }
-  const key = state.code + ':' + (state.practice.step ?? '') + ':' + tip;
+  const key = state.code + ':' + (state.practice.cityCycles ? state.number : state.practice.step ?? '') + ':' + tip;
   if (lastPracticeHint !== key) {
     lastPracticeHint = key;
     playPracticeCue(cue, key);
@@ -399,7 +459,13 @@ function update(next) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
   }
-  if (cityGame && !next.practice) citySyncNarration(next, previous);
+  if (cityGame) {
+    cityNarratorButton.hidden = Boolean(next.practice);
+    if (next.practice) {
+      cityStopNarration();
+      if (citySky(previous) !== citySky(next)) cityPrepareSkyTransition(citySky(previous), citySky(next));
+    } else citySyncNarration(next, previous);
+  }
 }
 
 function clueCount({ round, players }) {
@@ -1369,7 +1435,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
-    if (action === 'city-talk' && draft === extra.text) draft = undefined;
+  if (action === 'city-talk' && draft === extra.text) draft = undefined;
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
@@ -1597,7 +1663,10 @@ async function poll() {
         atlasClearEffects();
         atlasSyncRegion(null);
       }
-      if (cityGame) citySyncNarration(null);
+      if (cityGame) {
+        cityNarratorButton.hidden = false;
+        citySyncNarration(null);
+      }
       stopPracticeAudio();
       practicePanel.hidden = true;
       game.hidden = true;

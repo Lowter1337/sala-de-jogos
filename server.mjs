@@ -139,7 +139,7 @@ const server = createServer(async (req, res) => {
         'Esse apelido já está na sala.');
     }
     const player = addPlayer(room, name);
-    if (path === '/api/practice') startPractice(room, player);
+    if (path === '/api/practice') startPractice(room, player, data);
     rooms.set(room.code, room);
     room.touched = Date.now();
     return json(res, 200, { token: player.token, state: room.practice ? viewPractice(room, player) : view(room, player) });

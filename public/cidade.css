@@ -75,3 +75,8 @@ body[data-game="cidade-dorme"] { background: #eae9f4; }
 .city-history summary { cursor: pointer; }
 .city-history li { margin-top: .5rem; }
 @media (max-width: 690px) { .city-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.city-practice-dialog { width: min(92vw, 30rem); }
+.city-practice-dialog form { display: grid; gap: .8rem; }
+.city-practice-dialog h2, .city-practice-dialog p { margin: 0; }
+.city-practice-dialog .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; }
