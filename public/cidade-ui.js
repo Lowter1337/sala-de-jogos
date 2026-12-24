@@ -59,6 +59,10 @@ function cityHud(state, escape, message) {
     const prompts = { mafia: 'Escolha um alvo.', doctor: 'Quem você vai proteger?', detective: 'Quem você quer investigar?' };
     return `<p>${prompts[city.roleId]}</p>${choiceButtons('city-night-action')}`;
   }
+  const chatLines = lines => lines.map(line =>
+    `<p><strong>${nameOf(line.id)}</strong> ${escape(line.text)}</p>`).join('');
+  const today = city.chat.filter(line => line.day === city.day);
+  const previousDays = practice ? [...new Set(city.chat.filter(line => line.day < city.day).map(line => line.day))] : [];
   return `<div class="city-hud" data-city-phase="${phase}" data-city-sky="${citySky(state)}">
     <div class="city-hero">
       <div><p class="eyebrow">Cidade Dorme · Sala ${escape(code)}</p><h1>${heading}</h1>
@@ -71,14 +75,17 @@ function cityHud(state, escape, message) {
         ${latest ? `<p class="city-outcome">${death(latest)}</p>` : ''}
         ${!active && phase !== 'finished' ? '<p class="city-outcome">Você saiu da partida. Acompanhe como espectador.</p>' : ''}
         ${phase === 'city-night' ? `<h2>${nightCall ?? 'Ações da noite'}</h2>${nightAction()}` : ''}
-        ${phase === 'city-discuss' ? `<h2>Discussão</h2><p>Compartilhem suspeitas. Os votos abrem ao final da discussão.</p>
-          <div class="city-chat" id="city-chat" role="log" aria-label="Discussão da cidade">${city.chat.filter(line => line.day === city.day).map(line =>
-            `<p><strong>${nameOf(line.id)}</strong> ${escape(line.text)}</p>`).join('') || '<p>Ainda não há mensagens nesta rodada.</p>'}</div>
+        ${phase === 'city-discuss' ? `<h2>Discussão</h2><p>${practice ? 'Compare as versões. Para confrontar um bot, escreva o nome dele e diga de quem você suspeita.' : 'Compartilhem suspeitas. Os votos abrem ao final da discussão.'}</p>
+          <div class="city-chat" id="city-chat" role="log" aria-label="Discussão da cidade">${chatLines(today) || '<p>Ainda não há mensagens nesta rodada.</p>'}</div>
           ${active ? `<form id="city-chat-form"><label for="city-message">Sua mensagem</label><div><input id="city-message" maxlength="180" required value="${escape(message ?? '')}" autocomplete="off"><button class="primary">Enviar</button></div></form>` : ''}` : ''}
         ${phase === 'city-vote' ? `<h2>Votação secreta</h2>
           ${active && !chosen ? `<p>Vote em quem deve sair ou se abstenha.</p>${choiceButtons('city-vote')}${button('Abster-se', 'city-vote', 'abstain')}` :
           `<p>${chosen ? 'Seu voto foi registrado.' : 'Aguarde o resultado da votação.'}</p>`}` : ''}
         ${phase === 'finished' ? '<h2>Partida encerrada</h2>' : ''}
+        ${practice && phase !== 'city-discuss' && today.length ? `<details class="city-history"><summary>Discussão do ciclo ${city.day}</summary>
+          <div class="city-chat">${chatLines(today)}</div></details>` : ''}
+        ${previousDays.map(day => `<details class="city-history"><summary>Discussão do ciclo ${day}</summary>
+          <div class="city-chat">${chatLines(city.chat.filter(line => line.day === day))}</div></details>`).join('')}
         ${log.length ? `<details class="city-history"><summary>Histórico da partida</summary><ul>${log.map(event =>
           `<li><strong>${event.kind === 'night' ? 'Noite' : 'Votação'} ${event.day}</strong><p>${death(event)}</p>
             ${event.tally ? `<small>${Object.entries(event.tally).map(([id, total]) => (id === 'abstain' ? 'Abstenções' : nameOf(id)) + ' · ' + total).join(' / ') || 'Nenhum voto.'}</small>` : ''}</li>`).join('')}</ul></details>` : ''}

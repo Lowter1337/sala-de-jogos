@@ -287,33 +287,174 @@ function cityPracticeNightBots(room, human, role) {
   }
 }
 
+const cityBotAlibis = [
+  'Eu fiquei na padaria contando as bandejas.',
+  'Passei a noite tentando consertar o rádio.',
+  'Eu estava no correio separando as cartas.',
+  'Fiquei na oficina procurando uma chave que sumiu.',
+  'Eu estava no mercado fechando o caixa.',
+  'Fiquei em casa vendo a novela atrasada.',
+  'Eu estava na praça recolhendo as cadeiras da festa.',
+  'Passei a noite arrumando as caixas no depósito.',
+  'Eu fiquei na portaria esperando a chuva passar.',
+];
+
+const cityBotName = player => player.name.replace(/ \(bot\)$/, '');
+
+function cityBotNotes(room) {
+  return room.practice.cityNotes ??= { statements: [], ballots: [], replies: 0 };
+}
+
+function cityBotSay(room, player, text) {
+  practiceDo(room, player, 'city-talk', { text: text.slice(0, 180) });
+}
+
+function cityBotSuspects(room, human, bot) {
+  const { city } = room;
+  const notes = cityBotNotes(room);
+  const snapshot = view(room, bot).city;
+  const mafia = snapshot.mafia.includes(bot.id);
+  const previousBallot = notes.ballots.at(-1);
+  const lastVote = city.log.find(event => event.kind === 'vote');
+  const lastNight = city.log.find(event => event.kind === 'night');
+  const botIndex = room.players.indexOf(bot);
+  const candidates = room.players.filter(player => city.alive.includes(player.id) && player !== bot &&
+    !snapshot.mafia.includes(player.id));
+  return candidates.map(player => {
+    const lastClaim = notes.statements.findLast(claim => claim.author === player.id && claim.day < city.day);
+    const accusation = notes.statements.findLast(claim => claim.author === player.id && claim.day === city.day);
+    const reported = snapshot.reports.find(report => report.target === player.id);
+    const recent = notes.statements.filter(claim => claim.day === city.day && claim.target === player.id && claim.author !== bot.id);
+    const voters = [...new Set(recent.map(claim => claim.author))].length;
+    let score = ((room.players.indexOf(player) * 11 + botIndex * 7 + city.day * 3) % 13) / 10;
+    let reason;
+    const consider = (points, text) => {
+      score += points;
+      if (points > 0 && (!reason || points > reason.points)) reason = { points, text };
+    };
+    if (lastVote?.tally?.[player.id]) consider(Math.min(1.4, lastVote.tally[player.id] * .4), 'recebeu votos ontem');
+    if (previousBallot?.votes[bot.id] === player.id) consider(.65, 'foi meu voto ontem');
+    if (lastVote?.eliminated && lastClaim?.target === lastVote.eliminated) {
+      const expelled = snapshot.roster[lastVote.eliminated];
+      if (expelled === 'Máfia') consider(-2.6, '');
+      else if (expelled === 'Morador' || expelled === 'Médico' || expelled === 'Detetive' || expelled === 'Cupido' || expelled === 'Bruxa') {
+        consider(2.1, 'defendeu a eliminação de alguém da cidade ontem');
+      }
+    }
+    if (lastNight?.eliminated && notes.statements.some(claim => claim.author === lastNight.eliminated &&
+      claim.target === player.id && claim.day === city.day - 1)) {
+      consider(1.8, 'foi citado por quem saiu durante a noite');
+    }
+    if (accusation?.target === bot.id) consider(mafia ? 1.7 : .25, 'levantou suspeita sobre mim');
+    if (voters) consider(Math.min(2.7, voters * (mafia ? 1.1 : .8)), 'teve o nome levantado na discussão');
+    if (reported) consider(reported.mafia ? 9 : -8, 'é minha principal suspeita depois do que apurei');
+    if (player === human && city.day === 1 && !accusation && !reported?.mafia) score -= 1.2;
+    return { player, score, reason: reason?.text };
+  }).sort((a, b) => b.score - a.score);
+}
+
+function cityBotAccuse(room, bot, target, text) {
+  cityBotNotes(room).statements.push({ author: bot.id, target: target.player.id, day: room.city.day });
+  cityBotSay(room, bot, text);
+}
+
+function cityBotDefend(room, bot, accuser) {
+  const snapshot = view(room, bot).city;
+  const previous = cityBotNotes(room).ballots.at(-1);
+  const previousTarget = room.players.find(player => player.id === previous?.votes[bot.id]);
+  if (snapshot.roleId === 'mafia' || (!previousTarget && (room.players.indexOf(bot) + snapshot.day) % 2 === 0)) {
+    const alibi = cityBotAlibis[(room.players.indexOf(bot) + snapshot.day) % cityBotAlibis.length];
+    cityBotSay(room, bot, cityBotName(accuser) + ', ' + alibi + ' Sei que é só a minha palavra. Qual é sua suspeita concreta?');
+  } else if (previousTarget) {
+    cityBotSay(room, bot, 'Ontem eu votei em ' + cityBotName(previousTarget) + '. Posso ter errado, mas quero comparar aquele voto com o que vimos hoje.');
+  } else {
+    cityBotSay(room, bot, cityBotName(accuser) + ', entendo a desconfiança. O que pesa mais para você: a votação ou o que foi dito aqui?');
+  }
+}
+
 function cityPracticeDiscuss(room, human) {
   const { city } = room;
+  const notes = cityBotNotes(room);
+  notes.replies = 0;
   const bots = room.players.slice(1).filter(player => city.alive.includes(player.id));
+  if (!bots.length) return;
   const recent = city.log[0];
-  const voices = [
-    recent.eliminated ? 'Olhem o papel de quem saiu antes de votar.' : 'Ninguém saiu à noite. Vou esperar para ouvir as suspeitas.',
-    city.day === 1 ? 'Na primeira rodada, ainda temos pouca informação.' : 'Vale comparar os votos de ontem com as suspeitas de hoje.',
-    'Se estiver em dúvida, a abstenção também é uma opção.',
-  ];
-  for (const [index, bot] of bots.slice(0, 3).entries()) {
-    practiceDo(room, bot, 'city-talk', { text: voices[index] });
+  const opener = bots[(city.day - 1) % bots.length];
+  const lost = room.players.find(player => player.id === recent?.eliminated);
+  cityBotSay(room, opener, lost
+    ? cityBotName(lost) + ' saiu à noite. Alguém lembra quem essa pessoa colocou sob suspeita?'
+    : 'Ninguém saiu esta noite. Pode ter havido proteção ou a máfia pode ter dividido o voto.');
+  const previous = notes.ballots.at(-1);
+  const speakers = [opener, ...bots.filter(player => player !== opener)].slice(0, 4);
+  for (const [index, speaker] of speakers.entries()) {
+    const suspects = cityBotSuspects(room, human, speaker);
+    const target = suspects[index === 2 && suspects.length > 1 ? 1 : 0];
+    if (!target) continue;
+    const name = cityBotName(target.player);
+    const oldTarget = room.players.find(player => player.id === previous?.votes[speaker.id]);
+    const argument = target.reason?.startsWith('é minha') ? name + ' ' + target.reason + '.'
+      : target.reason ? 'Eu desconfio de ' + name + ': ' + target.reason + '.'
+      : index % 2 ? 'Quero ouvir ' + name + ' antes de decidir meu voto.' : 'Por enquanto, minha suspeita é ' + name + '. Ainda quero ouvir a defesa.';
+    const shift = oldTarget && oldTarget !== target.player
+      ? 'Ontem votei em ' + cityBotName(oldTarget) + ', mas hoje estou revendo isso. ' : '';
+    cityBotAccuse(room, speaker, target, shift + argument);
+    if (index === 0 && target.player !== human) cityBotDefend(room, target.player, speaker);
+  }
+  const lastSpeaker = bots[(city.day + 1) % bots.length];
+  if (!city.chat.some(line => line.day === city.day && line.id === lastSpeaker.id &&
+    cityBotAlibis.some(alibi => line.text.includes(alibi)))) {
+    const alibi = cityBotAlibis[(room.players.indexOf(lastSpeaker) + city.day) % cityBotAlibis.length];
+    cityBotSay(room, lastSpeaker, alibi + ' Isso é só a minha versão. Prefiro comparar os votos e as falas.');
+  }
+}
+
+function cityRespondToPlayer(room, human, text) {
+  const notes = cityBotNotes(room);
+  const words = value => (value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+  const message = words(text);
+  const bots = room.players.slice(1).filter(player => room.city.alive.includes(player.id));
+  const named = bots.find(player => (' ' + message + ' ').includes(' ' + words(cityBotName(player)) + ' '));
+  const accusation = named && /\b(suspeit\w*|mafia|culpad\w*|vot\w*|desconfi\w*)\b/.test(message) &&
+    !/\b(nao suspeito|nao e da mafia|inocente|confio em|nao vou votar)\b/.test(message);
+  if (notes.replies >= 3 || !bots.length) return;
+  notes.replies++;
+  if (accusation) {
+    notes.statements = notes.statements.filter(claim => claim.author !== human.id || claim.day !== room.city.day);
+    notes.statements.push({ author: human.id, target: named.id, day: room.city.day });
+    cityBotDefend(room, named, human);
+    const witnesses = bots.filter(player => player !== named);
+    const witness = witnesses[(room.city.day + notes.replies) % witnesses.length];
+    const target = witness && cityBotSuspects(room, human, witness)[0];
+    if (target?.player === named) {
+      cityBotAccuse(room, witness, target, 'Também estou olhando para ' + cityBotName(named) + '. Quero pesar essa defesa antes de fechar meu voto.');
+    } else if (witness && target) {
+      cityBotAccuse(room, witness, target, 'Ouvi a acusação. Ainda quero comparar com o caso de ' + cityBotName(target.player) + ' antes de mudar meu voto.');
+    }
+  } else {
+    const witness = bots[(room.city.day + notes.replies) % bots.length];
+    cityBotSay(room, witness, named
+      ? 'Ouvi o que você disse sobre ' + cityBotName(named) + '. Qual voto ou fala da rodada ajuda a explicar sua leitura?'
+      : 'Entendi. Se tiver uma suspeita, diga o nome e o que aconteceu para a gente comparar com as outras versões.');
   }
 }
 
 function cityPracticeVote(room, human) {
   const { city } = room;
   const bots = room.players.slice(1).filter(player => city.alive.includes(player.id));
-  const live = room.players.filter(player => city.alive.includes(player.id));
-  const humanSpoke = city.chat.some(line => line.day === city.day && line.id === human.id);
-  for (const [index, bot] of bots.entries()) {
+  const notes = cityBotNotes(room);
+  const votes = { ...city.votes };
+  const day = city.day;
+  // Cada bot decide sem consultar o voto secreto da pessoa nem os votos dos outros bots.
+  for (const bot of bots) {
     if (room.phase !== 'city-vote') break;
-    const legal = live.filter(player => player !== bot &&
-      (player !== human || city.day > 2 || humanSpoke) &&
-      (city.roles[bot.id] !== 'mafia' || city.roles[player.id] !== 'mafia'));
-    const target = legal[(index + city.day) % legal.length]?.id;
-    practiceDo(room, bot, 'city-vote', { target: index % 5 === 4 ? 'abstain' : target ?? 'abstain' });
+    const [first, second] = cityBotSuspects(room, human, bot);
+    const cautious = room.players.indexOf(bot) % 4 === 0;
+    const target = first && (!cautious || first.score > 1.3 || !second || first.score - second.score > .6)
+      ? first.player.id : 'abstain';
+    votes[bot.id] = target;
+    practiceDo(room, bot, 'city-vote', { target });
   }
+  notes.ballots.push({ day, votes });
   if (room.phase === 'city-vote') cityPracticeAdvance(room, human);
   if (room.phase === 'city-night' && city.day > room.practice.cityCycles) {
     city.day = room.practice.cityCycles;
@@ -350,6 +491,7 @@ function actCityPractice(room, human, data) {
   }
   requireGame(data.action !== 'city-advance' || phase === 'city-discuss', 'Aguarde a próxima fase.');
   act(room, human, data);
+  if (data.action === 'city-talk') cityRespondToPlayer(room, human, data.text);
   if (phase === 'city-vote') cityPracticeVote(room, human);
 }
 
