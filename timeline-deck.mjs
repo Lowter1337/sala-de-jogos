@@ -124,9 +124,9 @@ export const timelineDeck = {
 2011|Terraria é lançado para computador
 2013|Don't Starve tem seu lançamento completo no Steam
 2014|The Forest entra em acesso antecipado no Steam
-2015|ARK: Survival Evolved entra em acesso antecipado no Steam
+2015|Stranded Deep entra em acesso antecipado no Steam
 2016|Don't Starve Together tem seu lançamento completo no Steam
-2017|ARK: Survival Evolved sai do acesso antecipado no Steam
+2017|The Long Dark sai do acesso antecipado no Steam
 2018|Subnautica sai do acesso antecipado no Steam
 2018|Rust sai do acesso antecipado no Steam
 2018|DayZ sai do acesso antecipado no Steam
@@ -136,7 +136,111 @@ export const timelineDeck = {
 2021|Subnautica: Below Zero sai do acesso antecipado no Steam
 2022|Raft sai do acesso antecipado no Steam
 2023|Sons of the Forest entra em acesso antecipado no Steam
-2023|ARK: Survival Ascended entra em acesso antecipado no Steam
+2023|LEGO Fortnite estreia como modo dentro de Fortnite
 2024|7 Days to Die lança a versão 1.0 no Steam
+`,
+  "Séries": `
+1989|O episódio piloto de Seinfeld é exibido nos Estados Unidos
+1990|Twin Peaks estreia na televisão americana
+1993|Arquivo X estreia na televisão americana
+1994|O primeiro episódio de Friends é exibido pela NBC
+1997|Buffy: A Caça-Vampiros estreia como série de televisão
+1999|Família Soprano estreia na HBO
+2002|The Wire estreia na HBO
+2004|Lost estreia na televisão americana
+2005|A versão americana de The Office estreia na NBC
+2005|Todo Mundo Odeia o Chris estreia na televisão americana
+2006|Dexter estreia no canal Showtime
+2008|O primeiro episódio de Breaking Bad vai ao ar na AMC
+2009|Parks and Recreation estreia na NBC
+2010|The Walking Dead estreia na AMC
+2011|Game of Thrones estreia na HBO
+2013|Brooklyn Nine-Nine estreia na televisão americana
+2015|Better Call Saul estreia na AMC
+2016|A primeira temporada de Stranger Things chega à Netflix
+2017|A série alemã Dark estreia na Netflix
+2019|The Mandalorian estreia no Disney+
+2020|O Gambito da Rainha estreia na Netflix
+2021|A primeira temporada de Round 6 estreia na Netflix
+2022|Wandinha estreia na Netflix
+2023|A série de The Last of Us estreia na HBO
+`,
+  "Desenhos clássicos": `
+1960|Os Flintstones estreiam na televisão americana
+1969|Scooby-Doo, Cadê Você? estreia na CBS
+1987|A primeira série animada das Tartarugas Ninja estreia nos Estados Unidos
+1992|Batman: A Série Animada estreia na televisão americana
+1996|O Laboratório de Dexter estreia como série no Cartoon Network
+1997|Johnny Bravo estreia como série no Cartoon Network
+1997|A Vaca e o Frango estreia como série no Cartoon Network
+1998|A série original das Meninas Superpoderosas estreia no Cartoon Network dos EUA
+1999|Du, Dudu e Edu estreia no Cartoon Network
+1999|Coragem, o Cão Covarde estreia como série no Cartoon Network
+2001|Samurai Jack estreia no Cartoon Network
+2002|KND: A Turma do Bairro estreia como série no Cartoon Network
+2002|O Que Há de Novo, Scooby-Doo? estreia na televisão americana
+2003|A série de Os Jovens Titãs com Robin, Estelar e Ravena estreia na televisão americana
+2003|As Terríveis Aventuras de Billy e Mandy passam a ser exibidas como série própria
+2004|A Mansão Foster para Amigos Imaginários estreia no Cartoon Network
+2005|O primeiro episódio da série original de Ben 10 é exibido nos Estados Unidos
+2005|O Acampamento de Lazlo estreia no Cartoon Network
+2007|Chowder estreia no Cartoon Network
+2008|As Trapalhadas de Flapjack estreia no Cartoon Network
+2010|Hora de Aventura estreia como série no Cartoon Network
+2010|Apenas um Show estreia como série no Cartoon Network
+2011|O Incrível Mundo de Gumball estreia no Cartoon Network
+2013|Steven Universo estreia como série no Cartoon Network
+`,
+  "ARK: Survival Evolved": `
+2015|ARK: Survival Evolved entra em acesso antecipado no Steam
+2015|ARK: Survival Evolved chega ao Xbox One pelo Game Preview
+2016|The Center chega ao ARK: Survival Evolved como mapa oficial gratuito
+2016|Scorched Earth estreia como expansão do ARK: Survival Evolved no PC
+2016|ARK: Survival Evolved chega ao PlayStation 4
+2017|Ragnarok chega ao ARK: Survival Evolved como mapa oficial para PC
+2017|ARK: Survival Evolved sai do acesso antecipado no Steam
+2017|Aberration chega ao ARK: Survival Evolved no PC
+2018|ARK Park estreia como jogo separado de realidade virtual
+2018|A primeira versão de ARK: Survival Evolved para celulares é lançada
+2018|Extinction chega ao ARK: Survival Evolved no PC
+2018|A primeira versão de ARK: Survival Evolved para Nintendo Switch é lançada
+2019|Valguero chega ao ARK: Survival Evolved como mapa oficial gratuito
+2020|A primeira parte de Genesis chega ao ARK: Survival Evolved
+2020|Crystal Isles chega ao ARK: Survival Evolved como mapa oficial gratuito
+2021|A segunda parte de Genesis chega ao ARK: Survival Evolved
+2021|Lost Island chega ao ARK: Survival Evolved como mapa oficial gratuito
+2022|Fjordur chega ao ARK: Survival Evolved como mapa oficial gratuito
+2023|ARK: Survival Ascended entra em acesso antecipado no Steam
+2023|ARK: Survival Ascended chega ao PlayStation 5
+2024|Scorched Earth estreia no ARK: Survival Ascended
+2024|The Center estreia no ARK: Survival Ascended
+2024|Aberration estreia no ARK: Survival Ascended
+2024|ARK: Ultimate Mobile Edition chega aos celulares
+`,
+  "SMITE": `
+2012|Thor entra no elenco jogável do SMITE original
+2013|Neith entra no elenco jogável do SMITE original
+2013|Atena entra no elenco jogável do SMITE original
+2014|SMITE original tem seu lançamento oficial para Windows
+2014|Awilix entra no elenco jogável do SMITE original
+2015|Khepri entra no elenco jogável do SMITE original
+2015|SMITE original chega à loja Steam
+2016|Amaterasu entra no elenco jogável do SMITE original
+2016|Susano entra no elenco jogável do SMITE original
+2017|The Morrigan entra no elenco jogável do SMITE original
+2017|Ganesha entra no elenco jogável do SMITE original
+2018|Baron Samedi entra no elenco jogável do SMITE original
+2018|Pele, deusa polinésia, entra no elenco jogável do SMITE original
+2019|Rei Arthur entra no elenco jogável do SMITE original
+2019|Jormungandr entra no elenco jogável do SMITE original
+2020|Cthulhu entra no elenco jogável do SMITE original
+2021|Tiamat entra no elenco jogável do SMITE original
+2021|Charybdis entra no elenco jogável do SMITE original
+2022|Shiva entra no elenco jogável do SMITE original
+2022|Maui entra no elenco jogável do SMITE original
+2023|Ix Chel entra no elenco jogável do SMITE original
+2024|Nut entra no elenco jogável do SMITE original
+2024|A versão alfa fechada de SMITE 2 passa a ficar disponível em tempo integral
+2025|SMITE 2 abre sua versão beta gratuita ao público
 `,
 };
