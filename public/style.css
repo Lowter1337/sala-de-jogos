@@ -822,3 +822,11 @@ button.archive-room:hover { background: #e6f6ed; }
 .practice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .practice-target { outline: 2px solid #f5c75f; outline-offset: 2px; }
 .practice-target:focus-visible { outline-color: #fff; }
+
+.practice-panel-guided:not([hidden]) {
+  position: sticky;
+  top: .35rem;
+  z-index: 7;
+}
+.practice-panel-guided .practice-copy p { max-width: 65ch; }
+.practice-panel-guided .practice-actions { gap: .35rem; }

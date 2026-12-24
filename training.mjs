@@ -1,3 +1,4 @@
+import { atlasCards } from './atlas.mjs';
 import { act, addPlayer, view, requireGame } from './game.mjs';
 
 const practiceCounts = {
@@ -9,7 +10,7 @@ const practiceDo = (room, player, action, data = {}) =>
   act(room, player, { ...data, action, number: room.index + 1 });
 
 export function startPractice(room, human) {
-  room.practice = { moved: false, played: false, done: false };
+  room.practice = { done: false };
   room.publicRoom = false;
   const bots = ['Bia', 'Caio', 'Duda'].slice(0, (practiceCounts[room.game] ?? 2) - 1)
     .map(name => addPlayer(room, name + ' (bot)'));
@@ -40,10 +41,10 @@ export function startPractice(room, human) {
       Object.assign(round, { spy: bot.id, theme: 'Animais', card: 'Capivara' });
       break;
     case 'atlas-dos-vinculos':
-      if (room.atlas.order[0] !== human.id) {
-        practiceDo(room, bot, 'atlas-play-all');
-        practiceDo(room, bot, 'atlas-end');
-      }
+      startAtlasLesson(room, human, bot);
+      break;
+    case 'expedicao-ao-arquivo':
+      startArchiveLesson(room, human, bot);
       break;
     case 'cidade-dorme': {
       const roles = room.city.roles;
@@ -167,31 +168,117 @@ function practiceBotStep(room, human) {
   }
 }
 
+const lessonCreature = atlasCards.find(card => card.name === 'Triscasca');
+const lessonRival = atlasCards.find(card => card.name === 'Arraialuz');
+const lessonStation = 5;
+const atlasLessonActions = [
+  'atlas-play-all', 'atlas-recruit', 'atlas-end',
+  'atlas-play-all', 'atlas-evolve', 'atlas-end',
+  'atlas-play-all', 'atlas-move', 'atlas-duel',
+];
+
+function setLessonHand(member, ids) {
+  const available = [...member.deck, ...member.discard, ...member.hand];
+  member.hand = ids.map(id => {
+    const index = available.indexOf(id);
+    requireGame(index !== -1, 'A carta necessária para o treino não está disponível.');
+    return available.splice(index, 1)[0];
+  });
+  member.deck = available;
+  member.discard = [];
+}
+
+function playAtlasLessonBot(room, bot) {
+  if (room.atlas.active !== bot.id) return;
+  const member = room.atlas.members[bot.id];
+  if (member.place === 0) {
+    setLessonHand(member, [lessonRival.id, 0, 0, 1, 1]);
+    practiceDo(room, bot, 'atlas-play-all');
+    practiceDo(room, bot, 'atlas-move', { to: lessonStation });
+  }
+  practiceDo(room, bot, 'atlas-end');
+}
+
+function startAtlasLesson(room, human, bot) {
+  room.practice.step = 0;
+  const match = room.atlas;
+  // Keep the real turn engine, with a stocked market and rehearsed draws in this room.
+  match.limit = 3;
+  match.timing = { label: 'Treino guiado', seconds: 30 * 60 };
+  match.until = Date.now() + match.timing.seconds * 1000;
+  match.market[0] = lessonCreature.id;
+  match.members[bot.id].deck.push(lessonRival.id);
+  playAtlasLessonBot(room, bot);
+  setLessonHand(match.members[human.id], [1, 1, 1, 0, 0]);
+}
+
+function actAtlasLesson(room, human, data) {
+  const step = room.practice.step;
+  const bot = room.players[1];
+  const action = atlasLessonActions[step];
+  requireGame(data.action === action, 'Siga a ação destacada para avançar no treino.');
+  if (action === 'atlas-recruit') requireGame(data.card === lessonCreature.id, 'Recrute Triscasca na oferta destacada.');
+  if (action === 'atlas-move') requireGame(data.to === lessonStation, 'Siga para a Estação das Marés.');
+  act(room, human, data);
+  if (action === 'atlas-end') {
+    playAtlasLessonBot(room, bot);
+    const member = room.atlas.members[human.id];
+    const hand = step === 2 ? [lessonCreature.id, 1, 1, 0, 0] : [lessonCreature.evolution.id, 2, 0, 0, 1];
+    setLessonHand(member, hand);
+  }
+  room.practice.step++;
+  room.practice.done = room.practice.step === atlasLessonActions.length;
+}
+
+const archiveLessonSteps = [
+  ['practice-mission'], ['archive-move', 1], ['archive-investigate'], ['archive-claim'],
+  ['archive-move', 2], ['archive-claim'], ['archive-move', 5], ['archive-claim'],
+];
+
+function startArchiveLesson(room, human, bot) {
+  room.practice.step = 0;
+  Object.assign(room.archive.progress[human.id], { room: 0, mission: 2 });
+  room.archive.progress[bot.id].room = 3;
+  const cards = [
+    [1, 'Pokémon', 'Qual Pokémon acompanha Ash desde o começo do anime?', ['Eevee', 'Pikachu', 'Meowth', 'Psyduck'], 1, 'Procure o Pokémon amarelo das bochechas elétricas.'],
+    [2, 'Futebol', 'Quantos jogadores por equipe começam em campo numa partida oficial de futebol?', ['7', '9', '11', '12'], 2, 'Conte um goleiro e dez jogadores de linha.'],
+    [5, 'Mitologia', 'Na mitologia grega, quem é o deus dos mares?', ['Poseidon', 'Apolo', 'Hermes', 'Ares'], 0, 'Seu símbolo é o tridente.'],
+  ];
+  for (const [index, theme, prompt, choices, solution, hint] of cards) {
+    Object.assign(room.archive.rooms[index], { theme, prompt, choices, solution, hint, detail: undefined });
+  }
+}
+
+function actArchiveLesson(room, human, data) {
+  const step = room.practice.step;
+  const [action, destination] = archiveLessonSteps[step];
+  requireGame(data.action === action, 'Siga a ação destacada para avançar no treino.');
+  if (action === 'practice-mission') {
+    requireGame(data.number === room.index + 1, 'Este turno já terminou.');
+    room.practice.step++;
+    return;
+  }
+  if (destination !== undefined) requireGame(data.destination === destination, 'Escolha a sala destacada no mapa.');
+  const documents = room.archive.progress[human.id].collection;
+  const previousCount = documents.length;
+  const turn = room.index;
+  act(room, human, data);
+  if (room.index !== turn && room.phase === 'archive-turn') {
+    const bot = room.players[1];
+    const card = view(room, bot).archive.card;
+    practiceDo(room, bot, card.canInvestigate ? 'archive-investigate' : 'archive-pass');
+  }
+  if (action !== 'archive-claim' || documents.length > previousCount) room.practice.step++;
+}
+
+
 export function actPractice(room, human, data) {
   const state = view(room, human);
   requireGame(!room.practice.done && !practiceFinished(room, state), 'Este treino terminou. Inicie outro para jogar de novo.');
   requireGame(data.action !== 'next' && data.action !== 'reset', 'Inicie outro treino para jogar de novo.');
-  const turn = room.index;
+  if (room.game === 'atlas-dos-vinculos') return actAtlasLesson(room, human, data);
+  if (room.game === 'expedicao-ao-arquivo') return actArchiveLesson(room, human, data);
   act(room, human, data);
-  if (data.action === 'atlas-play-all' || data.action === 'atlas-play') room.practice.played = true;
-  if (data.action === 'atlas-move' || data.action === 'archive-move') room.practice.moved = true;
-  if (room.game === 'atlas-dos-vinculos' && room.index !== turn) {
-    practiceDo(room, room.players[1], 'atlas-play-all');
-    practiceDo(room, room.players[1], 'atlas-end');
-    room.practice.done = true;
-  }
-  if (room.game === 'expedicao-ao-arquivo' && room.index !== turn) {
-    if (room.phase === 'archive-turn') {
-      const bot = room.players[1];
-      const destination = view(room, bot).archive.rooms.findIndex(place => place.reachable);
-      if (destination !== -1) practiceDo(room, bot, 'archive-move', { destination });
-      const card = view(room, bot).archive.card;
-      const guess = card.choices.findIndex((_, index) => !card.eliminated.includes(index));
-      if (guess !== -1) practiceDo(room, bot, 'archive-claim', { guess });
-      else practiceDo(room, bot, 'archive-pass');
-    }
-    room.practice.done = true;
-  }
   advancePractice(room, human);
 }
 
@@ -201,5 +288,5 @@ function practiceFinished(room, state) {
 
 export function viewPractice(room, human) {
   const state = view(room, human);
-  return { ...state, practice: { done: Boolean(practiceFinished(room, state)), moved: room.practice.moved, played: room.practice.played } };
+  return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step } };
 }

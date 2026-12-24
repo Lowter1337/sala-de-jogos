@@ -176,7 +176,7 @@ function escape(value) {
 const practicePanel = document.createElement('aside');
 practicePanel.className = 'practice-panel';
 practicePanel.hidden = true;
-practicePanel.innerHTML = '<div class="practice-copy"><strong>Modo treino</strong><p role="status"></p></div><div class="practice-actions"><button class="secondary" type="button" data-practice-audio aria-pressed="true">Narração ligada</button><button class="secondary" type="button" data-practice-replay hidden>Treinar de novo</button><a class="text-button" href="/' + gameKey + '">Sair do treino</a></div>';
+practicePanel.innerHTML = '<div class="practice-copy"><strong data-practice-heading>Modo treino</strong><p role="status"></p></div><div class="practice-actions"><button class="secondary" type="button" data-practice-jump hidden>Ir ao controle</button><button class="secondary" type="button" data-practice-audio aria-pressed="true">Narração ligada</button><button class="secondary" type="button" data-practice-replay hidden>Treinar de novo</button><a class="text-button" href="/' + gameKey + '">Sair do treino</a></div>';
 game.before(practicePanel);
 const practiceStartButton = document.createElement('button');
 practiceStartButton.className = 'secondary practice-start';
@@ -247,6 +247,11 @@ async function enterPractice() {
 }
 
 practiceStartButton.onclick = enterPractice;
+practicePanel.querySelector('[data-practice-jump]').onclick = () => {
+  const target = [...game.querySelectorAll('.practice-target')].find(element => element.getClientRects().length);
+  target?.scrollIntoView({ block: 'center' });
+  target?.focus({ preventScroll: true });
+};
 practicePanel.querySelector('[data-practice-replay]').onclick = enterPractice;
 practicePanel.querySelector('[data-practice-audio]').onclick = () => {
   practiceAudioEnabled = !practiceAudioEnabled;
@@ -257,8 +262,43 @@ practicePanel.querySelector('[data-practice-audio]').onclick = () => {
   showPracticeHint();
 };
 
+const atlasPracticeSteps = [
+  ['Na sua mão, clique em Jogar todas. Os Cadernos geram a pesquisa usada para recrutar.', '[data-atlas-action="atlas-play-all"]', 4],
+  ['No mercado, recrute Triscasca por 4 de pesquisa. A nova carta vai para o descarte.', '[data-atlas-action="atlas-recruit"][data-atlas-value^="0:"]', 5],
+  ['Encerre o turno. O bot joga, e a próxima mão do treino trará Triscasca.', '[data-atlas-action="atlas-end"]', 6],
+  ['Clique em Jogar todas. Jogue Triscasca e ganhe pesquisa sem sair do Porto-Aurora.', '[data-atlas-action="atlas-play-all"]', 7],
+  ['Em Criaturas jogadas, evolua Triscasca por 3 de pesquisa. A carta evoluída vai para o descarte.', '[data-atlas-action="atlas-evolve"]', 8],
+  ['Encerre o turno para receber Triscasca Serrano na próxima mão do treino.', '[data-atlas-action="atlas-end"]', 9],
+  ['Clique em Jogar todas. Triscasca Serrano será seu líder e a mão vai gerar a força necessária para o duelo.', '[data-atlas-action="atlas-play-all"]', 10],
+  ['Clique na Estação das Marés, ligada ao porto. Lá está o bot com uma criatura do tipo Maré.', '[data-atlas-action="atlas-move"][data-atlas-value="5"]', 11],
+  ['Na seção Duelos, confira a vantagem de Raiz sobre Maré e clique em Duelar. O ataque custa 3 de força.', '[data-atlas-action="atlas-duel"]', 12],
+];
+
+const archivePracticeSteps = [
+  ['Abra a aba Missão e leia Dossiê reservado. Você precisa reunir 3 documentos e investigar pelo menos um deles em segredo.', '[data-archive-tab-button="mission"]', 13],
+  ['Sua primeira parada é a Galeria. No mapa, escolha a sala ligada à Recepção.', '[data-archive-room="1"]', 14, 'map'],
+  ['Clique em Investigar em segredo para receber uma pista privada e descartar uma alternativa. Isso usa um turno.', '[data-action="archive-investigate"]', 19, 'challenge'],
+  ['Leia sua pista, escolha a resposta e clique em Reivindicar documento. Se errar, tente outra alternativa no próximo turno.', '[data-archive-choice], [data-action="archive-claim"]', 15, 'challenge'],
+  ['Você arquivou o documento investigado. No mapa, siga da Galeria para o Mirante.', '[data-archive-room="2"]', 20, 'map'],
+  ['No Mirante, responda ao desafio para conquistar o segundo documento.', '[data-archive-choice], [data-action="archive-claim"]', 21, 'challenge'],
+  ['No mapa, vá do Mirante ao Cofre para encontrar o último documento.', '[data-archive-room="5"]', 22, 'map'],
+  ['Responda ao último desafio e clique em Reivindicar documento para completar a missão.', '[data-archive-choice], [data-action="archive-claim"]', 23, 'challenge'],
+];
+
 function practiceInstruction() {
   const { phase, practice, round } = state;
+  if (Number.isInteger(practice.step) && atlasGame) {
+    if (practice.done) return ['Treino concluído. Você recrutou e evoluiu Triscasca e duelou com vantagem de tipo. Veja o efeito e o registro do duelo.', '', 3];
+    return atlasPracticeSteps[practice.step];
+  }
+  if (Number.isInteger(practice.step) && archive) {
+    if (practice.done) return ['Missão cumprida. Confira os três documentos e o objetivo secreto completo na aba Missão.', '[data-archive-tab-button="mission"]', 17];
+    if (practice.step === 0 && archiveTab === 'mission') {
+      return ['Leia a missão. Depois clique em Li a missão para voltar ao mapa.', '[data-action="practice-mission"]', 18];
+    }
+    const [tip, selector, cue, tab] = archivePracticeSteps[practice.step];
+    return [tip, tab && archiveTab !== tab ? '[data-archive-tab-button="' + tab + '"]' : selector, cue];
+  }
   if (practice.done) return ['Confira o resultado e escolha Treinar de novo para repetir a prática.', '', 3];
   const write = (tip, field) => [tip, field, 0];
   const pick = (tip, field) => [tip, field, 1];
@@ -287,13 +327,6 @@ function practiceInstruction() {
     case 'timeline-place': return pick('Escolha o espaço onde o evento se encaixa, do mais antigo para o mais recente, e confirme.', '[data-timeline-slot], [data-action="timeline-place"]');
     case 'intruder-vote': return pick('Escolha o item que foge à regra dos outros e confirme seu palpite.', '[data-intruder-choice], [data-action="intruder-guess"]');
     case 'intruder-bonus': return pick('Escolha a explicação que mostra por que aquele item é o intruso e confirme.', '[data-intruder-choice], [data-action="intruder-explain"]');
-    case 'archive-turn': return practice.moved
-      ? pick('Leia o desafio da sala, escolha uma resposta e clique em Reivindicar documento.', '[data-archive-choice], [data-action="archive-claim"]')
-      : click('Clique em uma sala disponível no mapa para mover sua peça e encontrar um desafio.', '[data-archive-room]');
-    case 'atlas-play':
-      if (!practice.played) return click('Clique em Jogar todas para usar as cartas da mão e gerar recursos para o turno.', '[data-atlas-action="atlas-play-all"]');
-      if (!practice.moved && game.querySelector('[data-atlas-action="atlas-move"]:enabled')) return click('Escolha uma casa acessível no tabuleiro para mover sua peça.', '[data-atlas-action="atlas-move"]');
-      return click('Explore as ações disponíveis ou clique em Encerrar turno. O bot joga em seguida.', '[data-atlas-action="atlas-recruit"], [data-atlas-action="atlas-end"]');
     case 'city-night': return pick('Você é o médico. Escolha um jogador para proteger durante esta noite.', '[data-city-action="city-night-action"]');
     case 'city-discuss': return click('A cidade acordou. Leia o relato da noite e clique em Abrir votação.', '#city-advance');
     case 'city-vote': return pick('Escolha quem você suspeita que faz parte da máfia. Os votos dos bots também contam.', '[data-city-action="city-vote"]');
@@ -305,6 +338,13 @@ function showPracticeHint() {
   practicePanel.hidden = !state?.practice;
   if (practicePanel.hidden) return;
   const [tip, target, cue] = practiceInstruction();
+  const guided = Number.isInteger(state.practice.step);
+  const steps = atlasGame ? atlasPracticeSteps.length : archivePracticeSteps.length;
+  practicePanel.classList.toggle('practice-panel-guided', guided);
+  practicePanel.querySelector('[data-practice-heading]').textContent = guided
+    ? state.practice.done ? 'Treino concluído' : 'Modo treino · Etapa ' + (state.practice.step + 1) + ' de ' + steps
+    : 'Modo treino';
+  practicePanel.querySelector('[data-practice-jump]').hidden = !guided || !target;
   const audioToggle = practicePanel.querySelector('[data-practice-audio]');
   audioToggle.textContent = practiceAudioEnabled ? 'Narração ligada' : 'Narração desligada';
   audioToggle.setAttribute('aria-pressed', practiceAudioEnabled);
@@ -319,7 +359,7 @@ function showPracticeHint() {
       element.disabled = true;
     }
   }
-  const key = state.code + ':' + tip;
+  const key = state.code + ':' + (state.practice.step ?? '') + ':' + tip;
   if (lastPracticeHint !== key) {
     lastPracticeHint = key;
     playPracticeCue(cue, key);
@@ -348,6 +388,9 @@ function update(next) {
   if (race && state?.round?.stage !== next.round?.stage) draft = undefined;
   if (impostor && state?.round?.wave !== next.round?.wave) draft = undefined;
   const previous = state;
+  if (archive && next.practice && (previous?.code !== next.code || previous.practice?.step !== next.practice.step || next.practice.done && !previous.practice?.done)) {
+    archiveTab = next.practice.done ? 'mission' : archivePracticeSteps[next.practice.step]?.[3] ?? 'map';
+  }
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
@@ -1027,6 +1070,7 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   const personal = `<section class="archive-mission" data-archive-pane="mission" aria-labelledby="archive-mission-title">
     <p class="eyebrow">${partner ? 'Só a dupla vê' : 'Só você vê'}</p><h3 id="archive-mission-title">${escape(mission.title)}</h3>
     <p>${escape(mission.description)}</p>
+    ${state.practice?.step === 0 ? '<button class="primary" type="button" data-action="practice-mission">Li a missão</button>' : ''}
     <dl class="archive-progress">
       <div><dt>Documentos</dt><dd>${Math.min(mission.documents, mission.documentTarget)} / ${mission.documentTarget}</dd></div>
       <div><dt>${escape(mission.label)}</dt><dd>${Math.min(mission.value, mission.target)} / ${mission.target}</dd></div>
@@ -1467,6 +1511,7 @@ game.addEventListener('click', async event => {
     archiveTab = button.dataset.archiveTabButton;
     game.querySelector('.archive-hud').dataset.archiveTab = archiveTab;
     for (const tab of game.querySelectorAll('[data-archive-tab-button]')) tab.setAttribute('aria-pressed', tab === button);
+    if (state.practice) showPracticeHint();
     return;
   }
   if ('archiveRoom' in button.dataset) {

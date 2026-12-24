@@ -44,7 +44,7 @@ function atlasHud(state, escape) {
   return `<div class="atlas-hud">
     <section class="atlas-top">
       <div><p class="atlas-kicker">${escape(current.region)} · Sala ${escape(state.code)}</p>
-        <h1>${finished ? (atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
+        <h1>${state.practice?.done ? 'Treino concluído' : finished ? (atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
         ${finished ? `<p>${atlas.winners.map(escape).join(' · ')} · ${Math.max(1, Math.round((atlas.finishedAt - atlas.startedAt) / 60000))} min de partida</p>` : `<p>${escape(atlas.timing.label)}${atlas.timing.minutes ? ' (~' + atlas.timing.minutes + ' min)' : ''} · Rodada ${atlas.round} de ${atlas.limit} · <span id="atlas-clock" data-until="${atlas.until}"></span></p>`}
       </div>
       <div class="atlas-top-actions">
