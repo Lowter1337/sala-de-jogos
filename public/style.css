@@ -790,3 +790,6 @@ button.archive-room:hover { background: #e6f6ed; }
 .archive-roster li { display: grid; gap: .1rem; padding: .3rem .45rem; border-radius: .45rem; background: #edf3f3; }
 .archive-roster span { color: #486269; font-size: .83rem; }
 .archive-action-note { margin: .2rem 0 .5rem; font-size: .82rem; }
+
+.archive-partner { margin: .35rem 0 0; color: #c8e8df; font-size: .87rem; }
+.archive-team-notes p { margin: .25rem 0; }

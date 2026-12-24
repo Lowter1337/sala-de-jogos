@@ -61,6 +61,7 @@ let truthStatements = ['', '', ''];
 let truthIndex = '';
 let truthQuestion;
 let archiveTab = 'map';
+let archiveMode = 'solo';
 let timelineLapCount = 2;
 let raceGoal = 15;
 let assist = true;
@@ -801,9 +802,16 @@ function intruderContent({ phase, number, total, players, round }, owner, nameOf
 }
 
 function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
-  const { turn, rooms, room, tokens, mission, collection, log, card, winner } = archive;
+  const { turn, rooms, room, tokens, mission, collection, log, card, winners, teams, partner, teamNotes } = archive;
   const playing = !finished && turn === me;
   const tabs = [['map', 'Mapa'], ['challenge', 'Desafio'], ['mission', 'Missão']];
+  const standings = teams ? teams.map(team => ({ name: team.members.map(nameOf).join(' e '), score: team.documents }))
+    : players.map(player => ({ name: nameOf(player.id), score: player.score }));
+  let winTitle;
+  if (finished) {
+    winTitle = winners.includes(me) ? (partner ? 'Sua dupla cumpriu a missão!' : 'Você cumpriu sua missão!')
+      : winners.map(nameOf).join(' e ') + (partner ? ' venceram!' : ' cumpriu a missão!');
+  }
   const map = `<section class="archive-map-panel" data-archive-pane="map" aria-labelledby="archive-map-title">
     <h3 id="archive-map-title">Mapa do arquivo</h3>
     <p class="muted">Você está em ${escape(rooms[room].name)}. ${playing ? 'Escolha uma sala ligada antes de agir.' : 'O mapa mostra onde está a turma.'}</p>
@@ -816,8 +824,8 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
           : `<div class="archive-room" ${current ? 'aria-current="location"' : ''}>${contents}</div>`}
       </div>`;
     }).join('')}</div>
-    <h4>Exploradores</h4><ul class="archive-roster">${players.map(player =>
-      `<li><strong>${nameOf(player.id)}</strong><span>${player.score} ${player.score === 1 ? 'documento' : 'documentos'}</span></li>`).join('')}</ul>
+    <h4>${teams ? 'Duplas' : 'Exploradores'}</h4><ul class="archive-roster">${standings.map(({ name, score }) =>
+      `<li><strong>${name}</strong><span>${score} ${score === 1 ? 'documento' : 'documentos'}</span></li>`).join('')}</ul>
   </section>`;
 
   const choices = card.choices.map((option, index) => {
@@ -826,14 +834,14 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
     const unavailable = isPublic || isPrivate;
     return `<button class="secondary archive-choice" type="button" data-archive-choice="${index}"
       aria-pressed="${selection === index}" ${!playing || unavailable ? 'disabled' : ''}>
-      ${escape(option)}${unavailable ? `<small>${isPublic ? 'Descartada' : 'Sua pista descarta esta'}</small>` : ''}
+      ${escape(option)}${unavailable ? `<small>${isPublic ? 'Descartada' : partner ? 'Pista da dupla descarta esta' : 'Sua pista descarta esta'}</small>` : ''}
     </button>`;
   }).join('');
   const challenge = `<section class="archive-challenge" data-archive-pane="challenge" aria-labelledby="archive-card-title">
     <p class="eyebrow">${escape(rooms[room].name)} · ${escape(card.theme)}</p>
     <h3 id="archive-card-title">${escape(card.prompt)}</h3>
     ${card.detail ? `<p class="archive-detail">${escape(card.detail)}</p>` : ''}
-    ${card.privateHint ? `<p class="archive-private"><strong>Sua investigação</strong>
+    ${card.privateHint ? `<p class="archive-private"><strong>${partner ? 'Investigação da dupla' : 'Sua investigação'}</strong>
       ${card.privateHint.text ? escape(card.privateHint.text) : 'Uma opção foi descartada para você.'}</p>` : ''}
     ${card.publicHint !== null ? `<p class="muted">Consulta pública descartou <strong>${escape(card.choices[card.publicHint])}</strong>.</p>` : ''}
     <div class="archive-choices" aria-label="Alternativas do documento">${choices}</div>
@@ -846,7 +854,7 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   </section>`;
 
   const personal = `<section class="archive-mission" data-archive-pane="mission" aria-labelledby="archive-mission-title">
-    <p class="eyebrow">Só você vê</p><h3 id="archive-mission-title">${escape(mission.title)}</h3>
+    <p class="eyebrow">${partner ? 'Só a dupla vê' : 'Só você vê'}</p><h3 id="archive-mission-title">${escape(mission.title)}</h3>
     <p>${escape(mission.description)}</p>
     <dl class="archive-progress">
       <div><dt>Documentos</dt><dd>${Math.min(mission.documents, mission.documentTarget)} / ${mission.documentTarget}</dd></div>
@@ -855,6 +863,15 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
     ${collection.length ? `<div class="archive-collection">${collection.map(({ answer, theme, roomName }) =>
       `<div><strong>${escape(answer)}</strong><small>${escape(theme)} · ${escape(roomName)}</small></div>`).join('')}</div>` : ''}
   </section>`;
+  const notes = partner ? `<section class="archive-team-notes" data-archive-pane="mission">
+    <p class="eyebrow">Só a dupla vê</p><h3>Pistas compartilhadas</h3>
+    ${teamNotes.length ? `<ul class="list">${teamNotes.map(note => `<li><div>
+      <strong>${escape(note.room)} · ${escape(note.theme)}</strong>
+      <p>${escape(note.detail ?? note.prompt)}</p>
+      ${note.hint ? `<p>${escape(note.hint)}</p>` : ''}
+      ${note.eliminated ? `<small>Descarte: ${escape(note.eliminated)}</small>` : ''}
+    </div></li>`).join('')}</ul>` : '<p class="muted">Investigue um documento para compartilhar a pista com seu par.</p>'}
+  </section>` : '';
   const events = log.slice().reverse().map(({ player, kind, label }) => {
     const name = nameOf(player);
     const subject = label ? escape(label) : '';
@@ -870,14 +887,14 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   return `<section class="archive-hud" data-archive-tab="${archiveTab}">
     <div class="archive-status">
       <div><p class="eyebrow">${finished ? 'Fim da expedição' : 'Turno ' + number}</p>
-        <h2>${finished ? (winner === me ? 'Você cumpriu sua missão!' : nameOf(winner) + ' cumpriu a missão!') : playing ? 'É sua vez de explorar' : 'Vez de ' + nameOf(turn)}</h2></div>
+        <h2>${finished ? winTitle : playing ? 'É sua vez de explorar' : 'Vez de ' + nameOf(turn)}</h2>${partner ? `<p class="archive-partner">Seu par: ${nameOf(partner)}</p>` : ''}</div>
       <div class="archive-wallet"><strong>${tokens}</strong> ${tokens === 1 ? 'ficha' : 'fichas'}</div>
       ${finished && owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : ''}
     </div>
     <p class="error" id="word-feedback" role="status" hidden></p>
     <nav aria-label="Painéis da expedição" class="archive-tabs">${tabs.map(([key, label]) =>
       `<button type="button" class="secondary" data-archive-tab-button="${key}" aria-pressed="${archiveTab === key}">${label}</button>`).join('')}</nav>
-    <div class="archive-grid">${map}${challenge}${personal}
+    <div class="archive-grid">${map}${challenge}${personal}${notes}
       <section class="archive-history" data-archive-pane="mission">
         <h3>Registro da expedição</h3>
         ${events ? `<ul class="list">${events}</ul>` : '<p class="muted">O registro começa após a primeira ação.</p>'}
@@ -907,6 +924,11 @@ function render() {
       <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
     </div>${players.length >= 4 ? '<button class="text-button" data-action="top5-shuffle">Embaralhar duplas</button>' : ''}`;
+    if (owner && archive) settings = `<div class="room-settings">
+      <div><label for="archive-mode">Modo da expedição</label><select id="archive-mode">
+        <option value="solo" ${archiveMode === 'solo' ? 'selected' : ''}>Individual</option>
+        <option value="duplas" ${archiveMode === 'duplas' ? 'selected' : ''}>Duplas sorteadas</option>
+      </select></div></div>`;
     if (owner && timeline) settings = `<div class="room-settings">
       <div><label for="timeline-laps">Cartas por pessoa</label><select id="timeline-laps">${state.laps.map(laps =>
         `<option value="${laps}" ${laps === timelineLapCount ? 'selected' : ''}>${laps}</option>`).join('')}</select></div></div>`;
@@ -924,7 +946,8 @@ function render() {
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
     </label>`;
     const themes = owner ? themeSettings() : '';
-    const canStart = players.length >= minimumPlayers && selectedThemes?.size > 0 && (!top5 || players.length % 2 === 0);
+    const archiveTeamsPending = archive && owner && archiveMode === 'duplas' && (players.length < 4 || players.length % 2 !== 0);
+    const canStart = players.length >= minimumPlayers && selectedThemes?.size > 0 && (!top5 || players.length % 2 === 0) && !archiveTeamsPending;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
@@ -936,6 +959,7 @@ function render() {
       ${owner ? `<button class="text-button" data-action="visibility">${state.publicRoom ? 'Tirar sala da lista pública' : 'Mostrar sala e meu apelido na lista pública'}</button>` : ''}
       <input id="invite-link" aria-label="Link de convite" readonly hidden>
       <p class="muted actions" id="lobby-status">${players.length < minimumPlayers ? `Aguardando pelo menos ${minimumPlayers} jogadores.`
+      : archiveTeamsPending ? 'O modo em duplas precisa de 4, 6 ou 8 jogadores.'
       : top5 && players.length % 2 !== 0 ? 'Aguardando mais uma pessoa para completar a última dupla.'
       : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
   } else if (archive) {
@@ -1048,6 +1072,11 @@ game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'answer-assist') assist = event.target.checked;
+  if (event.target.id === 'archive-mode') {
+    archiveMode = event.target.value;
+    render();
+    byId('archive-mode').focus();
+  }
   if (event.target.id === 'timeline-laps') timelineLapCount = Number(event.target.value);
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
@@ -1074,7 +1103,8 @@ function updateThemeSelection() {
   game.querySelector('[data-all-themes]').textContent = selectedThemes.size === total
     ? 'Limpar seleção' : 'Selecionar todos';
   byId('theme-count').textContent = selectedThemes.size + ' de ' + total + ' selecionados';
-  if (state.players.length < minimumPlayers || (top5 && state.players.length % 2 !== 0)) return;
+  if (state.players.length < minimumPlayers || (top5 && state.players.length % 2 !== 0) ||
+    (archive && archiveMode === 'duplas' && (state.players.length < 4 || state.players.length % 2 !== 0))) return;
   const chosen = selectedThemes.size > 0;
   game.querySelector('[data-action="start"]').disabled = !chosen;
   byId('lobby-status').textContent = chosen ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.';
@@ -1184,7 +1214,7 @@ game.addEventListener('click', async event => {
     guess: selection, target: selection, total: matchLength, roundTime,
     categories: button.dataset.action === 'start' ? [...selectedThemes] : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
-    goal: raceGoal, assist, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
+    goal: raceGoal, assist, archiveMode: archive ? archiveMode : undefined, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
   });
 });
 

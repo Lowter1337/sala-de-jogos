@@ -86,7 +86,10 @@ function newArchiveCard(room, randomInt) {
 function archiveMission(progress) {
   const mission = archiveMissionList[progress.mission];
   return {
-    title: mission.title, description: mission.description, label: mission.label, target: mission.target,
+    title: mission.title, description: progress.members
+      ? mission.description.replace('Reúna', 'Reúnam').replace('que você investigou', 'que a dupla investigou')
+      : mission.description,
+    label: mission.label, target: mission.target,
     value: mission.count(progress.collection), documents: progress.collection.length, documentTarget: archiveCollectionTarget,
   };
 }
@@ -107,22 +110,46 @@ function archiveClue(card, randomInt, exclude) {
   return candidates.length ? candidates[randomInt(candidates.length)] : null;
 }
 
+function archiveTurnId(room) {
+  const index = room.index % room.players.length;
+  return room.archive.turnOrder?.[index] ?? room.players[index].id;
+}
+
+function archivePrivateHint(card, key) {
+  return Object.hasOwn(card.privateHints, key) ? { eliminated: card.privateHints[key], text: card.hint } : null;
+}
+
 export function archiveView(room, player) {
   const game = room.archive;
   if (room.phase === 'lobby' || !game) return { categories: archiveThemes };
   const progress = game.progress[player.id];
+  const shared = game.teams?.[progress.team] ?? progress;
+  const key = shared.members?.[0] ?? player.id;
   const card = game.rooms[progress.room];
-  const privateHint = Object.hasOwn(card.privateHints, player.id) ? {
-    eliminated: card.privateHints[player.id], text: card.hint,
-  } : null;
-  const turn = room.players[room.index % room.players.length].id;
+  const privateHint = archivePrivateHint(card, key);
+  const partner = shared.members?.find(id => id !== player.id);
+  const teamNotes = partner ? game.rooms.flatMap((clueCard, index) => {
+    const note = archivePrivateHint(clueCard, key);
+    return note ? [{
+      room: archiveRooms[index].name,
+      theme: clueCard.theme,
+      prompt: clueCard.prompt,
+      detail: clueCard.detail,
+      hint: note.text,
+      eliminated: clueCard.choices[note.eliminated],
+    }] : [];
+  }) : undefined;
+  const turn = archiveTurnId(room);
   const canMove = room.phase === 'archive-turn' && turn === player.id && !game.moved;
   const possible = archiveClue(card, () => 0);
   return {
     categories: archiveThemes,
     archive: {
-      turn, winner: game.winner, tokens: progress.tokens, room: progress.room, mission: archiveMission(progress),
-      collection: progress.collection, log: game.log,
+      turn, winner: game.winner, winners: game.winner && (game.teams?.[game.progress[game.winner].team].members ?? [game.winner]),
+      partner, teamNotes,
+      teams: game.teams?.map(({ members, collection }) => ({ members, documents: collection.length })),
+      tokens: progress.tokens, room: progress.room, mission: archiveMission(shared),
+      collection: shared.collection, log: game.log,
       rooms: game.rooms.map(({ theme }, index) => ({
         name: archiveRooms[index].name, theme,
         players: room.players.filter(member => game.progress[member.id].room === index).map(member => member.id),
@@ -132,7 +159,7 @@ export function archiveView(room, player) {
         theme: card.theme, prompt: card.prompt, detail: card.detail, choices: card.choices,
         eliminated: card.eliminated, publicHint: card.publicHint, privateHint,
         canInvestigate: !privateHint && (possible !== null || Boolean(card.hint)),
-        canConsult: progress.tokens > 0 && card.publicHint === null && archiveClue(card, () => 0, card.privateHints[player.id]) !== null,
+        canConsult: progress.tokens > 0 && card.publicHint === null && archiveClue(card, () => 0, card.privateHints[key]) !== null,
       },
     },
   };
@@ -142,6 +169,10 @@ export function archiveAct(room, player, data, { requireGame, randomInt }) {
   const host = player === room.players[0];
   if (data.action === 'start') {
     requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
+    const duo = data.archiveMode === 'duplas';
+    requireGame(data.archiveMode === undefined || data.archiveMode === 'solo' || duo, 'Escolha um modo válido.');
+    requireGame(!duo || (room.players.length >= 4 && room.players.length % 2 === 0),
+      'O modo em duplas precisa de 4, 6 ou 8 jogadores.');
     setGameThemes(room, data, archiveThemes, requireGame);
     const missions = archiveShuffle(room.categories.length === 1 ? [0, 1, 2, 3] : [0, 1, 2, 3, 4], randomInt);
     const startingRooms = archiveShuffle([0, 1, 2, 3, 4, 5], randomInt);
@@ -151,6 +182,18 @@ export function archiveAct(room, player, data, { requireGame, randomInt }) {
         room: startingRooms[index % startingRooms.length], mission: missions[index % missions.length], tokens: 2, collection: [],
       }])),
     };
+    if (duo) {
+      const partners = archiveShuffle(room.players.map(member => member.id), randomInt);
+      room.archive.teams = Array.from({ length: partners.length / 2 }, (_, index) => ({
+        members: partners.slice(index * 2, index * 2 + 2),
+        mission: missions[index],
+        collection: [],
+      }));
+      for (const [index, team] of room.archive.teams.entries()) {
+        for (const id of team.members) room.archive.progress[id].team = index;
+      }
+      room.archive.turnOrder = [0, 1].flatMap(index => room.archive.teams.map(team => team.members[index]));
+    }
     for (const _ of archiveRooms) room.archive.rooms.push(newArchiveCard(room, randomInt));
     room.phase = 'archive-turn';
     return;
@@ -164,9 +207,11 @@ export function archiveAct(room, player, data, { requireGame, randomInt }) {
     return;
   }
   requireGame(room.phase === 'archive-turn' && data.number === room.index + 1 &&
-    player === room.players[room.index % room.players.length], 'Aguarde sua vez na expedição.');
+    player.id === archiveTurnId(room), 'Aguarde sua vez na expedição.');
   const game = room.archive;
   const progress = game.progress[player.id];
+  const shared = game.teams?.[progress.team] ?? progress;
+  const key = shared.members?.[0] ?? player.id;
   const card = game.rooms[progress.room];
   switch (data.action) {
     case 'archive-move':
@@ -175,16 +220,16 @@ export function archiveAct(room, player, data, { requireGame, randomInt }) {
       game.moved = true;
       return;
     case 'archive-investigate': {
-      requireGame(!Object.hasOwn(card.privateHints, player.id), 'Você já investigou esse documento.');
+      requireGame(!Object.hasOwn(card.privateHints, key), 'Esse documento já foi investigado.');
       const wrong = archiveClue(card, randomInt);
       requireGame(wrong !== null || card.hint, 'Não há mais pistas nessa sala.');
-      card.privateHints[player.id] = wrong;
+      card.privateHints[key] = wrong;
       archiveEvent(room, player, 'investigate', archiveRooms[progress.room].name);
       break;
     }
     case 'archive-consult': {
       requireGame(progress.tokens > 0 && card.publicHint === null, 'A consulta pública não está disponível.');
-      const wrong = archiveClue(card, randomInt, card.privateHints[player.id]);
+      const wrong = archiveClue(card, randomInt, card.privateHints[key]);
       requireGame(wrong !== null, 'Não há mais alternativas para descartar.');
       progress.tokens--;
       card.publicHint = wrong;
@@ -195,21 +240,21 @@ export function archiveAct(room, player, data, { requireGame, randomInt }) {
     case 'archive-claim': {
       const choice = data.guess;
       requireGame(Number.isInteger(choice) && choice >= 0 && choice < card.choices.length &&
-        !card.eliminated.includes(choice) && card.privateHints[player.id] !== choice, 'Escolha uma alternativa disponível.');
+        !card.eliminated.includes(choice) && card.privateHints[key] !== choice, 'Escolha uma alternativa disponível.');
       if (choice !== card.solution) {
         card.eliminated.push(choice);
         archiveEvent(room, player, 'miss', card.choices[choice]);
         break;
       }
-      progress.collection.push({
+      shared.collection.push({
         theme: card.theme, room: progress.room, roomName: archiveRooms[progress.room].name,
-        answer: card.choices[card.solution], investigated: Object.hasOwn(card.privateHints, player.id),
+        answer: card.choices[card.solution], investigated: Object.hasOwn(card.privateHints, key),
         consulted: card.publicHint !== null,
       });
       progress.tokens = Math.min(archiveMaxTokens, progress.tokens + 1);
       player.score++;
       archiveEvent(room, player, 'claim', card.choices[card.solution]);
-      const mission = archiveMission(progress);
+      const mission = archiveMission(shared);
       if (mission.documents >= mission.documentTarget && mission.value >= mission.target) {
         game.winner = player.id;
         room.phase = 'finished';
