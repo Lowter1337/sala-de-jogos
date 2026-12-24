@@ -15,7 +15,7 @@
     <a class="brand" href="/atlas-dos-vinculos"><span class="logo" aria-hidden="true">✦</span> Atlas dos Vínculos</a>
     <nav class="site-nav" aria-label="Navegação">
       <a class="text-button" href="/">Jogos</a>
-      <details class="atlas-sound-settings" id="atlas-sound-settings">
+      <details class="atlas-settings" id="atlas-sound-settings">
         <summary>Som</summary>
         <div>
           <fieldset>
@@ -31,6 +31,12 @@
             <label class="atlas-mute"><input type="checkbox" id="atlas-mute"> Silenciar efeitos</label>
             <button type="button" id="atlas-sound-test" class="secondary">Testar efeito</button>
           </fieldset>
+        </div>
+      </details>
+      <details class="atlas-settings" id="atlas-visual-settings">
+        <summary>Visual</summary>
+        <div>
+          <label class="atlas-toggle"><input type="checkbox" id="atlas-background-motion" checked> Animações de fundo</label>
         </div>
       </details>
       <button class="text-button" id="rules-button" type="button">Como jogar</button>
@@ -65,6 +71,9 @@
     <section class="game" id="game" hidden></section>
     <p class="error" id="error" role="status" hidden></p>
   </main>
+  <div id="atlas-atmosphere" class="atlas-atmosphere" aria-hidden="true" hidden>
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
   <aside id="atlas-effects" class="atlas-effects" role="status" aria-atomic="true"></aside>
   <dialog id="rules">
     <h2>Como jogar</h2>

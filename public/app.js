@@ -974,6 +974,7 @@ function render() {
     home.hidden = true;
     game.hidden = false;
     game.innerHTML = atlasHud(state, escape);
+    atlasAttachAtmosphere(game);
     for (const panel of openPanels) game.querySelector('.' + panel)?.setAttribute('open', '');
     for (const preview of game.querySelectorAll('[data-atlas-preview]')) preview.open = openPreviews.has(preview.dataset.atlasPreview);
     game.querySelector('.atlas-map-scroll').scrollLeft = mapOffset;

@@ -152,6 +152,29 @@ function atlasHud(state, escape) {
 
 const atlasEffectQueue = [];
 let atlasEffectTimer;
+const atlasAtmosphere = document.getElementById('atlas-atmosphere');
+
+function atlasAttachAtmosphere(game) {
+  if (!atlasAtmosphere) return;
+  const scene = game.querySelector('.atlas-top');
+  if (!scene) return;
+  atlasAtmosphere.hidden = false;
+  scene.prepend(atlasAtmosphere);
+}
+
+function atlasSetupAtmosphere() {
+  const toggle = document.getElementById('atlas-background-motion');
+  if (!toggle) return;
+  try { toggle.checked = localStorage.getItem('atlas:background-motion') !== 'off'; } catch { /* Optional persistence. */ }
+  const apply = () => { document.body.dataset.atlasMotion = toggle.checked ? 'on' : 'off'; };
+  apply();
+  toggle.addEventListener('change', () => {
+    apply();
+    try { localStorage.setItem('atlas:background-motion', document.body.dataset.atlasMotion); } catch { /* Optional persistence. */ }
+  });
+}
+
+atlasSetupAtmosphere();
 const atlasSoundFiles = ['raiz', 'mare', 'forja', 'eter', 'evolucao', 'duelo'];
 const atlasSoundSettings = { volume: 45, muted: false };
 const atlasMusicSettings = { volume: 25, muted: false };
