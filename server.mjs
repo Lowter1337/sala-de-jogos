@@ -46,6 +46,25 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+function serveVideo(req, res, file) {
+  const size = file.body.length;
+  const headers = { 'Content-Type': file.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' };
+  const range = req.headers.range;
+  if (range && req.method === 'GET') {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    const start = match?.[1] ? Number(match[1]) : Math.max(0, size - Number(match?.[2]));
+    const end = match?.[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+    if (!match || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
+      res.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + size });
+      return res.end();
+    }
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+    return res.end(file.body.subarray(start, end + 1));
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': size });
+  return res.end(req.method === 'HEAD' ? undefined : file.body);
+}
+
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
@@ -56,6 +75,7 @@ const server = createServer(async (req, res) => {
     return res.end();
   }
   const file = files.get(path);
+  if (file?.type === 'video/mp4' && (req.method === 'GET' || req.method === 'HEAD')) return serveVideo(req, res, file);
   if (file && req.method === 'GET') {
     res.writeHead(200, {
       'Content-Type': file.type.startsWith('text/') ? file.type + '; charset=utf-8' : file.type,

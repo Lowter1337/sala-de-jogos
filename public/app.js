@@ -98,6 +98,7 @@ function setMode(next) {
 }
 
 byId('rules-button').onclick = () => byId('rules').showModal();
+if (atlasGame) byId('rules').addEventListener('close', () => byId('rules').querySelector('video')?.pause());
 byId('create-tab').onclick = () => setMode('create');
 byId('join-tab').onclick = () => setMode('join');
 if (hasInvite) {

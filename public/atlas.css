@@ -59,6 +59,10 @@ body[data-atlas-region] .logo { background: var(--atlas-accent); color: var(--at
 [data-game="atlas-dos-vinculos"] .home .intro h1 em { color: #1c6854; }
 [data-game="atlas-dos-vinculos"] .home .game-illustration { width: 100%; aspect-ratio: 1.65; }
 [data-game="atlas-dos-vinculos"] .logo { background: #e7c783; }
+.atlas-rules { width: min(740px, calc(100% - 2rem)); }
+.atlas-tutorial { display: block; width: 100%; aspect-ratio: 16/9; background: #10251e; border-radius: 10px; margin: .9rem 0 .4rem; }
+.atlas-rules > p { font-size: .85rem; }
+.atlas-rules > p a { color: #225b49; text-underline-offset: 3px; }
 .atlas-settings { position: relative; }
 .atlas-settings summary { cursor: pointer; padding: 10px 8px; font-weight: 700; }
 .atlas-settings > div {

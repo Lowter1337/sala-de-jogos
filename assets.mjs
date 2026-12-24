@@ -5,6 +5,8 @@ export const assets = [
   ['/atlas-dos-vinculos', 'atlas.html', 'text/html'],
   ['/atlas.css', 'atlas.css', 'text/css'],
   ['/atlas-ui.js', 'atlas-ui.js', 'text/javascript'],
+  ['/midia/atlas/tutorial/como-jogar.mp4', 'midia/atlas/tutorial/como-jogar.mp4', 'video/mp4'],
+  ['/midia/atlas/tutorial/capa.jpg', 'midia/atlas/tutorial/capa.jpg', 'image/jpeg'],
   ['/midia/jogos/atlas-capa.png', 'midia/jogos/atlas-capa.png', 'image/png'],
   ...atlasCards.map(({ id }) => {
     const file = 'midia/atlas/cartas/' + id + '.jpg';
