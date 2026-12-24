@@ -1,7 +1,9 @@
 body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
-body[data-atlas-region] {
+body[data-atlas-region], .atlas-page-fade {
   background: linear-gradient(180deg, var(--atlas-backdrop), var(--atlas-bg)), var(--atlas-scene) center top / cover fixed;
 }
+body[data-atlas-region] { isolation: isolate; }
+.atlas-page-fade { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 body[data-atlas-region] > header { color: #fff6e7; border-color: var(--atlas-border); }
 body[data-atlas-region] .logo { background: var(--atlas-accent); color: var(--atlas-bg); }
 [data-atlas-region="costa"] {
@@ -116,20 +118,23 @@ body[data-atlas-region] .logo { background: var(--atlas-accent); color: var(--at
   letter-spacing: .15em;
 }
 .atlas-top, .atlas-section-heading { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+.atlas-top, .atlas-scene-fade {
+  background-color: var(--atlas-bg, #0b211e);
+  background-image: linear-gradient(90deg, var(--atlas-bg, #0b211e) 20%, var(--atlas-backdrop, #0b211eda) 47%, #09152236), var(--atlas-scene, url('/midia/jogos/atlas-capa.png'));
+  background-position: center, right 48%;
+  background-size: cover, max(63%, 310px) auto;
+  background-repeat: no-repeat;
+}
 .atlas-top {
   position: relative;
   isolation: isolate;
   min-height: clamp(130px, 14vw, 190px);
   padding: clamp(14px, 2.5vw, 30px);
   border-radius: 15px;
-  background-color: var(--atlas-bg, #0b211e);
-  background-image: linear-gradient(90deg, var(--atlas-bg, #0b211e) 20%, var(--atlas-backdrop, #0b211eda) 47%, #09152236), var(--atlas-scene, url('/midia/jogos/atlas-capa.png'));
-  background-position: center, right 48%;
-  background-size: cover, max(63%, 310px) auto;
-  background-repeat: no-repeat;
   border: 1px solid var(--atlas-border);
 }
-.atlas-top > :not(.atlas-atmosphere) { position: relative; z-index: 1; }
+.atlas-scene-fade { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.atlas-top > :not(.atlas-atmosphere, .atlas-scene-fade) { position: relative; z-index: 1; }
 .atlas-atmosphere {
   position: absolute;
   inset: 0;
@@ -309,6 +314,8 @@ body[data-atlas-region][data-atlas-motion="on"] .atlas-atmosphere { display: blo
 .atlas-symbol { color: var(--zone, #9bcbd2); font-size: .94rem; }
 .atlas-tokens { position: absolute; bottom: .22rem; left: .32rem; right: .25rem; display: flex; pointer-events: none; }
 .atlas-tokens span {
+  position: relative;
+  z-index: 1;
   flex: 0 1 22px;
   min-width: 14px;
   height: 17px;

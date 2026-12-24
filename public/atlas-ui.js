@@ -76,7 +76,7 @@ function atlasHud(state, escape) {
                 <span class="atlas-symbol" aria-hidden="true">${icons[place.kind]}</span>
                 <strong>${escape(place.name)}</strong><small>${place.kind}</small>
               </button>
-              <div class="atlas-tokens">${occupants.map(member => `<span data-player="${atlas.members.indexOf(member)}" title="${escape(member.name)}">${escape(member.name.slice(0, 2))}</span>`).join('')}</div>
+              <div class="atlas-tokens">${occupants.map(member => `<span data-player="${atlas.members.indexOf(member)}" data-atlas-token="${member.id}" title="${escape(member.name)}">${escape(member.name.slice(0, 2))}</span>`).join('')}</div>
             </div>`;
           }).join('')}
         </div></div>
@@ -153,6 +153,9 @@ function atlasHud(state, escape) {
 const atlasEffectQueue = [];
 let atlasEffectTimer;
 const atlasAtmosphere = document.getElementById('atlas-atmosphere');
+const atlasReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const atlasMotionGroups = new Map([['token', new Set()], ['scene', new Set()]]);
+let atlasSceneFade;
 
 function atlasAttachAtmosphere(game) {
   if (!atlasAtmosphere) return;
@@ -160,21 +163,79 @@ function atlasAttachAtmosphere(game) {
   if (!scene) return;
   atlasAtmosphere.hidden = false;
   scene.prepend(atlasAtmosphere);
+  if (atlasSceneFade) scene.prepend(atlasSceneFade);
 }
 
-function atlasSetupAtmosphere() {
-  const toggle = document.getElementById('atlas-background-motion');
+function atlasSetupMotion(name, dataKey, storageKey) {
+  const toggle = document.getElementById('atlas-' + name + '-motion');
   if (!toggle) return;
-  try { toggle.checked = localStorage.getItem('atlas:background-motion') !== 'off'; } catch { /* Optional persistence. */ }
-  const apply = () => { document.body.dataset.atlasMotion = toggle.checked ? 'on' : 'off'; };
+  try { toggle.checked = localStorage.getItem(storageKey) !== 'off'; } catch { /* Optional persistence. */ }
+  const apply = () => { document.body.dataset[dataKey] = toggle.checked ? 'on' : 'off'; };
   apply();
   toggle.addEventListener('change', () => {
     apply();
-    try { localStorage.setItem('atlas:background-motion', document.body.dataset.atlasMotion); } catch { /* Optional persistence. */ }
+    if (!toggle.checked) for (const animation of atlasMotionGroups.get(name) ?? []) animation.cancel();
+    try { localStorage.setItem(storageKey, document.body.dataset[dataKey]); } catch { /* Optional persistence. */ }
   });
 }
 
-atlasSetupAtmosphere();
+atlasSetupMotion('background', 'atlasMotion', 'atlas:background-motion');
+atlasSetupMotion('token', 'atlasTokenMotion', 'atlas:token-motion');
+atlasSetupMotion('scene', 'atlasSceneMotion', 'atlas:scene-motion');
+atlasReducedMotion.addEventListener('change', event => {
+  if (event.matches) for (const group of atlasMotionGroups.values()) for (const animation of group) animation.cancel();
+});
+
+function atlasRecordTokens(board) {
+  if (atlasReducedMotion.matches || document.body.dataset.atlasTokenMotion !== 'on') return undefined;
+  return new Map(Array.from(board.querySelectorAll('[data-atlas-token]'), token => [token.dataset.atlasToken, {
+    place: Number(token.closest('[data-atlas-place]').dataset.atlasPlace), rect: token.getBoundingClientRect(),
+  }]));
+}
+
+function atlasTrackMotion(group, element, keyframes, options, cleanup = () => {}) {
+  const animation = element.animate(keyframes, options);
+  const animations = atlasMotionGroups.get(group);
+  animations.add(animation);
+  const complete = () => { animations.delete(animation); cleanup(); };
+  animation.finished.then(complete, complete);
+}
+
+function atlasAnimateTokens(board, previous, links) {
+  if (!previous?.size) return;
+  for (const token of board.querySelectorAll('[data-atlas-token]')) {
+    const old = previous.get(token.dataset.atlasToken);
+    if (!old) continue;
+    const place = Number(token.closest('[data-atlas-place]').dataset.atlasPlace);
+    if (!links.some(([a, b]) => (a === old.place && b === place) || (b === old.place && a === place))) continue;
+    const next = token.getBoundingClientRect();
+    const x = old.rect.left - next.left;
+    const y = old.rect.top - next.top;
+    atlasTrackMotion('token', token, [
+      { transform: `translate(${x}px, ${y}px) scale(1.12)` }, { transform: 'translate(0, 0) scale(1)' },
+    ], { duration: 420, easing: 'cubic-bezier(.25,.75,.3,1)' });
+  }
+}
+
+function atlasTransitionScene(from, to) {
+  if (from === to) return;
+  for (const animation of atlasMotionGroups.get('scene')) animation.cancel();
+  if (!from || !to || atlasReducedMotion.matches || document.body.dataset.atlasSceneMotion !== 'on') return;
+  const hero = document.querySelector('.atlas-top');
+  if (!hero) return;
+  for (const [parent, className] of [[document.body, 'atlas-page-fade'], [hero, 'atlas-scene-fade']]) {
+    const layer = document.createElement('div');
+    layer.className = className;
+    layer.dataset.atlasRegion = from;
+    layer.setAttribute('aria-hidden', 'true');
+    parent.prepend(layer);
+    if (parent === hero) atlasSceneFade = layer;
+    atlasTrackMotion('scene', layer, [{ opacity: 1 }, { opacity: 0 }], { duration: 640, easing: 'ease-out' }, () => {
+      if (atlasSceneFade === layer) atlasSceneFade = undefined;
+      layer.remove();
+    });
+  }
+}
 const atlasSoundFiles = ['raiz', 'mare', 'forja', 'eter', 'evolucao', 'duelo'];
 const atlasSoundSettings = { volume: 45, muted: false };
 const atlasMusicSettings = { volume: 25, muted: false };
@@ -317,8 +378,10 @@ function atlasRegionKey(state) {
 
 function atlasSyncRegion(state) {
   const region = atlasRegionKey(state);
+  const previous = document.body.dataset.atlasRegion;
   if (region) document.body.dataset.atlasRegion = region;
   else delete document.body.dataset.atlasRegion;
+  atlasTransitionScene(previous, region);
   atlasMusicRegion = state?.phase === 'atlas-play' ? region : undefined;
   atlasRefreshMusic();
 }
