@@ -43,7 +43,7 @@ function atlasHud(state, escape) {
   const playedCreatures = [...new Set(atlas.played)].map(id => atlas.cards[id]).filter(card => card.era >= 0);
   return `<div class="atlas-hud">
     <section class="atlas-top">
-      <div><p class="atlas-kicker">Atlas dos Vínculos · Sala ${escape(state.code)}</p>
+      <div><p class="atlas-kicker">${escape(current.region)} · Sala ${escape(state.code)}</p>
         <h1>${finished ? (atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
         ${finished ? `<p>${atlas.winners.map(escape).join(' · ')} · ${Math.max(1, Math.round((atlas.finishedAt - atlas.startedAt) / 60000))} min de partida</p>` : `<p>${escape(atlas.timing.label)}${atlas.timing.minutes ? ' (~' + atlas.timing.minutes + ' min)' : ''} · Rodada ${atlas.round} de ${atlas.limit} · <span id="atlas-clock" data-until="${atlas.until}"></span></p>`}
       </div>
@@ -157,7 +157,7 @@ const atlasSoundSettings = { volume: 45, muted: false };
 const atlasMusicSettings = { volume: 25, muted: false };
 const atlasSoundBuffers = new Map();
 const atlasMusicBuffers = new Map();
-const atlasRegionTracks = new Map([['Costa', 'costa'], ['Mata', 'mata'], ['Maré', 'mare'], ['Forja', 'forja'], ['Éter', 'eter']]);
+const atlasRegionKeys = new Map([['Costa', 'costa'], ['Mata', 'mata'], ['Maré', 'mare'], ['Forja', 'forja'], ['Éter', 'eter']]);
 let atlasAudio;
 let atlasGain;
 let atlasMusicGain;
@@ -286,10 +286,17 @@ function atlasRefreshMusic() {
   }).catch(() => { if (atlasMusicPending === pending) atlasMusicPending = undefined; });
 }
 
-function atlasSyncMusic(state) {
-  const atlas = state?.phase === 'atlas-play' ? state.atlas : undefined;
+function atlasRegionKey(state) {
+  const atlas = state?.phase === 'atlas-play' || state?.phase === 'finished' ? state.atlas : undefined;
   const player = atlas?.members.find(member => member.id === state.me);
-  atlasMusicRegion = atlasRegionTracks.get(atlas?.places[player?.place]?.region);
+  return atlasRegionKeys.get(atlas?.places[player?.place]?.region);
+}
+
+function atlasSyncRegion(state) {
+  const region = atlasRegionKey(state);
+  if (region) document.body.dataset.atlasRegion = region;
+  else delete document.body.dataset.atlasRegion;
+  atlasMusicRegion = state?.phase === 'atlas-play' ? region : undefined;
   atlasRefreshMusic();
 }
 

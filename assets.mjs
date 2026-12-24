@@ -18,6 +18,10 @@ export const assets = [
     const file = 'midia/atlas/musica/' + region + '.mp3';
     return ['/' + file, file, 'audio/mpeg'];
   }),
+  ...['costa', 'mata', 'mare', 'forja', 'eter'].map(region => {
+    const file = 'midia/atlas/regioes/' + region + '.jpg';
+    return ['/' + file, file, 'image/jpeg'];
+  }),
   ['/', 'catalogo.html', 'text/html'],
   ['/nota-secreta', 'index.html', 'text/html'],
   ['/resposta-falsa', 'resposta-falsa.html', 'text/html'],

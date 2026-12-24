@@ -1,4 +1,59 @@
 body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
+body[data-atlas-region] {
+  background: linear-gradient(180deg, var(--atlas-backdrop), var(--atlas-bg)), var(--atlas-scene) center top / cover fixed;
+}
+body[data-atlas-region] > header { color: #fff6e7; border-color: var(--atlas-border); }
+body[data-atlas-region] .logo { background: var(--atlas-accent); color: var(--atlas-bg); }
+[data-atlas-region="costa"] {
+  --atlas-scene: url('/midia/atlas/regioes/costa.jpg');
+  --atlas-bg: #10252c;
+  --atlas-backdrop: #10252cce;
+  --atlas-panel: #1b373d;
+  --atlas-raised: #244b51;
+  --atlas-border: #527779;
+  --atlas-muted: #c5dad7;
+  --atlas-accent: #ffe0a0;
+}
+[data-atlas-region="mata"] {
+  --atlas-scene: url('/midia/atlas/regioes/mata.jpg');
+  --atlas-bg: #102517;
+  --atlas-backdrop: #102517c9;
+  --atlas-panel: #1d3826;
+  --atlas-raised: #2c4a33;
+  --atlas-border: #557954;
+  --atlas-muted: #cbdcc7;
+  --atlas-accent: #c5ee9a;
+}
+[data-atlas-region="mare"] {
+  --atlas-scene: url('/midia/atlas/regioes/mare.jpg');
+  --atlas-bg: #0d2337;
+  --atlas-backdrop: #0d2337c9;
+  --atlas-panel: #163650;
+  --atlas-raised: #224966;
+  --atlas-border: #507792;
+  --atlas-muted: #c4dbeb;
+  --atlas-accent: #9de6ff;
+}
+[data-atlas-region="forja"] {
+  --atlas-scene: url('/midia/atlas/regioes/forja.jpg');
+  --atlas-bg: #291711;
+  --atlas-backdrop: #291711cc;
+  --atlas-panel: #43271f;
+  --atlas-raised: #58362b;
+  --atlas-border: #956550;
+  --atlas-muted: #ecd1c0;
+  --atlas-accent: #ffc38e;
+}
+[data-atlas-region="eter"] {
+  --atlas-scene: url('/midia/atlas/regioes/eter.jpg');
+  --atlas-bg: #20182f;
+  --atlas-backdrop: #20182fc9;
+  --atlas-panel: #312643;
+  --atlas-raised: #443555;
+  --atlas-border: #77638e;
+  --atlas-muted: #e0d2ef;
+  --atlas-accent: #e5c8ff;
+}
 [data-game="atlas-dos-vinculos"] .home .intro h1 em { color: #1c6854; }
 [data-game="atlas-dos-vinculos"] .home .game-illustration { width: 100%; aspect-ratio: 1.65; }
 [data-game="atlas-dos-vinculos"] .logo { background: #e7c783; }
@@ -36,12 +91,9 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
   color: #f1efe0;
 }
 .atlas-hud {
-  --atlas-border: #3b564e;
-  --atlas-panel: #162924;
-  --atlas-muted: #b1c9c0;
-  --atlas-gold: #f3ce87;
-  background: #0d1e1c;
-  border: 1px solid var(--atlas-border);
+  --atlas-gold: var(--atlas-accent, #f3ce87);
+  background: var(--atlas-bg, #0d1e1c);
+  border: 1px solid var(--atlas-border, #3b564e);
   border-radius: 22px;
   padding: clamp(10px, 2vw, 25px);
   box-shadow: 0 18px 54px #11231c36;
@@ -64,9 +116,14 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
 }
 .atlas-top, .atlas-section-heading { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
 .atlas-top {
+  min-height: clamp(130px, 14vw, 190px);
   padding: clamp(14px, 2.5vw, 30px);
   border-radius: 15px;
-  background: linear-gradient(90deg,#0b211e 5%,#0b211eda 42%,#0b211e65), url('/midia/jogos/atlas-capa.png') center 46%/cover;
+  background-color: var(--atlas-bg, #0b211e);
+  background-image: linear-gradient(90deg, var(--atlas-bg, #0b211e) 20%, var(--atlas-backdrop, #0b211eda) 47%, #09152236), var(--atlas-scene, url('/midia/jogos/atlas-capa.png'));
+  background-position: center, right 48%;
+  background-size: cover, max(63%, 310px) auto;
+  background-repeat: no-repeat;
   border: 1px solid var(--atlas-border);
 }
 .atlas-top-actions, .atlas-site-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
@@ -82,7 +139,7 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
   font-size: .8rem;
 }
 .atlas-hud .primary { color: #12231a; background: var(--atlas-gold); border-color: var(--atlas-gold); }
-.atlas-hud .secondary { color: #f1efe0; background: #26413a; border-color: #54766a; }
+.atlas-hud .secondary { color: #f1efe0; background: var(--atlas-raised, #26413a); border-color: var(--atlas-border, #54766a); }
 .atlas-hud :focus-visible { outline-color: #fff2b4; }
 .atlas-status {
   display: grid;

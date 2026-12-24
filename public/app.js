@@ -191,7 +191,7 @@ function update(next) {
   render();
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
-    atlasSyncMusic(next);
+    atlasSyncRegion(next);
   }
 }
 
@@ -1338,7 +1338,7 @@ async function poll() {
       session = state = undefined;
       if (atlasGame) {
         atlasClearEffects();
-        atlasSyncMusic(null);
+        atlasSyncRegion(null);
       }
       game.hidden = true;
       home.hidden = false;
