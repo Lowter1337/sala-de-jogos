@@ -316,7 +316,11 @@ const archivePracticeSteps = [
 
 function cityPracticeInstruction({ city, phase, me, practice }) {
   const advance = '#city-advance';
-  if (practice.done) return ['Confira quem venceu, o histórico de cada ciclo e os papéis revelados na lista de jogadores.', '.city-history, .city-roster', 35];
+  if (practice.done) return [
+    city.winner ? 'Confira quem venceu, o histórico e os papéis revelados.'
+      : 'Os três ciclos terminaram sem uma vitória. Confira o histórico e os papéis revelados.',
+    '.city-history, .city-roster', 35,
+  ];
   if (phase === 'city-night') {
     if (city.nightRole === 'opening') {
       const waits = !city.alive.includes(me) || ['citizen', 'jester'].includes(city.roleId) || (city.roleId === 'cupid' && city.day > 1);
