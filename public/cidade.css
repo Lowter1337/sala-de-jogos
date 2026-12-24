@@ -1,0 +1,59 @@
+body[data-game="cidade-dorme"] { background: #eae9f4; }
+[data-game="cidade-dorme"] .logo { background: #bdb3ed; }
+[data-game="cidade-dorme"] .home h1 em { color: #534278; }
+[data-game="cidade-dorme"] .home .game-illustration { width: 100%; }
+[data-game="cidade-dorme"] main:has(.city-active:not([hidden])) { max-width: 1240px; padding-top: 24px; }
+.game.city-active { display: block; }
+.city-hud {
+  --city-ink: #fff6eb;
+  --city-muted: #d7cfe8;
+  --city-frame: #51486f;
+  --city-panel: #241f36;
+  --city-accent: #ffd39c;
+  color-scheme: dark;
+  color: var(--city-ink);
+  background: #181525;
+  border: 1px solid var(--city-frame);
+  border-radius: 19px;
+  padding: clamp(10px, 2vw, 24px);
+}
+.city-hud[data-city-phase="city-night"] { --city-accent: #d0c4ff; --city-panel: #231e3a; }
+.city-hud[data-city-phase="city-vote"] { --city-accent: #ffd2c3; --city-panel: #392639; }
+.city-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  padding: clamp(16px, 5vw, 38px);
+  border: 1px solid var(--city-frame);
+  border-radius: 12px;
+  background: linear-gradient(90deg,#171325 10%,#171325cb 55%,#1713254a), url('/midia/jogos/capa-cidade-dorme.jpg') right 60%/cover;
+}
+.city-hero h1 { font: bold clamp(2rem,6vw,4.7rem)/1.05 Georgia,serif; letter-spacing: -.04em; margin: .22rem 0; }
+.city-hud .eyebrow { color: var(--city-accent); margin-bottom: .45rem; }
+.city-hud p { color: var(--city-muted); margin-bottom: .62rem; }
+.city-hero p:last-child { margin-bottom: 0; }
+.city-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px,1fr); gap: .75rem; margin-top: .75rem; align-items: start; }
+.city-grid > aside { display: grid; gap: .75rem; }
+.city-panel { min-width: 0; background: var(--city-panel); border: 1px solid var(--city-frame); border-radius: 10px; padding: clamp(12px, 2vw, 22px); }
+.city-panel h2 { margin-bottom: .55rem; }
+.city-panel h3 { font-size: .95rem; margin: .8rem 0 .3rem; }
+.city-role[data-team="mafia"] { border-color: #c78291; }
+.city-hud .city-outcome { border-left: 3px solid var(--city-accent); background: #181525; border-radius: 4px; padding: .55rem .65rem; }
+.city-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr)); gap: .42rem; margin: .6rem 0; }
+.city-hud .secondary { color: var(--city-ink); background: #3a3151; border-color: #7a6c9b; box-shadow: none; margin: 0; width: auto; overflow-wrap: anywhere; }
+.city-hud .primary { color: #211a29; background: var(--city-accent); border-color: var(--city-accent); box-shadow: none; margin: 0; width: auto; }
+.city-chat { height: 175px; overflow: auto; background: #171421; border-radius: 6px; padding: .65rem; }
+.city-chat p, .city-history p { margin: 0 0 .35rem; }
+.city-chat strong { color: var(--city-accent); }
+#city-chat-form { margin-top: .7rem; }
+#city-chat-form > div { display: flex; gap: .45rem; align-items: center; }
+#city-message { color: var(--city-ink); background: #191525; border-color: var(--city-frame); min-width: 0; margin: 0; }
+.city-roster, .city-history ul { list-style: none; padding: 0; margin: 0; }
+.city-roster li { padding: .45rem 0; border-top: 1px solid var(--city-frame); }
+.city-roster span { display: block; color: var(--city-muted); font-size: .8rem; }
+.city-history { margin-top: .9rem; }
+.city-history summary { cursor: pointer; }
+.city-history li { margin-top: .5rem; }
+@media (max-width: 690px) { .city-grid { grid-template-columns: minmax(0, 1fr); } }

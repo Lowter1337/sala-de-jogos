@@ -14,6 +14,7 @@ const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
 const archive = gameKey === 'expedicao-ao-arquivo';
 const atlasGame = gameKey === 'atlas-dos-vinculos';
+const cityGame = gameKey === 'cidade-dorme';
 const intruder = gameKey === 'o-intruso';
 const timeline = gameKey === 'linha-do-tempo';
 const race = gameKey === 'corrida-das-pistas';
@@ -28,7 +29,7 @@ function themeArt(theme) {
   return look && '/midia/jogos/tema-' + look[0] + '.webp';
 }
 
-const minimumPlayers = impostor || top5 ? 4 : (bluff && !creative) || duvido || mentira ? 3 : 2;
+const minimumPlayers = impostor || top5 || cityGame ? 4 : (bluff && !creative) || duvido || mentira ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -67,6 +68,8 @@ let raceGoal = 15;
 let assist = true;
 let atlasDuration = 75;
 let atlasTimeoutTurn;
+let cityTalkTime = 75;
+let cityAdvancePhase;
 
 function showError(message = '') {
   const inline = byId('word-feedback');
@@ -984,6 +987,27 @@ function render() {
     refreshAtlasClock();
     return;
   }
+  game.classList.toggle('city-active', cityGame && phase !== 'lobby');
+  if (cityGame && phase === 'lobby') cityAdvancePhase = undefined;
+  if (cityGame && phase !== 'lobby') {
+    const message = byId('city-message');
+    const cursor = message && document.activeElement === message ? [message.selectionStart, message.selectionEnd] : null;
+    const oldChat = byId('city-chat');
+    const chatOffset = oldChat && oldChat.scrollHeight - oldChat.clientHeight - oldChat.scrollTop > 30 ? oldChat.scrollTop : null;
+    const historyOpen = game.querySelector('.city-history')?.open;
+    home.hidden = true;
+    game.hidden = false;
+    game.innerHTML = cityHud(state, escape, draft);
+    const chat = byId('city-chat');
+    if (chat) chat.scrollTop = chatOffset ?? chat.scrollHeight;
+    if (historyOpen) game.querySelector('.city-history')?.setAttribute('open', '');
+    if (cursor && byId('city-message')) {
+      byId('city-message').focus({ preventScroll: true });
+      byId('city-message').setSelectionRange(...cursor);
+    }
+    refreshCityClock();
+    return;
+  }
   const owner = me === host;
   const guessing = round?.guesser === me;
   const nameOf = id => escape(players.find(player => player.id === id).name);
@@ -996,6 +1020,8 @@ function render() {
   let content;
   if (phase === 'lobby') {
     let settings = '';
+    if (owner && cityGame) settings = `<label for="city-discussion-time">Tempo de discussão</label><select id="city-discussion-time">${state.city.talkTimes.map(seconds =>
+      `<option value="${seconds}" ${seconds === cityTalkTime ? 'selected' : ''}>${seconds} s</option>`).join('')}</select>`;
     if (owner && atlasGame) {
       const profile = state.atlas.durations.find(({ minutes }) => minutes === atlasDuration);
       settings = `<div><label for="atlas-duration">Duração estimada</label><select id="atlas-duration" aria-describedby="atlas-duration-info">${state.atlas.durations.map(({ minutes, label }) =>
@@ -1025,13 +1051,13 @@ function render() {
       <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
     </label>`;
-    const themes = owner && !atlasGame ? themeSettings() : '';
+    const themes = owner && !atlasGame && !cityGame ? themeSettings() : '';
     const groupSetup = state.groupSetup;
-    const canStart = players.length >= minimumPlayers && (atlasGame || selectedThemes?.size > 0) && groupSetup.canStart;
+    const canStart = players.length >= minimumPlayers && (atlasGame || cityGame || selectedThemes?.size > 0) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
-      ${groupLobbySettings(groupSetup, players, me, owner, nameOf)}
+      ${cityGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -1131,6 +1157,7 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, ...extra });
+    if (action === 'city-talk' && draft === extra.text) draft = undefined;
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
@@ -1143,6 +1170,7 @@ async function send(action, extra = {}) {
 }
 
 game.addEventListener('input', event => {
+  if (event.target.id === 'city-message') draft = event.target.value;
   if (event.target.id === 'clue') {
     draft = event.target.value;
     for (const button of game.querySelectorAll('[data-guess-choice]')) {
@@ -1152,6 +1180,7 @@ game.addEventListener('input', event => {
   if ('truthText' in event.target.dataset) truthStatements[Number(event.target.dataset.truthText)] = event.target.value;
 });
 game.addEventListener('change', event => {
+  if (event.target.id === 'city-discussion-time') cityTalkTime = Number(event.target.value);
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'answer-assist') assist = event.target.checked;
@@ -1199,6 +1228,7 @@ function updateThemeSelection() {
 }
 game.addEventListener('submit', event => {
   event.preventDefault();
+  if (event.target.id === 'city-chat-form') send('city-talk', { text: byId('city-message').value });
   if (event.target.id === 'race-form') send('race-guess', { clue: byId('clue').value, stage: state.round.stage });
   if (event.target.id === 'truth-write-form') send('truth-write', { statements: truthStatements, truth: Number(truthIndex) });
   if (event.target.id === 'truth-question-form') send('truth-question', { clue: byId('clue').value });
@@ -1222,6 +1252,10 @@ game.addEventListener('submit', event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.dataset.cityAction) {
+    send(button.dataset.cityAction, { target: button.dataset.cityTarget });
+    return;
+  }
   if (button.dataset.atlasAction) {
     const { atlasAction, atlasValue } = button.dataset;
     const [slot, card] = atlasValue.split(':').map(Number);
@@ -1315,7 +1349,8 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
-    categories: button.dataset.action === 'start' && !atlasGame ? [...selectedThemes] : undefined,
+    categories: button.dataset.action === 'start' && !atlasGame && !cityGame ? [...selectedThemes] : undefined,
+    cityTalkTime: cityGame ? cityTalkTime : undefined,
     atlasDuration: atlasGame ? atlasDuration : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
     goal: raceGoal, assist, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
@@ -1375,3 +1410,20 @@ function refreshAtlasClock() {
 }
 
 if (atlasGame) setInterval(refreshAtlasClock, 500);
+
+function refreshCityClock() {
+  const clock = byId('city-clock');
+  if (!clock) return;
+  const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
+  const until = Number(clock.dataset.until);
+  const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+  clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  const host = state.me === state.host;
+  byId('city-advance').hidden = seconds > 0 && !(host && state.phase === 'city-discuss');
+  if (host && !busy && now >= until + 500 && cityAdvancePhase !== state.number) {
+    cityAdvancePhase = state.number;
+    send('city-advance');
+  }
+}
+
+if (cityGame) setInterval(refreshCityClock, 400);

@@ -2,6 +2,10 @@ import { artworkAssets } from './artwork.mjs';
 import { atlasCards } from './atlas.mjs';
 
 export const assets = [
+  ['/cidade-dorme', 'cidade-dorme.html', 'text/html'],
+  ['/cidade.css', 'cidade.css', 'text/css'],
+  ['/cidade-ui.js', 'cidade-ui.js', 'text/javascript'],
+  ['/midia/jogos/capa-cidade-dorme.jpg', 'midia/jogos/capa-cidade-dorme.jpg', 'image/jpeg'],
   ['/atlas-dos-vinculos', 'atlas.html', 'text/html'],
   ['/atlas.css', 'atlas.css', 'text/css'],
   ['/atlas-ui.js', 'atlas-ui.js', 'text/javascript'],
