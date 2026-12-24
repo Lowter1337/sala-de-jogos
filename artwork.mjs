@@ -9,6 +9,7 @@ export const gameArtwork = {
   duvido: 'capa-duvido',
   impostor: 'capa-impostor',
   'quem-mente-melhor': 'capa-quem-mente-melhor',
+  'o-intruso': 'capa-o-intruso',
   'linha-do-tempo': 'capa-linha-do-tempo',
   'corrida-das-pistas': 'capa-corrida-das-pistas',
   'jogo-do-limite': 'capa-jogo-do-limite',

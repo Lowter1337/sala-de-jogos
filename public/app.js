@@ -12,6 +12,7 @@ const duvido = gameKey === 'duvido';
 const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
+const intruder = gameKey === 'o-intruso';
 const timeline = gameKey === 'linha-do-tempo';
 const race = gameKey === 'corrida-das-pistas';
 const top5 = gameKey === 'top-5';
@@ -757,6 +758,46 @@ function timelineContent({ phase, number, total, me, round, board }, owner, name
   return story + timelineTrack(board, playing, revealed ? round.event : undefined) + actions;
 }
 
+function intruderChoices(options, action, selected) {
+  return `<div class="intruder-options">${options.map((option, index) =>
+    `<button class="secondary" data-intruder-choice="${index}" aria-pressed="${selected === index}">${escape(option)}</button>`).join('')}</div>
+    <div class="actions"><button class="primary" data-action="${action}" ${selected === undefined ? 'disabled' : ''}>Confirmar escolha</button></div>`;
+}
+
+function intruderContent({ phase, number, total, players, round }, owner, nameOf) {
+  const header = `<p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>`;
+  if (phase === 'intruder-vote') {
+    const voted = round.ownGuess !== undefined;
+    return header + '<h2>Quem é o intruso?</h2>' + (voted
+      ? `<p>Seu voto foi em <strong>${escape(round.options[round.ownGuess])}</strong>. Aguarde a turma.</p>`
+      : intruderChoices(round.options, 'intruder-guess', selection)) +
+      `<p class="muted" aria-live="polite">${round.guessCount} de ${players.length} votos enviados</p>`;
+  }
+
+  const oddOne = escape(round.options[round.odd]);
+  const group = round.options.filter((_, index) => index !== round.odd);
+  const reveal = `<div class="intruder-reveal"><p>Intruso <strong>${oddOne}</strong></p>
+    <ul>${group.map(item => `<li>${escape(item)}</li>`).join('')}</ul></div>`;
+  if (phase === 'intruder-bonus') {
+    const correct = round.ownGuess === round.odd;
+    const submitted = round.ownExplanation !== undefined;
+    return header + '<h2>O que une as outras três?</h2>' + reveal + (correct && !submitted
+      ? intruderChoices(round.rules, 'intruder-explain', selection)
+      : '<p class="muted">Aguarde as respostas do bônus.</p>') +
+      `<p class="muted" aria-live="polite">${round.explanationCount} de ${round.bonusCount} respostas enviadas</p>`;
+  }
+
+  return header + '<h2>A regra da rodada</h2>' + reveal +
+    `<p class="intruder-rule"><strong>${escape(round.rules[round.rule])}.</strong></p>
+    <ul class="list">${players.map(player => {
+      const points = Number(round.guesses[player.id] === round.odd) + Number(round.explanations[player.id] === round.rule);
+      return `<li><span>${nameOf(player.id)} · ${escape(round.options[round.guesses[player.id]])}</span>
+        <strong>+${points} ${points === 1 ? 'ponto' : 'pontos'}</strong></li>`;
+    }).join('')}</ul>
+    ${owner ? `<div class="actions"><button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima rodada'}</button></div>`
+      : '<p class="muted">Aguardando o anfitrião avançar.</p>'}`;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -784,8 +825,8 @@ function render() {
     if (owner && race) settings = `<div class="room-settings">
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
-    if (owner && (bluff || forbidden || listGame || impostor || limite)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
-      ${bluff || forbidden || listGame || impostor || limite ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
+    if (owner && (bluff || forbidden || listGame || impostor || limite || intruder)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
+      ${bluff || forbidden || listGame || impostor || limite || intruder ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
         `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
@@ -818,6 +859,8 @@ function render() {
       ${owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : '<p class="muted">O anfitrião pode abrir uma revanche.</p>'}`;
     if (race) content += raceBoard(players, state.goal);
     if (timeline) content += timelineTrack(state.board, false);
+  } else if (intruder) {
+    content = intruderContent(state, owner, nameOf);
   } else if (timeline) {
     content = timelineContent(state, owner, nameOf);
   } else if (race) {
@@ -988,6 +1031,11 @@ game.addEventListener('click', async event => {
     input.value = button.dataset.guessChoice;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     return;
+  }
+  if ('intruderChoice' in button.dataset) {
+    selection = Number(button.dataset.intruderChoice);
+    for (const choice of game.querySelectorAll('[data-intruder-choice]')) choice.setAttribute('aria-pressed', choice === button);
+    game.querySelector('[data-action="intruder-guess"], [data-action="intruder-explain"]').disabled = false;
   }
   if ('timelineSlot' in button.dataset) {
     selection = Number(button.dataset.timelineSlot);
