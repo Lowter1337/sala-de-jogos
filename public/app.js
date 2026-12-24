@@ -12,6 +12,7 @@ const duvido = gameKey === 'duvido';
 const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
+const timeline = gameKey === 'linha-do-tempo';
 const race = gameKey === 'corrida-das-pistas';
 const top5 = gameKey === 'top-5';
 const auction = gameKey === 'leilao-de-conhecimento';
@@ -57,6 +58,7 @@ let top5Ballot = new Set();
 let truthStatements = ['', '', ''];
 let truthIndex = '';
 let truthQuestion;
+let timelineLapCount = 2;
 let raceGoal = 15;
 let assist = true;
 
@@ -726,6 +728,35 @@ function raceContent({ phase, number, players, round, goal }, owner, nameOf) {
   return content + raceBoard(players, goal);
 }
 
+function timelineTrack(board, active, latest) {
+  const slot = index => {
+    if (!active) return '';
+    const before = board[index - 1];
+    const after = board[index];
+    const label = before && after ? before.year === after.year ? 'No mesmo ano: ' + after.year
+      : 'Entre ' + before.year + ' e ' + after.year : before ? 'Depois de ' + before.year : 'Antes de ' + after.year;
+    return `<button class="secondary timeline-slot" data-timeline-slot="${index}" aria-pressed="${selection === index}">${label}</button>`;
+  };
+  return `<div class="timeline-track" aria-label="Linha cronológica">${board.map((card, index) =>
+    `${slot(index)}<article class="timeline-event ${card.event === latest ? 'timeline-latest' : ''}">
+      <strong>${card.year}</strong><div><p>${escape(card.event)}</p><small>${escape(card.theme)}</small></div>
+    </article>`).join('')}${slot(board.length)}</div>`;
+}
+
+function timelineContent({ phase, number, total, me, round, board }, owner, nameOf) {
+  const revealed = phase === 'result';
+  const playing = !revealed && me === round.turn;
+  const story = `<p class="eyebrow">Carta ${number} de ${total} · ${escape(round.theme)}</p>
+    <h2>${revealed ? round.correct ? 'Encaixe certo!' : 'A posição correta' : playing ? 'Onde esta carta entra?' : 'Vez de ' + nameOf(round.turn)}</h2>
+    <div class="timeline-challenge"><p>${escape(round.event)}</p>
+      ${revealed ? `<strong>${round.year}</strong><small>${nameOf(round.turn)} · ${round.correct ? '+1 ponto' : '0 pontos'}</small>` : ''}
+    </div>`;
+  const actions = playing ? `<div class="actions timeline-confirm"><button class="primary" data-action="timeline-place" ${selection === undefined ? 'disabled' : ''}>Confirmar posição</button></div>`
+    : revealed && owner ? `<div class="actions"><button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima carta'}</button></div>`
+      : '';
+  return story + timelineTrack(board, playing, revealed ? round.event : undefined) + actions;
+}
+
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
@@ -747,6 +778,9 @@ function render() {
       <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
     </div>${players.length >= 4 ? '<button class="text-button" data-action="top5-shuffle">Embaralhar duplas</button>' : ''}`;
+    if (owner && timeline) settings = `<div class="room-settings">
+      <div><label for="timeline-laps">Cartas por pessoa</label><select id="timeline-laps">${state.laps.map(laps =>
+        `<option value="${laps}" ${laps === timelineLapCount ? 'selected' : ''}>${laps}</option>`).join('')}</select></div></div>`;
     if (owner && race) settings = `<div class="room-settings">
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
@@ -783,6 +817,9 @@ function render() {
       <p>${best} ${best === 1 ? 'ponto' : 'pontos'}</p>
       ${owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : '<p class="muted">O anfitrião pode abrir uma revanche.</p>'}`;
     if (race) content += raceBoard(players, state.goal);
+    if (timeline) content += timelineTrack(state.board, false);
+  } else if (timeline) {
+    content = timelineContent(state, owner, nameOf);
   } else if (race) {
     content = raceContent(state, owner, nameOf);
   } else if (bluff) {
@@ -877,6 +914,7 @@ game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'answer-assist') assist = event.target.checked;
+  if (event.target.id === 'timeline-laps') timelineLapCount = Number(event.target.value);
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
@@ -951,6 +989,11 @@ game.addEventListener('click', async event => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
+  if ('timelineSlot' in button.dataset) {
+    selection = Number(button.dataset.timelineSlot);
+    for (const choice of game.querySelectorAll('[data-timeline-slot]')) choice.setAttribute('aria-pressed', choice === button);
+    game.querySelector('[data-action="timeline-place"]').disabled = false;
+  }
   if ('number' in button.dataset) {
     selection = Number(button.dataset.number);
     for (const option of game.querySelectorAll('[data-number]')) {
@@ -985,7 +1028,7 @@ game.addEventListener('click', async event => {
     guess: selection, target: selection, total: matchLength, roundTime,
     categories: button.dataset.action === 'start' ? [...selectedThemes] : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
-    goal: raceGoal, assist, stage: race ? state.round?.stage : undefined,
+    goal: raceGoal, assist, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
   });
 });
 

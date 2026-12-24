@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ec">
+  <title>Linha do Tempo</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-game="linha-do-tempo">
+  <header>
+    <a class="brand" href="/linha-do-tempo"><span class="logo" aria-hidden="true">?</span> Linha do Tempo</a>
+    <nav class="site-nav" aria-label="Navegação">
+      <a class="text-button" href="/">Jogos</a>
+      <button class="text-button" id="rules-button" type="button">Como jogar</button>
+    </nav>
+  </header>
+  <main>
+    <section class="home" id="home">
+      <div class="intro">
+        <p class="eyebrow">Jogo de cronologia online · 2–8 pessoas</p>
+        <h1>Linha do<br><em>Tempo</em></h1>
+        <p class="subtitle">Uma estreia, um título ou um lançamento. Encaixe cada acontecimento na ordem certa e descubra o ano só depois.</p>
+        <img class="game-illustration" src="/midia/jogos/capa-linha-do-tempo.webp" alt="" width="384" height="384">
+      </div>
+      <div class="panel entry">
+        <div class="tabs" aria-label="Opções de sala">
+          <button id="create-tab" type="button" aria-pressed="true">Criar sala</button>
+          <button id="join-tab" type="button" aria-pressed="false">Entrar na sala</button>
+        </div>
+        <h2 id="entry-title">Monte sua sala</h2>
+        <p id="entry-description">Crie uma sala e mande o link para seus amigos.</p>
+        <form id="entry-form">
+          <label for="name">Seu apelido</label>
+          <input id="name" maxlength="24" placeholder="Ex.: Bia" required autocomplete="nickname">
+          <div id="code-field" hidden>
+            <label for="code">Código da sala</label>
+            <input id="code" maxlength="6" placeholder="Ex.: A7C4W9" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z0-9]{6}">
+          </div>
+          <button class="primary" id="entry-submit">Criar sala</button>
+        </form>
+      </div>
+    </section>
+    <section class="game" id="game" hidden></section>
+    <p class="error" id="error" role="status" hidden></p>
+  </main>
+  <dialog id="rules">
+    <h2>Como jogar</h2>
+    <ol>
+      <li>Escolham os temas. A primeira carta já aparece com o ano na linha compartilhada.</li>
+      <li>Na sua vez, escolha onde entra o novo acontecimento. Cartas do mesmo ano podem ficar em qualquer ordem entre si.</li>
+      <li>O ano aparece depois da escolha. Acertar vale 1 ponto e, se você errar, o jogo mostra a posição certa.</li>
+      <li>A linha cresce a cada rodada. Cada pessoa joga uma ou duas cartas, conforme a escolha do anfitrião. Ganha quem fizer mais pontos.</li>
+    </ol>
+    <form method="dialog"><button class="primary">Fechar</button></form>
+  </dialog>
+</body>
+</html>
