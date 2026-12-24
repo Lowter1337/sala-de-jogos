@@ -55,3 +55,5 @@ As salas ficam na memória e expiram após seis horas sem atividade de jogo. Rei
 **Duplas e equipes.** O anfitrião pode formar duplas ou duas equipes equilibradas nos jogos com placar individual. O placar coletivo soma os pontos de cada integrante. A Expedição ao Arquivo e o Top 5 usam as duplas nas próprias regras de jogo.
 
 Em **Convites entre jogadores**, cada pessoa pode convidar alguém da sala. A dupla se forma quando o convite é aceito. Dá para recusar ou cancelar um convite e desfazer uma dupla até a partida começar. O sorteio continua disponível na sala de espera.
+
+**Atlas dos Vínculos** é um jogo original de estratégia online para 2 a 6 pessoas, em disputa individual ou em duas equipes de 2 ou 3. Recrute 32 criaturas de quatro gerações para seu baralho durante a partida. Das 20 casas do mapa, quatro contêm santuários e seis têm jazidas. Conquiste selos, dispute carga em duelos e registre pontos nos abrigos. Há partidas de 8, 12 ou 16 rodadas. O HUD foi pensado para computador, com rolagem no mapa para telas estreitas.

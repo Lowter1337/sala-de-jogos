@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ec">
+  <title>Atlas dos Vínculos</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/atlas.css">
+  <script src="/atlas-ui.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body data-game="atlas-dos-vinculos">
+  <header>
+    <a class="brand" href="/atlas-dos-vinculos"><span class="logo" aria-hidden="true">✦</span> Atlas dos Vínculos</a>
+    <nav class="site-nav" aria-label="Navegação">
+      <a class="text-button" href="/">Jogos</a>
+      <button class="text-button" id="rules-button" type="button">Como jogar</button>
+    </nav>
+  </header>
+  <main>
+    <section class="home" id="home">
+      <div class="intro">
+        <p class="eyebrow">Estratégia online · 2–6 pessoas</p>
+        <h1 class="long-game-title">Atlas dos<br><em>Vínculos</em></h1>
+        <p class="subtitle">Recrute criaturas de quatro gerações, atravesse o arquipélago e leve sua carga até um refúgio antes que seus rivais a tomem.</p>
+        <img class="game-illustration" src="/midia/jogos/atlas-capa.png" alt="" width="768" height="512">
+      </div>
+      <div class="panel entry">
+        <div class="tabs" aria-label="Opções de sala">
+          <button id="create-tab" type="button" aria-pressed="true">Criar sala</button>
+          <button id="join-tab" type="button" aria-pressed="false">Entrar na sala</button>
+        </div>
+        <h2 id="entry-title">Monte sua sala</h2>
+        <p id="entry-description">Crie uma sala e mande o link para seus amigos.</p>
+        <form id="entry-form">
+          <label for="name">Seu apelido</label>
+          <input id="name" maxlength="24" placeholder="Ex.: Bia" required autocomplete="nickname">
+          <div id="code-field" hidden>
+            <label for="code">Código da sala</label>
+            <input id="code" maxlength="6" placeholder="Ex.: A7C4W9" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z0-9]{6}">
+          </div>
+          <button class="primary" id="entry-submit">Criar sala</button>
+        </form>
+      </div>
+    </section>
+    <section class="game" id="game" hidden></section>
+    <p class="error" id="error" role="status" hidden></p>
+  </main>
+  <dialog id="rules">
+    <h2>Como jogar</h2>
+    <ol>
+      <li>Joguem de 2 a 6 no cada um por si ou em duas equipes de 2 ou 3. Escolham 8, 12 ou 16 rodadas. Todos jogam uma vez por rodada.</li>
+      <li>Jogue as cartas da mão para ganhar passos, pesquisa, força e guarda. A pesquisa recruta criaturas das quatro gerações. Elas entram no descarte e aparecem quando o baralho é reembaralhado.</li>
+      <li>Use passos para cruzar as ligações do mapa. Gaste 2 de pesquisa para explorar uma jazida ou 3 de força para conquistar um selo. Cada selo vale 7 de carga e completar os quatro dá mais 8.</li>
+      <li>Fora do porto e dos abrigos, gaste 3 de força para duelar com um adversário no mesmo local. A guarda absorve o dano. Quem perde toda a vida retorna ao porto e cede metade da carga ao vencedor.</li>
+      <li>Registre a carga em qualquer abrigo ou no porto. Ao final, carga não registrada vale metade, arredondada para baixo. Vence quem tiver mais pontos. Em equipe, os pontos dos aliados são somados.</li>
+    </ol>
+    <form method="dialog"><button class="primary">Fechar</button></form>
+  </dialog>
+</body>
+</html>

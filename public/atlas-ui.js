@@ -1,0 +1,105 @@
+function atlasHud(state, escape) {
+  const { atlas, me, phase, host } = state;
+  const mine = atlas.members.find(member => member.id === me);
+  const active = atlas.members.find(member => member.id === atlas.active);
+  const current = atlas.places[mine.place];
+  const finished = phase === 'finished';
+  const playing = atlas.active === me;
+  const safe = ['porto', 'abrigo'].includes(current.kind);
+  const resources = atlas.resources;
+  const icons = { porto: '⚓', abrigo: '⌂', rota: '◇', jazida: '◆', 'santuário': '✦' };
+  const playerNames = ids => ids.map(id => escape(atlas.members.find(member => member.id === id).name)).join(' e ');
+  const button = (label, action, enabled, value = '', style = 'secondary') =>
+    `<button type="button" class="${style}" data-atlas-action="${action}" data-atlas-value="${value}" ${enabled ? '' : 'disabled'}>${label}</button>`;
+  const effects = ['Passos', 'Pesquisa', 'Força', 'Guarda'];
+  const cardView = (id, marketSlot) => {
+    const card = atlas.cards[id];
+    const inMarket = marketSlot !== undefined;
+    return `<article class="atlas-card" data-era="${card.era}">
+      <span class="atlas-era">${atlas.eras[card.era] ?? 'Equipamento'}</span>
+      <strong>${escape(card.name)}</strong>
+      <ul>${card.effect.map((value, index) => value ? `<li>+${value} ${effects[index]}</li>` : '').join('')}
+      ${card.bonus ? `<li>${card.bonus === 'draw' ? 'Compre uma carta' : 'Recupere 2 de vida'}</li>` : ''}</ul>
+      ${inMarket ? button(`Recrutar · ${card.cost}`, 'atlas-recruit', playing && resources.pesquisa >= card.cost, marketSlot + ':' + id)
+        : button('Jogar carta', 'atlas-play', playing, id)}
+    </article>`;
+  };
+  const linked = (a, b) => atlas.links.some(([from,to]) => (from === a && to === b) || (from === b && to === a));
+  const contenders = atlas.members.filter(member => member.id !== me && member.place === mine.place && !safe && (mine.team < 0 || mine.team !== member.team));
+  return `<div class="atlas-hud">
+    <section class="atlas-top">
+      <div><p class="atlas-kicker">Atlas dos Vínculos · Sala ${escape(state.code)}</p>
+        <h1>${finished ? (atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
+        ${finished ? `<p>${atlas.winners.map(escape).join(' · ')}</p>` : `<p>Rodada ${atlas.round} de ${atlas.limit} · <span id="atlas-clock" data-until="${atlas.until}"></span></p>`}
+      </div>
+      <div class="atlas-top-actions">
+        ${finished ? '' : '<a class="atlas-shortcut" href="#atlas-hand">Mão</a><a class="atlas-shortcut" href="#atlas-market">Mercado</a>'}
+        ${finished ? '' : '<button type="button" class="secondary" id="atlas-timeout" data-atlas-action="atlas-timeout" data-atlas-value="" hidden>Avançar turno expirado</button>'}
+        ${finished && me === host ? button('Voltar à sala', 'reset', true, '', 'primary') : ''}
+        ${playing ? button('Encerrar turno', 'atlas-end', true, '', 'primary') : ''}
+      </div>
+    </section>
+    <div class="atlas-status">
+      ${Object.entries(resources).map(([name, value]) => `<div><span>${name}</span><strong>${value}</strong></div>`).join('')}
+      <div><span>Vida</span><strong>${mine.life}/${atlas.maxLife}</strong></div>
+      <div><span>Carga</span><strong>${mine.cargo}</strong></div>
+      <div><span>Pontos</span><strong>${mine.score}</strong></div>
+    </div>
+    <div class="atlas-main">
+      <section class="atlas-board-panel">
+        <div class="atlas-section-heading"><div><p class="atlas-kicker">${escape(atlas.weather[0])}</p><h2>Arquipélago</h2></div>
+          <p>${escape(atlas.weather[1])}</p></div>
+        <div class="atlas-map-scroll" tabindex="0" aria-label="Mapa do arquipélago"><div class="atlas-map">
+          ${atlas.places.map(place => {
+            const occupants = atlas.members.filter(member => member.place === place.id);
+            const east = place.column < 4 && linked(place.id, place.id + 1);
+            const south = place.row < 3 && linked(place.id, place.id + 5);
+            const available = playing && resources.passos > 0 && linked(mine.place, place.id);
+            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}">
+              <button type="button" class="atlas-node" data-region="${place.region}" data-current="${mine.place === place.id}"
+                data-atlas-action="atlas-move" data-atlas-value="${place.id}" ${available ? '' : 'disabled'}>
+                <span class="atlas-symbol" aria-hidden="true">${icons[place.kind]}</span>
+                <strong>${escape(place.name)}</strong><small>${place.kind}</small>
+              </button>
+              <div class="atlas-tokens">${occupants.map(member => `<span data-player="${atlas.members.indexOf(member)}" title="${escape(member.name)}">${escape(member.name.slice(0, 2))}</span>`).join('')}</div>
+            </div>`;
+          }).join('')}
+        </div></div>
+      </section>
+      <aside class="atlas-sidebar">
+        <section class="atlas-site"><p class="atlas-kicker">Você está aqui · ${current.region}</p><h2>${escape(current.name)}</h2>
+          ${safe ? '<p>Área segura. Registre a carga ou recupere 3 de vida descansando.</p>' : ''}
+          ${current.kind === 'jazida' ? '<p>Explore esta jazida uma vez por turno para coletar carga.</p>' : ''}
+          ${current.kind === 'santuário' ? '<p>Conquiste o selo deste santuário para ganhar 7 de carga.</p>' : ''}
+          ${current.kind === 'rota' ? '<p>Use as ligações do mapa para continuar a expedição.</p>' : ''}
+          <div class="atlas-site-actions">
+            ${safe ? button('Registrar carga', 'atlas-bank', playing && mine.cargo > 0) + button('Descansar · 1 pesquisa', 'atlas-rest', playing && resources.pesquisa >= 1 && mine.life < atlas.maxLife && !atlas.rested) : ''}
+            ${current.kind === 'jazida' ? button('Explorar · 2 pesquisa', 'atlas-survey', playing && resources.pesquisa >= 2 && !atlas.gathered.includes(current.id)) : ''}
+            ${current.kind === 'santuário' ? button(mine.seals.includes(current.id) ? 'Selo conquistado' : 'Conquistar selo · 3 força', 'atlas-seal', playing && resources.força >= 3 && !mine.seals.includes(current.id)) : ''}
+            ${contenders.map(member => button('Duelar com ' + escape(member.name) + ' · 3 força', 'atlas-duel', playing && resources.força >= 3 && !atlas.dueled.includes(member.id), member.id)).join('')}
+          </div>
+        </section>
+        <section class="atlas-ranking"><div class="atlas-section-heading"><h2>Placar</h2><span>${mine.seals.length}/4 selos</span></div>
+          ${atlas.teams.length ? `<ul>${[...atlas.teams].sort((a,b) => b.score - a.score).map(team => `<li><span>${team.name} · ${playerNames(team.members)}</span><strong>${team.score} pts</strong></li>`).join('')}</ul>` : ''}
+          <ul>${[...atlas.members].sort((a,b) => b.score - a.score).map(member => `<li>
+            <span><strong>${escape(member.name)}${member.id === me ? ' (você)' : ''}</strong><small>${member.life} vida · ${member.guard} guarda · ${member.cargo} carga</small></span>
+            <strong>${member.score} pts</strong></li>`).join('')}</ul>
+        </section>
+        <details class="atlas-log"><summary>Diário de bordo</summary><ul>${atlas.log.map(event => `<li>${escape(event)}</li>`).join('')}</ul></details>
+      </aside>
+    </div>
+    ${finished ? '' : `<div class="atlas-deck">
+      <section class="atlas-hand" id="atlas-hand"><div class="atlas-section-heading"><div><h2>Sua mão</h2><p>${mine.deck} no baralho · ${mine.discard} no descarte</p></div>
+        ${playing && atlas.hand.length ? button('Jogar todas', 'atlas-play-all', true) : ''}</div>
+        ${atlas.hand.length ? `<div class="atlas-cards">${atlas.hand.map(id => cardView(id)).join('')}</div>`
+          : `<p>${playing ? 'Você jogou todas as cartas. Use os recursos antes de encerrar.' : 'Você compra cinco cartas quando sua vez começa.'}</p>`}
+        ${atlas.played.length ? `<p>Em jogo: ${atlas.played.map(id => escape(atlas.cards[id].name)).join(', ')}</p>` : ''}
+        <details class="atlas-collection"><summary>Ver composição do baralho</summary>
+          <ul>${Object.entries(atlas.collection).map(([id, count]) => `<li>${count}× ${escape(atlas.cards[id].name)}</li>`).join('')}</ul></details>
+      </section>
+      <section class="atlas-market" id="atlas-market"><div class="atlas-section-heading"><h2>Mercado de criaturas</h2><p>As cartas recrutadas vão para o descarte.</p></div>
+        <div class="atlas-cards">${atlas.market.map((id, slot) => id === null ? '' : cardView(id, slot)).join('') || '<p>O mercado está vazio.</p>'}</div>
+      </section>
+    </div>`}
+  </div>`;
+}

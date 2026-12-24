@@ -1,4 +1,5 @@
 import { configureRoomGroups, handlePairInvite, prepareRoomGroups, roomGroupsView } from './room-groups.mjs';
+import { atlasAct, atlasView } from './atlas.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { bluffAct, bluffView } from './bluff.mjs';
 import { identityAct, identityView } from './identity.mjs';
@@ -17,6 +18,7 @@ import { archiveAct, archiveView } from './arquivo.mjs';
 import { themedNote } from './thematic-decks.mjs';
 
 export function roomGame(game) {
+  if (game === 'atlas-dos-vinculos') return game;
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
     'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(game)
     ? game : 'nota-secreta';
@@ -27,6 +29,7 @@ function votingGame(game) {
 }
 
 export function roomCapacity(room) {
+  if (room.game === 'atlas-dos-vinculos') return 6;
   return votingGame(room.game) || ['duvido', 'impostor', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(room.game) ? 8 : 10;
 }
 
@@ -112,6 +115,7 @@ function gameView(room, player) {
   if (common.game === 'jogo-do-limite') return { ...common, ...limitView(room, player) };
   if (common.game === 'quem-mente-melhor') return { ...common, ...truthView(room, player) };
   if (common.game === 'expedicao-ao-arquivo') return { ...common, ...archiveView(room, player) };
+  if (common.game === 'atlas-dos-vinculos') return { ...common, ...atlasView(room, player) };
   if (common.game === 'o-intruso') return { ...common, ...intruderView(room, player) };
   if (common.game === 'linha-do-tempo') return { ...common, ...timelineView(room) };
   if (common.game === 'corrida-das-pistas') return { ...common, ...raceView(room, player) };
@@ -139,7 +143,7 @@ export function act(room, player, data) {
   }
   if (data.action === 'start' && player === room.players[0] && room.phase === 'lobby') {
     const setup = prepareRoomGroups(room, data, { requireGame, randomInt });
-    const nativeGroups = room.game === 'top-5' || room.game === 'expedicao-ao-arquivo';
+    const nativeGroups = ['top-5', 'expedicao-ao-arquivo', 'atlas-dos-vinculos'].includes(room.game);
     gameAct(room, player, {
       ...data,
       archiveMode: room.game === 'expedicao-ao-arquivo' && room.groupSetup ? setup.mode : data.archiveMode,
@@ -158,6 +162,7 @@ function gameAct(room, player, data) {
     room.publicRoom = data.publicRoom;
     return;
   }
+  if (room.game === 'atlas-dos-vinculos') return atlasAct(room, player, data, { requireGame, randomInt });
   if (votingGame(room.game)) {
     return bluffAct(room, player, data, { requireGame, randomInt });
   }

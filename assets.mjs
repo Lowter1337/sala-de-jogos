@@ -1,6 +1,10 @@
 import { artworkAssets } from './artwork.mjs';
 
 export const assets = [
+  ['/atlas-dos-vinculos', 'atlas.html', 'text/html'],
+  ['/atlas.css', 'atlas.css', 'text/css'],
+  ['/atlas-ui.js', 'atlas-ui.js', 'text/javascript'],
+  ['/midia/jogos/atlas-capa.png', 'midia/jogos/atlas-capa.png', 'image/png'],
   ['/', 'catalogo.html', 'text/html'],
   ['/nota-secreta', 'index.html', 'text/html'],
   ['/resposta-falsa', 'resposta-falsa.html', 'text/html'],

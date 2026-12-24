@@ -13,6 +13,7 @@ const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
 const archive = gameKey === 'expedicao-ao-arquivo';
+const atlasGame = gameKey === 'atlas-dos-vinculos';
 const intruder = gameKey === 'o-intruso';
 const timeline = gameKey === 'linha-do-tempo';
 const race = gameKey === 'corrida-das-pistas';
@@ -64,6 +65,7 @@ let archiveTab = 'map';
 let timelineLapCount = 2;
 let raceGoal = 15;
 let assist = true;
+let atlasDuration = 12;
 
 function showError(message = '') {
   const inline = byId('word-feedback');
@@ -923,7 +925,7 @@ function pairInviteSettings({ groups, incoming, outgoing }, players, me, nameOf)
 
 function groupLobbySettings(setup, players, me, owner, nameOf) {
   const { modes, mode, method, groups } = setup;
-  const labels = { solo: 'Individual', duplas: 'Duplas', equipes: 'Duas equipes' };
+  const labels = { solo: atlasGame ? 'Cada um por si' : 'Individual', duplas: 'Duplas', equipes: 'Duas equipes' };
   if (!owner && mode === 'solo') return '';
   return `<fieldset class="theme-picker group-picker">
     <legend>Duplas e equipes</legend>
@@ -938,7 +940,7 @@ function groupLobbySettings(setup, players, me, owner, nameOf) {
       <option value="manual" ${method === 'manual' ? 'selected' : ''}>Montar manualmente</option>
     </select>` : `<p class="muted">${{ sorteio: 'O jogo sorteia os grupos ao começar.', manual: 'O anfitrião está montando os grupos.', ordem: 'As duplas seguem a ordem de entrada.', convite: 'Convide alguém da sala para fazer dupla.' }[method]}</p>`}
     ${method === 'convite' ? pairInviteSettings(setup, players, me, nameOf) : ''}
-    ${!archive && !top5 ? '<p class="muted">Cada pessoa joga sua vez. Os pontos dos integrantes somam no placar do grupo.</p>' : ''}
+    ${!archive && !top5 && !atlasGame ? '<p class="muted">Cada pessoa joga sua vez. Os pontos dos integrantes somam no placar do grupo.</p>' : ''}
     ${method === 'manual' ? owner ? `<div class="group-member-grid">${players.map(({ id }) => {
       const assigned = groups.findIndex(group => group.members.includes(id));
       const capacity = mode === 'duplas' ? 2 : Math.ceil(players.length / 2);
@@ -957,6 +959,18 @@ function groupLobbySettings(setup, players, me, owner, nameOf) {
 function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
+  game.classList.toggle('atlas-active', atlasGame && phase !== 'lobby');
+  if (atlasGame && phase !== 'lobby') {
+    const openPanels = ['atlas-log', 'atlas-collection'].filter(panel => game.querySelector('.' + panel)?.open);
+    const mapOffset = game.querySelector('.atlas-map-scroll')?.scrollLeft ?? 0;
+    home.hidden = true;
+    game.hidden = false;
+    game.innerHTML = atlasHud(state, escape);
+    for (const panel of openPanels) game.querySelector('.' + panel)?.setAttribute('open', '');
+    game.querySelector('.atlas-map-scroll').scrollLeft = mapOffset;
+    refreshAtlasClock();
+    return;
+  }
   const owner = me === host;
   const guessing = round?.guesser === me;
   const nameOf = id => escape(players.find(player => player.id === id).name);
@@ -969,6 +983,8 @@ function render() {
   let content;
   if (phase === 'lobby') {
     let settings = '';
+    if (owner && atlasGame) settings = `<div><label for="atlas-duration">Rodadas</label><select id="atlas-duration">${state.atlas.durations.map(count =>
+      `<option value="${count}" ${count === atlasDuration ? 'selected' : ''}>${count}</option>`).join('')}</select></div>`;
     if (owner && top5) settings = `<div class="room-settings top5-settings">
       <div><label for="ranking-mode">Ranking</label><select id="ranking-mode">
         <option value="casa" ${rankingMode === 'casa' ? 'selected' : ''}>Seleção da casa</option>
@@ -992,9 +1008,9 @@ function render() {
       <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
     </label>`;
-    const themes = owner ? themeSettings() : '';
+    const themes = owner && !atlasGame ? themeSettings() : '';
     const groupSetup = state.groupSetup;
-    const canStart = players.length >= minimumPlayers && selectedThemes?.size > 0 && groupSetup.canStart;
+    const canStart = players.length >= minimumPlayers && (atlasGame || selectedThemes?.size > 0) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
@@ -1122,6 +1138,7 @@ game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'answer-assist') assist = event.target.checked;
+  if (event.target.id === 'atlas-duration') atlasDuration = Number(event.target.value);
   if (event.target.id === 'group-mode') send('group-mode', { mode: event.target.value });
   if (event.target.id === 'group-method') send('group-method', { method: event.target.value });
   if (event.target.dataset.groupMember) send('group-assign', {
@@ -1184,6 +1201,16 @@ game.addEventListener('submit', event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.dataset.atlasAction) {
+    const { atlasAction, atlasValue } = button.dataset;
+    const [slot, card] = atlasValue.split(':').map(Number);
+    const payload = {
+      'atlas-recruit': { slot, card }, 'atlas-play': { card: slot },
+      'atlas-move': { to: slot }, 'atlas-duel': { target: atlasValue },
+    };
+    send(atlasAction, payload[atlasAction]);
+    return;
+  }
   if (button.dataset.pairAction) {
     send(button.dataset.pairAction, { member: button.dataset.pairMember });
     return;
@@ -1266,7 +1293,8 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
-    categories: button.dataset.action === 'start' ? [...selectedThemes] : undefined,
+    categories: button.dataset.action === 'start' && !atlasGame ? [...selectedThemes] : undefined,
+    atlasDuration: atlasGame ? atlasDuration : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
     goal: raceGoal, assist, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
   });
@@ -1306,3 +1334,14 @@ if (token) {
 }
 setInterval(poll, 1200);
 if (forbidden || listGame) setInterval(refreshRoundClock, 250);
+
+function refreshAtlasClock() {
+  const clock = byId('atlas-clock');
+  if (!clock) return;
+  const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
+  const seconds = Math.max(0, Math.ceil((Number(clock.dataset.until) - now) / 1000));
+  clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  byId('atlas-timeout').hidden = seconds > 0;
+}
+
+if (atlasGame) setInterval(refreshAtlasClock, 500);
