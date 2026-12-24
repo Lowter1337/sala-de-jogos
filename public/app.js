@@ -186,8 +186,10 @@ function update(next) {
   }
   if (race && state?.round?.stage !== next.round?.stage) draft = undefined;
   if (impostor && state?.round?.wave !== next.round?.wave) draft = undefined;
+  const previous = state;
   state = next;
   render();
+  if (atlasGame) atlasSyncEffects(previous, next, escape);
 }
 
 function clueCount({ round, players }) {
@@ -1331,6 +1333,7 @@ async function poll() {
     if (error.status === 401 || error.status === 404) {
       sessionStorage.removeItem('nota-secreta:' + session.code);
       session = state = undefined;
+      if (atlasGame) atlasClearEffects();
       game.hidden = true;
       home.hidden = false;
     }

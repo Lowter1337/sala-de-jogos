@@ -70,7 +70,7 @@ function atlasHud(state, escape) {
             const east = place.column < 4 && linked(place.id, place.id + 1);
             const south = place.row < 3 && linked(place.id, place.id + 5);
             const available = playing && resources.passos > 0 && linked(mine.place, place.id);
-            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}">
+            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}" data-atlas-place="${place.id}">
               <button type="button" class="atlas-node" data-region="${place.region}" data-current="${mine.place === place.id}"
                 data-atlas-action="atlas-move" data-atlas-value="${place.id}" ${available ? '' : 'disabled'}>
                 <span class="atlas-symbol" aria-hidden="true">${icons[place.kind]}</span>
@@ -148,4 +148,65 @@ function atlasHud(state, escape) {
       </section>
     </div>`}
   </div>`;
+}
+
+const atlasEffectQueue = [];
+let atlasEffectTimer;
+
+function atlasClearEffects() {
+  atlasEffectQueue.length = 0;
+  clearTimeout(atlasEffectTimer);
+  atlasEffectTimer = undefined;
+  document.getElementById('atlas-effects')?.replaceChildren();
+}
+
+function atlasSyncEffects(previous, next, escape) {
+  if (!next.atlas.startedAt || previous?.atlas?.startedAt !== next.atlas.startedAt) {
+    atlasClearEffects();
+    return;
+  }
+  const latest = previous.atlas.effects?.at(-1)?.id ?? 0;
+  for (const event of next.atlas.effects ?? []) {
+    if (event.id > latest) atlasEffectQueue.push({ event, atlas: next.atlas });
+  }
+  if (atlasEffectTimer === undefined) atlasNextEffect(escape);
+}
+
+function atlasNextEffect(escape) {
+  const queued = atlasEffectQueue.shift();
+  if (!queued) return;
+  const { event, atlas } = queued;
+  const stage = document.getElementById('atlas-effects');
+  if (!stage) return;
+  const playerName = id => escape(atlas.members.find(member => member.id === id)?.name ?? 'Jogador');
+  const cardImage = id => `<img src="/midia/atlas/cartas/${id}.jpg" width="384" height="288" alt="" decoding="async">`;
+  const evolution = event.kind === 'evolution';
+  const card = atlas.cards[evolution ? event.to : event.attackerCard];
+  const type = atlas.types[card.era].name;
+  stage.innerHTML = `<div class="atlas-effect atlas-effect--${event.kind}" data-era="${card.era}">
+    ${evolution ? `<div class="atlas-effect-art" aria-hidden="true">
+      <span class="atlas-effect-before">${cardImage(event.from)}</span>
+      <span class="atlas-effect-after">${cardImage(event.to)}</span><span class="atlas-effect-ring"></span>
+    </div>
+    <p><strong>Evolução</strong><span>${playerName(event.player)}: ${escape(atlas.cards[event.from].name)} → ${escape(card.name)}</span></p>` :
+    `<div class="atlas-effect-impact" aria-hidden="true">${cardImage(event.attackerCard)}<span class="atlas-effect-ring"></span></div>
+    <p><strong>Vantagem de tipo</strong><span>${escape(type)} sobre ${escape(atlas.types[atlas.cards[event.defenderCard].era].name)} · +1 ao ataque</span>
+      <span>${playerName(event.target)} recebeu ${event.damage} de dano${event.blocked ? ' · ' + event.blocked + ' bloqueado pela guarda' : ''}</span></p>`}
+  </div>`;
+  const frame = stage.firstElementChild;
+  const tile = evolution ? null : document.querySelector(`[data-atlas-place="${event.place}"]`);
+  const start = () => {
+    if (!frame.isConnected || frame.dataset.running) return;
+    frame.dataset.running = 'true';
+    tile?.setAttribute('data-atlas-hit', card.era);
+    clearTimeout(atlasEffectTimer);
+    atlasEffectTimer = setTimeout(() => {
+      tile?.removeAttribute('data-atlas-hit');
+      stage.replaceChildren();
+      atlasEffectTimer = undefined;
+      atlasNextEffect(escape);
+    }, evolution ? 2550 : 2150);
+  };
+  atlasEffectTimer = setTimeout(start, 420);
+  Promise.allSettled(Array.from(frame.querySelectorAll('img'), image => image.decode())).then(start);
 }

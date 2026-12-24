@@ -154,6 +154,13 @@ function atlasHistory(match, text) {
   match.log.length = Math.min(match.log.length, 18);
 }
 
+function atlasVisualEvent(match, event) {
+  match.effects ??= [];
+  match.effectCount = (match.effectCount ?? 0) + 1;
+  match.effects.push({ ...event, id: match.effectCount });
+  if (match.effects.length > 8) match.effects.shift();
+}
+
 function atlasStartTurn(room, randomInt) {
   const match = room.atlas;
   const actor = match.order[room.index % match.order.length];
@@ -231,6 +238,7 @@ export function atlasView(room, player) {
       active: match.active, round: Math.min(match.limit, Math.floor(room.index / match.order.length) + 1),
       limit: match.limit, until: match.until, weather: atlasWeather[match.weather], log: match.log,
       timing: match.timing, startedAt: match.startedAt, finishedAt: match.finishedAt,
+      effects: match.effects ?? [],
       maxLife: atlasLife, market: match.market, hand: mine.hand, played: mine.played,
       collection,
       resources: Object.fromEntries(atlasResources.map((name, i) => [name, mine.resources[i]])),
@@ -263,7 +271,7 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
     const order = atlasShuffle(room.players.map(({ id }) => id), randomInt);
     room.atlas = {
       order, limit: timing.rounds, timing, weather: 0, log: ['Expedição iniciada no Porto-Aurora.'],
-      market: Array(6).fill(null), marketEra: 0,
+      market: Array(6).fill(null), marketEra: 0, effects: [], effectCount: 0,
       packs: atlasEras.map((_, era) => atlasShuffle(atlasCreatures.filter(card => card.era === era).flatMap(({ id }) => [id, id]), randomInt)),
       teams: teams.map((members, index) => ({ members, name: 'Equipe ' + (index + 1) })),
       members: Object.fromEntries(order.map(id => [id, {
@@ -334,6 +342,7 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       member.discard.push(evolution.id);
       if (member.lead === card) member.lead = evolution.id;
       atlasHistory(match, player.name + ' evoluiu ' + atlasCards[card].name + ' para ' + atlasCards[evolution.id].name + '.');
+      atlasVisualEvent(match, { kind: 'evolution', player: player.id, from: card, to: evolution.id });
       break;
     }
     case 'atlas-move': {
@@ -398,9 +407,13 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       requireGame(!member.dueled.includes(rival.id) && stats[2] >= 3, 'O duelo pede 3 de força e pode ocorrer uma vez por rival a cada turno.');
       stats[2] -= 3;
       member.dueled.push(rival.id);
-      const { blocked, damage } = atlasDuelPreview(member, target);
+      const { modifier, blocked, damage } = atlasDuelPreview(member, target);
       target.resources[3] -= blocked;
       target.life -= damage;
+      if (modifier > 0) atlasVisualEvent(match, {
+        kind: 'advantage', player: player.id, target: rival.id, attackerCard: member.lead, defenderCard: target.lead,
+        place: place.id, damage, blocked,
+      });
       if (target.life <= 0) {
         member.cargo += Math.ceil(target.cargo / 2) + 2;
         target.cargo = Math.floor(target.cargo / 2);
