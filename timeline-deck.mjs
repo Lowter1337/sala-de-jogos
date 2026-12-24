@@ -243,4 +243,80 @@ export const timelineDeck = {
 2024|A versão alfa fechada de SMITE 2 passa a ficar disponível em tempo integral
 2025|SMITE 2 abre sua versão beta gratuita ao público
 `,
+  "Futebol internacional": `
+1930|O Uruguai vence a primeira Copa do Mundo masculina da FIFA
+1934|A Itália conquista sua primeira Copa do Mundo masculina
+1954|A Alemanha Ocidental vence a Hungria na final de Copa conhecida como Milagre de Berna
+1956|O Real Madrid vence a primeira Copa dos Campeões da Europa, antecessora da Champions League
+1961|O Benfica conquista sua primeira Copa dos Campeões da Europa
+1963|O Milan conquista sua primeira Copa dos Campeões da Europa
+1966|A Inglaterra vence a Copa do Mundo masculina em Wembley
+1967|O Celtic conquista a Copa dos Campeões da Europa na final disputada em Lisboa
+1968|O Manchester United conquista sua primeira Copa dos Campeões da Europa
+1971|O Ajax conquista sua primeira Copa dos Campeões da Europa
+1974|Os Países Baixos chegam pela primeira vez à final da Copa do Mundo masculina
+1974|O Bayern de Munique conquista sua primeira Copa dos Campeões da Europa
+1978|A Argentina conquista sua primeira Copa do Mundo masculina
+1979|O Nottingham Forest conquista sua primeira Copa dos Campeões da Europa
+1982|A Itália conquista seu terceiro título mundial masculino, na Espanha
+1986|Maradona marca o gol conhecido como Mão de Deus contra a Inglaterra na Copa do Mundo
+1986|O Steaua de Bucareste vence o Barcelona nos pênaltis na final da Copa dos Campeões da Europa
+1990|A Alemanha Ocidental vence a Argentina na final da Copa do Mundo masculina na Itália
+1991|Os Estados Unidos vencem a primeira Copa do Mundo feminina da FIFA
+1992|O Barcelona conquista sua primeira Copa dos Campeões da Europa com gol de Ronald Koeman em Wembley
+1993|O Olympique de Marselha vence a primeira edição com o nome UEFA Champions League
+1997|O Borussia Dortmund vence a Juventus e conquista sua primeira Champions League
+1998|A França conquista sua primeira Copa do Mundo masculina
+2004|O Porto treinado por José Mourinho vence a Champions League
+2005|O Liverpool reage após sofrer três gols e vence o Milan na final da Champions em Istambul
+2006|A Itália vence a França nos pênaltis e conquista seu quarto título mundial masculino
+2010|A Espanha conquista sua primeira Copa do Mundo masculina com gol de Iniesta na prorrogação
+2011|O Japão conquista sua primeira Copa do Mundo feminina da FIFA
+2012|O Chelsea conquista sua primeira Champions League na final disputada em Munique
+2014|Mario Götze marca o gol do título da Alemanha na final da Copa do Mundo no Maracanã
+2018|A França conquista seu segundo título mundial masculino, na Rússia
+2022|A Argentina de Lionel Messi vence a França nos pênaltis na final da Copa do Mundo
+2023|A Espanha conquista sua primeira Copa do Mundo feminina da FIFA
+2023|O Manchester City conquista sua primeira Champions League
+2024|O Real Madrid vence o Borussia Dortmund e chega ao décimo quinto título da Champions, contando a antiga Copa dos Campeões
+2025|O Paris Saint-Germain conquista sua primeira Champions League
+`,
+  "Cultura geek e quadrinhos": `
+1929|Tintim aparece pela primeira vez no suplemento belga Le Petit Vingtième
+1934|Flash Gordon estreia nas tiras de jornal de Alex Raymond
+1936|O Fantasma, criado por Lee Falk, estreia nas tiras de jornal
+1938|O Superman estreia na edição nº 1 de Action Comics
+1939|Batman aparece pela primeira vez na edição nº 27 de Detective Comics
+1940|Jay Garrick, o primeiro Flash, estreia na edição nº 1 de Flash Comics, pelo ano de capa
+1940|Alan Scott estreia como Lanterna Verde na edição nº 16 de All-American Comics
+1940|Dick Grayson estreia como Robin na edição nº 38 de Detective Comics
+1941|A Mulher-Maravilha aparece pela primeira vez na edição nº 8 de All Star Comics, pelo ano de capa
+1941|Aquaman estreia na edição nº 73 de More Fun Comics
+1950|A tira Peanuts, de Charles Schulz, estreia nos jornais
+1959|Astérix e Obélix aparecem na primeira edição da revista francesa Pilote
+1959|Bidu e Franjinha aparecem nas primeiras tiras publicadas de Mauricio de Sousa
+1960|A Liga da Justiça estreia na edição nº 28 de The Brave and the Bold, pelo ano de capa
+1961|O Quarteto Fantástico estreia na edição nº 1 da revista da equipe
+1962|Peter Parker estreia como Homem-Aranha na edição nº 15 de Amazing Fantasy
+1962|Bruce Banner vira o Hulk na edição nº 1 de The Incredible Hulk
+1963|A equipe original dos X-Men estreia na edição nº 1 de The X-Men
+1963|Tony Stark estreia como Homem de Ferro na edição nº 39 de Tales of Suspense
+1963|Thor, Homem de Ferro, Hulk, Homem-Formiga e Vespa se reúnem no primeiro gibi dos Vingadores
+1963|Mônica estreia em uma tira do Cebolinha
+1964|Matt Murdock estreia como Demolidor na primeira edição de Daredevil
+1964|Mafalda estreia como tira publicada na revista argentina Primera Plana
+1966|T’Challa estreia como Pantera Negra na edição nº 52 de Fantastic Four
+1970|A primeira revista própria da Mônica é publicada pela Editora Abril
+1973|Blade estreia nos quadrinhos na edição nº 10 de The Tomb of Dracula
+1974|Wolverine faz sua primeira aparição completa na edição nº 181 de The Incredible Hulk
+1984|Sai a primeira edição em preto e branco dos quadrinhos das Tartarugas Ninja
+1986|A primeira edição de Watchmen chega às bancas
+1986|A DC lança a primeira edição da minissérie Batman: O Cavaleiro das Trevas, de Frank Miller
+1989|A DC lança a primeira edição de Sandman, de Neil Gaiman, pelo ano de capa
+1991|Deadpool estreia na edição nº 98 de The New Mutants, pelo ano de capa
+1993|Arlequina estreia nos quadrinhos na edição nº 12 de The Batman Adventures
+1994|A Dark Horse lança a primeira edição da minissérie Hellboy: Sementes da Destruição
+2003|A Image Comics publica a primeira edição de The Walking Dead
+2011|Miles Morales estreia nos quadrinhos na edição nº 4 de Ultimate Fallout
+`,
 };
