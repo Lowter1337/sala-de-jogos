@@ -18,10 +18,19 @@
       <details class="atlas-sound-settings" id="atlas-sound-settings">
         <summary>Som</summary>
         <div>
-          <label for="atlas-volume">Volume <output id="atlas-volume-value" for="atlas-volume">45%</output></label>
-          <input type="range" id="atlas-volume" min="0" max="100" value="45">
-          <label class="atlas-mute"><input type="checkbox" id="atlas-mute"> Silenciar</label>
-          <button type="button" id="atlas-sound-test" class="secondary">Testar som</button>
+          <fieldset>
+            <legend>Música</legend>
+            <label for="atlas-music-volume">Volume <output id="atlas-music-volume-value" for="atlas-music-volume">25%</output></label>
+            <input type="range" id="atlas-music-volume" min="0" max="100" value="25">
+            <label class="atlas-mute"><input type="checkbox" id="atlas-music-mute"> Silenciar música</label>
+          </fieldset>
+          <fieldset>
+            <legend>Efeitos sonoros</legend>
+            <label for="atlas-volume">Volume <output id="atlas-volume-value" for="atlas-volume">45%</output></label>
+            <input type="range" id="atlas-volume" min="0" max="100" value="45">
+            <label class="atlas-mute"><input type="checkbox" id="atlas-mute"> Silenciar efeitos</label>
+            <button type="button" id="atlas-sound-test" class="secondary">Testar efeito</button>
+          </fieldset>
         </div>
       </details>
       <button class="text-button" id="rules-button" type="button">Como jogar</button>

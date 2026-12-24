@@ -189,7 +189,10 @@ function update(next) {
   const previous = state;
   state = next;
   render();
-  if (atlasGame) atlasSyncEffects(previous, next, escape);
+  if (atlasGame) {
+    atlasSyncEffects(previous, next, escape);
+    atlasSyncMusic(next);
+  }
 }
 
 function clueCount({ round, players }) {
@@ -1333,7 +1336,10 @@ async function poll() {
     if (error.status === 401 || error.status === 404) {
       sessionStorage.removeItem('nota-secreta:' + session.code);
       session = state = undefined;
-      if (atlasGame) atlasClearEffects();
+      if (atlasGame) {
+        atlasClearEffects();
+        atlasSyncMusic(null);
+      }
       game.hidden = true;
       home.hidden = false;
     }
