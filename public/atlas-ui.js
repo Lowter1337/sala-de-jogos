@@ -6,6 +6,8 @@ function atlasHud(state, escape) {
   const finished = phase === 'finished';
   const playing = atlas.active === me;
   const safe = ['porto', 'abrigo'].includes(current.kind);
+  const nextSurvey = atlas.gathered[current.id] ?? atlas.round;
+  const deckTotal = Object.values(atlas.collection).reduce((sum, count) => sum + count, 0);
   const resources = atlas.resources;
   const icons = { porto: '⚓', abrigo: '⌂', rota: '◇', jazida: '◆', 'santuário': '✦' };
   const playerNames = ids => ids.map(id => escape(atlas.members.find(member => member.id === id).name)).join(' e ');
@@ -30,7 +32,7 @@ function atlasHud(state, escape) {
     <section class="atlas-top">
       <div><p class="atlas-kicker">Atlas dos Vínculos · Sala ${escape(state.code)}</p>
         <h1>${finished ? (atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
-        ${finished ? `<p>${atlas.winners.map(escape).join(' · ')}</p>` : `<p>Rodada ${atlas.round} de ${atlas.limit} · <span id="atlas-clock" data-until="${atlas.until}"></span></p>`}
+        ${finished ? `<p>${atlas.winners.map(escape).join(' · ')} · ${Math.max(1, Math.round((atlas.finishedAt - atlas.startedAt) / 60000))} min de partida</p>` : `<p>${escape(atlas.timing.label)}${atlas.timing.minutes ? ' (~' + atlas.timing.minutes + ' min)' : ''} · Rodada ${atlas.round} de ${atlas.limit} · <span id="atlas-clock" data-until="${atlas.until}"></span></p>`}
       </div>
       <div class="atlas-top-actions">
         ${finished ? '' : '<a class="atlas-shortcut" href="#atlas-hand">Mão</a><a class="atlas-shortcut" href="#atlas-market">Mercado</a>'}
@@ -69,15 +71,20 @@ function atlasHud(state, escape) {
       <aside class="atlas-sidebar">
         <section class="atlas-site"><p class="atlas-kicker">Você está aqui · ${current.region}</p><h2>${escape(current.name)}</h2>
           ${safe ? '<p>Área segura. Registre a carga ou recupere 3 de vida descansando.</p>' : ''}
-          ${current.kind === 'jazida' ? '<p>Explore esta jazida uma vez por turno para coletar carga.</p>' : ''}
+          ${current.kind === 'jazida' ? `<p>${nextSurvey > atlas.round ? (nextSurvey > atlas.limit ? 'Esta jazida não se recupera antes do fim da partida.' : 'Disponível novamente na rodada ' + nextSurvey + '.') : 'Colete carga. A jazida leva três rodadas para se recuperar para você.'}</p>` : ''}
           ${current.kind === 'santuário' ? '<p>Conquiste o selo deste santuário para ganhar 7 de carga.</p>' : ''}
           ${current.kind === 'rota' ? '<p>Use as ligações do mapa para continuar a expedição.</p>' : ''}
           <div class="atlas-site-actions">
             ${safe ? button('Registrar carga', 'atlas-bank', playing && mine.cargo > 0) + button('Descansar · 1 pesquisa', 'atlas-rest', playing && resources.pesquisa >= 1 && mine.life < atlas.maxLife && !atlas.rested) : ''}
-            ${current.kind === 'jazida' ? button('Explorar · 2 pesquisa', 'atlas-survey', playing && resources.pesquisa >= 2 && !atlas.gathered.includes(current.id)) : ''}
+            ${current.kind === 'jazida' ? button('Explorar · 2 pesquisa', 'atlas-survey', playing && resources.pesquisa >= 2 && nextSurvey <= atlas.round) : ''}
             ${current.kind === 'santuário' ? button(mine.seals.includes(current.id) ? 'Selo conquistado' : 'Conquistar selo · 3 força', 'atlas-seal', playing && resources.força >= 3 && !mine.seals.includes(current.id)) : ''}
             ${contenders.map(member => button('Duelar com ' + escape(member.name) + ' · 3 força', 'atlas-duel', playing && resources.força >= 3 && !atlas.dueled.includes(member.id), member.id)).join('')}
           </div>
+        </section>
+        <section class="atlas-contracts"><div class="atlas-section-heading"><h2>Seus contratos</h2><span>+${mine.contractPoints} pts</span></div>
+          <ul>${atlas.contracts.map(contract => `<li><strong>${escape(contract.name)}</strong><p>${escape(contract.text)}</p>
+            <progress aria-label="${escape(contract.name)}" value="${contract.progress}" max="${contract.goal}"></progress>
+            <small>${contract.claimed ? 'Concluído' : contract.progress + '/' + contract.goal} · ${contract.points} pts</small></li>`).join('')}</ul>
         </section>
         <section class="atlas-ranking"><div class="atlas-section-heading"><h2>Placar</h2><span>${mine.seals.length}/4 selos</span></div>
           ${atlas.teams.length ? `<ul>${[...atlas.teams].sort((a,b) => b.score - a.score).map(team => `<li><span>${team.name} · ${playerNames(team.members)}</span><strong>${team.score} pts</strong></li>`).join('')}</ul>` : ''}
@@ -94,6 +101,8 @@ function atlasHud(state, escape) {
         ${atlas.hand.length ? `<div class="atlas-cards">${atlas.hand.map(id => cardView(id)).join('')}</div>`
           : `<p>${playing ? 'Você jogou todas as cartas. Use os recursos antes de encerrar.' : 'Você compra cinco cartas quando sua vez começa.'}</p>`}
         ${atlas.played.length ? `<p>Em jogo: ${atlas.played.map(id => escape(atlas.cards[id].name)).join(', ')}</p>` : ''}
+        ${playing && safe && !atlas.trimmed && deckTotal > 7 && atlas.played.some(id => atlas.cards[id].era === -1) ? `<details class="atlas-trim"><summary>Aposentar equipamento · 2 pesquisa</summary>
+          <div class="atlas-site-actions">${[...new Set(atlas.played)].filter(id => atlas.cards[id].era === -1).map(id => button('Retirar ' + escape(atlas.cards[id].name), 'atlas-trim', resources.pesquisa >= 2, id)).join('')}</div></details>` : ''}
         <details class="atlas-collection"><summary>Ver composição do baralho</summary>
           <ul>${Object.entries(atlas.collection).map(([id, count]) => `<li>${count}× ${escape(atlas.cards[id].name)}</li>`).join('')}</ul></details>
       </section>

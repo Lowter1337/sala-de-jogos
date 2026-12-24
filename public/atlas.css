@@ -79,7 +79,7 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
 .atlas-status span { color: var(--atlas-muted); text-transform: capitalize; font-size: .75rem; }
 .atlas-status strong { color: var(--atlas-gold); font: bold 1.18rem/1 Georgia, serif; }
 .atlas-main, .atlas-deck { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(240px, 1fr); gap: .65rem; align-items: start; }
-.atlas-board-panel, .atlas-site, .atlas-ranking, .atlas-log, .atlas-hand, .atlas-market {
+.atlas-board-panel, .atlas-site, .atlas-ranking, .atlas-log, .atlas-hand, .atlas-market, .atlas-contracts {
   min-width: 0;
   padding: clamp(.65rem, 1.5vw, 1.1rem);
   border: 1px solid var(--atlas-border);
@@ -153,6 +153,9 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
 .atlas-site > p { margin: .3rem 0 .45rem; font-size: .83rem; }
 .atlas-ranking li { display: flex; justify-content: space-between; gap: .5rem; padding: .42rem 0; border-top: 1px solid var(--atlas-border); font-size: .81rem; }
 .atlas-ranking li small { display: block; }
+.atlas-contracts li { border-top: 1px solid var(--atlas-border); padding: .5rem 0; font-size: .8rem; }
+.atlas-contracts p { margin: .25rem 0; }
+.atlas-contracts progress { display: block; width: 100%; margin: .2rem 0; accent-color: var(--atlas-gold); }
 .atlas-log summary { cursor: pointer; }
 .atlas-log ul { margin-top: .6rem; }
 .atlas-log li { color: var(--atlas-muted); padding: .24rem 0; font-size: .77rem; }
@@ -181,6 +184,9 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
 .atlas-collection { margin-top: .7rem; color: var(--atlas-muted); font-size: .8rem; }
 .atlas-collection summary { cursor: pointer; }
 .atlas-collection ul { margin-top: .4rem; display: flex; flex-wrap: wrap; gap: .35rem .8rem; }
+.atlas-trim { margin-top: .55rem; color: var(--atlas-muted); font-size: .8rem; }
+.atlas-trim summary { cursor: pointer; }
+.atlas-trim .atlas-site-actions { margin-top: .45rem; }
 @media (max-width: 870px) {
   .atlas-main { grid-template-columns: minmax(0,1fr); }
   .atlas-sidebar { grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); }

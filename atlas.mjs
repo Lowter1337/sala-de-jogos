@@ -26,8 +26,32 @@ const atlasCreatures = [
   ['Polvastro',3,[1,2,0,1]], ['Orbitatu',3,[0,2,1,2]], ['Lunágil',4,[3,1,0,0],'draw'], ['Cometim',4,[2,0,3,0]],
   ['Nebulince',5,[2,2,1,0],'draw'], ['Selenarca',5,[0,2,2,3],'heal'], ['Cervocéu',6,[3,2,1,2]], ['Serafim de Quasar',7,[2,2,3,2],'draw'],
 ].map(([name, cost, effect, bonus], i) => ({ id: i + atlasStarters.length, name, cost, effect, bonus, era: Math.floor(i / 8) }));
+for (const [era, creatures] of [
+  [['Fungolé',3,[1,2,0,1]],['Talhador de Casca',4,[0,2,3,0]],['Lótus de Pedra',5,[2,1,0,3],'heal'],['Faunara',6,[2,2,2,1],'draw']],
+  [['Ostrilha',3,[0,2,0,2]],['Marimbúzio',4,[2,0,2,1]],['Salamoura',5,[1,3,1,1],'draw'],['Cavalo de Coral',6,[3,1,0,3],'heal']],
+  [['Brasepim',3,[2,0,1,1]],['Garrafogo',4,[0,2,3,0]],['Carvoeiro Rubro',5,[1,1,3,1],'draw'],['Fênix de Latão',6,[2,1,3,1],'heal']],
+  [['Astroli',3,[0,2,0,1],'draw'],['Rabiastro',4,[2,1,2,0]],['Bóson da Lua',5,[0,2,2,3]],['Sagiturno',6,[2,2,2,1],'draw']],
+].entries()) {
+  for (const [name, cost, effect, bonus] of creatures) {
+    atlasCreatures.push({ id: atlasStarters.length + atlasCreatures.length, name, cost, effect, bonus, era });
+  }
+}
 const atlasCards = [...atlasStarters, ...atlasCreatures];
-const atlasDurations = [8,12,16];
+const atlasDurations = [
+  { minutes: 40, label: 'Travessia', turns: 40 },
+  { minutes: 75, label: 'Expedição', turns: 60 },
+  { minutes: 120, label: 'Grande Jornada', turns: 80 },
+];
+const atlasContracts = [
+  { name: 'Cartografia do Arquipélago', text: 'Visite 12 locais diferentes.', key: 'visits', goal: 12, points: 8 },
+  { name: 'Guardião dos Santuários', text: 'Conquiste três selos diferentes.', key: 'seals', goal: 3, points: 9 },
+  { name: 'Diário de Campo', text: 'Explore quatro jazidas diferentes.', key: 'surveys', goal: 4, points: 9 },
+  { name: 'Aliança das Eras', text: 'Recrute criaturas das quatro gerações.', key: 'eras', goal: 4, points: 8 },
+  { name: 'Rede de Refúgios', text: 'Registre carga em três locais seguros diferentes.', key: 'banks', goal: 3, points: 9 },
+  { name: 'Coleção Viva', text: 'Recrute seis espécies diferentes.', key: 'recruits', goal: 6, points: 8 },
+  { name: 'Operação de Resgate', text: 'Recupere 8 pontos de vida com cartas ou descansos.', key: 'healed', goal: 8, points: 10 },
+  { name: 'Subida ao Éter', text: 'Visite os cinco locais da região Éter.', key: 'ether', goal: 5, points: 7 },
+];
 const atlasWeather = [
   ['Mar calmo','Nenhum bônus de clima nesta rodada.'],
   ['Vento favorável','Todo mundo recebe +1 passo no início do turno.'],
@@ -35,7 +59,32 @@ const atlasWeather = [
   ['Neblina','Cada jogador recebe +2 de guarda no início do turno.'],
 ];
 const atlasLife = 8;
-const atlasTurnMs = 150_000;
+
+function atlasTiming(profile, count) {
+  const rounds = Math.max(1, Math.round(profile.turns / Math.max(2, count)));
+  const tempo = Math.round(profile.minutes * 60 / (rounds * Math.max(2, count)));
+  return { ...profile, rounds, tempo, seconds: tempo + 25 };
+}
+
+function atlasRound(room) {
+  return Math.floor(room.index / room.players.length) + 1;
+}
+
+function atlasRemember(list, value) {
+  if (!list.includes(value)) list.push(value);
+}
+
+function atlasHeal(member, amount) {
+  const recovered = Math.min(atlasLife - member.life, amount);
+  member.life += recovered;
+  member.healed += recovered;
+}
+
+function atlasContractView(member, id) {
+  const contract = atlasContracts[id];
+  const progress = contract.key === 'healed' ? member.healed : member[contract.key].length;
+  return { id, ...contract, progress: Math.min(progress, contract.goal), claimed: member.claimed.includes(id) };
+}
 
 function atlasShuffle(cards, randomInt) {
   for (let index = cards.length - 1; index > 0; index--) {
@@ -58,7 +107,7 @@ function atlasPlayCard(member, index, randomInt) {
   member.played.push(id);
   card.effect.forEach((amount, i) => { member.resources[i] += amount; });
   if (card.bonus === 'draw') atlasDraw(member, 1, randomInt);
-  if (card.bonus === 'heal') member.life = Math.min(atlasLife, member.life + 2);
+  if (card.bonus === 'heal') atlasHeal(member, 2);
 }
 
 function atlasRefill(match) {
@@ -82,12 +131,14 @@ function atlasStartTurn(room, randomInt) {
   const match = room.atlas;
   const actor = match.order[room.index % match.order.length];
   match.active = actor;
-  match.until = Date.now() + atlasTurnMs;
+  const now = Date.now();
+  match.until = now + match.timing.seconds * 1000;
+  match.startedAt ??= now;
   const member = match.members[actor];
   member.resources = [match.weather === 1 ? 1 : 0, 0, 0, match.weather === 3 ? 2 : 0];
-  member.gathered = [];
   member.dueled = [];
   member.rested = false;
+  member.trimmed = false;
   atlasDraw(member, 5, randomInt);
 }
 
@@ -98,6 +149,7 @@ function atlasEndTurn(room, randomInt) {
   room.index++;
   if (room.index >= match.limit * match.order.length) {
     room.phase = 'finished';
+    match.finishedAt = Date.now();
     match.active = null;
     return;
   }
@@ -109,7 +161,7 @@ function atlasEndTurn(room, randomInt) {
 }
 
 function atlasScore(member, finished) {
-  return member.banked + (finished ? Math.floor(member.cargo / 2) : 0);
+  return member.banked + member.contractPoints + (finished ? Math.floor(member.cargo / 2) : 0);
 }
 
 function atlasSafe(place) {
@@ -119,11 +171,11 @@ function atlasSafe(place) {
 export function atlasView(room, player) {
   const match = room.atlas;
   const finished = room.phase === 'finished';
-  if (!match || room.phase === 'lobby') return { atlas: { durations: atlasDurations } };
+  if (!match || room.phase === 'lobby') return { atlas: { durations: atlasDurations.map(profile => atlasTiming(profile, room.players.length)) } };
   const mine = match.members[player.id];
   const members = room.players.map(({ id, name }) => {
-    const { place, life, cargo, banked, seals, team, resources, deck, discard } = match.members[id];
-    return { id, name, place, life, cargo, banked, seals, team, guard: resources[3], deck: deck.length, discard: discard.length, score: atlasScore(match.members[id], finished) };
+    const { place, life, cargo, banked, seals, team, resources, deck, discard, contractPoints } = match.members[id];
+    return { id, name, place, life, cargo, banked, seals, team, contractPoints, guard: resources[3], deck: deck.length, discard: discard.length, score: atlasScore(match.members[id], finished) };
   });
   const teams = match.teams.map((team, index) => ({
     ...team, score: members.filter(member => member.team === index).reduce((sum, member) => sum + member.score, 0),
@@ -137,10 +189,12 @@ export function atlasView(room, player) {
       places: atlasPlaces, links: atlasLinks, cards: atlasCards, eras: atlasEras, members, teams,
       active: match.active, round: Math.min(match.limit, Math.floor(room.index / match.order.length) + 1),
       limit: match.limit, until: match.until, weather: atlasWeather[match.weather], log: match.log,
+      timing: match.timing, startedAt: match.startedAt, finishedAt: match.finishedAt,
       maxLife: atlasLife, market: match.market, hand: mine.hand, played: mine.played,
       collection,
       resources: Object.fromEntries(atlasResources.map((name, i) => [name, mine.resources[i]])),
-      gathered: mine.gathered, dueled: mine.dueled, rested: mine.rested,
+      gathered: mine.gathered, dueled: mine.dueled, rested: mine.rested, trimmed: mine.trimmed,
+      contracts: mine.contracts.map(id => atlasContractView(mine, id)),
       winners: finished ? ranking.filter(entry => entry.score === Math.max(...ranking.map(item => item.score))).map(entry => entry.name) : [],
     },
   };
@@ -157,18 +211,23 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
   }
   if (data.action === 'start') {
     requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos duas pessoas.');
-    requireGame(atlasDurations.includes(data.atlasDuration), 'Escolha a duração da partida.');
+    const profile = atlasDurations.find(({ minutes }) => minutes === data.atlasDuration);
+    const legacy = [8,12,16].includes(data.atlasDuration);
+    requireGame(profile || legacy, 'Escolha a duração da partida.');
+    const timing = profile ? atlasTiming(profile, room.players.length) : { label: 'Clássica', rounds: data.atlasDuration, seconds: 150 };
     const teams = data.groupMembers ?? [];
     const order = atlasShuffle(room.players.map(({ id }) => id), randomInt);
     room.atlas = {
-      order, limit: data.atlasDuration, weather: 0, log: ['Expedição iniciada no Porto-Aurora.'],
+      order, limit: timing.rounds, timing, weather: 0, log: ['Expedição iniciada no Porto-Aurora.'],
       market: Array(6).fill(null), marketEra: 0,
       packs: atlasEras.map((_, era) => atlasShuffle(atlasCreatures.filter(card => card.era === era).flatMap(({ id }) => [id, id]), randomInt)),
       teams: teams.map((members, index) => ({ members, name: 'Equipe ' + (index + 1) })),
       members: Object.fromEntries(order.map(id => [id, {
         place: 0, life: atlasLife, banked: 0, cargo: 0, seals: [], team: teams.findIndex(group => group.includes(id)),
         deck: atlasShuffle([0,0,0,1,1,1,2,2,3,4], randomInt),
-        hand: [], played: [], discard: [], gathered: [], dueled: [], rested: false, resources: [0,0,0,0],
+        hand: [], played: [], discard: [], gathered: {}, dueled: [], rested: false, trimmed: false, resources: [0,0,0,0],
+        contracts: atlasShuffle(atlasContracts.map((_, id) => id), randomInt).slice(0,2),
+        claimed: [], contractPoints: 0, visits: [0], surveys: [], eras: [], banks: [], recruits: [], healed: 0, ether: [],
       }])),
     };
     room.index = 0;
@@ -206,6 +265,8 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       requireGame(stats[1] >= card.cost, 'Pesquisa insuficiente.');
       stats[1] -= card.cost;
       member.discard.push(id);
+      atlasRemember(member.eras, card.era);
+      atlasRemember(member.recruits, id);
       match.market[data.slot] = null;
       atlasRefill(match);
       atlasHistory(match, player.name + ' recrutou ' + card.name + '.');
@@ -217,12 +278,15 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       requireGame(stats[0] >= 1, 'Você precisa de um passo.');
       stats[0]--;
       member.place = next.id;
+      atlasRemember(member.visits, next.id);
+      if (next.region === 'Éter') atlasRemember(member.ether, next.id);
       break;
     }
     case 'atlas-survey': {
-      requireGame(place.kind === 'jazida' && !member.gathered.includes(place.id) && stats[1] >= 2, 'A jazida pede 2 de pesquisa e pode ser explorada uma vez por turno.');
+      requireGame(place.kind === 'jazida' && (member.gathered[place.id] ?? 0) <= atlasRound(room) && stats[1] >= 2, 'A jazida pede 2 de pesquisa. Depois da coleta, aguarde três rodadas para explorar esse local outra vez.');
       stats[1] -= 2;
-      member.gathered.push(place.id);
+      member.gathered[place.id] = atlasRound(room) + 3;
+      atlasRemember(member.surveys, place.id);
       member.cargo += place.region === 'Éter' ? 5 : 4;
       if (match.weather === 2) member.cargo++;
       atlasHistory(match, player.name + ' explorou ' + place.name + '.');
@@ -240,6 +304,7 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
     case 'atlas-bank':
       requireGame(atlasSafe(place) && member.cargo > 0, 'Leve carga ao porto ou a um abrigo para registrar os pontos.');
       member.banked += member.cargo;
+      atlasRemember(member.banks, place.id);
       atlasHistory(match, player.name + ' registrou ' + member.cargo + ' pontos.');
       member.cargo = 0;
       break;
@@ -247,8 +312,20 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       requireGame(atlasSafe(place) && !member.rested && member.life < atlasLife && stats[1] >= 1, 'Descanse no abrigo ou porto por 1 de pesquisa, uma vez por turno.');
       stats[1]--;
       member.rested = true;
-      member.life = Math.min(atlasLife, member.life + 3);
+      atlasHeal(member, 3);
       break;
+    case 'atlas-trim': {
+      const card = data.card;
+      const index = member.played.indexOf(card);
+      const total = member.deck.length + member.discard.length + member.hand.length + member.played.length;
+      requireGame(atlasSafe(place) && !member.trimmed && stats[1] >= 2 && total > 7 && index >= 0 &&
+        atlasCards[card].era === -1, 'Em um local seguro, retire um equipamento já jogado por 2 de pesquisa. O baralho deve ficar com pelo menos sete cartas.');
+      stats[1] -= 2;
+      member.trimmed = true;
+      member.played.splice(index, 1);
+      atlasHistory(match, player.name + ' aposentou ' + atlasCards[card].name + '.');
+      break;
+    }
     case 'atlas-duel': {
       requireGame(typeof data.target === 'string' && room.players.some(candidate => candidate.id === data.target && candidate.id !== player.id), 'Escolha um adversário.');
       const target = match.members[data.target];
@@ -276,5 +353,12 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       break;
     default:
       requireGame(false, 'Ação desconhecida.');
+  }
+  for (const id of member.contracts) {
+    const contract = atlasContractView(member, id);
+    if (contract.claimed || contract.progress < contract.goal) continue;
+    member.claimed.push(id);
+    member.contractPoints += contract.points;
+    atlasHistory(match, player.name + ' concluiu ' + contract.name + ' (+' + contract.points + ' pts).');
   }
 }

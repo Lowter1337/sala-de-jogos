@@ -65,7 +65,8 @@ let archiveTab = 'map';
 let timelineLapCount = 2;
 let raceGoal = 15;
 let assist = true;
-let atlasDuration = 12;
+let atlasDuration = 75;
+let atlasTimeoutTurn;
 
 function showError(message = '') {
   const inline = byId('word-feedback');
@@ -960,6 +961,7 @@ function render() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
   game.classList.toggle('atlas-active', atlasGame && phase !== 'lobby');
+  if (atlasGame && phase === 'lobby') atlasTimeoutTurn = undefined;
   if (atlasGame && phase !== 'lobby') {
     const openPanels = ['atlas-log', 'atlas-collection'].filter(panel => game.querySelector('.' + panel)?.open);
     const mapOffset = game.querySelector('.atlas-map-scroll')?.scrollLeft ?? 0;
@@ -983,8 +985,12 @@ function render() {
   let content;
   if (phase === 'lobby') {
     let settings = '';
-    if (owner && atlasGame) settings = `<div><label for="atlas-duration">Rodadas</label><select id="atlas-duration">${state.atlas.durations.map(count =>
-      `<option value="${count}" ${count === atlasDuration ? 'selected' : ''}>${count}</option>`).join('')}</select></div>`;
+    if (owner && atlasGame) {
+      const profile = state.atlas.durations.find(({ minutes }) => minutes === atlasDuration);
+      settings = `<div><label for="atlas-duration">Duração estimada</label><select id="atlas-duration" aria-describedby="atlas-duration-info">${state.atlas.durations.map(({ minutes, label }) =>
+        `<option value="${minutes}" ${minutes === atlasDuration ? 'selected' : ''}>${label} · ${minutes} min</option>`).join('')}</select>
+        <p class="muted" id="atlas-duration-info">${profile.rounds} rodadas com até ${profile.seconds} s por turno. A estimativa usa ${profile.tempo} s por turno. O ritmo do grupo pode encurtar ou alongar a partida.</p></div>`;
+    }
     if (owner && top5) settings = `<div class="room-settings top5-settings">
       <div><label for="ranking-mode">Ranking</label><select id="ranking-mode">
         <option value="casa" ${rankingMode === 'casa' ? 'selected' : ''}>Seleção da casa</option>
@@ -1138,7 +1144,11 @@ game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'answer-assist') assist = event.target.checked;
-  if (event.target.id === 'atlas-duration') atlasDuration = Number(event.target.value);
+  if (event.target.id === 'atlas-duration') {
+    atlasDuration = Number(event.target.value);
+    render();
+    byId('atlas-duration').focus({ preventScroll: true });
+  }
   if (event.target.id === 'group-mode') send('group-mode', { mode: event.target.value });
   if (event.target.id === 'group-method') send('group-method', { method: event.target.value });
   if (event.target.dataset.groupMember) send('group-assign', {
@@ -1205,7 +1215,7 @@ game.addEventListener('click', async event => {
     const { atlasAction, atlasValue } = button.dataset;
     const [slot, card] = atlasValue.split(':').map(Number);
     const payload = {
-      'atlas-recruit': { slot, card }, 'atlas-play': { card: slot },
+      'atlas-recruit': { slot, card }, 'atlas-play': { card: slot }, 'atlas-trim': { card: slot },
       'atlas-move': { to: slot }, 'atlas-duel': { target: atlasValue },
     };
     send(atlasAction, payload[atlasAction]);
@@ -1342,6 +1352,10 @@ function refreshAtlasClock() {
   const seconds = Math.max(0, Math.ceil((Number(clock.dataset.until) - now) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   byId('atlas-timeout').hidden = seconds > 0;
+  if (!busy && now >= Number(clock.dataset.until) + 800 && state.me === state.host && atlasTimeoutTurn !== state.number) {
+    atlasTimeoutTurn = state.number;
+    send('atlas-timeout');
+  }
 }
 
 if (atlasGame) setInterval(refreshAtlasClock, 500);
