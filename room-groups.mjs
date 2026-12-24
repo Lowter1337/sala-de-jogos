@@ -9,7 +9,7 @@ function groupModes(room) {
 }
 
 function groupConfiguration(room) {
-  return room.groupSetup ?? { mode: groupModes(room)[0], method: 'sorteio', assignments: {} };
+  return room.groupSetup ?? { mode: groupModes(room)[0], method: room.game === 'top-5' ? 'ordem' : 'sorteio', assignments: {} };
 }
 
 function groupNames(mode, count) {
@@ -54,7 +54,7 @@ export function roomGroupsView(room, state) {
         modes: groupModes(room), mode, method,
         groups: groupNames(mode, count).map((name, index) => ({ name, members: groups[index] })),
         canStart: mode === groupSolo || (groupValidSize(count) &&
-          (method === 'sorteio' || groupValidComposition(room, mode, groups))),
+          (method !== 'manual' || groupValidComposition(room, mode, groups))),
       },
     };
   }
@@ -77,7 +77,7 @@ export function configureRoomGroups(room, player, { action, mode, method, member
   }
   requireGame(setup.mode !== groupSolo, 'Escolha duplas ou equipes primeiro.');
   if (action === 'group-method') {
-    requireGame(method === 'manual' || method === 'sorteio', 'Escolha entre montar ou sortear.');
+    requireGame(method === 'manual' || method === 'sorteio' || (room.game === 'top-5' && method === 'ordem'), 'Escolha uma forma de montar os grupos.');
     room.groupSetup = { ...setup, method };
     return;
   }
@@ -108,9 +108,11 @@ export function prepareRoomGroups(room, data, { requireGame, randomInt }) {
     requireGame(groupValidComposition(room, setup.mode, groups), 'Complete os grupos com o mesmo número de jogadores.');
   } else {
     const size = setup.mode === groupPairs ? 2 : count / 2;
-    const players = !room.groupSetup && room.game === 'top-5' && room.teamOrder
-      ? [...room.teamOrder, ...room.players.map(p => p.id).filter(id => !room.teamOrder.includes(id))]
-      : groupShuffle(room.players.map(({ id }) => id), randomInt);
+    const ids = room.players.map(({ id }) => id);
+    const previousOrder = room.groupSetup ? [] : room.teamOrder ?? [];
+    const players = setup.method === 'ordem'
+      ? [...previousOrder, ...ids.filter(id => !previousOrder.includes(id))]
+      : groupShuffle(ids, randomInt);
     groups = groupNames(setup.mode, count).map((_, index) => players.slice(index * size, (index + 1) * size));
   }
   return { mode: setup.mode, groups: groups.map((members, index) => ({ members, name: groupNames(setup.mode, count)[index] })) };

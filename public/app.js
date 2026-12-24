@@ -913,9 +913,10 @@ function groupLobbySettings(setup, players, owner, nameOf) {
         `<option value="${value}" ${value === mode ? 'selected' : ''}>${labels[value]}</option>`).join('')}</select>` :
       `<p><strong>${labels[mode]}</strong></p>`}
     ${mode !== 'solo' ? `${owner ? `<label for="group-method">Formação</label><select id="group-method">
+      ${top5 ? `<option value="ordem" ${method === 'ordem' ? 'selected' : ''}>Ordem de entrada</option>` : ''}
       <option value="sorteio" ${method === 'sorteio' ? 'selected' : ''}>Sortear ao começar</option>
       <option value="manual" ${method === 'manual' ? 'selected' : ''}>Montar manualmente</option>
-    </select>` : `<p class="muted">${method === 'sorteio' ? 'O jogo sorteia os grupos ao começar.' : 'O anfitrião está montando os grupos.'}</p>`}
+    </select>` : `<p class="muted">${{ sorteio: 'O jogo sorteia os grupos ao começar.', manual: 'O anfitrião está montando os grupos.', ordem: 'As duplas seguem a ordem de entrada.' }[method]}</p>`}
     ${!archive && !top5 ? '<p class="muted">Cada pessoa joga sua vez. Os pontos dos integrantes somam no placar do grupo.</p>' : ''}
     ${method === 'manual' ? owner ? `<div class="group-member-grid">${players.map(({ id }) => {
       const assigned = groups.findIndex(group => group.members.includes(id));
