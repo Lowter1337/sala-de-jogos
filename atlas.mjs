@@ -36,7 +36,26 @@ for (const [era, creatures] of [
     atlasCreatures.push({ id: atlasStarters.length + atlasCreatures.length, name, cost, effect, bonus, era });
   }
 }
-const atlasCards = [...atlasStarters, ...atlasCreatures];
+const atlasTypes = [
+  { name: 'Raiz', ability: 'Passo Silvestre', text: '+2 passos ao jogar fora de uma área segura.' },
+  { name: 'Maré', ability: 'Casulo de Espuma', text: '+2 guarda ao jogar com carga.' },
+  { name: 'Forja', ability: 'Brasa Ritual', text: '+2 força ao jogar em um santuário.' },
+  { name: 'Éter', ability: 'Ressonância Astral', text: '+1 pesquisa por selo conquistado, até +2.' },
+];
+const atlasEvolutionNames = [
+  ['Ramalho Ancião', 'Musgote da Turfeira', 'Triscasca Serrano', 'Vagalumeiro Solar', 'Chifolha do Dossel', 'Figueironte Colossal', 'Corujapá da Névoa', 'Titã de Turfa', 'Fungolé do Bosque', 'Escultor da Floresta', 'Lótus Monolítico', 'Faunara Primordial'],
+  ['Arraialuz Abissal', 'Brumico do Estuário', 'Espumor de Crista', 'Nacarino Imperial', 'Lumináutilo Faroleiro', 'Trombaré das Correntes', 'Cascálea Perolada', 'Leviomanta Celeste', 'Ostrilha Prisma', 'Marimbúzio Real', 'Salamoura das Fontes', 'Coralícorno'],
+  ['Cobreco Fundidor', 'Flamilho da Caldeira', 'Fuliginim da Chaminé', 'Basaltouro de Obsidiana', 'Ferravento Incandescente', 'Calcíspora Vulcânica', 'Magmarraia Rubra', 'Colosso da Caldeira', 'Brasepim Ardente', 'Garrafogo da Fornalha', 'Carvoeiro de Magma', 'Fênix de Bronze'],
+  ['Polvastro de Andrômeda', 'Orbitatu do Anel', 'Lunágil do Eclipse', 'Cometim da Cauda Dupla', 'Nebulince de Órion', 'Selenarca Regente', 'Cervocéu das Auroras', 'Serafim do Horizonte', 'Astroli de Antares', 'Rabiastro Boreal', 'Bóson do Eclipse', 'Sagiturno das Estrelas'],
+];
+const atlasByEra = [0, 0, 0, 0];
+const atlasEvolutions = atlasCreatures.map(card => {
+  const id = card.id + atlasCreatures.length;
+  const name = atlasEvolutionNames[card.era][atlasByEra[card.era]++];
+  card.evolution = { id, cost: card.cost >= 6 ? 4 : 3 };
+  return { ...card, id, name, cost: null, evolution: undefined, evolvedFrom: card.id };
+});
+const atlasCards = [...atlasStarters, ...atlasCreatures, ...atlasEvolutions];
 const atlasDurations = [
   { minutes: 40, label: 'Travessia', turns: 40 },
   { minutes: 75, label: 'Expedição', turns: 60 },
@@ -106,8 +125,16 @@ function atlasPlayCard(member, index, randomInt) {
   const card = atlasCards[id];
   member.played.push(id);
   card.effect.forEach((amount, i) => { member.resources[i] += amount; });
+  if (card.era >= 0) member.lead ??= id;
   if (card.bonus === 'draw') atlasDraw(member, 1, randomInt);
   if (card.bonus === 'heal') atlasHeal(member, 2);
+  if (card.evolvedFrom !== undefined) {
+    const place = atlasPlaces[member.place];
+    if (card.era === 0 && !atlasSafe(place)) member.resources[0] += 2;
+    if (card.era === 1 && member.cargo > 0) member.resources[3] += 2;
+    if (card.era === 2 && place.kind === 'santuário') member.resources[2] += 2;
+    if (card.era === 3) member.resources[1] += Math.min(2, member.seals.length);
+  }
 }
 
 function atlasRefill(match) {
@@ -139,6 +166,7 @@ function atlasStartTurn(room, randomInt) {
   member.dueled = [];
   member.rested = false;
   member.trimmed = false;
+  member.evolved = false;
   atlasDraw(member, 5, randomInt);
 }
 
@@ -168,14 +196,27 @@ function atlasSafe(place) {
   return place.kind === 'porto' || place.kind === 'abrigo';
 }
 
+function atlasDuelPreview(attacker, defender) {
+  const attackType = atlasCards[attacker.lead]?.era;
+  const defendType = atlasCards[defender.lead]?.era;
+  let modifier = 0;
+  if (attackType >= 0 && defendType >= 0) {
+    if ((attackType + 1) % atlasTypes.length === defendType) modifier = 1;
+    if ((defendType + 1) % atlasTypes.length === attackType) modifier = -1;
+  }
+  const damage = 2 + modifier;
+  const blocked = Math.min(damage, defender.resources[3]);
+  return { modifier, blocked, damage: damage - blocked };
+}
+
 export function atlasView(room, player) {
   const match = room.atlas;
   const finished = room.phase === 'finished';
   if (!match || room.phase === 'lobby') return { atlas: { durations: atlasDurations.map(profile => atlasTiming(profile, room.players.length)) } };
   const mine = match.members[player.id];
   const members = room.players.map(({ id, name }) => {
-    const { place, life, cargo, banked, seals, team, resources, deck, discard, contractPoints } = match.members[id];
-    return { id, name, place, life, cargo, banked, seals, team, contractPoints, guard: resources[3], deck: deck.length, discard: discard.length, score: atlasScore(match.members[id], finished) };
+    const { place, life, cargo, banked, seals, team, resources, deck, discard, contractPoints, lead } = match.members[id];
+    return { id, name, place, life, cargo, banked, seals, team, contractPoints, lead, guard: resources[3], deck: deck.length, discard: discard.length, score: atlasScore(match.members[id], finished) };
   });
   const teams = match.teams.map((team, index) => ({
     ...team, score: members.filter(member => member.team === index).reduce((sum, member) => sum + member.score, 0),
@@ -186,7 +227,7 @@ export function atlasView(room, player) {
   return {
     players: members.map(({ id, name, score }) => ({ id, name, score })),
     atlas: {
-      places: atlasPlaces, links: atlasLinks, cards: atlasCards, eras: atlasEras, members, teams,
+      places: atlasPlaces, links: atlasLinks, cards: atlasCards, eras: atlasEras, types: atlasTypes, members, teams,
       active: match.active, round: Math.min(match.limit, Math.floor(room.index / match.order.length) + 1),
       limit: match.limit, until: match.until, weather: atlasWeather[match.weather], log: match.log,
       timing: match.timing, startedAt: match.startedAt, finishedAt: match.finishedAt,
@@ -194,6 +235,9 @@ export function atlasView(room, player) {
       collection,
       resources: Object.fromEntries(atlasResources.map((name, i) => [name, mine.resources[i]])),
       gathered: mine.gathered, dueled: mine.dueled, rested: mine.rested, trimmed: mine.trimmed,
+      evolved: mine.evolved,
+      duels: Object.fromEntries(members.filter(({ id, place, team }) => id !== player.id && place === mine.place &&
+        !atlasSafe(atlasPlaces[place]) && (mine.team < 0 || mine.team !== team)).map(({ id }) => [id, atlasDuelPreview(mine, match.members[id])])),
       contracts: mine.contracts.map(id => atlasContractView(mine, id)),
       winners: finished ? ranking.filter(entry => entry.score === Math.max(...ranking.map(item => item.score))).map(entry => entry.name) : [],
     },
@@ -272,6 +316,26 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       atlasHistory(match, player.name + ' recrutou ' + card.name + '.');
       break;
     }
+    case 'atlas-lead': {
+      const { card } = data;
+      requireGame(member.played.includes(card) && atlasCards[card].era >= 0, 'Escolha uma criatura que você jogou neste turno.');
+      member.lead = card;
+      break;
+    }
+    case 'atlas-evolve': {
+      const { card } = data;
+      const index = member.played.indexOf(card);
+      const evolution = index >= 0 && atlasCards[card].evolution;
+      requireGame(evolution && !member.evolved && (atlasSafe(place) || place.kind === 'santuário') && stats[1] >= evolution.cost,
+        'Em um abrigo, porto ou santuário, evolua uma criatura já jogada pagando seu custo em pesquisa, uma vez por turno.');
+      stats[1] -= evolution.cost;
+      member.evolved = true;
+      member.played.splice(index, 1);
+      member.discard.push(evolution.id);
+      if (member.lead === card) member.lead = evolution.id;
+      atlasHistory(match, player.name + ' evoluiu ' + atlasCards[card].name + ' para ' + atlasCards[evolution.id].name + '.');
+      break;
+    }
     case 'atlas-move': {
       const next = atlasPlaces[data.to];
       requireGame(Number.isInteger(data.to) && next && atlasLinks.some(([a,b]) => (a === place.id && b === next.id) || (b === place.id && a === next.id)), 'Escolha um local ligado à sua posição.');
@@ -334,9 +398,9 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       requireGame(!member.dueled.includes(rival.id) && stats[2] >= 3, 'O duelo pede 3 de força e pode ocorrer uma vez por rival a cada turno.');
       stats[2] -= 3;
       member.dueled.push(rival.id);
-      const shield = Math.min(2, target.resources[3]);
-      target.resources[3] -= shield;
-      target.life -= 2 - shield;
+      const { blocked, damage } = atlasDuelPreview(member, target);
+      target.resources[3] -= blocked;
+      target.life -= damage;
       if (target.life <= 0) {
         member.cargo += Math.ceil(target.cargo / 2) + 2;
         target.cargo = Math.floor(target.cargo / 2);
@@ -344,7 +408,7 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
         target.life = atlasLife;
         atlasHistory(match, player.name + ' venceu o confronto contra ' + rival.name + ', que retornou ao porto.');
       } else {
-        atlasHistory(match, player.name + ' desafiou ' + rival.name + ' e causou ' + (2 - shield) + ' de dano.');
+        atlasHistory(match, player.name + ' desafiou ' + rival.name + ' e causou ' + damage + ' de dano.');
       }
       break;
     }

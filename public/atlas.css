@@ -79,7 +79,7 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
 .atlas-status span { color: var(--atlas-muted); text-transform: capitalize; font-size: .75rem; }
 .atlas-status strong { color: var(--atlas-gold); font: bold 1.18rem/1 Georgia, serif; }
 .atlas-main, .atlas-deck { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(240px, 1fr); gap: .65rem; align-items: start; }
-.atlas-board-panel, .atlas-site, .atlas-ranking, .atlas-log, .atlas-hand, .atlas-market, .atlas-contracts {
+.atlas-board-panel, .atlas-site, .atlas-ranking, .atlas-log, .atlas-hand, .atlas-market, .atlas-contracts, .atlas-duels {
   min-width: 0;
   padding: clamp(.65rem, 1.5vw, 1.1rem);
   border: 1px solid var(--atlas-border);
@@ -178,6 +178,9 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
 .atlas-card[data-era="3"] { --atlas-card-color: #c8b2f4; }
 .atlas-era { color: var(--atlas-card-color, #bedbd1); font-size: .63rem; }
 .atlas-card strong { overflow-wrap: anywhere; font: 700 1rem/1.1 Georgia, serif; }
+.atlas-card[data-evolved="true"] { box-shadow: inset 0 0 0 1px var(--atlas-card-color); }
+.atlas-card .atlas-ability { border-top: 1px solid var(--atlas-border); padding-top: .35rem; font-size: .7rem; }
+.atlas-ability strong { display: block; color: var(--atlas-gold); font: 700 .72rem/1.2 system-ui, sans-serif; }
 .atlas-card ul { color: var(--atlas-muted); margin-bottom: auto; font-size: .69rem; }
 .atlas-card .secondary { margin-top: .3rem; font-size: .68rem; padding: 5px; }
 .atlas-hand > p { margin-top: .5rem; font-size: .8rem; }
@@ -187,6 +190,14 @@ body[data-game="atlas-dos-vinculos"] { background: #e9e9d9; }
 .atlas-trim { margin-top: .55rem; color: var(--atlas-muted); font-size: .8rem; }
 .atlas-trim summary { cursor: pointer; }
 .atlas-trim .atlas-site-actions { margin-top: .45rem; }
+.atlas-duels p, .atlas-types, .atlas-creatures p { font-size: .83rem; }
+.atlas-duels > p, .atlas-duels li > p, .atlas-creatures p { margin: .3rem 0 .45rem; }
+.atlas-duels > ul > li, .atlas-creatures li { padding: .55rem 0; border-top: 1px solid var(--atlas-border); }
+.atlas-types { margin-top: .55rem; color: var(--atlas-muted); }
+.atlas-types summary { cursor: pointer; }
+.atlas-types ul { padding-top: .35rem; }
+.atlas-creatures { margin-top: .8rem; }
+.atlas-creatures h3 { margin: 0 0 .35rem; font: bold 1.1rem Georgia, serif; }
 @media (max-width: 870px) {
   .atlas-main { grid-template-columns: minmax(0,1fr); }
   .atlas-sidebar { grid-template-columns: repeat(auto-fit, minmax(min(100%, 192px), 1fr)); }

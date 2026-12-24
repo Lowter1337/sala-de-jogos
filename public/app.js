@@ -963,7 +963,7 @@ function render() {
   game.classList.toggle('atlas-active', atlasGame && phase !== 'lobby');
   if (atlasGame && phase === 'lobby') atlasTimeoutTurn = undefined;
   if (atlasGame && phase !== 'lobby') {
-    const openPanels = ['atlas-log', 'atlas-collection'].filter(panel => game.querySelector('.' + panel)?.open);
+    const openPanels = ['atlas-log', 'atlas-collection', 'atlas-types'].filter(panel => game.querySelector('.' + panel)?.open);
     const mapOffset = game.querySelector('.atlas-map-scroll')?.scrollLeft ?? 0;
     home.hidden = true;
     game.hidden = false;
@@ -1216,6 +1216,7 @@ game.addEventListener('click', async event => {
     const [slot, card] = atlasValue.split(':').map(Number);
     const payload = {
       'atlas-recruit': { slot, card }, 'atlas-play': { card: slot }, 'atlas-trim': { card: slot },
+      'atlas-lead': { card: slot }, 'atlas-evolve': { card: slot },
       'atlas-move': { to: slot }, 'atlas-duel': { target: atlasValue },
     };
     send(atlasAction, payload[atlasAction]);
