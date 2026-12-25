@@ -77,6 +77,11 @@
 .sala-score-chart select { color: #20342d; background: #fff6dd; }
 .sala-score-chart output { display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .sala-chart-swaps { margin: 6px 0 0; padding-inline-start: 18px; }
+.sala-chart-swaps button[aria-pressed="true"] { color: #f6d47f; }
+.sala-chart-swap-detail { margin-top: 8px; padding: 8px; border: 1px solid #90a69855; border-radius: 8px; }
+.sala-chart-swap-detail h3 { margin: 0 0 6px; font-size: 1rem; }
+.sala-chart-swap-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.sala-chart-swap-detail ul { margin: 4px 0; padding-inline-start: 16px; }
 .archive-roster.sala-scoreboard { padding: .45rem; border: 2px solid #927356; border-radius: 8px; background: #233c33; color: var(--sala-ink); }
 .archive-roster.sala-scoreboard li { background: #345349; }
 .sala-score-number {

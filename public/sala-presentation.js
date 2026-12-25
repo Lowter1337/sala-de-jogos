@@ -270,7 +270,7 @@ function salaScoreTimeline(board, picks, groups, through) {
   });
 }
 
-function salaScoreChart(timeline, picks, key, escapeText) {
+function salaScoreChart(timeline, picks, groups, key, escapeText) {
   if (timeline.length < 2) return '';
   const stage = salaScoreStage(key);
   const swaps = timeline.filter(point => point.passed);
@@ -284,7 +284,20 @@ function salaScoreChart(timeline, picks, key, escapeText) {
       `<option value="${round}" ${round === timeline.at(-1).round ? 'selected' : ''}>${round ? stage + ' ' + round : 'Saldo inicial'}</option>`).join('')}</select>
     <output for="sala-chart-round" data-chart-readout></output>
     ${swaps.length ? `<ul class="sala-chart-swaps">${swaps.map(({ round, leader }) =>
-      `<li>${stage} ${round} · ${escapeText(picks[leader > 0 ? 0 : 1].name)} passou à frente</li>`).join('')}</ul>`
+      `<li><button class="sala-hud-name" type="button" data-chart-swap="${round}" aria-pressed="false"
+        aria-controls="sala-chart-swap-${round}">${stage} ${round} · ${escapeText(picks[leader > 0 ? 0 : 1].name)} passou à frente</button></li>`).join('')}</ul>
+      ${swaps.map(({ round, scores }) => `<section class="sala-chart-swap-detail" id="sala-chart-swap-${round}" data-chart-swap-detail="${round}" hidden>
+        <h3>${stage} ${round} · de ${timeline[round - 1].scores.join(' × ')} para ${scores.join(' × ')}</h3>
+        <div class="sala-chart-swap-rows">${picks.map((row, index) => {
+          const categories = groups[index].get(round);
+          const change = scores[index] - timeline[round - 1].scores[index];
+          return `<div><strong>${escapeText(row.name)} · ${salaScoreSigned(change)}</strong>
+            ${categories?.size ? `<ul>${[...categories].map(([kind, parts]) => `<li><b>${escapeText(kind)}</b>
+              <ul>${parts.map(({ name, reason, delta }) => `<li>${row.members?.length && name ? escapeText(name) + ' · ' : ''}
+                ${escapeText(reason)} · <strong>${salaScoreSigned(delta)}</strong></li>`).join('')}</ul></li>`).join('')}</ul>`
+              : '<p>Saldo igual ao da rodada anterior.</p>'}</div>`;
+        }).join('')}</div>
+      </section>`).join('')}`
       : '<p>Nenhuma troca de liderança registrada.</p>'}
   </figure>`;
 }
@@ -297,6 +310,8 @@ function salaMountScoreChart(panel) {
   const pen = canvas.getContext('2d');
   const roundPicker = chart.querySelector('select');
   const output = chart.querySelector('[data-chart-readout]');
+  const swapButtons = [...chart.querySelectorAll('[data-chart-swap]')];
+  const swapDetails = [...chart.querySelectorAll('[data-chart-swap-detail]')];
   const names = [...chart.querySelectorAll('[data-chart-name]')].map(node => node.textContent);
   const scores = timeline.flatMap(point => point.scores);
   const min = Math.min(...scores);
@@ -308,6 +323,8 @@ function salaMountScoreChart(panel) {
     const point = timeline[round];
     output.textContent = names.map((name, index) => `${name} · ${point.scores[index]}`).join(' | ') +
       (point.passed ? ' · Troca de liderança' : '');
+    for (const detail of swapDetails) detail.hidden = Number(detail.dataset.chartSwapDetail) !== round;
+    for (const button of swapButtons) button.setAttribute('aria-pressed', Number(button.dataset.chartSwap) === round);
     if (!pen) return;
     pen.clearRect(0, 0, canvas.width, canvas.height);
     pen.font = '14px system-ui';
@@ -345,10 +362,21 @@ function salaMountScoreChart(panel) {
     }
   }
   roundPicker.addEventListener('change', () => draw(Number(roundPicker.value)));
+  for (const button of swapButtons) button.addEventListener('click', () => {
+    roundPicker.value = button.dataset.chartSwap;
+    draw(Number(roundPicker.value));
+  });
   canvas.addEventListener('click', event => {
     const rect = canvas.getBoundingClientRect();
     const px = (event.clientX - rect.left) * canvas.width / rect.width;
-    roundPicker.value = String(Math.max(0, Math.min(timeline.length - 1,
+    let hit, nearest = 12;
+    for (const point of timeline.filter(entry => entry.passed)) {
+      const centerX = rect.left + x(point.round) * rect.width / canvas.width;
+      const centerY = rect.top + y(point.scores[point.leader > 0 ? 0 : 1]) * rect.height / canvas.height;
+      const distance = Math.hypot(event.clientX - centerX, event.clientY - centerY);
+      if (distance < nearest) { nearest = distance; hit = point.round; }
+    }
+    roundPicker.value = String(hit ?? Math.max(0, Math.min(timeline.length - 1,
       Math.round((px - x(0)) / (x(1) - x(0))))));
     draw(Number(roundPicker.value));
   });
@@ -365,7 +393,7 @@ function salaScoreComparison(board, key, pair, escapeText, through = 0) {
     <select id="sala-score-pick-${index}" data-score-pick="${index}">${board.rows.map(row =>
       `<option value="${escapeText(row.id)}"${row.id === pick.id ? ' selected' : ''}${row.id === picks[1 - index].id ? ' disabled' : ''}>${escapeText(row.name)}</option>`).join('')}</select></div>`).join('');
   return `<div class="sala-score-picks">${controls}</div>
-    ${salaScoreChart(salaScoreTimeline(board, picks, [left, right], through), picks, key, escapeText)}
+    ${salaScoreChart(salaScoreTimeline(board, picks, [left, right], through), picks, [left, right], key, escapeText)}
     ${rounds.length ? `<div class="sala-comparison-scroll" role="region" aria-label="Comparação por rodada" tabindex="0"><table class="sala-comparison-table">
       <caption>Variação em ${escapeText(board.unit)} por categoria</caption>
       <thead><tr><th scope="col">${salaScoreStage(key)}</th><th scope="col">Categoria</th>
