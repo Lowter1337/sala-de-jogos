@@ -1671,7 +1671,7 @@ function renderGame() {
       ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       ${intruder && owner ? `<p class="muted" id="intruder-rollover" role="status" hidden></p>
-        <button class="text-button" type="button" id="intruder-add-themes" aria-describedby="intruder-rollover" hidden>Adicionar temas sugeridos</button>
+        <div class="actions" id="intruder-theme-combinations" role="group" aria-label="Combinações de temas extras" hidden></div>
         <button class="text-button" type="button" id="intruder-safe-rounds" aria-describedby="intruder-rollover" hidden></button>` : ''}
       ${intruder ? intruderDeckStatus() : ''}
       <div class="actions">
@@ -1878,25 +1878,35 @@ function updateIntruderRoundLimit() {
   updateIntruderRollover();
 }
 
-function intruderExtraThemes(remaining, marked, rounds) {
+function intruderThemeCombinations(remaining, marked, rounds) {
+  if (!marked.size) return [];
   const fewestLeft = Math.min(...[...marked].map(theme => remaining[theme]));
   if (fewestLeft === 0) return [];
   const candidates = Object.keys(remaining).filter(theme => !marked.has(theme)).sort((a, b) =>
     remaining[b] - remaining[a] || a.localeCompare(b, 'pt-BR'));
   const minimum = Math.max(1, Math.ceil(rounds / fewestLeft) - marked.size);
-  for (let extra = minimum; extra <= candidates.length; extra++) {
+  const suggestions = [];
+  const limit = 4;
+  for (let extra = minimum; extra <= candidates.length && suggestions.length < limit; extra++) {
     const mostDraws = Math.ceil(rounds / (marked.size + extra));
-    if (remaining[candidates[extra - 1]] >= mostDraws) return candidates.slice(0, extra);
+    const eligible = candidates.filter(theme => remaining[theme] >= mostDraws);
+    if (eligible.length < extra) continue;
+    // Rotate the eligible list to offer distinct choices without enumerating every subset.
+    const choices = eligible.length === extra ? 1 : eligible.length;
+    for (let start = 0; start < choices && suggestions.length < limit; start++) {
+      suggestions.push(Array.from({ length: extra }, (_, offset) => eligible[(start + offset) % eligible.length]));
+    }
   }
-  return [];
+  return suggestions;
 }
 
 function updateIntruderRollover() {
   const notice = byId('intruder-rollover');
   const adjust = byId('intruder-safe-rounds');
-  const addThemes = byId('intruder-add-themes');
+  const combinations = byId('intruder-theme-combinations');
   const remaining = state.hardRemaining;
-  addThemes.hidden = true;
+  combinations.hidden = true;
+  combinations.replaceChildren();
   notice.hidden = intruderDifficulty !== 'hard' || !selectedThemes.size || !remaining;
   if (notice.hidden) {
     notice.textContent = '';
@@ -1919,10 +1929,12 @@ function updateIntruderRollover() {
   if (certain.length) messages.push(`O baralho vai reiniciar nesta partida para ${list.format(certain)}.`);
   if (possible.length) messages.push(`Pode haver reinício para ${list.format(possible)}, dependendo do sorteio.`);
   if (certain.length || possible.length) {
-    const suggested = intruderExtraThemes(remaining, selectedThemes, matchLength);
-    addThemes.hidden = !suggested.length;
+    const suggested = intruderThemeCombinations(remaining, selectedThemes, matchLength);
+    combinations.hidden = !suggested.length;
     if (suggested.length) {
-      messages.push(`Para manter ${matchLength} rodadas sem reinício, adicione ${list.format(suggested)}.`);
+      messages.push(`Escolha os temas extras para manter ${matchLength} rodadas sem reinício.`);
+      combinations.innerHTML = suggested.map((themes, index) => `<button class="secondary" type="button"
+        data-intruder-combination="${index}" aria-describedby="intruder-rollover">Adicionar ${escape(list.format(themes))}</button>`).join('');
     } else {
       messages.push(`O saldo dos baralhos não permite garantir ${matchLength} rodadas sem reinício mantendo os temas já marcados.`);
     }
@@ -1981,9 +1993,11 @@ game.addEventListener('submit', event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.id === 'intruder-add-themes') {
-    if (button.hidden) return;
-    for (const theme of intruderExtraThemes(state.hardRemaining, selectedThemes, matchLength)) selectedThemes.add(theme);
+  if ('intruderCombination' in button.dataset) {
+    const choices = intruderThemeCombinations(state.hardRemaining, selectedThemes, matchLength);
+    const chosen = choices[Number(button.dataset.intruderCombination)];
+    if (!chosen) return;
+    for (const theme of chosen) selectedThemes.add(theme);
     for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectedThemes.has(input.value);
     updateThemeSelection();
     byId('match-length').focus();
