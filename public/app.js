@@ -1984,14 +1984,14 @@ function intruderShorterOption(rounds, remaining) {
   if (markedReserve >= intruderReserveTarget) return { rounds, extra: [], reserve: markedReserve };
 }
 
-function intruderShorterPreview({ rounds, extra, reserve }, baseline, list, remaining) {
+function intruderShorterPreview({ rounds, extra, reserve }, baseline, list, remaining, recommended) {
   const gain = reserve - baseline;
   const difference = gain > 0 ? `${gain} ${gain === 1 ? 'carta' : 'cartas'} a mais` : 'mesmo saldo';
   const additions = extra.length ? ` com ${escape(list.format(extra))}` : ' com os temas já marcados';
   const title = `intruder-shorter-${rounds}`;
   const caption = `${rounds} rodadas${additions}
-    <span class="intruder-reserve">Pelo menos ${intruderReserveLabel(reserve)} (${difference})</span>`;
-  return `<div class="intruder-combination">
+    <span class="intruder-reserve">${recommended ? 'Melhor saldo entre as opções mais curtas · ' : ''}Pelo menos ${intruderReserveLabel(reserve)} (${difference})</span>`;
+  return `<div class="intruder-combination${recommended ? ' intruder-combination-recommended' : ''}">
     ${intruderProjectionTable([...selectedThemes, ...extra], rounds, remaining, title, caption)}
     <button class="secondary" type="button" data-intruder-shorter="${rounds}" aria-describedby="${title}">Aplicar ${rounds} rodadas</button>
   </div>`;
@@ -2063,7 +2063,11 @@ function updateIntruderRollover() {
         if (shorter.length) {
           messages.push(`Em ${adjustment.rounds} rodadas, o menor saldo garantido é de ${best} ${best === 1 ? 'carta' : 'cartas'}.`);
           shorterOptions.hidden = false;
-          shorterOptions.innerHTML = shorter.map(option => intruderShorterPreview(option, best, list, remaining)).join('');
+          const bestShorter = shorter.reduce((current, option) =>
+            option.reserve > current.reserve || (option.reserve === current.reserve && option.rounds > current.rounds)
+              ? option : current);
+          shorterOptions.innerHTML = shorter.map(option =>
+            intruderShorterPreview(option, best, list, remaining, option === bestShorter)).join('');
         }
         combinations.hidden = false;
         combinations.innerHTML = adjustment.choices.map((extra, index) =>
