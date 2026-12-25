@@ -43,13 +43,13 @@ function alibiHud(state, escape) {
       ${alibi.proofCount === 2 ? proofSelect('evidence2', 'alibi-clue-2', 'Segunda evidência') : ''}
       <button class="primary" ${allowed ? '' : 'disabled'}>Confirmar veredito</button>
     </form></section>`;
-  const notes = `<section class="alibi-panel"><h2>Notas da equipe</h2><p class="muted">Visíveis só para seus parceiros.</p>
+  const notes = `<section class="alibi-panel"><h2>${state.practice ? 'Discussão com o parceiro' : 'Notas da equipe'}</h2><p class="muted">${state.practice && !done ? 'Cite um suspeito, uma pista encontrada ou um horário para testar sua hipótese com o bot.' : 'Visíveis só para seus parceiros.'}</p>
     <div id="alibi-notes" class="alibi-notes" role="log" aria-label="Notas da equipe">
     ${alibi.notes.map(note => `<p><strong>${name(note.player)}</strong> ${escape(note.text)}</p>`).join('') || '<p>Nenhuma nota por enquanto.</p>'}</div>
     ${state.practice && !done ? `<div class="actions"><button type="button" class="secondary" data-action="alibi-hint"
       ${state.practice.alibiHintsLeft ? '' : 'disabled'}>Pedir dica ao parceiro</button>
       <small>${state.practice.alibiHintsLeft} dicas disponíveis</small></div>` : ''}
-    ${done ? '' : `<form id="alibi-note-form"><label for="alibi-note">Sua observação</label>
+    ${done ? '' : `<form id="alibi-note-form"><label for="alibi-note">${state.practice ? 'Sua pergunta ou hipótese' : 'Sua observação'}</label>
       <input id="alibi-note" name="note" maxlength="180" required autocomplete="off" value="${escape(alibiDraft.note ?? '')}">
       <button class="secondary">Enviar nota</button></form>`}</section>`;
   const teams = `<section class="alibi-panel"><h2>Equipes</h2><ul class="alibi-teams">${alibi.teams.map((team, index) =>

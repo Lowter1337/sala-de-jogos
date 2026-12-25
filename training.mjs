@@ -19,6 +19,7 @@ export function startPractice(room, human, options = {}) {
   if (room.game === 'arquivo-de-alibis') {
     requireGame(['beginner', 'intermediate', 'advanced'].includes(trainingLevel), 'Escolha uma dificuldade para o treino.');
     room.practice.alibiHints = 0;
+    room.practice.alibiDiscussion = { seen: [], focus: null };
   }
   if (room.game === 'cidade-dorme') {
     requireGame(cityPracticeRoles.includes(options.cityRole ?? 'doctor'), 'Escolha um papel válido para o treino.');
@@ -87,8 +88,11 @@ function practiceBotStep(room, human) {
     case 'alibi-active': {
       const snapshot = view(room, human).alibi;
       const teammate = alibiPracticePartner(room, human);
-      if (!view(room, teammate).alibi.notes.length) {
-        return play(teammate, 'alibi-note', { text: 'Anote o que cada pessoa diz que fazia na hora do sumiço. Depois compare essas versões com os registros do mapa.' });
+      const memory = room.practice.alibiDiscussion ??= { seen: [], focus: null };
+      const nextClue = snapshot.clues.find(clue => !memory.seen.includes(clue.id));
+      if (nextClue) {
+        memory.seen.push(nextClue.id);
+        return play(teammate, 'alibi-note', { text: alibiDiscussClue(snapshot, nextClue, memory) });
       }
       const rival = bots.find(member => view(room, member).alibi.team !== snapshot.team);
       const other = view(room, rival).alibi;
@@ -575,6 +579,86 @@ function alibiPracticePartner(room, human) {
   return room.players.find(player => player !== human && view(room, player).alibi.team === team);
 }
 
+function alibiWords(text) {
+  return (text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ');
+}
+
+function alibiMentions(text, label) {
+  return (' ' + text + ' ').includes(' ' + alibiWords(label) + ' ');
+}
+
+function alibiSource(clue) {
+  const text = alibiWords(clue.title + ' ' + clue.text);
+  if (/\b(anonim\w*|reenviad\w*|improvisad\w*|sem assinatura|sem carimbo|nao informa|nao confirma|nao indica)\b/.test(text)) return 'uncertain';
+  if (/\b(gravacao|transmissao|video|filmagem|registro|recibo|s[uú]mula|protocolo|canhoto)\b/.test(text)) return 'record';
+  return 'document';
+}
+
+function alibiCorroborated(clues, name, statement) {
+  const time = statement.match(/\b\d{1,2}h\d{2}\b/)?.[0];
+  if (!time) return false;
+  return clues.some(clue => {
+    const text = alibiWords(clue.text);
+    const span = text.match(/\b(?:das|entre|de) (\d{1,2}h\d{2}) (?:as|e|a) (\d{1,2}h\d{2})\b/);
+    const minutes = value => { const [hours, mins] = value.split('h').map(Number); return hours * 60 + mins; };
+    const within = span && /\b(continua|continuo|transmissao)\b/.test(text) &&
+      minutes(span[1]) <= minutes(time) && minutes(time) <= minutes(span[2]);
+    return alibiSource(clue) === 'record' && alibiMentions(text, name) && (alibiMentions(text, time) || within) &&
+      !/\b(adiantad\w*|atrasad\w*|so a data|horario local|relogio da camera)\b/.test(text);
+  });
+}
+
+// O parceiro recebe somente o dossiê que a equipe já pode ler.
+function alibiDiscussClue(snapshot, clue, memory) {
+  if (snapshot.clues.length === 1) {
+    return 'Anote o que cada pessoa diz que fazia na hora do sumiço. Depois compare essas versões com os registros do mapa.';
+  }
+  const source = alibiSource(clue);
+  const clearance = snapshot.suspects.find(([name, statement]) => alibiCorroborated([clue], name, statement));
+  const previous = snapshot.suspects[memory.focus];
+  if (previous && clearance?.[0] === previous[0]) {
+    const replacement = snapshot.suspects.findIndex(([name, statement]) =>
+      name !== previous[0] && !alibiCorroborated(snapshot.clues, name, statement));
+    memory.focus = replacement < 0 ? null : replacement;
+    return replacement < 0
+      ? previous[0] + ' perdeu força como suspeita. Vou conferir os horários de novo antes de defender outra hipótese.'
+      : previous[0] + ' perdeu força como suspeita. Agora eu investigaria ' + snapshot.suspects[replacement][0] + ', como hipótese, enquanto comparamos os outros relatos.';
+  }
+  if (memory.focus === null && snapshot.clues.length === 2) {
+    const focus = snapshot.suspects.findIndex(([name, statement]) => !alibiCorroborated(snapshot.clues, name, statement));
+    if (focus >= 0) {
+      memory.focus = focus;
+      return 'Podemos começar testando o relato de ' + snapshot.suspects[focus][0] + '. Ainda é só uma hipótese. O que essa pista confirma de fato?';
+    }
+  }
+  if (source === 'uncertain') return 'Eu deixaria “' + clue.title + '” em aberto. Vale conferir quem registrou isso e se outro documento confirma a mesma versão.';
+  if (source === 'record') return 'Em “' + clue.title + '”, confira quem aparece, em qual local e em que horário. Veja se os três dados batem com algum depoimento.';
+  return 'Leia “' + clue.title + '” junto de outra pista. Uma pode estabelecer o que ocorreu enquanto a outra esclarece o horário, o local ou a pessoa.';
+}
+
+function alibiReply(snapshot, note, memory) {
+  const text = alibiWords(note);
+  const candidate = snapshot.suspects.findIndex(([name]) => alibiMentions(text, name));
+  const clue = snapshot.clues.find(item => alibiMentions(text, item.title) || alibiMentions(text, item.room));
+  if (candidate !== -1) {
+    const [name, statement] = snapshot.suspects[candidate];
+    const corroborated = alibiCorroborated(snapshot.clues, name, statement);
+    if (corroborated) return 'Há um registro que parece sustentar parte do relato de ' + name + '. Ele confirma a presença no lugar certo, ou apenas repete o horário?';
+    const prior = snapshot.suspects[memory.focus]?.[0];
+    if (/\b(suspeit\w*|menti\w*|desconfi\w*|culpad\w*)\b/.test(text) && !/\b(nao suspeito|nao desconfio|nao mentiu|inocente)\b/.test(text)) {
+      memory.focus = candidate;
+      const opening = prior && prior !== name ? 'Eu olhava para ' + prior + ', mas vamos testar a hipótese sobre ' + name + '.' : 'Vamos testar o relato de ' + name + '.';
+      return opening + ' Qual afirmação conseguimos verificar com uma pista que já temos?';
+    }
+    return 'Sobre ' + name + ', qual parte do depoimento você quer conferir primeiro: a pessoa, o lugar ou o horário?';
+  }
+  if (clue) return alibiSource(clue) === 'uncertain'
+    ? 'Também olhei “' + clue.title + '”. Que outro registro encontrado ajuda a confirmar ou contestar essa versão?'
+    : 'Em “' + clue.title + '”, separe o que o documento registra do que ainda estamos supondo. Qual relato você quer comparar com ele?';
+  if (/\b(hora\w*|relogio|minuto\w*|data\w*)\b/.test(text)) return 'Vamos conferir se os horários usam o mesmo relógio e se as datas coincidem. Um registro do ensaio não prova onde alguém estava no dia do sumiço.';
+  return 'Diga o nome de uma pessoa ou de uma pista que já encontramos. Assim podemos testar uma hipótese de cada vez.';
+}
+
 export function actPractice(room, human, data) {
   const state = view(room, human);
   requireGame(!room.practice.done && !practiceFinished(room, state), 'Este treino terminou. Inicie outro para jogar de novo.');
@@ -590,6 +674,11 @@ export function actPractice(room, human, data) {
   if (room.game === 'atlas-dos-vinculos') return actAtlasLesson(room, human, data);
   if (room.game === 'expedicao-ao-arquivo') return actArchiveLesson(room, human, data);
   act(room, human, data);
+  if (room.game === 'arquivo-de-alibis' && data.action === 'alibi-note') {
+    const memory = room.practice.alibiDiscussion ??= { seen: [], focus: null };
+    const snapshot = view(room, human).alibi;
+    practiceDo(room, alibiPracticePartner(room, human), 'alibi-note', { text: alibiReply(snapshot, data.text, memory) });
+  }
   advancePractice(room, human);
 }
 
