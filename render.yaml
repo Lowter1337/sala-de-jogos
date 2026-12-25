@@ -3,6 +3,9 @@ services:
     name: sala-de-jogos
     runtime: node
     plan: free
-    buildCommand: node --check server.mjs
+    buildCommand: npm ci && node --check server.mjs
     startCommand: npm start
     healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        sync: false

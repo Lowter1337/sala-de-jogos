@@ -59,3 +59,11 @@ Em **Convites entre jogadores**, cada pessoa pode convidar alguém da sala. A du
 **Atlas dos Vínculos** é um jogo original de estratégia online para 2 a 6 pessoas, em disputa individual ou em duas equipes de 2 ou 3. Recrute 48 criaturas de quatro gerações e aposente equipamentos iniciais em áreas seguras. Conquiste selos, cumpra contratos pessoais, dispute carga em duelos e registre pontos nos abrigos. A mesma jazida volta a ficar disponível para o jogador três rodadas após a exploração. As partidas têm estimativas de 40, 75 ou 120 minutos, com número de rodadas ajustado ao tamanho da sala. O HUD foi pensado para computador, com rolagem no mapa para telas estreitas.
 
 Cada uma das 48 criaturas tem uma evolução, que substitui a carta de origem no baralho e desbloqueia a habilidade de seu tipo. Os jogadores podem escolher uma criatura já jogada como líder para os duelos. A relação entre os tipos Raiz, Maré, Forja e Éter altera o dano antes da guarda.
+
+## Salvar partidas entre reinícios do Render
+
+Use um banco PostgreSQL externo para guardar as salas. O [Neon Free](https://neon.com/docs/introduction/plans) tem cotas de armazenamento, processamento e tráfego que permitem começar no plano gratuito. O [PostgreSQL gratuito do Render](https://render.com/docs/free#free-postgres) vence após 30 dias.
+
+No serviço existente da Sala de Jogos no Render, configure o **Build Command** como `npm ci && node --check server.mjs`. Em **Environment**, crie a variável secreta `DATABASE_URL` com a URL de conexão fornecida pelo PostgreSQL e faça um deploy. O app cria a tabela na primeira operação. Salas criadas com o banco ligado podem ser retomadas pelo mesmo navegador após até sete dias sem atividade. Salas anteriores guardadas em memória ficam fora dessa migração.
+
+Para teste local, execute `npm ci` e forneça `DATABASE_URL` ao iniciar o servidor. Sem essa variável, o servidor usa sessões em memória.

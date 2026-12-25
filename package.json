@@ -2,6 +2,14 @@
   "name": "nota-secreta",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": ">=22" },
-  "scripts": { "start": "node server.mjs", "build": "node build-hosted.mjs" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node build-hosted.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
 }

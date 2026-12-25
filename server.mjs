@@ -8,19 +8,15 @@ import { readFile } from 'node:fs/promises';
 import { startPractice, actPractice, viewPractice } from './training.mjs';
 import { initializeNight, viewNight, actNight } from './noite.mjs';
 import { assets } from './assets.mjs';
+import { createRoomStore } from './room-store.mjs';
 
 const files = new Map(await Promise.all(assets.map(async ([path, file, type]) =>
   [path, { type, body: await readFile(new URL('./public/' + file, import.meta.url)) }])));
 
-const rooms = new Map();
+const rooms = await createRoomStore(process.env.DATABASE_URL);
 const roomState = (room, player) => room.night ? viewNight(room, player)
   : room.practice ? viewPractice(room, player) : view(room, player);
-const expiry = 6 * 60 * 60 * 1000;
-setInterval(() => {
-  for (const [code, room] of rooms) {
-    if (Date.now() - Math.max(room.touched, room.lastSeen ?? 0) > expiry) rooms.delete(code);
-  }
-}, 60_000).unref();
+
 
 async function readBody(req) {
   let size = 0;
@@ -89,23 +85,18 @@ const server = createServer(async (req, res) => {
   }
   try {
     if (req.method === 'GET' && path === '/api/rooms') {
-      const recent = Date.now() - roomListLifetime;
-      const visible = Array.from(rooms.values())
-        .filter(room => room.touched >= recent)
-        .sort((a, b) => b.touched - a.touched)
-        .map(publicRoomSummary)
-        .filter(Boolean)
-        .slice(0, 50);
-      return json(res, 200, { rooms: visible });
+      return json(res, 200, { rooms: await rooms.list(Date.now() - roomListLifetime) });
     }
     if (req.method === 'GET' && path === '/api/state') {
-      const room = rooms.get(req.headers['x-room']);
-      if (!room) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
+      const entry = await rooms.get(req.headers['x-room']);
+      if (!entry) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
+      const { room } = entry;
       const player = room.players.find(member => member.token === req.headers['x-player']);
       if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
-      room.lastSeen = Date.now();
-      if (player === room.players[0] && publicRoomSummary(room) && Date.now() - room.touched >= roomHeartbeatInterval) {
-        room.touched = Date.now();
+      const now = Date.now();
+      const list = player === room.players[0] && Boolean(publicRoomSummary(room));
+      if (now - entry.seenAt >= roomHeartbeatInterval || (list && now - entry.listedAt >= roomHeartbeatInterval)) {
+        await rooms.touch(entry, list);
       }
       return json(res, 200, roomState(room, player));
     }
@@ -114,48 +105,57 @@ const server = createServer(async (req, res) => {
     }
     const data = await readBody(req);
     if (path === '/api/action') {
-      const room = rooms.get(req.headers['x-room']);
-      if (!room) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
-      const player = room.players.find(member => member.token === req.headers['x-player']);
-      if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
-      if (room.night) actNight(room, player, data);
-      else if (room.practice) actPractice(room, player, data);
-      else act(room, player, data);
-      room.touched = Date.now();
-      return json(res, 200, roomState(room, player));
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const entry = await rooms.get(req.headers['x-room']);
+        if (!entry) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
+        const { room } = entry;
+        const player = room.players.find(member => member.token === req.headers['x-player']);
+        if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
+        if (room.night) actNight(room, player, data);
+        else if (room.practice) actPractice(room, player, data);
+        else act(room, player, data);
+        const snapshot = roomState(room, player);
+        if (await rooms.save(room, entry.revision)) return json(res, 200, snapshot);
+      }
+      return json(res, 409, { error: 'A sala mudou. Aguarde a atualização e tente novamente.' });
     }
     const name = typeof data.name === 'string' ? data.name.trim() : '';
     requireGame(name.length && name.length <= 24, 'Digite um apelido de até 24 caracteres.');
-    let room;
     if (path === '/api/create' || path === '/api/practice') {
-      requireGame(rooms.size < 1000, 'O servidor está cheio. Tente mais tarde.');
-      let code;
-      do { code = randomInt(36 ** 6).toString(36).padStart(6, '0').toUpperCase(); } while (rooms.has(code));
-      room = { code, game: roomGame(data.game), publicRoom: data.publicRoom === true, phase: 'lobby', index: 0, players: [], used: new Set() };
-
-    } else {
-      room = rooms.get(typeof data.code === 'string' ? data.code.trim().toUpperCase() : '');
-      requireGame(room, 'Confira o código. Essa sala não foi encontrada.');
+      const game = roomGame(data.game);
+      requireGame(path !== '/api/practice' || game !== 'noite-de-jogos', 'Crie uma sala para organizar a Noite de Jogos.');
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = randomInt(36 ** 6).toString(36).padStart(6, '0').toUpperCase();
+        const room = { code, game, publicRoom: path === '/api/create' && data.publicRoom === true,
+          phase: 'lobby', index: 0, players: [], used: new Set() };
+        const player = addPlayer(room, name);
+        if (game === 'noite-de-jogos') initializeNight(room);
+        if (path === '/api/practice') startPractice(room, player, data);
+        const snapshot = roomState(room, player);
+        if (await rooms.create(room)) return json(res, 200, { token: player.token, state: snapshot });
+      }
+      return json(res, 503, { error: 'O servidor está cheio. Tente mais tarde.' });
+    }
+    const code = typeof data.code === 'string' ? data.code.trim().toUpperCase() : '';
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const entry = await rooms.get(code);
+      requireGame(entry, 'Confira o código. Essa sala não foi encontrada.');
+      const { room } = entry;
       requireGame(roomGame(room.game) === roomGame(data.game), 'Use o link do convite para entrar no jogo certo.');
       requireGame(!room.practice, 'O treino é individual.');
       requireGame(room.phase === 'lobby', 'A partida já começou.');
       requireGame(room.players.length < roomCapacity(room), 'A sala está cheia.');
       requireGame(!room.players.some(player => player.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR')),
         'Esse apelido já está na sala.');
+      const player = addPlayer(room, name);
+      const snapshot = roomState(room, player);
+      if (await rooms.save(room, entry.revision)) return json(res, 200, { token: player.token, state: snapshot });
     }
-    const player = addPlayer(room, name);
-    if (room.game === 'noite-de-jogos') {
-      requireGame(path !== '/api/practice', 'Crie uma sala para organizar a Noite de Jogos.');
-      if (!room.night) initializeNight(room);
-    }
-    if (path === '/api/practice') startPractice(room, player, data);
-    rooms.set(room.code, room);
-    room.touched = Date.now();
-    return json(res, 200, { token: player.token, state: roomState(room, player) });
+    return json(res, 409, { error: 'A sala mudou. Tente entrar novamente.' });
   } catch (error) {
     if (error instanceof GameError) return json(res, 400, { error: error.message });
-    console.error(error);
-    return json(res, 500, { error: 'O servidor encontrou um problema.' });
+    console.error('Falha ao processar a partida.', error.code ?? error.name);
+    return json(res, 503, { error: 'Servidor temporariamente indisponível. Tente novamente.' });
   }
 });
 
