@@ -2001,15 +2001,16 @@ function updateIntruderRollover() {
   } else if (intruderReserveTarget) {
     messages.push(`A seleção já garante pelo menos ${intruderReserveLabel(intruderReserveTarget)} ao fim da partida.`);
   }
-  const safeLimit = fewestLeft * selectedThemes.size;
+  const safeLimit = (fewestLeft - intruderReserveTarget) * selectedThemes.size;
   const safeRounds = state.lengths.findLast(total => total <= safeLimit);
+  const guarantee = intruderReserveTarget ? 'com essa meta' : 'sem reinício';
   adjust.hidden = safeRounds === undefined;
   if (safeRounds === undefined) {
-    messages.push(`Com esses temas, não dá para jogar o mínimo de ${state.lengths[0]} rodadas sem reiniciar um baralho.`);
+    messages.push(`Com esses temas, o mínimo de ${state.lengths[0]} rodadas é inviável ${guarantee}.`);
   } else {
     adjust.dataset.rounds = String(safeRounds);
     adjust.disabled = matchLength === safeRounds;
-    adjust.textContent = adjust.disabled ? `Limite de ${safeRounds} rodadas sem reinício` : `Ajustar para ${safeRounds} rodadas sem reinício`;
+    adjust.textContent = adjust.disabled ? `Limite de ${safeRounds} rodadas ${guarantee}` : `Ajustar para ${safeRounds} rodadas ${guarantee}`;
   }
   notice.textContent = messages.join(' ') || 'Nenhum dos baralhos selecionados vai reiniciar nesta partida.';
 }
