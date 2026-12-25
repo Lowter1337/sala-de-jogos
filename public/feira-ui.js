@@ -68,7 +68,7 @@ function feiraHud(state, escape) {
       ${trades}
       <section class="feira-panel"><h2>Placar da feira</h2><ol class="feira-ranking">${ranking.map(player => {
         const trader = traders.find(item => item.id === player.id);
-        return `<li><strong>${name(player.id)}</strong><small>${trader.delivered} entregas · ${trader.units} produtos</small><strong>${player.score} pts</strong></li>`;
+        return `<li>${state.groupScores ? `<strong>${name(player.id)}</strong>` : salaScoreName(player.id, player.name, escape)}<small>${trader.delivered} entregas · ${trader.units} produtos</small><strong>${player.score} pts</strong></li>`;
       }).join('')}</ol>
       <details><summary>Movimento da feira</summary><ul>${recap || '<li>Nenhuma movimentação.</li>'}</ul></details></section></div></div>`;
 }

@@ -188,21 +188,68 @@ function salaNightScoreboard(snapshot) {
     history: snapshot.night.results.map(({ game, awards }, index) => ({
       round: index + 1, label: salaScoringRules[game] ? (salaGuides[game]?.[0] ?? game.replaceAll('-', ' ')) : 'Etapa concluída',
       changes: snapshot.players.flatMap(player => awards[player.id] > 0
-        ? [{ name: player.name, delta: awards[player.id] }] : []),
+        ? [{ id: player.id, name: player.name, delta: awards[player.id], parts: [{
+          kind: game === 'desenha-e-distorce' ? 'Bônus' : 'Acertos',
+          reason: game === 'desenha-e-distorce' ? 'Participação na etapa' : 'Vitória na etapa',
+          delta: awards[player.id],
+        }] }] : []),
       status: Object.values(awards).some(Boolean) ? '' : 'Etapa concluída sem pontos.',
     })),
   };
 }
 
-function salaScoreboardBody(board, key, tab, escapeText) {
+function salaScoreName(id, name, escapeText) {
+  return `<button class="sala-hud-name" type="button" data-hud-player="${escapeText(id)}">${escapeText(name)}</button>`;
+}
+
+function salaScoreStage(key) {
+  return {
+    'noite-de-jogos': 'Etapa', 'operacao-gambiarra': 'Etapa', 'cidade-dorme': 'Dia',
+    'atlas-dos-vinculos': 'Turno', 'feira-da-madrugada': 'Turno', 'expedicao-ao-arquivo': 'Turno',
+  }[key] ?? 'Rodada';
+}
+
+function salaScoreDetail(board, key, row, escapeText) {
+  const rounds = new Map();
+  const totals = new Map();
+  const signed = delta => delta > 0 ? '+' + delta : String(delta);
+  for (const event of board.history) {
+    const change = event.changes.find(entry => entry.id === row.id ||
+      (!entry.id && entry.name === row.name && board.rows.filter(item => item.name === row.name).length === 1));
+    if (!change) continue;
+    const buckets = rounds.get(event.round) ?? new Map();
+    rounds.set(event.round, buckets);
+    for (const part of change.parts ?? [{
+      kind: 'Registro anterior', reason: event.label ?? salaScoreEvents[event.action] ?? 'Variação no placar', delta: change.delta,
+    }]) {
+      const items = buckets.get(part.kind) ?? [];
+      items.push(part);
+      buckets.set(part.kind, items);
+      totals.set(part.kind, (totals.get(part.kind) ?? 0) + part.delta);
+    }
+  }
+  const initial = row.score - [...totals.values()].reduce((sum, value) => sum + value, 0);
+  const stage = salaScoreStage(key);
+  return `<section class="sala-score-detail">
+    <h3 tabindex="-1" data-score-detail-title>${escapeText(row.name)} · ${row.score} ${board.unit}</h3>
+    ${initial ? `<p>Saldo inicial ou anterior ao histórico · ${initial}</p>` : ''}
+    ${totals.size ? `<p>${[...totals].map(([kind, delta]) => `${escapeText(kind)} ${signed(delta)}`).join(' · ')}</p>` : ''}
+    ${rounds.size ? `<ol class="sala-hud-history">${[...rounds].reverse().map(([round, groups]) => `<li><strong>${stage} ${round}</strong>
+      ${[...groups].map(([kind, entries]) => `<div><b>${escapeText(kind)}</b><ul>${entries.map(({ name, reason, delta }) =>
+        `<li>${name && row.members?.length ? escapeText(name) + ' · ' : ''}${escapeText(reason)} · <strong>${signed(delta)}</strong></li>`).join('')}</ul></div>`).join('')}
+    </li>`).join('')}</ol>` : '<p>Nenhuma alteração registrada para esta seleção.</p>'}
+    <button class="text-button" type="button" data-hud-tab="placar">Voltar ao placar</button>
+  </section>`;
+}
+
+function salaScoreboardBody(board, key, tab, escapeText, selected) {
   if (tab === 'regras') return `<ul class="sala-hud-rules">${(salaScoringRules[key] ?? []).map(rule =>
     `<li>${escapeText(rule)}</li>`).join('')}</ul>`;
   if (tab === 'historico') {
+    const row = board.rows.find(item => item.id === selected);
+    if (row) return salaScoreDetail(board, key, row, escapeText);
     if (!board.history.length) return '<p>Nenhuma alteração registrada nesta partida.</p>';
-    const stage = {
-      'noite-de-jogos': 'Etapa', 'operacao-gambiarra': 'Etapa', 'cidade-dorme': 'Dia',
-      'atlas-dos-vinculos': 'Turno', 'feira-da-madrugada': 'Turno', 'expedicao-ao-arquivo': 'Turno',
-    }[key] ?? 'Rodada';
+    const stage = salaScoreStage(key);
     return `<ol class="sala-hud-history">${[...board.history].reverse().map(event => `<li>
       <strong>${key === 'arquivo-de-alibis' ? '' : stage + ' ' + event.round + ' · '}${escapeText(event.label ?? salaScoreEvents[event.action] ?? 'Atualização da partida')}</strong>
       ${event.status ? `<p>${escapeText(event.status)}</p>` : ''}
@@ -218,7 +265,7 @@ function salaScoreboardBody(board, key, tab, escapeText) {
     const gap = rows[0].score - row.score;
     return `<li>
       ${board.ranked ? `<span class="sala-hud-position" aria-label="${position}º lugar">${position}º</span>` : ''}
-      <div><strong>${escapeText(row.name)}</strong>${row.members?.length ? `<small>${row.members.map(escapeText).join(' · ')}</small>` : ''}
+      <div>${salaScoreName(row.id, row.name, escapeText)}${row.members?.length ? `<small>${row.members.map(escapeText).join(' · ')}</small>` : ''}
         ${board.ranked && gap > 0 ? `<small>Diferença para a liderança · ${gap}</small>` : ''}</div>
       ${salaScoreMarkup('hud-' + escapeText(row.id), row.score, board.unit)}
     </li>`;
@@ -239,24 +286,37 @@ function salaRenderScoreboard(game, snapshot, escapeText) {
         <button type="button" data-hud-tab="regras">Como pontua</button>
         <button type="button" data-hud-tab="historico">Histórico</button>
       </div><div class="sala-hud-body" data-hud-body></div>`;
-    const controller = { panel, tab: 'placar', key: '', stamp: '' };
+    const controller = { panel, tab: 'placar', key: '', stamp: '', selected: null };
+    const openPlayer = event => {
+      const button = event.target.closest('[data-hud-player]');
+      if (!button) return;
+      controller.panel.open = true;
+      controller.selected = button.dataset.hudPlayer;
+      controller.tab = 'historico';
+      controller.paint();
+      controller.panel.querySelector('[data-score-detail-title]')?.focus();
+    };
     panel.addEventListener('click', event => {
+      openPlayer(event);
       const button = event.target.closest('[data-hud-tab]');
       if (!button) return;
+      controller.selected = null;
       controller.tab = button.dataset.hudTab;
       controller.paint();
     });
+    game.addEventListener('click', openPlayer);
     salaScoreboardPanel = controller;
     game.before(panel);
   }
   const hud = salaScoreboardPanel;
   const scope = snapshot.code + '/' + key + '/' + (snapshot.night?.index ?? '');
   const before = scope === hud.key && snapshot.phase !== 'lobby' ? hud.board : null;
+  if (scope !== hud.key || snapshot.phase === 'lobby') hud.selected = null;
   hud.key = scope;
   hud.board = board;
   hud.paint = () => {
     const { panel, tab } = hud;
-    const stamp = JSON.stringify([scope, tab, board]);
+    const stamp = JSON.stringify([scope, tab, hud.selected, board]);
     if (hud.stamp === stamp) return;
     hud.stamp = stamp;
     for (const button of panel.querySelectorAll('[data-hud-tab]')) button.setAttribute('aria-pressed', button.dataset.hudTab === tab);
@@ -265,7 +325,7 @@ function salaRenderScoreboard(game, snapshot, escapeText) {
     panel.querySelector('[data-hud-summary]').textContent = board.status || (leader
       ? board.ranked ? `${tied ? 'Empate na liderança' : leader.name} · ${leader.score} ${board.unit}`
         : board.rows.length === 1 ? `${leader.score} ${board.unit}` : '' : 'Regras de pontuação');
-    panel.querySelector('[data-hud-body]').innerHTML = salaScoreboardBody(board, key, tab, escapeText);
+    panel.querySelector('[data-hud-body]').innerHTML = salaScoreboardBody(board, key, tab, escapeText, hud.selected);
   };
   hud.paint();
   if (hud.tab !== 'placar' || !before) return;

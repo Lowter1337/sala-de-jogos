@@ -119,7 +119,7 @@ function scoreboardSnapshot(state) {
   const progress = (name, score, unit, status) => board([{ id: 'progress', name, score }], unit, false, status);
   const teams = (groups, score, label = 'Equipe') => groups.map((team, index) => ({
     id: 'team-' + index, name: team.name ?? label + ' ' + (index + 1),
-    members: team.members.map(name), score: score(team, index),
+    members: team.members.map(name), memberIds: team.members, score: score(team, index),
   }));
   if (state.phase === 'lobby') return board([], 'pontos', false);
   if (state.city) return progress('Pessoas na cidade', state.city.alive.length, 'sobreviventes',
@@ -198,20 +198,112 @@ export function act(room, player, data) {
   if (room.phase === 'lobby') {
     delete room.scoreboardHistory;
   } else if (before) {
-    const after = committedScoreboard(room, view(room, player), player);
+    const state = view(room, player);
+    const after = committedScoreboard(room, state, player);
     const previous = new Map(beforeBoard.rows.map(row => [row.id, row.score]));
-    const changes = after.rows.flatMap(({ id, name, score }) => {
+    const individual = individualScoreParts(before, state, data.action);
+    const changes = after.rows.flatMap(({ id, name, memberIds, score }) => {
       const start = previous.get(id);
-      return Number.isFinite(start) && Number.isFinite(score) && start !== score ? [{ name, score, delta: score - start }] : [];
+      if (!Number.isFinite(start) || !Number.isFinite(score)) return [];
+      const delta = score - start;
+      const parts = (memberIds ?? [id]).flatMap(member => individual.get(member) ?? []);
+      if (parts.reduce((sum, part) => sum + part.delta, 0) !== delta) {
+        parts.splice(0, parts.length, ...baseScoreParts(state, id, data.action, delta));
+      }
+      return parts.length ? [{ id, name, score, delta, parts }] : [];
     });
     const status = after.status !== beforeBoard.status ? after.status : '';
     if (changes.length || status) {
       const history = room.scoreboardHistory ??= [];
       history.push({ round: before.city?.day ?? before.number, action: data.action, changes, status });
-      if (history.length > 80) history.shift();
     }
   }
   return result;
+}
+
+const scoreReasons = {
+  'nota-secreta': 'Proximidade da nota secreta',
+  'quem-sou-eu': 'Identidade descoberta',
+  'jogo-do-limite': 'Palpite mais próximo dentro do limite',
+  'corrida-das-pistas': 'Acerto nas pistas',
+  'linha-do-tempo': 'Posição correta na linha do tempo',
+  'top-5': 'Resposta encontrada no painel',
+  'duvido': 'Duelo vencido',
+  'leilao-de-conhecimento': 'Desafio do leilão vencido',
+};
+
+function baseScoreParts(state, id, action, delta) {
+  if (!delta) return [];
+  if (state.game === 'o-intruso' && action === 'intruder-explain') {
+    return [{ kind: 'Bônus', reason: 'Regra do grupo identificada', delta }];
+  }
+  if (state.game === 'o-intruso') return [{ kind: 'Acertos', reason: 'Intruso identificado', delta }];
+  if (state.game === 'quem-mente-melhor') return [id === state.round?.presenter
+    ? { kind: 'Bônus', reason: 'Votos que caíram nas mentiras', delta }
+    : { kind: 'Acertos', reason: 'Afirmação verdadeira identificada', delta }];
+  if (state.game === 'palavra-proibida') return [id === state.round?.giver
+    ? { kind: 'Bônus', reason: 'A palavra foi descoberta com suas pistas', delta }
+    : { kind: 'Acertos', reason: 'Palavra secreta descoberta', delta }];
+  if (state.archive || state.alibi || state.ops || state.city || state.distort) return [{
+    kind: 'Progresso',
+    reason: state.archive ? 'Documento reivindicado' : state.alibi ? 'Pista encontrada'
+      : state.ops ? 'Etapa da missão concluída' : state.city ? 'Mudança no número de sobreviventes' : 'Frase ou desenho entregue',
+    delta,
+  }];
+  if (state.game === 'respostas-sem-perguntas') return [state.duo
+    ? { kind: 'Acertos', reason: 'Pergunta do colega identificada', delta }
+    : { kind: 'Bônus', reason: 'Votos recebidos pela sua pergunta', delta }];
+  return [{
+    kind: delta < 0 ? 'Penalidades' : 'Acertos',
+    reason: scoreReasons[state.game] ?? 'Variação no placar', delta,
+  }];
+}
+
+function individualScoreParts(before, after, action) {
+  const byPlayer = new Map();
+  const previous = new Map(before.players.map(player => [player.id, player]));
+  const parts = (kind, reason, delta) => delta ? [{ kind, reason, delta }] : [];
+  for (const { id, name, score } of after.players) {
+    const delta = score - previous.get(id)?.score;
+    if (!Number.isFinite(delta)) continue;
+    let detail;
+    if (after.game === 'resposta-falsa' && after.phase === 'result' && action === 'vote') {
+      const options = after.round.options;
+      detail = [
+        ...parts('Acertos', 'Resposta verdadeira identificada', options.some(option => !option.author && option.voters.includes(id)) ? 2 : 0),
+        ...parts('Bônus', 'Votos recebidos pelo seu blefe', options.find(option => option.author === id)?.voters.length ?? 0),
+      ];
+    } else if (after.game === 'impostor' && after.phase === 'result' && ['spy-guess', 'spy-skip'].includes(action)) {
+      const { spy, caught, guessed } = after.round;
+      detail = id === spy ? [
+        ...parts('Bônus', 'Escapou da votação', caught ? 0 : 2),
+        ...parts('Acertos', 'Palavra secreta descoberta', guessed ? 2 : 0),
+      ] : parts('Acertos', 'Voto no impostor identificado', delta);
+    } else if (before.atlas && after.atlas) {
+      const old = before.atlas.members?.find(member => member.id === id);
+      const current = after.atlas.members?.find(member => member.id === id);
+      if (old && current) {
+        const bank = current.banked - old.banked;
+        const contracts = current.contractPoints - old.contractPoints;
+        detail = [
+          ...parts('Acertos', 'Carga registrada no porto ou abrigo', bank),
+          ...parts('Bônus', 'Contratos concluídos', contracts),
+          ...parts('Bônus', 'Carga convertida no fim da partida', delta - bank - contracts),
+        ];
+      }
+    } else if (before.feira && after.feira) {
+      const coins = after.feira.traders.find(member => member.id === id).coins
+        - before.feira.traders.find(member => member.id === id).coins;
+      const reason = {
+        'feira-buy': 'Moedas gastas na compra', 'feira-sell': 'Moedas recebidas pela venda',
+        'feira-accept': 'Moedas transferidas na troca', 'feira-deliver': 'Moedas recebidas pela entrega',
+      }[action] ?? 'Movimentação de moedas';
+      detail = [...parts('Movimentações', reason, coins), ...parts('Bônus', 'Encomenda entregue', delta - coins)];
+    }
+    const items = detail ?? baseScoreParts(after, id, action, delta);
+    if (items.length) byPlayer.set(id, items.map(part => ({ ...part, name })));
+  }
+  return byPlayer;
 }
 
 function committedScoreboard(room, state, player) {

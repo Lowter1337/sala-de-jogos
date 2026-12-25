@@ -1237,8 +1237,8 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   const { turn, rooms, room, tokens, mission, collection, log, card, winners, teams, partner, teamNotes } = archive;
   const playing = !finished && turn === me;
   const tabs = [['map', 'Mapa'], ['challenge', 'Desafio'], ['mission', 'Missão']];
-  const standings = teams ? teams.map((team, index) => ({ id: 'team-' + index, name: team.members.map(nameOf).join(' e '), score: team.documents }))
-    : players.map(player => ({ id: 'player-' + player.id, name: nameOf(player.id), score: player.score }));
+  const standings = teams ? teams.map((team, index) => ({ id: 'team-' + index, name: team.members.map(id => players.find(player => player.id === id).name).join(' e '), score: team.documents }))
+    : players.map(player => ({ ...player, id: 'player-' + player.id }));
   let winTitle;
   if (finished) {
     winTitle = winners.includes(me) ? (partner ? 'Sua dupla cumpriu a missão!' : 'Você cumpriu sua missão!')
@@ -1257,7 +1257,7 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
       </div>`;
     }).join('')}</div>
     <h4>${teams ? 'Duplas' : 'Exploradores'}</h4><ul class="archive-roster sala-scoreboard">${standings.map(({ id, name, score }) =>
-      `<li><strong>${name}</strong>${salaScoreMarkup(id, score, score === 1 ? 'documento' : 'documentos')}</li>`).join('')}</ul>
+      `<li>${salaScoreName(teams ? id : id.slice(7), name, escape)}${salaScoreMarkup(id, score, score === 1 ? 'documento' : 'documentos')}</li>`).join('')}</ul>
   </section>`;
 
   const choices = card.choices.map((option, index) => {
@@ -1395,7 +1395,7 @@ game.before(nightPanel);
 let nightPicker;
 function nightScore(night, me) {
   return `<ol class="night-scores">${night.standings.map(({ id, name, score }) =>
-    `<li><span>${escape(name)}${id === me ? ' (você)' : ''}</span><strong>${score} pts</strong></li>`).join('')}</ol>`;
+    `<li><span>${nightHub && state.phase !== 'lobby' ? salaScoreName(id, name, escape) : escape(name)}${id === me ? ' (você)' : ''}</span><strong>${score} pts</strong></li>`).join('')}</ol>`;
 }
 
 function nightLobby({ night, players, me, host, phase, code, publicRoom }) {
@@ -1605,10 +1605,10 @@ function renderGame() {
   const nameOf = id => escape(players.find(player => player.id === id).name);
   const pairName = team => team.members.map(nameOf).join(' e ');
   const scoresByGroup = phase !== 'lobby' && (top5 ? state.teams : state.groupScores);
-  const roster = scoresByGroup ? scoresByGroup.map((team, index) => `<li><span><strong>${team.name ?? 'Dupla ' + (index + 1)}</strong><br>
+  const roster = scoresByGroup ? scoresByGroup.map((team, index) => `<li><span>${salaScoreName('team-' + index, team.name ?? 'Dupla ' + (index + 1), escape)}<br>
     ${team.members.map(id => nameOf(id) + (id === me ? ' (você)' : '')).join(' e ')}${team.members.length === 1 ? ' · faltando par' : ''}</span>
     ${phase === 'lobby' ? '' : salaScoreMarkup('team-' + index, team.score)}</li>`).join('')
-    : players.map(player => `<li><span>${escape(player.name)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : salaScoreMarkup('player-' + player.id, player.score, race ? 'casas' : 'pts')}</li>`).join('');
+    : players.map(player => `<li><span>${phase === 'lobby' ? escape(player.name) : salaScoreName(player.id, player.name, escape)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : salaScoreMarkup('player-' + player.id, player.score, race ? 'casas' : 'pts')}</li>`).join('');
   let content;
   if (phase === 'lobby') {
     let settings = '';

@@ -51,6 +51,12 @@
 .sala-hud-standings li,.sala-hud-history > li,.sala-hud-rules li { border-bottom: 1px solid #90a69855; padding: 7px 4px; }
 .sala-hud-position { min-width: 1.5em; font-variant-numeric: tabular-nums; }
 .sala-hud-history ul { padding-inline-start: 18px; }
+.sala-hud-name {
+  border: 0; background: transparent; padding: 4px 0; color: inherit; text-align: left;
+  font-weight: 750; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere;
+}
+.sala-score-detail h3 { margin: 6px 0; }
+.sala-score-detail .sala-hud-history div { margin-top: 6px; }
 .archive-roster.sala-scoreboard { padding: .45rem; border: 2px solid #927356; border-radius: 8px; background: #233c33; color: var(--sala-ink); }
 .archive-roster.sala-scoreboard li { background: #345349; }
 .sala-score-number {

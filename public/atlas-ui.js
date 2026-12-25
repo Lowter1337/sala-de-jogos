@@ -130,9 +130,9 @@ function atlasHud(state, escape) {
             <small>${contract.claimed ? 'Concluído' : contract.progress + '/' + contract.goal} · ${contract.points} pts</small></li>`).join('')}</ul>
         </section>
         <section class="atlas-ranking sala-scoreboard"><div class="atlas-section-heading"><h2>Placar</h2><span>${mine.seals.length}/4 selos</span></div>
-          ${atlas.teams.length ? `<ul>${[...atlas.teams].sort((a,b) => b.score - a.score).map(team => `<li><span>${team.name} · ${playerNames(team.members)}</span>${salaScoreMarkup('team-' + atlas.teams.indexOf(team), team.score)}</li>`).join('')}</ul>` : ''}
+          ${atlas.teams.length ? `<ul>${[...atlas.teams].sort((a,b) => b.score - a.score).map(team => `<li><span>${salaScoreName('team-' + atlas.teams.indexOf(team), team.name, escape)} · ${playerNames(team.members)}</span>${salaScoreMarkup('team-' + atlas.teams.indexOf(team), team.score)}</li>`).join('')}</ul>` : ''}
           <ul>${[...atlas.members].sort((a,b) => b.score - a.score).map(member => `<li>
-            <span><strong>${escape(member.name)}${member.id === me ? ' (você)' : ''}</strong><small>${member.life} vida · ${member.guard} guarda · ${member.cargo} carga</small></span>
+            <span>${atlas.teams.length ? `<strong>${escape(member.name)}</strong>` : salaScoreName(member.id, member.name, escape)}${member.id === me ? ' (você)' : ''}<small>${member.life} vida · ${member.guard} guarda · ${member.cargo} carga</small></span>
             ${salaScoreMarkup('player-' + member.id, member.score)}</li>`).join('')}</ul>
         </section>
         <details class="atlas-log"><summary>Diário de bordo</summary><ul>${atlas.log.map(event => `<li>${escape(event)}</li>`).join('')}</ul></details>
