@@ -147,6 +147,138 @@ function salaScoreValues(state) {
   return rows;
 }
 
+const salaScoringRules = {
+  'nota-secreta': ['A nota exata vale 5 pontos. Cada unidade de diferença tira 1 ponto, até o mínimo de zero.', 'Exemplo: a nota era 8 e você marcou 6. Seu palpite vale 3 pontos.'],
+  'resposta-falsa': ['Acertar a resposta verdadeira vale 2 pontos.', 'Cada pessoa que vota no seu blefe rende mais 1 ponto para você.'],
+  'quem-sou-eu': ['Acertar de primeira vale 3 pontos. Acertar na segunda vale 2, e nas seguintes vale 1.', 'Passar ou revelar sem acertar vale zero. Você pode continuar tentando até decidir revelar.'],
+  'palavra-proibida': ['Quem acerta a palavra ganha 2 pontos. Quem deu as pistas ganha 1.', 'Se ninguém acertar antes de passar ou acabar o tempo, a rodada fecha sem pontos.'],
+  'respostas-sem-perguntas': ['Com duas pessoas, você ganha 1 ponto ao identificar a pergunta que seu colega escreveu.', 'Em grupo, cada voto recebido pela sua pergunta vale 1 ponto.'],
+  'duvido': ['O duelo vale 2 pontos. Quem deu o lance ganha se cumprir a quantidade de respostas válidas.', 'Se a meta falhar, os 2 pontos vão para quem desafiou.'],
+  'leilao-de-conhecimento': ['O desafio vale 1 ponto. Quem deu o lance ganha se cumprir a quantidade prometida.', 'Se a tentativa falhar, o ponto vai para o adversário indicado pelo jogo, quando houver.'],
+  'impostor': ['O impostor ganha 2 pontos se escapar da votação e mais 2 se acertar a palavra.', 'Quem votou no impostor ganha 2 pontos quando a turma o identifica.'],
+  'jogo-do-limite': ['Quem chegar mais perto sem ultrapassar a resposta ganha 1 ponto. Empates nessa posição rendem 1 ponto para cada pessoa.', 'Se todos ultrapassarem, ninguém pontua.'],
+  'top-5': ['Cada resposta nova do painel vale 1 ponto para a dupla da vez.', 'A vez termina após dois erros ou quando as cinco respostas forem reveladas.'],
+  'quem-mente-melhor': ['Descobrir a afirmação verdadeira vale 2 pontos.', 'Quem apresentou as histórias ganha 1 ponto por pessoa que votar numa mentira.'],
+  'corrida-das-pistas': ['Um acerto avança tantas casas quantas pistas ainda faltavam revelar, mais uma pela pista atual.', 'Errar vale zero casas. Vence quem alcançar a chegada.'],
+  'linha-do-tempo': ['Encaixar a carta no intervalo correto vale 1 ponto.', 'O ano só aparece depois do palpite. Quem somar mais pontos vence.'],
+  'o-intruso': ['Encontrar o intruso vale 1 ponto. Quem acerta pode ganhar mais 1 se identificar a regra do grupo.', 'O histórico registra a votação e o bônus como mudanças separadas.'],
+  'expedicao-ao-arquivo': ['Cada documento reivindicado com um acerto entra na coleção. Em dupla, a coleção é compartilhada.', 'A vitória também exige cumprir a missão secreta. A quantidade de documentos é um indicador de progresso.'],
+  'atlas-dos-vinculos': ['Na expedição clássica, a pontuação soma a carga registrada e os pontos de contratos. No fim, cada duas unidades de carga transportada valem mais 1 ponto.', 'Na Relíquia do Porto, entregar a relíquia no Porto-Aurora define a vitória.'],
+  'cidade-dorme': ['A cidade vence ao eliminar a máfia. A máfia vence ao igualar ou superar os demais sobreviventes.', 'Se o Bobo da Corte for eliminado pela votação, ele vence. O painel acompanha pessoas vivas e o desfecho da partida.'],
+  'desenha-e-distorce': ['O painel acompanha quantas frases e desenhos a sala já entregou.', 'A rodada termina com a revelação das correntes. Na Noite de Jogos, participar vale 1 ponto.'],
+  'operacao-gambiarra': ['Cada etapa concluída avança o progresso da equipe.', 'A missão é vencida ao concluir todas as etapas antes do fim do tempo.'],
+  'feira-da-madrugada': ['O total soma as moedas disponíveis e os bônus de encomendas entregues.', 'Comprar pode baixar o total. Vender, negociar e entregar encomendas pode aumentá-lo.'],
+  'arquivo-de-alibis': ['O painel acompanha as pistas encontradas por cada equipe.', 'Vence quem aponta o suspeito correto e entrega as evidências necessárias para contradizer o álibi.'],
+  'noite-de-jogos': ['Cada vencedor de uma etapa recebe 3 pontos no placar geral, inclusive em empate.', 'Em Desenha e Distorce, cada participante recebe 1 ponto. Os totais somam ao longo da noite.'],
+};
+
+const salaScoreEvents = {
+  'intruder-guess': 'Votação do intruso', 'intruder-explain': 'Bônus da regra do grupo',
+  'timeline-place': 'Posição na linha do tempo', 'top5-guess': 'Resposta do painel',
+  'atlas-bank': 'Registro de carga', 'atlas-contract': 'Contrato', 'atlas-move': 'Movimento no mapa',
+  'feira-buy': 'Compra na feira', 'feira-sell': 'Venda na feira', 'feira-deliver': 'Entrega de encomenda',
+  'feira-accept': 'Troca concluída', 'archive-claim': 'Palpite por documento',
+  'distort-submit': 'Produção entregue', 'alibi-verdict': 'Veredito da equipe', 'alibi-move': 'Exploração do caso',
+  'word-guess': 'Palpite da palavra', vote: 'Resultado da votação', guess: 'Palpite revelado',
+};
+
+function salaNightScoreboard(snapshot) {
+  return {
+    rows: snapshot.night.standings, unit: 'pontos', ranked: true, status: '',
+    history: snapshot.night.results.map(({ game, awards }, index) => ({
+      round: index + 1, label: salaScoringRules[game] ? (salaGuides[game]?.[0] ?? game.replaceAll('-', ' ')) : 'Etapa concluída',
+      changes: snapshot.players.flatMap(player => awards[player.id] > 0
+        ? [{ name: player.name, delta: awards[player.id] }] : []),
+      status: Object.values(awards).some(Boolean) ? '' : 'Etapa concluída sem pontos.',
+    })),
+  };
+}
+
+function salaScoreboardBody(board, key, tab, escapeText) {
+  if (tab === 'regras') return `<ul class="sala-hud-rules">${(salaScoringRules[key] ?? []).map(rule =>
+    `<li>${escapeText(rule)}</li>`).join('')}</ul>`;
+  if (tab === 'historico') {
+    if (!board.history.length) return '<p>Nenhuma alteração registrada nesta partida.</p>';
+    const stage = {
+      'noite-de-jogos': 'Etapa', 'operacao-gambiarra': 'Etapa', 'cidade-dorme': 'Dia',
+      'atlas-dos-vinculos': 'Turno', 'feira-da-madrugada': 'Turno', 'expedicao-ao-arquivo': 'Turno',
+    }[key] ?? 'Rodada';
+    return `<ol class="sala-hud-history">${[...board.history].reverse().map(event => `<li>
+      <strong>${key === 'arquivo-de-alibis' ? '' : stage + ' ' + event.round + ' · '}${escapeText(event.label ?? salaScoreEvents[event.action] ?? 'Atualização da partida')}</strong>
+      ${event.status ? `<p>${escapeText(event.status)}</p>` : ''}
+      ${event.changes.length ? `<ul>${event.changes.map(({ name, delta, score }) =>
+        `<li>${escapeText(name)} · <strong>${delta > 0 ? '+' : ''}${delta}</strong>${Number.isFinite(score) ? ` · saldo de ${score}` : ''}</li>`).join('')}</ul>` : ''}
+    </li>`).join('')}</ol>`;
+  }
+  if (!board.rows.length) return '<p>O placar começa quando a partida inicia.</p>';
+  const rows = board.ranked ? [...board.rows].sort((a, b) => b.score - a.score) : board.rows;
+  let position = 0;
+  return `<ol class="sala-hud-standings">${rows.map((row, index) => {
+    if (!index || row.score !== rows[index - 1].score) position = index + 1;
+    const gap = rows[0].score - row.score;
+    return `<li>
+      ${board.ranked ? `<span class="sala-hud-position" aria-label="${position}º lugar">${position}º</span>` : ''}
+      <div><strong>${escapeText(row.name)}</strong>${row.members?.length ? `<small>${row.members.map(escapeText).join(' · ')}</small>` : ''}
+        ${board.ranked && gap > 0 ? `<small>Diferença para a liderança · ${gap}</small>` : ''}</div>
+      ${salaScoreMarkup('hud-' + escapeText(row.id), row.score, board.unit)}
+    </li>`;
+  }).join('')}</ol>`;
+}
+
+let salaScoreboardPanel;
+function salaRenderScoreboard(game, snapshot, escapeText) {
+  const key = snapshot.game;
+  const board = key === 'noite-de-jogos' ? salaNightScoreboard(snapshot) : snapshot.scoreboard;
+  if (!board || !salaScoringRules[key]) return;
+  if (!salaScoreboardPanel) {
+    const panel = document.createElement('details');
+    panel.className = 'sala-hud';
+    panel.innerHTML = `<summary><strong>Placar da partida</strong><span data-hud-summary></span></summary>
+      <div class="sala-hud-tabs" role="group" aria-label="Informações do placar">
+        <button type="button" data-hud-tab="placar">Placar</button>
+        <button type="button" data-hud-tab="regras">Como pontua</button>
+        <button type="button" data-hud-tab="historico">Histórico</button>
+      </div><div class="sala-hud-body" data-hud-body></div>`;
+    const controller = { panel, tab: 'placar', key: '', stamp: '' };
+    panel.addEventListener('click', event => {
+      const button = event.target.closest('[data-hud-tab]');
+      if (!button) return;
+      controller.tab = button.dataset.hudTab;
+      controller.paint();
+    });
+    salaScoreboardPanel = controller;
+    game.before(panel);
+  }
+  const hud = salaScoreboardPanel;
+  const scope = snapshot.code + '/' + key + '/' + (snapshot.night?.index ?? '');
+  const before = scope === hud.key && snapshot.phase !== 'lobby' ? hud.board : null;
+  hud.key = scope;
+  hud.board = board;
+  hud.paint = () => {
+    const { panel, tab } = hud;
+    const stamp = JSON.stringify([scope, tab, board]);
+    if (hud.stamp === stamp) return;
+    hud.stamp = stamp;
+    for (const button of panel.querySelectorAll('[data-hud-tab]')) button.setAttribute('aria-pressed', button.dataset.hudTab === tab);
+    const leader = board.rows.reduce((best, row) => !best || row.score > best.score ? row : best, null);
+    const tied = board.ranked && leader && board.rows.filter(row => row.score === leader.score).length > 1;
+    panel.querySelector('[data-hud-summary]').textContent = board.status || (leader
+      ? board.ranked ? `${tied ? 'Empate na liderança' : leader.name} · ${leader.score} ${board.unit}`
+        : board.rows.length === 1 ? `${leader.score} ${board.unit}` : '' : 'Regras de pontuação');
+    panel.querySelector('[data-hud-body]').innerHTML = salaScoreboardBody(board, key, tab, escapeText);
+  };
+  hud.paint();
+  if (hud.tab !== 'placar' || !before) return;
+  const previous = new Map(before.rows.map(row => ['hud-' + row.id, row.score]));
+  for (const node of hud.panel.querySelectorAll('[data-sala-score]')) {
+    const old = previous.get(node.dataset.salaScore);
+    const delta = Number(node.dataset.scoreValue) - old;
+    if (!Number.isFinite(delta) || !delta) continue;
+    node.dataset.scoreDelta = delta > 0 ? '+' + delta : String(delta);
+    node.classList.add('sala-score-changed');
+  }
+}
+
 const salaDepthGames = new Set(['corrida-das-pistas', 'linha-do-tempo', 'expedicao-ao-arquivo', 'atlas-dos-vinculos']);
 function salaSetupDepth(key) {
   if (!salaDepthGames.has(key)) return;

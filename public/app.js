@@ -560,6 +560,7 @@ function update(next) {
       state.number === next.number && state.distort.submitted === next.distort.submitted) {
     state = next;
     byId('distort-ready').textContent = next.distort.ready + ' de ' + next.distort.total + ' enviaram';
+    salaRenderScoreboard(game, next, escape);
     return;
   }
   if (state?.phase === 'clues' && next.phase === 'clues' && state.number === next.number) {
@@ -1485,6 +1486,7 @@ game.addEventListener('click', event => {
 
 function render() {
   renderGame();
+  salaRenderScoreboard(game, state, escape);
   showPracticeHint();
   showNightPanel();
 }

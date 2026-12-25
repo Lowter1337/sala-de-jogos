@@ -28,6 +28,29 @@
 }
 .sala-scoreboard li { border-color: var(--sala-line); }
 .sala-scoreboard h2 { font-family: Georgia, serif; font-weight: 750; }
+.sala-hud {
+  margin: 0 0 14px; padding: 0 14px 10px; border: 3px solid #80644b; border-radius: 12px;
+  color: #fff6dd; background: #20342d; box-shadow: 3px 4px 0 #3e3027;
+}
+.sala-hud:not([open]) { padding-bottom: 0; }
+.sala-hud > summary { cursor: pointer; padding: 10px 0; overflow-wrap: anywhere; }
+.sala-hud > summary strong { font-size: 1.02rem; }
+.sala-hud > summary span { margin-inline-start: .55rem; font-size: .86rem; color: #e7dcba; }
+.sala-hud-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.sala-hud-tabs button {
+  min-height: 44px; padding: 5px 10px; border: 1px solid #c6b483; border-radius: 8px;
+  color: inherit; background: transparent;
+}
+.sala-hud-tabs button[aria-pressed="true"] { color: #20342d; background: #f6d47f; font-weight: 750; }
+.sala-hud-body { max-height: 340px; overflow: auto; margin-top: 8px; }
+.sala-hud-body p { margin: 4px 0; }
+.sala-hud-standings,.sala-hud-history,.sala-hud-rules { margin: 0; padding: 0; list-style: none; }
+.sala-hud-standings li { display: flex; align-items: baseline; gap: 8px; }
+.sala-hud-standings li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sala-hud-standings li small { display: block; color: #e7dcba; }
+.sala-hud-standings li,.sala-hud-history > li,.sala-hud-rules li { border-bottom: 1px solid #90a69855; padding: 7px 4px; }
+.sala-hud-position { min-width: 1.5em; font-variant-numeric: tabular-nums; }
+.sala-hud-history ul { padding-inline-start: 18px; }
 .archive-roster.sala-scoreboard { padding: .45rem; border: 2px solid #927356; border-radius: 8px; background: #233c33; color: var(--sala-ink); }
 .archive-roster.sala-scoreboard li { background: #345349; }
 .sala-score-number {

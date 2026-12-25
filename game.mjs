@@ -105,7 +105,47 @@ function startRound(room) {
 
 export function view(room, player) {
   const state = gameView(room, player);
-  return { ...state, ...roomGroupsView(room, state, player) };
+  Object.assign(state, roomGroupsView(room, state, player));
+  state.scoreboard = {
+    ...scoreboardSnapshot(state),
+    history: state.phase === 'lobby' ? [] : room.scoreboardHistory ?? [],
+  };
+  return state;
+}
+
+function scoreboardSnapshot(state) {
+  const name = id => state.players.find(player => player.id === id)?.name ?? 'Jogador';
+  const board = (rows, unit = 'pontos', ranked = true, status = '') => ({ rows, unit, ranked, status });
+  const progress = (name, score, unit, status) => board([{ id: 'progress', name, score }], unit, false, status);
+  const teams = (groups, score, label = 'Equipe') => groups.map((team, index) => ({
+    id: 'team-' + index, name: team.name ?? label + ' ' + (index + 1),
+    members: team.members.map(name), score: score(team, index),
+  }));
+  if (state.phase === 'lobby') return board([], 'pontos', false);
+  if (state.city) return progress('Pessoas na cidade', state.city.alive.length, 'sobreviventes',
+    { cidade: 'A cidade venceu', mafia: 'A máfia venceu', jester: 'O Bobo da Corte venceu' }[state.city.winner]);
+  if (state.ops) return progress('Progresso da missão', state.ops.progress, 'etapas',
+    state.ops.success === undefined ? `${state.ops.total} etapas na missão` : state.ops.success ? 'Missão concluída' : 'Tempo esgotado');
+  if (state.distort) {
+    const submitted = state.distort.books
+      ? state.distort.books.reduce((total, book) => total + book.entries.length, 0)
+      : (state.number - 1) * state.distort.total + state.distort.ready;
+    return progress('Produções entregues', submitted, 'entregas', state.distort.books ? 'Correntes reveladas' : '');
+  }
+  if (state.alibi) return board(teams(state.alibi.teams, team => team.clues), 'pistas', false,
+    state.alibi.winner == null ? '' : `Equipe ${state.alibi.winner + 1} resolveu o caso`);
+  if (state.archive) {
+    const rows = state.archive.teams ? teams(state.archive.teams, team => team.documents, 'Dupla') : state.players;
+    return board(rows, 'documentos', true, state.archive.winners?.length ? 'Missão cumprida por ' + state.archive.winners.map(name).join(' e ') : '');
+  }
+  if (state.atlas) return board(
+    state.atlas.teams?.length ? teams(state.atlas.teams, team => team.score) : state.players,
+    'pontos', state.atlas.scenario !== 'relic',
+    state.atlas.winners?.length ? 'Vitória de ' + state.atlas.winners.join(' e ') : state.atlas.scenario === 'relic' ? 'Objetivo da partida: entregar a relíquia' : '',
+  );
+  if (state.teams) return board(teams(state.teams, team => team.score, 'Dupla'));
+  return board(state.groupScores ? teams(state.groupScores, team => team.score) : state.players,
+    state.game === 'corrida-das-pistas' ? 'casas' : 'pontos');
 }
 
 function gameView(room, player) {
@@ -151,6 +191,36 @@ function gameView(room, player) {
 }
 
 export function act(room, player, data) {
+  const before = room.phase === 'lobby' ? null : view(room, player);
+  // Duel views can project a timeout award before an action commits it.
+  const beforeBoard = before && committedScoreboard(room, before, player);
+  const result = scoreableAct(room, player, data);
+  if (room.phase === 'lobby') {
+    delete room.scoreboardHistory;
+  } else if (before) {
+    const after = committedScoreboard(room, view(room, player), player);
+    const previous = new Map(beforeBoard.rows.map(row => [row.id, row.score]));
+    const changes = after.rows.flatMap(({ id, name, score }) => {
+      const start = previous.get(id);
+      return Number.isFinite(start) && Number.isFinite(score) && start !== score ? [{ name, score, delta: score - start }] : [];
+    });
+    const status = after.status !== beforeBoard.status ? after.status : '';
+    if (changes.length || status) {
+      const history = room.scoreboardHistory ??= [];
+      history.push({ round: before.city?.day ?? before.number, action: data.action, changes, status });
+      if (history.length > 80) history.shift();
+    }
+  }
+  return result;
+}
+
+function committedScoreboard(room, state, player) {
+  if (!['duvido', 'leilao-de-conhecimento'].includes(state.game) || state.phase === room.phase) return state.scoreboard;
+  const committed = { ...state, players: room.players };
+  return scoreboardSnapshot({ ...committed, ...roomGroupsView(room, committed, player) });
+}
+
+function scoreableAct(room, player, data) {
   if (['pair-send', 'pair-accept', 'pair-decline', 'pair-cancel', 'pair-leave'].includes(data.action)) {
     return handlePairInvite(room, player, data, requireGame);
   }
