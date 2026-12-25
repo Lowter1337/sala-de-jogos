@@ -1157,7 +1157,7 @@ function timelineTrack(board, active, latest) {
     </article>`).join('')}${slot(board.length)}</div>`;
 }
 
-function timelineContent({ phase, number, total, me, round, board }, owner, nameOf) {
+function timelineContent({ phase, number, total, me, round, board, timelinePage }, owner, nameOf) {
   const revealed = phase === 'result';
   const playing = !revealed && me === round.turn;
   const story = `<p class="eyebrow">Carta ${number} de ${total} · ${escape(round.theme)}</p>
@@ -1168,7 +1168,8 @@ function timelineContent({ phase, number, total, me, round, board }, owner, name
   const actions = playing ? `<div class="actions timeline-confirm"><button class="primary" data-action="timeline-place" ${selection === undefined ? 'disabled' : ''}>Confirmar posição</button></div>`
     : revealed && owner ? `<div class="actions"><button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima carta'}</button></div>`
       : '';
-  return story + timelineTrack(board, playing, revealed ? round.event : undefined) + actions;
+  const page = timelinePage > 1 ? `<p class="muted">Linha ${timelinePage} · O baralho foi reaberto. A última carta da linha anterior serviu de ponto de partida.</p>` : '';
+  return story + page + timelineTrack(board, playing, revealed ? round.event : undefined) + actions;
 }
 
 function intruderChoices(options, action, selected) {
@@ -1620,7 +1621,8 @@ function renderGame() {
     </div>`;
     if (owner && timeline) settings = `<div class="room-settings">
       <div><label for="timeline-laps">Cartas por pessoa</label><select id="timeline-laps">${state.laps.map(laps =>
-        `<option value="${laps}" ${laps === timelineLapCount ? 'selected' : ''}>${laps}</option>`).join('')}</select></div></div>`;
+        `<option value="${laps}" ${laps === timelineLapCount ? 'selected' : ''}>${laps}</option>`).join('')}</select>
+      <p class="muted">Se o baralho dos temas escolhidos acabar, uma nova linha começa e o placar segue.</p></div></div>`;
     if (owner && race) settings = `<div class="room-settings">
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;

@@ -2,7 +2,7 @@ import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.m
 import { timelineDeck } from './timeline-deck.mjs';
 
 const timelineThemes = Object.keys(timelineDeck);
-const timelineLaps = [1, 2];
+const timelineLaps = Array.from({ length: 10 }, (_, index) => index + 1);
 const timelineEvents = Object.entries(timelineDeck).flatMap(([theme, rows]) =>
   rows.trim().split('\n').map(row => {
     const [year, event] = row.trim().split('|');
@@ -11,8 +11,16 @@ const timelineEvents = Object.entries(timelineDeck).flatMap(([theme, rows]) =>
 
 function timelineDraw(room, randomInt) {
   const selected = activeThemes(room, timelineThemes);
+  const pool = timelineEvents.filter(card => selected.includes(card.theme));
   const onBoard = new Set(room.timelineBoard.map(card => card.event));
-  const eligible = timelineEvents.filter(card => selected.includes(card.theme) && !onBoard.has(card.event));
+  let eligible = pool.filter(card => !onBoard.has(card.event));
+  if (!eligible.length) {
+    // Preserve the last reveal as an anchor when a long match exhausts its themes.
+    const anchor = room.round.card;
+    room.timelineBoard = [anchor];
+    room.timelinePage = (room.timelinePage ?? 1) + 1;
+    eligible = pool.filter(card => card.event !== anchor.event);
+  }
   let available = eligible.filter(card => !room.used.has(card.event));
   if (!available.length) {
     for (const card of eligible) room.used.delete(card.event);
@@ -36,6 +44,7 @@ export function timelineView(room) {
     laps: timelineLaps,
     total: room.total,
     board: room.timelineBoard,
+    timelinePage: room.timelinePage ?? 1,
     round: round && {
       turn: round.turn,
       event: round.card.event,
@@ -57,6 +66,7 @@ export function timelineAct(room, player, data, { requireGame, randomInt }) {
       setGameThemes(room, data, timelineThemes, requireGame);
       room.total = data.laps * room.players.length;
       room.timelineBoard = [];
+      room.timelinePage = 1;
       room.timelineBoard.push(timelineDraw(room, randomInt));
       startTimelineRound(room, randomInt);
       break;
