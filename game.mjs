@@ -1,3 +1,4 @@
+import { gambAct, gambView } from './gambiarra.mjs';
 import { distortAct, distortView } from './distorcao.mjs';
 import { configureRoomGroups, handlePairInvite, prepareRoomGroups, roomGroupsView } from './room-groups.mjs';
 import { atlasAct, atlasView } from './atlas.mjs';
@@ -20,7 +21,7 @@ import { archiveAct, archiveView } from './arquivo.mjs';
 import { themedNote } from './thematic-decks.mjs';
 
 export function roomGame(game) {
-  if (game === 'cidade-dorme' || game === 'desenha-e-distorce' || game === 'noite-de-jogos') return game;
+  if (game === 'cidade-dorme' || game === 'desenha-e-distorce' || game === 'noite-de-jogos' || game === 'operacao-gambiarra') return game;
   if (game === 'atlas-dos-vinculos') return game;
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
     'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(game)
@@ -33,7 +34,7 @@ function votingGame(game) {
 
 export function roomCapacity(room) {
   if (room.game === 'noite-de-jogos') return room.night?.capacity ?? 10;
-  if (room.game === 'atlas-dos-vinculos') return 6;
+  if (['atlas-dos-vinculos', 'operacao-gambiarra'].includes(room.game)) return 6;
   return votingGame(room.game) || ['duvido', 'impostor', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(room.game) ? 8 : 10;
 }
 
@@ -123,6 +124,7 @@ function gameView(room, player) {
   if (common.game === 'quem-mente-melhor') return { ...common, ...truthView(room, player) };
   if (common.game === 'expedicao-ao-arquivo') return { ...common, ...archiveView(room, player) };
   if (common.game === 'atlas-dos-vinculos') return { ...common, ...atlasView(room, player) };
+  if (common.game === 'operacao-gambiarra') return { ...common, ...gambView(room, player) };
   if (common.game === 'desenha-e-distorce') return { ...common, ...distortView(room, player) };
   if (common.game === 'cidade-dorme') return { ...common, ...cityView(room, player) };
   if (common.game === 'o-intruso') return { ...common, ...intruderView(room, player) };
@@ -172,6 +174,7 @@ function gameAct(room, player, data) {
     return;
   }
   if (room.game === 'atlas-dos-vinculos') return atlasAct(room, player, data, { requireGame, randomInt });
+  if (room.game === 'operacao-gambiarra') return gambAct(room, player, data, { requireGame, randomInt });
   if (room.game === 'desenha-e-distorce') return distortAct(room, player, data, { requireGame, randomInt });
   if (room.game === 'cidade-dorme') return cityAct(room, player, data, { requireGame, randomInt });
   if (votingGame(room.game)) {

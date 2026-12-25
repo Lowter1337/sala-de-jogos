@@ -15,6 +15,7 @@ export const nightGames = {
   'corrida-das-pistas': { name: 'Corrida das Pistas', min: 2, format: 'Um desafio', rounds: 1 },
   'linha-do-tempo': { name: 'Linha do Tempo', min: 2, format: 'Uma carta por pessoa' },
   'o-intruso': { name: 'O Intruso', min: 2, format: 'Uma rodada', rounds: 1 },
+  'operacao-gambiarra': { name: 'Operação Gambiarra', min: 3, format: 'Uma missão cooperativa' },
   'desenha-e-distorce': { name: 'Desenha e Distorce', min: 4, format: 'Uma corrente por pessoa' },
   'expedicao-ao-arquivo': { name: 'Expedição ao Arquivo', min: 2, format: 'Missão completa' },
   'atlas-dos-vinculos': { name: 'Atlas dos Vínculos', min: 2, format: 'Partida completa · cerca de 40 min' },
@@ -52,7 +53,7 @@ function nightOpenLeg(room, index) {
   act(leg, leg.players[0], {
     action: 'start', category: 'Misturar temas', total: 4, roundTime: 45,
     rankingMode: 'casa', cycles: 1, assist: true, laps: 1, goal: 15,
-    cityTalkTime: 45, atlasDuration: 40,
+    cityTalkTime: 45, atlasDuration: 40, opsMinutes: 14,
   });
   if (nightGames[game].rounds && Number.isInteger(leg.total)) leg.total = nightGames[game].rounds;
   if (game === 'palavra-proibida') leg.total = leg.players.length;
@@ -69,6 +70,7 @@ function nightLegReady(leg, snapshot) {
 }
 
 function nightAwards(leg, snapshot) {
+  if (leg.game === 'operacao-gambiarra') return Object.fromEntries(leg.players.map(player => [player.id, snapshot.ops.success ? 3 : 0]));
   if (leg.game === 'desenha-e-distorce') return Object.fromEntries(leg.players.map(player => [player.id, 1]));
   let winners;
   if (leg.game === 'cidade-dorme') {

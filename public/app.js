@@ -6,7 +6,7 @@ const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration')?.getAttribute('src');
 salaSetupGuide(gameKey, cover);
 salaSetupDepth(gameKey);
-if (!['desenha-e-distorce', 'noite-de-jogos'].includes(gameKey)) salaSetupMatchNarration(gameKey);
+if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra'].includes(gameKey)) salaSetupMatchNarration(gameKey);
 const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
@@ -17,6 +17,9 @@ const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
 const archive = gameKey === 'expedicao-ao-arquivo';
 const atlasGame = gameKey === 'atlas-dos-vinculos';
+const gambGame = gameKey === 'operacao-gambiarra';
+let gambScene = 'fliperama';
+let gambMinutes = 14;
 const nightHub = gameKey === 'noite-de-jogos';
 const distortGame = gameKey === 'desenha-e-distorce';
 const cityGame = gameKey === 'cidade-dorme';
@@ -34,7 +37,7 @@ function themeArt(theme) {
   return look && '/midia/jogos/tema-' + look[0] + '.webp';
 }
 
-const minimumPlayers = impostor || top5 || cityGame || distortGame ? 4 : (bluff && !creative) || duvido || mentira ? 3 : 2;
+const minimumPlayers = impostor || top5 || cityGame || distortGame ? 4 : (bluff && !creative) || duvido || mentira || gambGame ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -364,6 +367,14 @@ function practiceInstruction() {
     const [tip, selector, cue, tab] = archivePracticeSteps[practice.step];
     return [tip, tab && archiveTab !== tab ? '[data-archive-tab-button="' + tab + '"]' : selector, cue];
   }
+  if (gambGame && !practice.done) {
+    const tips = {
+      sequence: ['Compare as suas pistas com as que os bots enviaram. Depois, selecione os três controles na ordem indicada.', '.gamb-choices', 1],
+      dial: ['Compare a posição de cada símbolo com o dígito que ele representa e confirme o código.', '#gamb-code', 0],
+      route: ['Junte as características e selecione o único destino que combina com as três.', '.gamb-routes', 1],
+    };
+    return tips[state.ops.kind];
+  }
   if (distortGame && !practice.done) {
     if (state.number % 2 === 0) return ['Leia a frase recebida, desenhe na tela e envie. Você pode trocar a cor, apagar ou desfazer.', '#distort-board, #distort-submit-drawing', 2];
     return [state.number === 1 ? 'Escreva uma frase ou use a ideia sugerida.' : 'Olhe o desenho recebido e escreva o que você acha que ele mostra.', '#distort-text-form', 0];
@@ -474,7 +485,7 @@ function update(next) {
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
-  if (!next.practice && !distortGame && !nightHub) salaNarrateMatch(previous, next, scored);
+  if (!next.practice && !distortGame && !nightHub && !gambGame) salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
@@ -1368,6 +1379,26 @@ function renderGame() {
     game.innerHTML = nightLobby(state);
     return;
   }
+  game.classList.toggle('gamb-active', gambGame && phase !== 'lobby');
+  if (gambGame && phase === 'lobby') gambDraft.key = '';
+  if (gambGame && phase !== 'lobby') {
+    const focused = ['gamb-chat-input', 'gamb-code'].includes(document.activeElement?.id) ? document.activeElement : null;
+    const caret = focused && [focused.id, focused.selectionStart, focused.selectionEnd];
+    const oldChat = byId('gamb-messages');
+    const scroll = oldChat && oldChat.scrollHeight - oldChat.clientHeight - oldChat.scrollTop > 24 ? oldChat.scrollTop : null;
+    home.hidden = true;
+    game.hidden = false;
+    game.innerHTML = gambHud(state, escape);
+    gambMount(game, state, send);
+    const chat = byId('gamb-messages');
+    chat.scrollTop = scroll ?? chat.scrollHeight;
+    if (caret && byId(caret[0])) {
+      byId(caret[0]).focus({ preventScroll: true });
+      byId(caret[0]).setSelectionRange(caret[1], caret[2]);
+    }
+    refreshGambClock();
+    return;
+  }
   game.classList.toggle('distort-active', distortGame && phase !== 'lobby');
   if (distortGame && phase !== 'lobby') {
     home.hidden = true;
@@ -1428,6 +1459,7 @@ function renderGame() {
   let content;
   if (phase === 'lobby') {
     let settings = '';
+    if (owner && gambGame) settings = gambSettings(state.ops);
     if (owner && cityGame) settings = `<label for="city-discussion-time">Tempo de discussão</label><select id="city-discussion-time">${state.city.talkTimes.map(seconds =>
       `<option value="${seconds}" ${seconds === cityTalkTime ? 'selected' : ''}>${seconds} s</option>`).join('')}</select>`;
     if (cityGame) settings += cityRoleSettings(state.city, owner, escape);
@@ -1460,14 +1492,14 @@ function renderGame() {
       <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
     </label>`;
-    const themes = owner && !atlasGame && !cityGame ? themeSettings() : '';
+    const themes = owner && !atlasGame && !cityGame && !gambGame ? themeSettings() : '';
     const groupSetup = state.groupSetup;
     const requiredPlayers = cityGame ? state.city.minimum : minimumPlayers;
-    const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || selectedThemes?.size > 0) && groupSetup.canStart;
+    const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || gambGame || selectedThemes?.size > 0) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
-      ${cityGame || distortGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
+      ${cityGame || distortGame || gambGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -1567,7 +1599,8 @@ async function send(action, extra = {}) {
   showError();
   try {
     const next = await api('action', { action, number: state.number, nightRevision: state.night?.revision, ...extra });
-  if (action === 'city-talk' && draft === extra.text) draft = undefined;
+    if (action === 'city-talk' && draft === extra.text) draft = undefined;
+    if (action === 'ops-talk' && gambDraft.message === extra.text) gambDraft.message = '';
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
   } catch (error) {
@@ -1591,6 +1624,11 @@ game.addEventListener('input', event => {
 });
 game.addEventListener('change', event => {
   if (event.target.dataset.cityRole) send('city-role-setting', { role: event.target.dataset.cityRole, enabled: event.target.checked });
+  if (event.target.id === 'gamb-scene') {
+    gambScene = event.target.value;
+    byId('gamb-brief').textContent = state.ops.scenes.find(scene => scene.id === gambScene).objective;
+  }
+  if (event.target.id === 'gamb-minutes') gambMinutes = Number(event.target.value);
   if (event.target.id === 'city-discussion-time') cityTalkTime = Number(event.target.value);
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
@@ -1765,7 +1803,8 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
-    categories: button.dataset.action === 'start' && !atlasGame && !cityGame ? [...selectedThemes] : undefined,
+    categories: button.dataset.action === 'start' && !atlasGame && !cityGame && !gambGame ? [...selectedThemes] : undefined,
+    opsScene: gambGame ? gambScene : undefined, opsMinutes: gambGame ? gambMinutes : undefined,
     cityTalkTime: cityGame ? cityTalkTime : undefined,
     atlasDuration: atlasGame ? atlasDuration : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
@@ -1850,3 +1889,14 @@ function refreshCityClock() {
 }
 
 if (cityGame) setInterval(refreshCityClock, 400);
+
+function refreshGambClock() {
+  const clock = byId('gamb-clock');
+  if (!clock) return;
+  const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
+  const seconds = Math.max(0, Math.ceil((state.ops.until - now) / 1000));
+  clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  clock.classList.toggle('gamb-warning', seconds <= 30);
+}
+
+if (gambGame) setInterval(refreshGambClock, 250);

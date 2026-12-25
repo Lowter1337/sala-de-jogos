@@ -3,7 +3,7 @@ import { act, addPlayer, view, requireGame } from './game.mjs';
 
 const practiceCounts = {
   'resposta-falsa': 3, duvido: 3, impostor: 4, 'top-5': 4,
-  'quem-mente-melhor': 3, 'cidade-dorme': 10, 'desenha-e-distorce': 4,
+  'quem-mente-melhor': 3, 'cidade-dorme': 10, 'desenha-e-distorce': 4, 'operacao-gambiarra': 3,
 };
 
 const practiceDo = (room, player, action, data = {}) =>
@@ -79,6 +79,11 @@ function practiceBotStep(room, human) {
     return true;
   };
   switch (phase) {
+    case 'ops-active': {
+      const player = room.players.slice(1).find(member => !room.ops.chat.some(line => line.player === member.id && line.step === room.index + 1));
+      if (!player) return false;
+      return play(player, 'ops-talk', { text: view(room, player).ops.clues.join(' ') });
+    }
     case 'distort-turn': {
       const bots = room.players.slice(1);
       const player = bots.find(member => !view(room, member).distort.submitted);

@@ -6,6 +6,9 @@ const salaCardGames = ['nota-secreta', 'resposta-falsa', 'quem-sou-eu', 'palavra
   'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo', 'cidade-dorme'];
 
 export const assets = [
+  ['/operacao-gambiarra', 'operacao-gambiarra.html', 'text/html'],
+  ['/gambiarra-ui.js', 'gambiarra-ui.js', 'text/javascript'],
+  ['/gambiarra.css', 'gambiarra.css', 'text/css'],
   ['/noite-de-jogos', 'noite-de-jogos.html', 'text/html'],
   ['/desenha-e-distorce', 'desenha-e-distorce.html', 'text/html'],
   ['/distorcao-ui.js', 'distorcao-ui.js', 'text/javascript'],
