@@ -1671,7 +1671,7 @@ function renderGame() {
       ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       ${intruder && owner ? `<p class="muted" id="intruder-rollover" role="status" hidden></p>
-        <div class="actions" id="intruder-theme-combinations" role="group" aria-label="Combinações de temas extras" hidden></div>
+        <div class="intruder-combinations" id="intruder-theme-combinations" role="group" aria-label="Combinações de temas extras" hidden></div>
         <button class="text-button" type="button" id="intruder-safe-rounds" aria-describedby="intruder-rollover" hidden></button>` : ''}
       ${intruder ? intruderDeckStatus() : ''}
       <div class="actions">
@@ -1900,6 +1900,27 @@ function intruderThemeCombinations(remaining, marked, rounds) {
   return suggestions;
 }
 
+function intruderRange(min, max) {
+  return min === max ? String(min) : `${min} a ${max}`;
+}
+
+function intruderCombinationPreview(extra, index, remaining, list) {
+  const themes = [...selectedThemes, ...extra];
+  const min = Math.floor(matchLength / themes.length);
+  const max = Math.ceil(matchLength / themes.length);
+  const title = `intruder-combination-title-${index}`;
+  return `<div class="intruder-combination">
+    <table>
+      <caption id="${title}">Com ${escape(list.format(extra))}</caption>
+      <thead><tr><th scope="col">Tema</th><th scope="col">Rodadas</th><th scope="col">Cartas após a partida</th></tr></thead>
+      <tbody>${themes.map(theme => `<tr><th scope="row">${escape(theme)}</th>
+        <td>${intruderRange(min, max)}</td>
+        <td>${intruderRange(remaining[theme] - max, remaining[theme] - min)}</td></tr>`).join('')}</tbody>
+    </table>
+    <button class="secondary" type="button" data-intruder-combination="${index}" aria-describedby="${title}">Escolher combinação</button>
+  </div>`;
+}
+
 function updateIntruderRollover() {
   const notice = byId('intruder-rollover');
   const adjust = byId('intruder-safe-rounds');
@@ -1933,8 +1954,10 @@ function updateIntruderRollover() {
     combinations.hidden = !suggested.length;
     if (suggested.length) {
       messages.push(`Escolha os temas extras para manter ${matchLength} rodadas sem reinício.`);
-      combinations.innerHTML = suggested.map((themes, index) => `<button class="secondary" type="button"
-        data-intruder-combination="${index}" aria-describedby="intruder-rollover">Adicionar ${escape(list.format(themes))}</button>`).join('');
+      if (suggested.some(extra => matchLength % (selectedThemes.size + extra.length))) {
+        messages.push('As faixas dependem de quais temas recebem as rodadas extras.');
+      }
+      combinations.innerHTML = suggested.map((extra, index) => intruderCombinationPreview(extra, index, remaining, list)).join('');
     } else {
       messages.push(`O saldo dos baralhos não permite garantir ${matchLength} rodadas sem reinício mantendo os temas já marcados.`);
     }

@@ -162,6 +162,31 @@ form .primary { width: 100%; margin-top: 16px; }
 .intruder-deck-list dt { font-weight: 700; }
 .intruder-deck-list dd { margin: 0; font-size: .86rem; font-variant-numeric: tabular-nums; }
 .intruder-deck-list strong { display: block; }
+.intruder-combinations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.intruder-combination {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.intruder-combination table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.intruder-combination caption { margin-bottom: 6px; text-align: left; font-weight: 750; }
+.intruder-combination th, .intruder-combination td {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.intruder-combination td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.intruder-combination button { margin-top: auto; }
 .identity-card {
   display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); align-items: center;
   gap: clamp(10px, 3vw, 20px); margin: 16px 0; padding: 10px;
