@@ -1433,7 +1433,7 @@ function renderGame() {
     home.hidden = true;
     game.hidden = false;
     game.innerHTML = alibiHud(state, escape);
-    alibiMount(game, state, send);
+    alibiMount(game, state, send, escape);
     const chat = byId('alibi-notes');
     chat.scrollTop = scroll ?? chat.scrollHeight;
     if (typeof focused === 'string' && focused.startsWith('alibi-')) byId(focused)?.focus({ preventScroll: true });

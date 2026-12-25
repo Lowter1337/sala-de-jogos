@@ -68,6 +68,112 @@ function alibiBoard(state, escape, name) {
     </div></section>`;
 }
 
+let alibiReplayCleanup;
+
+function alibiReplayMarkup(replay) {
+  if (!replay?.steps.length) return '';
+  return `<section class="alibi-panel alibi-replay" id="alibi-replay" aria-labelledby="alibi-replay-title">
+    <p class="eyebrow">Só sua equipe vê</p><h2 id="alibi-replay-title">Replay da investigação</h2>
+    <p>Veja a ordem em que sua equipe descobriu pistas, mudou o quadro e enviou os vereditos.</p>
+    ${replay.omitted ? '<p>' + replay.omitted + ' ações antigas foram omitidas porque o histórico atingiu o limite.</p>' : ''}
+    <div class="alibi-replay-controls">
+      <button class="primary" type="button" data-replay-play>Reproduzir</button>
+      <button class="secondary" type="button" data-replay-back>Anterior</button>
+      <button class="secondary" type="button" data-replay-next>Próximo</button>
+    </div>
+    <label for="alibi-replay-step">Etapa do replay <output data-replay-position></output></label>
+    <input id="alibi-replay-step" type="range" min="0" max="${replay.steps.length - 1}" value="0">
+    <div class="alibi-replay-frame" aria-live="polite"></div>
+  </section>`;
+}
+
+function alibiReplayMount(container, state, escape) {
+  alibiReplayCleanup?.();
+  alibiReplayCleanup = undefined;
+  const panel = container.querySelector('#alibi-replay');
+  if (!panel) return;
+  const { alibi, players } = state;
+  const { steps } = alibi.reconstruction.replay;
+  const frame = panel.querySelector('.alibi-replay-frame');
+  const range = panel.querySelector('input[type=range]');
+  const position = panel.querySelector('[data-replay-position]');
+  const playButton = panel.querySelector('[data-replay-play]');
+  const back = panel.querySelector('[data-replay-back]');
+  const next = panel.querySelector('[data-replay-next]');
+  const clueName = id => alibi.clues.find(clue => clue.id === id)?.title ?? '';
+  const person = id => players.find(player => player.id === id)?.name ?? 'Sua equipe';
+  let index = 0;
+  let timer;
+  let playing = false;
+  function describe(event) {
+    const suspect = alibi.suspects[event.suspect]?.[0];
+    const clue = clueName(event.clue);
+    const relation = alibiRelationLabels[event.relation];
+    switch (event.kind) {
+      case 'start': return ['Abertura do dossiê', clue, 'A primeira pista já estava disponível quando a equipe começou.'];
+      case 'clue': return ['Pista encontrada', clue, alibi.clues.find(item => item.id === event.clue)?.text];
+      case 'link': return ['Hipótese no quadro', suspect + ' · ' + clue, relation + (event.text ? ' — ' + event.text : '')];
+      case 'revise':
+        if (event.removed) return ['Hipótese removida', suspect + ' · ' + clue, event.text || relation];
+        if (event.review) return ['Contradição revisada', suspect + ' · ' + clue, event.text];
+        return ['Hipótese atualizada', suspect + ' · ' + clue,
+          (event.previous !== event.relation ? alibiRelationLabels[event.previous] + ' → ' + relation : relation) + (event.text ? ' — ' + event.text : '')];
+      case 'timeline': return [event.removed ? 'Evento removido' : 'Horário anotado', event.time + ' · ' + event.text, clue];
+      case 'verdict': return [event.correct ? 'Veredito confirmado' : 'Veredito apresentado', suspect,
+        event.evidence.map(clueName).join(' + ') + (event.correct ? ' · caso resolvido' : ' · combinação insuficiente')];
+      default: return ['Fim da investigação', alibi.winner === null ? 'Caso encerrado sem vencedor' : 'Equipe ' + (alibi.winner + 1) + ' venceu',
+        'A cronologia oficial e o quadro da equipe estão logo abaixo.'];
+    }
+  }
+  function paint() {
+    const event = steps[index];
+    const [title, line, detail] = describe(event);
+    const seconds = Math.floor(event.elapsed / 1000);
+    const elapsed = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    frame.innerHTML = `<article data-replay-kind="${event.kind}">
+      <p class="eyebrow">+${elapsed} de partida${event.player ? ' · ' + escape(person(event.player)) : ''}</p>
+      <h3>${escape(title)}</h3><p><strong>${escape(line)}</strong></p>${detail ? '<p>' + escape(detail) + '</p>' : ''}</article>`;
+    range.value = index;
+    position.textContent = (index + 1) + ' de ' + steps.length;
+    back.disabled = index === 0;
+    next.disabled = index === steps.length - 1;
+
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!panel.isConnected || !playing) return;
+      if (index === steps.length - 1) { stop(); return; }
+      index++;
+      paint();
+      schedule();
+    }, 4500);
+  }
+  function stop() {
+    playing = false;
+    clearTimeout(timer);
+    playButton.textContent = 'Reproduzir';
+  }
+  function seek(target) {
+    stop();
+    index = Math.max(0, Math.min(steps.length - 1, target));
+    paint();
+  }
+  playButton.onclick = () => {
+    if (playing) { stop(); return; }
+    if (index === steps.length - 1) index = 0;
+    playing = true;
+    playButton.textContent = 'Pausar';
+    paint();
+    schedule();
+  };
+  back.onclick = () => seek(index - 1);
+  next.onclick = () => seek(index + 1);
+  range.oninput = () => seek(Number(range.value));
+  alibiReplayCleanup = () => stop();
+  paint();
+}
+
 function alibiHud(state, escape) {
   const { alibi, phase, players, me, host, code } = state;
   const key = [code, state.night?.revision, alibi.title].join(':');
@@ -141,10 +247,11 @@ function alibiHud(state, escape) {
       '<li><strong>' + evidenceTitle(id) + '</strong> · ' + escape(explanation) + '</li>').join('') + '</ul>' : ''}
     ${me === host && !state.practice && !state.night ? '<button class="primary" data-action="reset">Abrir outro caso</button>' : ''}</section>` : '';
   return `<div class="alibi-hud">${header}<p id="word-feedback" class="error" role="status" hidden></p>
-    <div class="alibi-grid">${done ? result : board}${dossier}${alibiBoard(state, escape, name)}${clues}${done ? '' : verdict}${notes}${teams}</div></div>`;
+    <div class="alibi-grid">${done ? result + alibiReplayMarkup(alibi.reconstruction.replay) : board}${dossier}${alibiBoard(state, escape, name)}${clues}${done ? '' : verdict}${notes}${teams}</div></div>`;
 }
 
-function alibiMount(container, state, send) {
+function alibiMount(container, state, send, escape) {
+  alibiReplayMount(container, state, escape);
   for (const button of container.querySelectorAll('[data-alibi-move]')) button.onclick = () =>
     send('alibi-move', { from: state.alibi.position, destination: Number(button.dataset.alibiMove) });
   for (const button of container.querySelectorAll('[data-alibi-remove]')) button.onclick = () =>

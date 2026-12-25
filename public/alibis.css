@@ -79,3 +79,14 @@
 .alibi-verdict-review p { margin: .2rem 0; }
 .alibi-organizer[data-alibi-final="true"] > section:first-child { grid-column: 1 / -1; }
 .alibi-organizer > .alibi-official { margin: 0; border-color: #aac2bd; }
+
+.alibi-replay { grid-column: 1 / -1; background: #f8f5e8; }
+.alibi-replay-controls { display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: .6rem; }
+#alibi-replay-step { width: 100%; padding-inline: 0; accent-color: #385d62; }
+.alibi-replay-frame { min-height: 8rem; margin-top: .5rem; }
+.alibi-replay-frame article { border: 1px solid #bacdc4; border-left: .4rem solid #44786c; border-radius: .55rem; padding: .7rem .85rem; background: #eef6ef; animation: alibi-replay-enter .32s ease-out both; overflow-wrap: anywhere; }
+.alibi-replay-frame article[data-replay-kind="verdict"], .alibi-replay-frame article[data-replay-kind="revise"] { border-left-color: #a67135; background: #f8efe0; }
+.alibi-replay-frame h3, .alibi-replay-frame p { margin: 0 0 .45rem; }
+.alibi-replay-frame p:last-child { margin-bottom: 0; }
+@keyframes alibi-replay-enter { from { opacity: .35; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .alibi-replay-frame article { animation: none; } }

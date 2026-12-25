@@ -344,11 +344,25 @@ function alibiAssessTime(event, reconstruction, dossier) {
     : 'O dossiê não confirma esse horário para a pista vinculada. Confira se é outro acontecimento ou apenas uma estimativa.' };
 }
 
+function alibiReplayRecord(match, team, kind, player, details = {}) {
+  const replay = team.replay;
+  if (!replay) return;
+  if (replay.steps.length >= 150) {
+    replay.steps.splice(1, 1);
+    replay.omitted++;
+  }
+  replay.steps.push({ kind, elapsed: Math.max(0, Date.now() - match.startedAt), player, ...details });
+}
+
 function alibiReconstruct(match, team, dossier) {
   const narrative = alibiReconstructions[match.case];
   const proof = alibiProof(dossier);
   const board = team.board ?? { links: [], timeline: [] };
   return {
+    replay: team.replay ? {
+      omitted: team.replay.omitted,
+      steps: [...team.replay.steps, { kind: 'finish', elapsed: Math.max(0, (match.finishedAt ?? Date.now()) - match.startedAt) }],
+    } : undefined,
     events: narrative.events.map(([time, text, clues]) => ({ time, text, clues })),
     links: board.links.map(link => alibiAssessLink(link, dossier, narrative, match.suspects)),
     timeline: board.timeline.map(event => alibiAssessTime(event, narrative, dossier)),
@@ -406,8 +420,9 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
     requireGame(typeof id === 'string' && Object.hasOwn(alibiCases, id) && ids.includes(id), 'Escolha um caso dessa dificuldade.');
     const indices = alibiCases[id].suspects.map((_, index) => index);
     const suspects = Array.from({ length: indices.length }, () => indices.splice(randomInt(indices.length), 1)[0]);
-    room.alibi = { case: id, suspects, winner: null, teams: data.groupMembers.map(members => ({
+    room.alibi = { case: id, suspects, winner: null, startedAt: Date.now(), teams: data.groupMembers.map(members => ({
       members, position: 0, clues: [0], attempts: 0, notes: [], tried: [],
+      replay: { steps: [{ kind: 'start', elapsed: 0, clue: 0 }], omitted: 0 },
     })) };
     room.index = 0;
     room.phase = 'alibi-active';
@@ -430,7 +445,10 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
       requireGame(data.from === team.position && alibiLinks[team.position].includes(data.destination),
         'A equipe mudou de sala. Escolha um local vizinho no mapa.');
       team.position = data.destination;
-      if (!team.clues.includes(team.position)) team.clues.push(team.position);
+      if (!team.clues.includes(team.position)) {
+        team.clues.push(team.position);
+        alibiReplayRecord(match, team, 'clue', player.id, { clue: team.position });
+      }
       break;
     case 'alibi-note': {
       const text = typeof data.text === 'string' ? data.text.trim() : '';
@@ -447,8 +465,15 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
         'Escolha um suspeito, uma pista encontrada e o tipo de vínculo.');
       const board = team.board ??= { links: [], timeline: [], sequence: 0 };
       const existing = board.links.find(item => item.suspect === suspect && item.clue === clue);
-      if (existing) Object.assign(existing, { relation, text, player: player.id, review: undefined });
-      else board.links.push({ id: ++board.sequence, suspect, clue, relation, text, player: player.id });
+      if (existing) {
+        if (existing.relation !== relation || existing.text !== text) {
+          alibiReplayRecord(match, team, 'revise', player.id, { suspect, clue, relation, previous: existing.relation, text });
+        }
+        Object.assign(existing, { relation, text, player: player.id, review: undefined });
+      } else {
+        board.links.push({ id: ++board.sequence, suspect, clue, relation, text, player: player.id });
+        alibiReplayRecord(match, team, 'link', player.id, { suspect, clue, relation, text });
+      }
       break;
     }
     case 'alibi-board-review': {
@@ -457,6 +482,7 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
       requireGame(room.practice && !host && link?.relation === 'contradicts' && text && text.length <= 140,
         'Essa revisão é exclusiva do parceiro do treino.');
       link.review = { player: player.id, text };
+      alibiReplayRecord(match, team, 'revise', player.id, { suspect: link.suspect, clue: link.clue, relation: link.relation, review: true, text });
       break;
     }
     case 'alibi-event': {
@@ -469,6 +495,7 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
       requireGame(board.timeline.length < 30, 'O quadro já tem 30 eventos. Remova algum para adicionar outro.');
       if (!board.timeline.some(event => event.time === time && event.text === text && event.clue === clue)) {
         board.timeline.push({ id: ++board.sequence, time, text, clue, player: player.id });
+        alibiReplayRecord(match, team, 'timeline', player.id, { time, text, clue });
       }
       break;
     }
@@ -477,7 +504,10 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
       const collection = data.kind === 'link' ? board?.links : data.kind === 'event' ? board?.timeline : undefined;
       const position = collection?.findIndex(item => item.id === data.entry) ?? -1;
       requireGame(position >= 0, 'Esse item já saiu do quadro da equipe.');
-      collection.splice(position, 1);
+      const [removed] = collection.splice(position, 1);
+      alibiReplayRecord(match, team, data.kind === 'link' ? 'revise' : 'timeline', player.id, {
+        suspect: removed.suspect, clue: removed.clue, relation: removed.relation, time: removed.time, text: removed.text, removed: true,
+      });
       break;
     }
     case 'alibi-verdict': {
@@ -492,11 +522,14 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
       requireGame(!team.tried.includes(pair), 'A equipe já apresentou esse suspeito com essa pista.');
       team.tried.push(pair);
       team.attempts++;
-      if (match.suspects[data.suspect] === dossier.suspect && proof.every(id => evidence.includes(id))) {
+      const correct = match.suspects[data.suspect] === dossier.suspect && proof.every(id => evidence.includes(id));
+      alibiReplayRecord(match, team, 'verdict', player.id, { suspect: data.suspect, evidence: [...evidence], correct });
+      if (correct) {
         match.winner = match.teams.indexOf(team);
         for (const member of room.players.filter(candidate => team.members.includes(candidate.id))) member.score = 1;
         room.phase = 'finished';
       } else if ((room.practice && team.attempts >= alibiAttempts) || match.teams.every(group => group.attempts >= alibiAttempts)) room.phase = 'finished';
+      if (room.phase === 'finished') match.finishedAt = Date.now();
       break;
     }
     default:
