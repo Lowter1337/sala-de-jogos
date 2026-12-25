@@ -10,12 +10,17 @@ function citySky(state) {
   return state.phase === 'city-night' ? 'night' : 'day';
 }
 
-function cityHud(state, escape, message) {
+function cityHud(state, escape, message, now) {
   const { city, phase, players, me, host, code } = state;
   const { role, alive, log, targets, chosen } = city;
   const active = alive.includes(me);
   const nameOf = id => escape(players.find(player => player.id === id)?.name ?? 'Jogador');
   const practice = state.practice?.cityCycles;
+  const paused = city.pausedAt !== undefined;
+  const counting = city.resumeAt > now;
+  const blocked = paused || counting;
+  const ready = new Set(city.ready ?? []);
+  const canManagePause = me === host && phase !== 'finished' && !state.practice;
   const hostCanAdvance = me === host && phase === 'city-discuss';
   const practiceAdvance = practice && (
     phase === 'city-night' && (city.nightRole === 'opening' || chosen || city.roleId === 'witch') ||
@@ -67,20 +72,31 @@ function cityHud(state, escape, message) {
     <div class="city-hero">
       <div><p class="eyebrow">Cidade Dorme · Sala ${escape(code)}</p><h1>${heading}</h1>
         <p>${phase === 'finished' ? 'Confira os papéis revelados na lista de jogadores.' : practice ? 'Ciclo ' + city.day + ' de ' + practice + ' · Avance no seu ritmo' : `Rodada ${city.day} · <span id="city-clock" data-until="${city.until}"></span>`}</p></div>
+      <div class="city-phase-controls">
+      ${paused ? `<button class="secondary city-action city-ready" type="button" data-city-action="city-ready" aria-pressed="${ready.has(me)}">Estou pronto</button>` : ''}
+      ${canManagePause && !counting ? (paused
+        ? '<button class="primary city-action" type="button" data-city-action="city-resume">Retomar partida</button>'
+        : button('Pausar partida', 'city-pause')) : ''}
       ${phase === 'finished' && me === host && !practice ? button('Voltar à sala', 'reset') : ''}
-      ${phase !== 'finished' ? `<button class="secondary city-action" type="button" data-city-action="city-advance" id="city-advance" ${hostCanAdvance || practiceAdvance ? '' : 'hidden'}>${advanceText}</button>` : ''}
+      ${phase !== 'finished' ? `<button class="secondary city-action" type="button" data-city-action="city-advance" id="city-advance" ${!blocked && (hostCanAdvance || practiceAdvance) ? '' : 'hidden'}>${advanceText}</button>` : ''}
+      </div>
     </div>
+    ${paused ? `<section class="city-panel city-pause-panel" aria-label="Jogadores prontos">
+      <strong role="status">Partida pausada · ${ready.size} de ${players.length} prontos</strong>
+      <ul>${players.map(player => `<li>${nameOf(player.id)} <strong data-ready="${ready.has(player.id)}">${ready.has(player.id) ? 'Pronto' : 'Aguardando'}</strong></li>`).join('')}</ul>
+    </section>` : ''}
+    ${counting ? '<p class="city-panel city-pause-panel" role="status">A fase continua em <strong id="city-resume-count"></strong> s.</p>' : ''}
     <div class="city-grid">
       <section class="city-panel">
         ${latest ? `<p class="city-outcome">${death(latest)}</p>` : ''}
         ${!active && phase !== 'finished' ? '<p class="city-outcome">Você saiu da partida. Acompanhe como espectador.</p>' : ''}
-        ${phase === 'city-night' ? `<h2>${nightCall ?? 'Ações da noite'}</h2>${nightAction()}` : ''}
+        ${phase === 'city-night' ? `<h2>${nightCall ?? 'Ações da noite'}</h2>${blocked ? '' : nightAction()}` : ''}
         ${phase === 'city-discuss' ? `<h2>Discussão</h2><p>${practice ? 'Compare as versões. Para confrontar um bot, escreva o nome dele e diga de quem você suspeita.' : 'Compartilhem suspeitas. Os votos abrem ao final da discussão.'}</p>
           <div class="city-chat" id="city-chat" role="log" aria-label="Discussão da cidade">${chatLines(today) || '<p>Ainda não há mensagens nesta rodada.</p>'}</div>
-          ${active ? `<form id="city-chat-form"><label for="city-message">Sua mensagem</label><div><input id="city-message" maxlength="180" required value="${escape(message ?? '')}" autocomplete="off"><button class="primary">Enviar</button></div></form>` : ''}` : ''}
+          ${active ? `<form id="city-chat-form"><label for="city-message">Sua mensagem</label><div><input id="city-message" maxlength="180" required value="${escape(message ?? '')}" autocomplete="off"><button class="primary" ${blocked ? 'disabled' : ''}>Enviar</button></div></form>` : ''}` : ''}
         ${phase === 'city-vote' ? `<h2>Votação secreta</h2>
-          ${active && !chosen ? `<p>Vote em quem deve sair ou se abstenha.</p>${choiceButtons('city-vote')}${button('Abster-se', 'city-vote', 'abstain')}` :
-          `<p>${chosen ? 'Seu voto foi registrado.' : 'Aguarde o resultado da votação.'}</p>`}` : ''}
+          ${active && !chosen && !blocked ? `<p>Vote em quem deve sair ou se abstenha.</p>${choiceButtons('city-vote')}${button('Abster-se', 'city-vote', 'abstain')}` :
+          `<p>${chosen ? 'Seu voto foi registrado.' : blocked ? 'Os votos serão liberados na retomada.' : 'Aguarde o resultado da votação.'}</p>`}` : ''}
         ${phase === 'finished' ? '<h2>Partida encerrada</h2>' : ''}
         ${practice && phase !== 'city-discuss' && today.length ? `<details class="city-history"><summary>Discussão do ciclo ${city.day}</summary>
           <div class="city-chat">${chatLines(today)}</div></details>` : ''}
@@ -189,6 +205,11 @@ async function cityPlayNarration(beginTransition) {
 
 function citySyncNarration(state, previous) {
   const phase = state && state.phase !== 'lobby' ? state.code + ':' + state.number : undefined;
+  if (state?.city?.pausedAt !== undefined || state?.city?.resumeAt > matchClockNow()) {
+    cityNarrationCue = undefined;
+    cityStopNarration();
+    return;
+  }
   if (phase === cityNarrationPhase) return;
   cityNarrationPhase = phase;
   cityNarrationCue = cityNarrationCues[state?.phase === 'city-night' ? state.city.nightRole : state?.phase];

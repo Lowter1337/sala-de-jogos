@@ -22,6 +22,12 @@ body[data-game="cidade-dorme"] { background: #eae9f4; }
   border-radius: 19px;
   padding: clamp(10px, 2vw, 24px);
 }
+.city-phase-controls { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.city-pause-panel { margin: .65rem 0; }
+.city-pause-panel ul { display: flex; flex-wrap: wrap; gap: .4rem 1rem; list-style: none; margin: .45rem 0 0; padding: 0; }
+.city-pause-panel li strong { margin-left: .25rem; font-size: .8rem; color: var(--city-muted); }
+.city-pause-panel [data-ready="true"] { color: #bdeca9; }
+.city-hud .city-ready[aria-pressed="true"] { background: #bdeca9; border-color: #bdeca9; color: #23301a; }
 .city-hud[data-city-sky="day"] { --city-accent: #ffe0a6; --city-panel: #392b36; --city-frame: #815968; }
 .city-hud[data-city-phase="city-night"] { --city-accent: #d0c4ff; --city-panel: #231e3a; }
 .city-hud[data-city-phase="city-vote"] { --city-accent: #ffd2c3; --city-panel: #392639; }

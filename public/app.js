@@ -1638,7 +1638,7 @@ function renderGame() {
     const historyOpen = game.querySelector('.city-history')?.open;
     home.hidden = true;
     game.hidden = false;
-    game.innerHTML = cityHud(state, escape, draft);
+    game.innerHTML = cityHud(state, escape, draft, matchClockNow());
     cityMountSkyTransition(game);
     const chat = byId('city-chat');
     if (chat) chat.scrollTop = chatOffset ?? chat.scrollHeight;
@@ -2228,7 +2228,10 @@ game.addEventListener('click', async event => {
     return;
   }
   if (button.dataset.cityAction) {
-    send(button.dataset.cityAction, { target: button.dataset.cityTarget, potion: button.dataset.cityPotion });
+    const action = button.dataset.cityAction;
+    const payload = action === 'city-ready' ? { ready: button.getAttribute('aria-pressed') !== 'true' }
+      : { target: button.dataset.cityTarget, potion: button.dataset.cityPotion };
+    send(action, payload);
     return;
   }
   if (button.dataset.atlasAction) {
@@ -2458,13 +2461,28 @@ if (atlasGame) setInterval(refreshAtlasClock, 500);
 function refreshCityClock() {
   const clock = byId('city-clock');
   if (!clock) return;
-  const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
+  const now = matchClockNow();
   const until = Number(clock.dataset.until);
-  const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+  const { pausedAt, resumeAt } = state.city;
+  const counting = resumeAt > now;
+  const blocked = pausedAt !== undefined || counting;
+  const countdown = byId('city-resume-count');
+  if (countdown && !counting) {
+    renderGame();
+    citySyncNarration(state, state);
+    return;
+  }
+  if (countdown) {
+    const remaining = String(Math.ceil((resumeAt - now) / 1000));
+    if (countdown.textContent !== remaining) countdown.textContent = remaining;
+  }
+  const seconds = Math.max(0, Math.ceil((until - (pausedAt ?? Math.max(now, resumeAt ?? now))) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const host = state.me === state.host;
-  byId('city-advance').hidden = seconds > 0 && !(host && state.phase === 'city-discuss');
-  if (host && !busy && !reconnecting && now >= until + 500 && cityAdvancePhase !== state.number) {
+  const pause = game.querySelector('[data-city-action="city-pause"]');
+  if (pause) pause.disabled = seconds === 0;
+  byId('city-advance').hidden = blocked || (seconds > 0 && !(host && state.phase === 'city-discuss'));
+  if (!blocked && host && !busy && !reconnecting && now >= until + 500 && cityAdvancePhase !== state.number) {
     cityAdvancePhase = state.number;
     send('city-advance');
   }

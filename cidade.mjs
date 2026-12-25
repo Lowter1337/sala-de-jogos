@@ -1,3 +1,5 @@
+import { applyMatchPause, matchPauseView } from './match-pause.mjs';
+
 const cityRoles = {
   citizen: { name: 'Morador', team: 'cidade', text: 'Observe a discussão e ajude a cidade a descobrir os membros da máfia.' },
   mafia: { name: 'Máfia', team: 'mafia', text: 'À noite, indique um alvo. De dia, tente convencer a cidade a votar em outra pessoa.' },
@@ -27,6 +29,7 @@ function cityPhase(room, phase) {
   room.index++;
   const nightRole = cityNightRole(room.city);
   const seconds = phase === 'city-night' ? ({ opening: 5, cupid: 24, witch: 22 }[nightRole] ?? 18) : cityPhaseSeconds[phase] ?? room.city.talkTime;
+  delete room.city.resumeAt;
   room.city.until = Date.now() + 1000 * seconds;
 }
 
@@ -134,7 +137,7 @@ export function cityView(room, player) {
   const finished = room.phase === 'finished';
   return {
     city: {
-      day: match.day, until: match.until, alive: match.alive, winner: match.winner, log: match.log.slice(0, 12),
+      day: match.day, until: match.until, ...matchPauseView(match), alive: match.alive, winner: match.winner, log: match.log.slice(0, 12),
       nightRole: room.phase === 'city-night' ? cityNightRole(match) : undefined,
       role: cityRoles[role], roleId: role, reports: role === 'detective' ? match.reports : [],
       partner: match.linked?.includes(player.id) ? match.linked.find(id => id !== player.id) : undefined,
@@ -192,14 +195,16 @@ export function cityAct(room, player, data, { requireGame, randomInt }) {
   }
   requireGame(room.city && room.phase !== 'finished' && data.number === room.index + 1, 'Esta fase já terminou.');
   const match = room.city;
+  const now = Date.now();
+  if (applyMatchPause(room, match, player, data, 'city', requireGame, now)) return;
   if (data.action === 'city-advance') {
-    requireGame(Date.now() >= match.until || (host && room.phase === 'city-discuss'), 'Aguarde o fim desta fase.');
+    requireGame(now >= match.until || (host && room.phase === 'city-discuss'), 'Aguarde o fim desta fase.');
     if (room.phase === 'city-night') cityAdvanceNight(room);
     else if (room.phase === 'city-discuss') cityPhase(room, 'city-vote');
     else if (room.phase === 'city-vote') cityResolveVote(room);
     return;
   }
-  requireGame(Date.now() < match.until, 'O tempo acabou. Avance para a próxima fase.');
+  requireGame(now < match.until, 'O tempo acabou. Avance para a próxima fase.');
   requireGame(match.alive.includes(player.id), 'Você pode acompanhar a partida como espectador.');
   if (data.action === 'city-night-action') {
     const role = match.roles[player.id];
