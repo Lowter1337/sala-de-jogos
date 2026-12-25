@@ -69,6 +69,7 @@ let serverClock;
 let matchLength = 6;
 let intruderDifficulty = 'normal';
 let intruderReserveTarget = 1;
+let intruderShorterLimit = 2;
 let roundTime = 60;
 let selectedThemes;
 let rankingMode = 'casa';
@@ -1679,6 +1680,11 @@ function renderGame() {
       ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       ${intruder && owner ? `<p class="muted" id="intruder-rollover" role="status" hidden></p>
+        <div class="room-settings" id="intruder-shorter-limit-settings" hidden><div>
+          <label for="intruder-shorter-limit">Quanto aceita reduzir a partida?</label>
+          <select id="intruder-shorter-limit" aria-describedby="intruder-shorter-summary">${[1, 2, 3, 4].map(count =>
+            `<option value="${count}" ${count === intruderShorterLimit ? 'selected' : ''}>Até ${count} ${count === 1 ? 'rodada a menos' : 'rodadas a menos'}</option>`).join('')}</select>
+        </div></div>
         <div id="intruder-shorter-options" role="group" aria-label="Comparação de duração e saldo" hidden></div>
         <div class="intruder-combinations" id="intruder-theme-combinations" role="group" aria-label="Combinações de temas extras" hidden></div>
         <button class="text-button" type="button" id="intruder-safe-rounds" aria-describedby="intruder-rollover" hidden></button>` : ''}
@@ -1856,6 +1862,10 @@ game.addEventListener('change', event => {
     intruderReserveTarget = Number(event.target.value);
     updateIntruderRollover();
   }
+  if (event.target.id === 'intruder-shorter-limit') {
+    intruderShorterLimit = Number(event.target.value);
+    updateIntruderRollover();
+  }
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
   if (event.target.id === 'ranking-mode') rankingMode = event.target.value;
   if (event.target.id === 'top5-cycles') top5Cycles = Number(event.target.value);
@@ -2002,12 +2012,14 @@ function updateIntruderRollover() {
   const adjust = byId('intruder-safe-rounds');
   const combinations = byId('intruder-theme-combinations');
   const shorterOptions = byId('intruder-shorter-options');
+  const shorterLimitSettings = byId('intruder-shorter-limit-settings');
   const remaining = state.hardRemaining;
   byId('intruder-reserve-settings').hidden = intruderDifficulty !== 'hard';
   combinations.hidden = true;
   combinations.replaceChildren();
   shorterOptions.hidden = true;
   shorterOptions.replaceChildren();
+  shorterLimitSettings.hidden = true;
   notice.hidden = intruderDifficulty !== 'hard' || !selectedThemes.size || !remaining;
   if (notice.hidden) {
     notice.textContent = '';
@@ -2057,14 +2069,15 @@ function updateIntruderRollover() {
         if (reserves.length > 1 && reserves.every(reserve => reserve === best)) {
           messages.push('As opções empatam no saldo mínimo garantido.');
         }
-        const shorter = [adjustment.rounds - 1, adjustment.rounds - 2]
-          .filter(rounds => state.lengths.includes(rounds))
+        const shorter = state.lengths.filter(rounds =>
+          rounds < adjustment.rounds && rounds >= adjustment.rounds - intruderShorterLimit).reverse()
           .map(rounds => intruderShorterOption(rounds, remaining)).filter(Boolean);
         const longest = reserves.indexOf(best);
         const previews = adjustment.choices.map((extra, index) =>
           intruderCombinationPreview(extra, index, remaining, list, adjustment.rounds, reserves[index] === best,
             shorter.length > 0 && index === longest));
         if (shorter.length) {
+          shorterLimitSettings.hidden = false;
           shorterOptions.hidden = false;
           const bestShorter = shorter.reduce((current, option) =>
             option.reserve > current.reserve || (option.reserve === current.reserve && option.rounds > current.rounds)
@@ -2075,7 +2088,7 @@ function updateIntruderRollover() {
             : 'mesmo saldo mínimo garantido';
           const otherShorter = shorter.filter(option => option !== bestShorter).map(option =>
             intruderShorterPreview(option, best, list, remaining, false));
-          shorterOptions.innerHTML = `<p class="muted"><strong>${lost} ${lost === 1 ? 'rodada' : 'rodadas'} a menos · ${tradeoff}</strong></p>
+          shorterOptions.innerHTML = `<p class="muted" id="intruder-shorter-summary" role="status"><strong>${lost} ${lost === 1 ? 'rodada' : 'rodadas'} a menos · ${tradeoff}</strong></p>
             <div class="intruder-combinations">${previews[longest]}
               ${intruderShorterPreview(bestShorter, best, list, remaining, true)}</div>
             ${otherShorter.length ? `<div class="intruder-combinations">${otherShorter.join('')}</div>` : ''}`;
