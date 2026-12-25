@@ -6,6 +6,9 @@ const salaCardGames = ['nota-secreta', 'resposta-falsa', 'quem-sou-eu', 'palavra
   'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo', 'cidade-dorme'];
 
 export const assets = [
+  ['/desenha-e-distorce', 'desenha-e-distorce.html', 'text/html'],
+  ['/distorcao-ui.js', 'distorcao-ui.js', 'text/javascript'],
+  ['/distorcao.css', 'distorcao.css', 'text/css'],
   ['/sala-presentation.js', 'sala-presentation.js', 'text/javascript'],
   ['/sala-presentation.css', 'sala-presentation.css', 'text/css'],
   ...salaCardGames.map(key => {

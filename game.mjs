@@ -1,3 +1,4 @@
+import { distortAct, distortView } from './distorcao.mjs';
 import { configureRoomGroups, handlePairInvite, prepareRoomGroups, roomGroupsView } from './room-groups.mjs';
 import { atlasAct, atlasView } from './atlas.mjs';
 import { cityAct, cityView } from './cidade.mjs';
@@ -19,7 +20,7 @@ import { archiveAct, archiveView } from './arquivo.mjs';
 import { themedNote } from './thematic-decks.mjs';
 
 export function roomGame(game) {
-  if (game === 'cidade-dorme') return game;
+  if (game === 'cidade-dorme' || game === 'desenha-e-distorce') return game;
   if (game === 'atlas-dos-vinculos') return game;
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
     'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(game)
@@ -121,6 +122,7 @@ function gameView(room, player) {
   if (common.game === 'quem-mente-melhor') return { ...common, ...truthView(room, player) };
   if (common.game === 'expedicao-ao-arquivo') return { ...common, ...archiveView(room, player) };
   if (common.game === 'atlas-dos-vinculos') return { ...common, ...atlasView(room, player) };
+  if (common.game === 'desenha-e-distorce') return { ...common, ...distortView(room, player) };
   if (common.game === 'cidade-dorme') return { ...common, ...cityView(room, player) };
   if (common.game === 'o-intruso') return { ...common, ...intruderView(room, player) };
   if (common.game === 'linha-do-tempo') return { ...common, ...timelineView(room) };
@@ -169,6 +171,7 @@ function gameAct(room, player, data) {
     return;
   }
   if (room.game === 'atlas-dos-vinculos') return atlasAct(room, player, data, { requireGame, randomInt });
+  if (room.game === 'desenha-e-distorce') return distortAct(room, player, data, { requireGame, randomInt });
   if (room.game === 'cidade-dorme') return cityAct(room, player, data, { requireGame, randomInt });
   if (votingGame(room.game)) {
     return bluffAct(room, player, data, { requireGame, randomInt });

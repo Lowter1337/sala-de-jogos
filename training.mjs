@@ -3,7 +3,7 @@ import { act, addPlayer, view, requireGame } from './game.mjs';
 
 const practiceCounts = {
   'resposta-falsa': 3, duvido: 3, impostor: 4, 'top-5': 4,
-  'quem-mente-melhor': 3, 'cidade-dorme': 10,
+  'quem-mente-melhor': 3, 'cidade-dorme': 10, 'desenha-e-distorce': 4,
 };
 
 const practiceDo = (room, player, action, data = {}) =>
@@ -79,6 +79,20 @@ function practiceBotStep(room, human) {
     return true;
   };
   switch (phase) {
+    case 'distort-turn': {
+      const bots = room.players.slice(1);
+      const player = bots.find(member => !view(room, member).distort.submitted);
+      if (!player) return false;
+      const state = view(room, player).distort;
+      const sketches = [
+        '1170207050205020502090909070207020.119070b0b0d0709070.11a090a0b0c0b0c090',
+        '1120908050e0902090.11209020d0e0d0e090.1170d070a090a090d0',
+        '3160409070a0a080c050a0407040406040.3170a0b0a0c0c0',
+      ];
+      const captions = ['Uma casa com telhado e porta', 'Um peixe indo para a esquerda', 'Um foguete meio torto'];
+      const value = room.index % 2 ? sketches[bots.indexOf(player)] : room.index ? captions[bots.indexOf(player)] : state.suggestion;
+      return play(player, 'distort-submit', { value });
+    }
     case 'clues': {
       if (!['resposta-falsa', 'respostas-sem-perguntas'].includes(room.game)) return false;
       const player = bots.find(member => !round.clues.has(member.id));

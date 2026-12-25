@@ -3,10 +3,10 @@ const home = byId('home');
 const game = byId('game');
 const errorBox = byId('error');
 const gameKey = document.body.dataset.game ?? 'nota-secreta';
-const cover = document.querySelector('.game-illustration').getAttribute('src');
+const cover = document.querySelector('.game-illustration')?.getAttribute('src');
 salaSetupGuide(gameKey, cover);
 salaSetupDepth(gameKey);
-salaSetupMatchNarration(gameKey);
+if (gameKey !== 'desenha-e-distorce') salaSetupMatchNarration(gameKey);
 const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
@@ -17,6 +17,7 @@ const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
 const archive = gameKey === 'expedicao-ao-arquivo';
 const atlasGame = gameKey === 'atlas-dos-vinculos';
+const distortGame = gameKey === 'desenha-e-distorce';
 const cityGame = gameKey === 'cidade-dorme';
 const intruder = gameKey === 'o-intruso';
 const timeline = gameKey === 'linha-do-tempo';
@@ -32,7 +33,7 @@ function themeArt(theme) {
   return look && '/midia/jogos/tema-' + look[0] + '.webp';
 }
 
-const minimumPlayers = impostor || top5 || cityGame ? 4 : (bluff && !creative) || duvido || mentira ? 3 : 2;
+const minimumPlayers = impostor || top5 || cityGame || distortGame ? 4 : (bluff && !creative) || duvido || mentira ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -362,6 +363,10 @@ function practiceInstruction() {
     const [tip, selector, cue, tab] = archivePracticeSteps[practice.step];
     return [tip, tab && archiveTab !== tab ? '[data-archive-tab-button="' + tab + '"]' : selector, cue];
   }
+  if (distortGame && !practice.done) {
+    if (state.number % 2 === 0) return ['Leia a frase recebida, desenhe na tela e envie. Você pode trocar a cor, apagar ou desfazer.', '#distort-board, #distort-submit-drawing', 2];
+    return [state.number === 1 ? 'Escreva uma frase ou use a ideia sugerida.' : 'Olhe o desenho recebido e escreva o que você acha que ele mostra.', '#distort-text-form', 0];
+  }
   if (practice.done) return ['Confira o resultado e escolha Treinar de novo para repetir a prática.', '', 3];
   const write = (tip, field) => [tip, field, 0];
   const pick = (tip, field) => [tip, field, 1];
@@ -433,6 +438,12 @@ function showPracticeHint() {
 
 function update(next) {
   if (JSON.stringify(next) === JSON.stringify(state)) return;
+  if (distortGame && state?.code === next.code && state.phase === 'distort-turn' && next.phase === state.phase &&
+      state.number === next.number && state.distort.submitted === next.distort.submitted) {
+    state = next;
+    byId('distort-ready').textContent = next.distort.ready + ' de ' + next.distort.total + ' enviaram';
+    return;
+  }
   if (state?.phase === 'clues' && next.phase === 'clues' && state.number === next.number) {
     const ownClue = snapshot => snapshot.round.clues.find(clue => clue.id === snapshot.me);
     if (ownClue(state)?.clue === ownClue(next)?.clue) {
@@ -458,7 +469,7 @@ function update(next) {
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
-  if (!next.practice) salaNarrateMatch(previous, next, scored);
+  if (!next.practice && !distortGame) salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
@@ -1248,6 +1259,14 @@ function render() {
 function renderGame() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
+  game.classList.toggle('distort-active', distortGame && phase !== 'lobby');
+  if (distortGame && phase !== 'lobby') {
+    home.hidden = true;
+    game.hidden = false;
+    game.innerHTML = distortHud(state, escape);
+    distortMount(game, state, send);
+    return;
+  }
   game.classList.toggle('atlas-active', atlasGame && phase !== 'lobby');
   if (atlasGame && phase === 'lobby') atlasTimeoutTurn = undefined;
   if (atlasGame && phase !== 'lobby') {
@@ -1339,7 +1358,7 @@ function renderGame() {
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
-      ${cityGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
+      ${cityGame || distortGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
