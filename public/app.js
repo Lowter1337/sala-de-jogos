@@ -1932,20 +1932,25 @@ function intruderReserveLabel(count) {
   return `${count} ${count === 1 ? 'carta' : 'cartas'} em cada tema`;
 }
 
-function intruderCombinationPreview(extra, index, remaining, list, adjustedRounds) {
+function intruderMinimumReserve(themes, rounds, remaining) {
+  return Math.min(...themes.map(theme => remaining[theme])) - Math.ceil(rounds / themes.length);
+}
+
+function intruderCombinationPreview(extra, index, remaining, list, adjustedRounds, bestReserve = index === 0) {
   const themes = [...selectedThemes, ...extra];
   const rounds = adjustedRounds ?? matchLength;
   const min = Math.floor(rounds / themes.length);
   const max = Math.ceil(rounds / themes.length);
   const title = `intruder-combination-title-${index}`;
-  const recommended = index === 0;
-  const reserve = Math.min(...themes.map(theme => remaining[theme])) - max;
-  return `<div class="intruder-combination${recommended ? ' intruder-combination-recommended' : ''}">
+  const reserve = intruderMinimumReserve(themes, rounds, remaining);
+  const labels = [];
+  if (adjustedRounds && index === 0) labels.push('Menos temas extras');
+  if (bestReserve) labels.push('Melhor saldo garantido');
+  if (labels.length) labels.push(reserve === 0 ? 'ainda pode deixar um tema zerado' : `pelo menos ${intruderReserveLabel(reserve)}`);
+  return `<div class="intruder-combination${index === 0 ? ' intruder-combination-recommended' : ''}">
     <table>
       <caption id="${title}">${adjustedRounds ? `${rounds} rodadas com` : 'Com'} ${escape(list.format(extra))}
-        ${recommended ? `<span class="intruder-reserve">${adjustedRounds ? 'Menos temas extras' : 'Melhor saldo garantido'} · ${reserve === 0
-          ? 'ainda pode deixar um tema zerado'
-          : `pelo menos ${intruderReserveLabel(reserve)}`}</span>` : ''}</caption>
+        ${labels.length ? `<span class="intruder-reserve">${labels.join(' · ')}</span>` : ''}</caption>
       <thead><tr><th scope="col">Tema</th><th scope="col">Rodadas</th><th scope="col">Cartas após a partida</th></tr></thead>
       <tbody>${themes.map(theme => `<tr><th scope="row">${escape(theme)}</th>
         <td>${intruderRange(min, max)}</td>
@@ -2015,9 +2020,15 @@ function updateIntruderRollover() {
         messages.push(adjustment.choices.length > 1
           ? `Escolha quais temas adicionar para jogar ${adjustment.rounds} rodadas mantendo a meta.`
           : `Com o ajuste combinado, você pode jogar até ${adjustment.rounds} rodadas mantendo a meta.`);
+        const reserves = adjustment.choices.map(extra =>
+          intruderMinimumReserve([...selectedThemes, ...extra], adjustment.rounds, remaining));
+        const best = Math.max(...reserves);
+        if (reserves.length > 1 && reserves.every(reserve => reserve === best)) {
+          messages.push('As opções empatam no saldo mínimo garantido.');
+        }
         combinations.hidden = false;
         combinations.innerHTML = adjustment.choices.map((extra, index) =>
-          intruderCombinationPreview(extra, index, remaining, list, adjustment.rounds)).join('');
+          intruderCombinationPreview(extra, index, remaining, list, adjustment.rounds, reserves[index] === best)).join('');
       }
     }
   } else if (intruderReserveTarget) {
