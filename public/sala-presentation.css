@@ -57,6 +57,16 @@
 }
 .sala-score-detail h3 { margin: 6px 0; }
 .sala-score-detail .sala-hud-history div { margin-top: 6px; }
+.sala-score-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; }
+.sala-score-picks label { display: block; }
+.sala-score-picks select { width: 100%; color: #20342d; background: #fff6dd; }
+.sala-comparison-scroll { overflow-x: auto; margin-top: 9px; }
+.sala-comparison-table { width: 100%; min-width: 320px; border-collapse: collapse; font-size: .9rem; }
+.sala-comparison-table caption { text-align: left; font-weight: 750; }
+.sala-comparison-table th,.sala-comparison-table td { text-align: left; padding: 5px 7px; border-bottom: 1px solid #90a69855; vertical-align: top; }
+.sala-comparison-table thead small { display: block; font-weight: 400; }
+.sala-comparison-table td { font-variant-numeric: tabular-nums; }
+.sala-comparison-total { background: #ffffff12; font-weight: 750; }
 .archive-roster.sala-scoreboard { padding: .45rem; border: 2px solid #927356; border-radius: 8px; background: #233c33; color: var(--sala-ink); }
 .archive-roster.sala-scoreboard li { background: #345349; }
 .sala-score-number {
