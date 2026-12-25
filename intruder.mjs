@@ -50,31 +50,39 @@ function shuffleIntruder(items, randomInt) {
   return items;
 }
 
+function intruderHardHistory(room) {
+  return room.intruderHardSeen ??= room.intruderDifficulty === 'hard'
+    ? Object.fromEntries(intruderThemes.map(theme => [
+      theme, intruderHardDecks[theme].filter(card => room.used.has(card.rule)).map(card => card.rule),
+    ]))
+    : {};
+}
+
 function startIntruderRound(room, randomInt) {
   const hard = room.intruderDifficulty === 'hard';
   const easy = room.intruderDifficulty === 'easy';
   const themes = activeThemes(room, intruderThemes);
   const decks = hard ? intruderHardDecks : intruderNormalDecks;
-  const pool = themes.flatMap(theme => decks[theme]);
-  const unused = pool.filter(card => !room.intruderRules.includes(card.rule));
-  let available = unused.filter(card => !room.used.has(card.rule));
-  if (hard) {
-    for (const theme of themes) {
-      if (available.some(card => card.theme === theme)) continue;
-      const remaining = unused.filter(card => card.theme === theme);
-      for (const card of remaining) room.used.delete(card.rule);
-      available.push(...remaining);
+  const unused = themes.flatMap(theme => decks[theme]).filter(card => !room.intruderRules.includes(card.rule));
+  const history = hard ? intruderHardHistory(room) : null;
+  let available;
+  if (history) {
+    available = themes.flatMap(theme => {
+      const candidates = unused.filter(card => card.theme === theme);
+      const cycle = history[theme] ?? [];
+      const fresh = candidates.filter(card => !cycle.includes(card.rule));
+      const eligible = fresh.length ? fresh : candidates;
+      const dedicated = eligible.filter(card => card.dedicated);
+      if (dedicated.length) return dedicated;
+      const advanced = eligible.filter(card => card.decoys);
+      return advanced.length ? advanced : eligible;
+    });
+  } else {
+    available = unused.filter(card => !room.used.has(card.rule));
+    if (!available.length) {
+      for (const card of unused) room.used.delete(card.rule);
+      available = unused;
     }
-  }
-  if (!available.length) {
-    for (const card of unused) room.used.delete(card.rule);
-    available = unused;
-  }
-  if (hard) {
-    const dedicatedThemes = new Set(available.filter(card => card.dedicated).map(card => card.theme));
-    available = available.filter(card => card.dedicated || !dedicatedThemes.has(card.theme));
-    const advancedThemes = new Set(available.filter(card => card.decoys).map(card => card.theme));
-    available = available.filter(card => card.decoys || !advancedThemes.has(card.theme));
   }
   const { theme, rule, members, odd, decoys, reason } = drawThemedCard(room, available, randomInt);
   let oddOne = odd;
@@ -89,7 +97,13 @@ function startIntruderRound(room, randomInt) {
     .filter(candidate => candidate !== rule).slice(0, hard ? 3 : 2);
   const options = shuffleIntruder([...members, oddOne], randomInt);
   const rules = shuffleIntruder([rule, ...bonusDecoys], randomInt);
-  room.used.add(rule);
+  if (history) {
+    const cycle = history[theme] ?? [];
+    // Drawing from an exhausted deck starts a new cycle, even midway through a match.
+    history[theme] = cycle.includes(rule) ? [rule] : [...cycle, rule];
+  } else {
+    room.used.add(rule);
+  }
   room.intruderRules.push(rule);
   room.round = { theme, options, rules, reason: easy ? undefined : reason, odd: options.indexOf(oddOne), rule: rules.indexOf(rule), guesses: {}, explanations: {} };
   room.phase = 'intruder-vote';
@@ -138,6 +152,7 @@ export function intruderAct(room, player, data, { requireGame, randomInt }) {
       const deckType = difficulty === 'hard' ? 'hard' : 'normal';
       const cardCount = room.categories.reduce((count, theme) => count + intruderCardCounts[theme][deckType], 0);
       requireGame(data.total <= cardCount, `Os temas selecionados têm ${cardCount} cartas. Escolha menos rodadas ou adicione temas.`);
+      if (difficulty === 'hard') intruderHardHistory(room);
       room.total = data.total;
       room.intruderDifficulty = difficulty;
       room.intruderRules = [];
