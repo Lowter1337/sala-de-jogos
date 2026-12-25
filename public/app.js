@@ -1645,7 +1645,7 @@ function renderGame() {
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
     if (owner && (bluff || forbidden || listGame || impostor || limite || intruder)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
-      ${bluff || forbidden || listGame || impostor || limite || intruder ? `<div><label for="match-length">Rodadas</label><select id="match-length"${intruder ? ' aria-describedby="intruder-round-limit"' : ''}>${state.lengths.map(item =>
+      ${bluff || forbidden || listGame || impostor || limite || intruder ? `<div><label for="match-length">Rodadas</label><select id="match-length"${intruder ? ' aria-describedby="intruder-round-limit intruder-rollover"' : ''}>${state.lengths.map(item =>
         `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select>
         ${intruder ? '<p class="muted" id="intruder-round-limit" aria-live="polite"></p>' : ''}</div>` : ''}
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
@@ -1670,6 +1670,7 @@ function renderGame() {
       ${settings}
       ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
+      ${intruder && owner ? '<p class="muted" id="intruder-rollover" role="status" hidden></p>' : ''}
       ${intruder ? intruderDeckStatus() : ''}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -1831,7 +1832,10 @@ game.addEventListener('change', event => {
   });
   if (event.target.id === 'timeline-laps') timelineLapCount = Number(event.target.value);
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
-  if (event.target.id === 'match-length') matchLength = Number(event.target.value);
+  if (event.target.id === 'match-length') {
+    matchLength = Number(event.target.value);
+    if (intruder) updateIntruderRollover();
+  }
   if (event.target.id === 'intruder-difficulty') {
     intruderDifficulty = event.target.value;
     document.querySelector('#intruder-difficulty-info').textContent = state.difficulties.find(option => option.id === intruderDifficulty).description;
@@ -1869,6 +1873,33 @@ function updateIntruderRoundLimit() {
   byId('intruder-round-limit').textContent = select.disabled ? 'Escolha um tema para liberar as rodadas.'
     : limit < state.lengths.at(-1) ? `Até ${limit} rodadas com esses temas. Marque mais temas para aumentar o limite.`
       : `Até ${limit} rodadas sem repetir cartas.`;
+  updateIntruderRollover();
+}
+
+function updateIntruderRollover() {
+  const notice = byId('intruder-rollover');
+  const remaining = state.hardRemaining;
+  notice.hidden = intruderDifficulty !== 'hard' || !selectedThemes.size || !remaining;
+  if (notice.hidden) {
+    notice.textContent = '';
+    return;
+  }
+
+  // The draw balances themes. Only the extra rounds beyond an even split depend on the draw.
+  const minDraws = Math.floor(matchLength / selectedThemes.size);
+  const maxDraws = Math.ceil(matchLength / selectedThemes.size);
+  const certain = [];
+  const possible = [];
+  for (const theme of selectedThemes) {
+    if (remaining[theme] < minDraws) certain.push(theme);
+    else if (remaining[theme] < maxDraws) possible.push(theme);
+  }
+
+  const list = new Intl.ListFormat('pt-BR');
+  const messages = [];
+  if (certain.length) messages.push(`O baralho vai reiniciar nesta partida para ${list.format(certain)}.`);
+  if (possible.length) messages.push(`Pode haver reinício para ${list.format(possible)}, dependendo do sorteio.`);
+  notice.textContent = messages.join(' ') || 'Nenhum dos baralhos selecionados vai reiniciar nesta partida.';
 }
 
 function updateThemeSelection() {
