@@ -1,5 +1,6 @@
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { intruderChallenges } from './intruder-challenges.mjs';
+import { intruderHardChallenges } from './intruder-hard.mjs';
 
 const intruderThemes = Object.keys(intruderChallenges);
 const intruderLengths = [4, 6, 8];
@@ -23,17 +24,21 @@ function shuffleIntruder(items, randomInt) {
 }
 
 function startIntruderRound(room, randomInt) {
-  const pool = activeThemes(room, intruderThemes).flatMap(theme => intruderChallenges[theme]
-    .map(card => ({ ...card, theme })));
+  const hard = room.intruderDifficulty === 'hard';
+  const easy = room.intruderDifficulty === 'easy';
+  const pool = activeThemes(room, intruderThemes).flatMap(theme => [
+    ...(hard ? (intruderHardChallenges[theme] ?? []) : []).map(card => ({ ...card, theme, dedicated: true })),
+    ...intruderChallenges[theme].map(card => ({ ...card, theme })),
+  ]);
   const unused = pool.filter(card => !room.intruderRules.includes(card.rule));
   let available = unused.filter(card => !room.used.has(card.rule));
   if (!available.length) {
     for (const card of unused) room.used.delete(card.rule);
     available = unused;
   }
-  const hard = room.intruderDifficulty === 'hard';
-  const easy = room.intruderDifficulty === 'easy';
   if (hard) {
+    const dedicatedThemes = new Set(available.filter(card => card.dedicated).map(card => card.theme));
+    available = available.filter(card => card.dedicated || !dedicatedThemes.has(card.theme));
     const advancedThemes = new Set(available.filter(card => card.decoys).map(card => card.theme));
     available = available.filter(card => card.decoys || !advancedThemes.has(card.theme));
   }
@@ -44,7 +49,8 @@ function startIntruderRound(room, randomInt) {
     oddOne = candidates[randomInt(candidates.length)];
     room.intruderEasyUsed.push(oddOne);
   }
-  const alternatives = intruderChallenges[theme].filter(candidate => candidate.rule !== rule).map(card => card.rule);
+  const alternatives = decoys?.length === 3 ? [] : intruderChallenges[theme]
+    .filter(candidate => candidate.rule !== rule).map(card => card.rule);
   const bonusDecoys = [...new Set([...(decoys ?? []), ...shuffleIntruder(alternatives, randomInt)])]
     .filter(candidate => candidate !== rule).slice(0, hard ? 3 : 2);
   const options = shuffleIntruder([...members, oddOne], randomInt);
