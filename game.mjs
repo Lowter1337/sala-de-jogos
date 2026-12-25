@@ -20,7 +20,7 @@ import { archiveAct, archiveView } from './arquivo.mjs';
 import { themedNote } from './thematic-decks.mjs';
 
 export function roomGame(game) {
-  if (game === 'cidade-dorme' || game === 'desenha-e-distorce') return game;
+  if (game === 'cidade-dorme' || game === 'desenha-e-distorce' || game === 'noite-de-jogos') return game;
   if (game === 'atlas-dos-vinculos') return game;
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
     'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(game)
@@ -32,6 +32,7 @@ function votingGame(game) {
 }
 
 export function roomCapacity(room) {
+  if (room.game === 'noite-de-jogos') return room.night?.capacity ?? 10;
   if (room.game === 'atlas-dos-vinculos') return 6;
   return votingGame(room.game) || ['duvido', 'impostor', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(room.game) ? 8 : 10;
 }

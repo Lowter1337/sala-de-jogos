@@ -6,12 +6,15 @@ import { createServer } from 'node:http';
 import { randomInt } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { startPractice, actPractice, viewPractice } from './training.mjs';
+import { initializeNight, viewNight, actNight } from './noite.mjs';
 import { assets } from './assets.mjs';
 
 const files = new Map(await Promise.all(assets.map(async ([path, file, type]) =>
   [path, { type, body: await readFile(new URL('./public/' + file, import.meta.url)) }])));
 
 const rooms = new Map();
+const roomState = (room, player) => room.night ? viewNight(room, player)
+  : room.practice ? viewPractice(room, player) : view(room, player);
 const expiry = 6 * 60 * 60 * 1000;
 setInterval(() => {
   for (const [code, room] of rooms) {
@@ -103,7 +106,7 @@ const server = createServer(async (req, res) => {
       if (player === room.players[0] && publicRoomSummary(room) && Date.now() - room.touched >= roomHeartbeatInterval) {
         room.touched = Date.now();
       }
-      return json(res, 200, room.practice ? viewPractice(room, player) : view(room, player));
+      return json(res, 200, roomState(room, player));
     }
     if (req.method !== 'POST' || !['/api/create', '/api/join', '/api/action', '/api/practice'].includes(path)) {
       return json(res, 404, { error: 'Página não encontrada.' });
@@ -114,10 +117,11 @@ const server = createServer(async (req, res) => {
       if (!room) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
       const player = room.players.find(member => member.token === req.headers['x-player']);
       if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
-      if (room.practice) actPractice(room, player, data);
+      if (room.night) actNight(room, player, data);
+      else if (room.practice) actPractice(room, player, data);
       else act(room, player, data);
       room.touched = Date.now();
-      return json(res, 200, room.practice ? viewPractice(room, player) : view(room, player));
+      return json(res, 200, roomState(room, player));
     }
     const name = typeof data.name === 'string' ? data.name.trim() : '';
     requireGame(name.length && name.length <= 24, 'Digite um apelido de até 24 caracteres.');
@@ -139,10 +143,14 @@ const server = createServer(async (req, res) => {
         'Esse apelido já está na sala.');
     }
     const player = addPlayer(room, name);
+    if (room.game === 'noite-de-jogos') {
+      requireGame(path !== '/api/practice', 'Crie uma sala para organizar a Noite de Jogos.');
+      if (!room.night) initializeNight(room);
+    }
     if (path === '/api/practice') startPractice(room, player, data);
     rooms.set(room.code, room);
     room.touched = Date.now();
-    return json(res, 200, { token: player.token, state: room.practice ? viewPractice(room, player) : view(room, player) });
+    return json(res, 200, { token: player.token, state: roomState(room, player) });
   } catch (error) {
     if (error instanceof GameError) return json(res, 400, { error: error.message });
     console.error(error);

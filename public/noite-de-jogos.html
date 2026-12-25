@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ec">
+  <title>Noite de Jogos</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/sala-presentation.css">
+  <script src="/sala-presentation.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body data-game="noite-de-jogos">
+  <header>
+    <a class="brand" href="/noite-de-jogos"><span class="logo" aria-hidden="true">◈</span> Noite de Jogos</a>
+    <nav class="site-nav" aria-label="Navegação">
+      <a class="text-button" href="/">Jogos</a>
+      <button class="text-button" id="rules-button" type="button">Como jogar</button>
+    </nav>
+  </header>
+  <main>
+    <section class="home" id="home">
+      <div class="intro">
+        <p class="eyebrow">Uma sala para a noite toda</p>
+        <h1>Noite de<br><em>Jogos</em></h1>
+        <p class="subtitle">Monte uma sequência, convide seus amigos uma vez e acompanhe o placar de todos os jogos da noite.</p>
+        <div class="night-cover" aria-hidden="true"><span>◈</span><span>★</span><span>●</span></div>
+      </div>
+      <div class="panel entry">
+        <div class="tabs" aria-label="Opções de sala">
+          <button id="create-tab" type="button" aria-pressed="true">Criar sala</button>
+          <button id="join-tab" type="button" aria-pressed="false">Entrar na sala</button>
+        </div>
+        <h2 id="entry-title">Monte sua sala</h2>
+        <p id="entry-description">Crie uma sala e mande o link para seus amigos.</p>
+        <form id="entry-form">
+          <label for="name">Seu apelido</label>
+          <input id="name" maxlength="24" placeholder="Ex.: Bia" required autocomplete="nickname">
+          <div id="code-field" hidden>
+            <label for="code">Código da sala</label>
+            <input id="code" maxlength="6" placeholder="Ex.: A7C4W9" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z0-9]{6}">
+          </div>
+          <button class="primary" id="entry-submit">Criar sala</button>
+        </form>
+      </div>
+    </section>
+    <section class="game" id="game" hidden></section>
+    <p class="error" id="error" role="status" hidden></p>
+  </main>
+  <dialog id="rules">
+    <h2>Como jogar</h2>
+    <ol>
+      <li>Crie a sala e compartilhe o código ou o link da Noite de Jogos.</li>
+      <li>O anfitrião escolhe até oito jogos e organiza a ordem.</li>
+      <li>Ao terminar um jogo, o anfitrião avança. Todo mundo segue na mesma sala.</li>
+      <li>Quem vence um jogo soma 3 pontos. No Desenha e Distorce, todos recebem 1 ponto de participação.</li>
+    </ol>
+    <form method="dialog"><button class="primary">Fechar</button></form>
+  </dialog>
+</body>
+</html>

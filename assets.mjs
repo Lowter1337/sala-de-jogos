@@ -6,6 +6,7 @@ const salaCardGames = ['nota-secreta', 'resposta-falsa', 'quem-sou-eu', 'palavra
   'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo', 'cidade-dorme'];
 
 export const assets = [
+  ['/noite-de-jogos', 'noite-de-jogos.html', 'text/html'],
   ['/desenha-e-distorce', 'desenha-e-distorce.html', 'text/html'],
   ['/distorcao-ui.js', 'distorcao-ui.js', 'text/javascript'],
   ['/distorcao.css', 'distorcao.css', 'text/css'],

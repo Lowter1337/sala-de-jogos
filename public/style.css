@@ -830,3 +830,43 @@ button.archive-room:hover { background: #e6f6ed; }
 }
 .practice-panel-guided .practice-copy p { max-width: 65ch; }
 .practice-panel-guided .practice-actions { gap: .35rem; }
+
+.night-cover {
+  display: flex;
+  min-height: 11rem;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  background: radial-gradient(ellipse at top, #4a4b87, #202037 75%);
+  overflow: hidden;
+}
+.intro .night-cover { border-radius: 1rem; margin-block-start: 1rem; }
+.night-cover span {
+  display: grid;
+  place-items: center;
+  width: clamp(3rem, 12vw, 6rem);
+  aspect-ratio: 3 / 4;
+  border-radius: .65rem;
+  font-size: clamp(1.2rem, 4vw, 2.5rem);
+  box-shadow: 0 .45rem 1rem #13112888;
+  color: #242039;
+  background: #f8c76b;
+  transform: rotate(-12deg);
+}
+.night-cover span:nth-child(2) { background: #e78cac; transform: translateY(-.6rem) rotate(5deg); }
+.night-cover span:nth-child(3) { background: #9dcad0; transform: rotate(14deg); }
+.night-main { padding: clamp(1rem, 3vw, 1.7rem); }
+.night-main h2, .night-main h3 { margin-top: 0; }
+.night-picker, .night-order, .night-panel:not([hidden]) { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; justify-content: space-between; }
+.night-picker > div { flex: 1 1 15rem; min-width: 0; }
+.night-picker select { width: 100%; }
+.night-queue, .night-results, .night-scores { margin: .75rem 0; padding-left: 1.45rem; }
+.night-queue li, .night-results li, .night-scores li { padding: .45rem .25rem; border-bottom: 1px solid #b8ab9c66; }
+.night-queue li > div { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.night-queue li > div:nth-child(2) { margin-inline-start: .6rem; }
+.night-queue small { color: inherit; opacity: .8; }
+.night-results li span, .night-scores li strong { margin-left: .5rem; }
+.night-panel:not([hidden]) { margin-bottom: 1rem; border-radius: .8rem; padding: .8rem 1rem; background: #282440; color: #fff4ea; }
+.night-panel p { margin: .2rem 0 0; }
+.night-panel details summary { cursor: pointer; font-weight: 700; }
+.night-panel details { min-width: 8rem; }

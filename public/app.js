@@ -6,7 +6,7 @@ const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration')?.getAttribute('src');
 salaSetupGuide(gameKey, cover);
 salaSetupDepth(gameKey);
-if (gameKey !== 'desenha-e-distorce') salaSetupMatchNarration(gameKey);
+if (!['desenha-e-distorce', 'noite-de-jogos'].includes(gameKey)) salaSetupMatchNarration(gameKey);
 const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
@@ -17,6 +17,7 @@ const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
 const archive = gameKey === 'expedicao-ao-arquivo';
 const atlasGame = gameKey === 'atlas-dos-vinculos';
+const nightHub = gameKey === 'noite-de-jogos';
 const distortGame = gameKey === 'desenha-e-distorce';
 const cityGame = gameKey === 'cidade-dorme';
 const intruder = gameKey === 'o-intruso';
@@ -183,7 +184,7 @@ const practiceStartButton = document.createElement('button');
 practiceStartButton.className = 'secondary practice-start';
 practiceStartButton.type = 'button';
 practiceStartButton.textContent = 'Treinar sozinho';
-byId('entry-form').after(practiceStartButton);
+if (!nightHub) byId('entry-form').after(practiceStartButton);
 let practiceAudioEnabled = localStorage.getItem('sala:practice-audio') !== 'off';
 let practiceAudioContext;
 let practiceAudioSource;
@@ -437,6 +438,10 @@ function showPracticeHint() {
 
 
 function update(next) {
+  if (next.game && next.game !== gameKey) {
+    location.replace('/' + next.game + '?sala=' + encodeURIComponent(next.code));
+    return;
+  }
   if (JSON.stringify(next) === JSON.stringify(state)) return;
   if (distortGame && state?.code === next.code && state.phase === 'distort-turn' && next.phase === state.phase &&
       state.number === next.number && state.distort.submitted === next.distort.submitted) {
@@ -469,7 +474,7 @@ function update(next) {
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
-  if (!next.practice && !distortGame) salaNarrateMatch(previous, next, scored);
+  if (!next.practice && !distortGame && !nightHub) salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
@@ -1251,14 +1256,118 @@ function groupLobbySettings(setup, players, me, owner, nameOf) {
   </fieldset>`;
 }
 
+const nightPanel = document.createElement('aside');
+nightPanel.className = 'night-panel';
+nightPanel.hidden = true;
+game.before(nightPanel);
+let nightPicker;
+function nightScore(night, me) {
+  return `<ol class="night-scores">${night.standings.map(({ id, name, score }) =>
+    `<li><span>${escape(name)}${id === me ? ' (você)' : ''}</span><strong>${score} pts</strong></li>`).join('')}</ol>`;
+}
+
+function nightLobby({ night, players, me, host, phase, code, publicRoom }) {
+  const owner = me === host;
+  if (phase === 'finished') {
+    const leaders = night.standings.filter(entry => entry.score === night.standings[0].score && entry.score > 0);
+    const title = leaders.length === 1 ? escape(leaders[0].name) + ' venceu a noite'
+      : leaders.length ? 'Empate no placar geral' : 'Noite concluída';
+    return `<section class="panel night-main"><p class="eyebrow">Placar final · ${code}</p><h2>${title}</h2>
+      ${nightScore(night, me)}
+      ${owner ? '<button type="button" class="primary" data-night-action="night-reset">Preparar outra noite</button>' : ''}</section>
+      <section class="panel night-main"><h3>Resultados por jogo</h3>
+      <ol class="night-results">${night.results.map(({ game, awards }) => {
+        const winners = players.filter(player => awards[player.id] > 0);
+        const detail = game === 'desenha-e-distorce' ? '1 ponto de participação por pessoa'
+          : winners.length ? winners.map(player => escape(player.name)).join(', ') + ' · +3 pts' : 'Sem pontos nesta etapa';
+        return `<li><strong>${night.games[game].name}</strong><span>${detail}</span></li>`;
+      }).join('')}</ol></section>`;
+  }
+  const entries = night.queue.map((key, index) => {
+    const info = night.games[key];
+    const controls = owner ? `<div class="night-order">
+      <button class="secondary" type="button" data-night-move="-1" data-night-index="${index}" aria-label="Subir ${info.name}" ${index === 0 ? 'disabled' : ''}>↑</button>
+      <button class="secondary" type="button" data-night-move="1" data-night-index="${index}" aria-label="Descer ${info.name}" ${index + 1 === night.queue.length ? 'disabled' : ''}>↓</button>
+      <button class="text-button" type="button" data-night-remove="${index}" aria-label="Remover ${info.name}">Remover</button></div>` : '';
+    return `<li><div><strong>${info.name}</strong><small>${info.format}</small></div>${controls}</li>`;
+  }).join('');
+  return `<section class="panel night-main"><p class="eyebrow">Sala de espera · ${publicRoom ? 'Pública' : 'Só por convite'}</p>
+    <h2>Monte a sequência</h2><div class="code">${code}</div>
+    <p>Cada jogo vale 3 pontos para quem vencer, inclusive em caso de empate. No Desenha e Distorce, cada pessoa ganha 1 ponto pela participação.</p>
+    ${owner ? `<div class="night-picker"><div><label for="night-picker">Jogo da sequência</label>
+      <select id="night-picker">${Object.entries(night.games).map(([key, info]) => `<option value="${key}" ${key === nightPicker ? 'selected' : ''}>${info.name} · ${info.format}</option>`).join('')}</select></div>
+      <button type="button" class="secondary" data-night-add ${night.queue.length >= night.maxGames ? 'disabled' : ''}>Adicionar</button></div>` : ''}
+    ${entries ? '<ol class="night-queue">' + entries + '</ol>' : '<p>A sequência ainda está vazia.</p>'}
+    <p role="status">${escape(night.issue || (owner ? 'Tudo pronto para começar.' : 'Aguardando o anfitrião.'))}</p>
+    <div class="actions"><button type="button" class="secondary" data-copy>Copiar convite</button>
+    ${owner ? `<button class="primary" type="button" data-night-action="night-start" ${night.issue ? 'disabled' : ''}>Começar noite</button>
+      <button type="button" class="text-button" data-action="visibility">${publicRoom ? 'Tirar da lista pública' : 'Mostrar na lista pública'}</button>` : ''}</div>
+    <input id="invite-link" readonly hidden aria-label="Link de convite"></section>
+    <section class="panel night-main"><h3>Quem está na sala</h3>${nightScore(night, me)}</section>`;
+}
+
+function showNightPanel() {
+  nightPanel.hidden = !state?.night || nightHub;
+  if (nightPanel.hidden) return;
+  const { night, me, host } = state;
+  const open = nightPanel.querySelector('details')?.open ?? false;
+  const remaining = night.queue[night.index + 1];
+  nightPanel.innerHTML = `<div><strong>Noite de Jogos · Etapa ${night.index + 1} de ${night.queue.length}</strong>
+    <p>${night.labels[night.index]}${remaining ? ' · Próximo: ' + night.labels[night.index + 1] : ' · Último jogo'}</p></div>
+    <details ${open ? 'open' : ''}><summary>Placar geral</summary>${nightScore(night, me)}</details>
+    ${night.ready ? (me === host ? `<button type="button" class="primary" data-night-action="night-next">${remaining ? 'Ir para o próximo jogo' : 'Ver placar final'}</button>`
+      : '<p role="status">Aguardando o anfitrião avançar.</p>') : ''}`;
+  for (const button of game.querySelectorAll('[data-action="reset"], [data-action="finish"], [data-atlas-action="reset"], [data-city-action="reset"]')) button.hidden = true;
+  if (night.ready) for (const button of game.querySelectorAll('[data-action="next"]')) button.hidden = true;
+}
+
+nightPanel.addEventListener('click', event => {
+  const button = event.target.closest('[data-night-action]');
+  if (button) send(button.dataset.nightAction);
+});
+
+game.addEventListener('change', event => {
+  if (event.target.id === 'night-picker') nightPicker = event.target.value;
+});
+
+game.addEventListener('click', event => {
+  if (!nightHub || !state?.night || busy) return;
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  if (button.dataset.nightAction) {
+    send(button.dataset.nightAction);
+    return;
+  }
+  const queue = [...state.night.queue];
+  if ('nightAdd' in button.dataset) {
+    nightPicker = byId('night-picker').value;
+    queue.push(nightPicker);
+  } else if ('nightRemove' in button.dataset) queue.splice(Number(button.dataset.nightRemove), 1);
+  else if ('nightMove' in button.dataset) {
+    const index = Number(button.dataset.nightIndex);
+    const destination = index + Number(button.dataset.nightMove);
+    [queue[index], queue[destination]] = [queue[destination], queue[index]];
+  } else return;
+  send('night-queue', { queue });
+});
+
+
 function render() {
   renderGame();
   showPracticeHint();
+  showNightPanel();
 }
 
 function renderGame() {
   if (!state) return;
   const { code, phase, me, host, number, players, round } = state;
+  if (nightHub) {
+    home.hidden = true;
+    game.hidden = false;
+    game.classList.add('night-hub');
+    game.innerHTML = nightLobby(state);
+    return;
+  }
   game.classList.toggle('distort-active', distortGame && phase !== 'lobby');
   if (distortGame && phase !== 'lobby') {
     home.hidden = true;
@@ -1457,7 +1566,7 @@ async function send(action, extra = {}) {
   revision++;
   showError();
   try {
-    const next = await api('action', { action, number: state.number, ...extra });
+    const next = await api('action', { action, number: state.number, nightRevision: state.night?.revision, ...extra });
   if (action === 'city-talk' && draft === extra.text) draft = undefined;
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
@@ -1692,6 +1801,7 @@ async function poll() {
       }
       stopPracticeAudio();
       practicePanel.hidden = true;
+      nightPanel.hidden = true;
       game.hidden = true;
       home.hidden = false;
     }
