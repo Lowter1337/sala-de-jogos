@@ -40,12 +40,27 @@ function atlasHud(state, escape) {
   };
   const linked = (a, b) => atlas.links.some(([from,to]) => (from === a && to === b) || (from === b && to === a));
   const contenders = atlas.members.filter(member => Object.hasOwn(atlas.duels, member.id));
+  const relic = atlas.relic;
+  const carrier = relic && atlas.members.find(member => member.id === relic.carrier);
+  const relay = relic && carrier?.id === me && current.kind === 'abrigo' && mine.team >= 0
+    ? atlas.members.filter(member => member.id !== me && member.team === mine.team && member.place === mine.place) : [];
+  const relicStatus = relic && (relic.deliveredBy
+    ? 'Relíquia entregue por ' + escape(carrier.name) + '.'
+    : finished ? 'A relíquia não chegou ao porto antes do limite de rodadas.'
+    : carrier ? escape(carrier.name) + ' leva a relíquia · ' + escape(atlas.places[relic.place].name)
+    : 'Relíquia disponível em ' + escape(atlas.places[relic.place].name));
+  const relicPanel = relic ? `<section class="atlas-relic">
+    <div><p class="atlas-kicker">Cenário</p><h2>A Relíquia do Porto</h2><p role="status">${relicStatus}</p></div>
+    ${finished ? '' : '<p>Entregue no Porto-Aurora para vencer. Se o portador cair em duelo, a relíquia fica na casa. Aliados podem revezar no mesmo abrigo.</p>'}
+    <div class="atlas-site-actions">${!finished && !carrier && mine.place === relic.place ? button('Pegar relíquia', 'atlas-relic-take', canUse, '', 'primary') : ''}
+      ${!finished ? relay.map(member => button('Passar para ' + escape(member.name), 'atlas-relic-pass', canUse, member.id)).join('') : ''}</div>
+  </section>` : '';
   const playedCreatures = [...new Set(atlas.played)].map(id => atlas.cards[id]).filter(card => card.era >= 0);
   return `<div class="atlas-hud">
     <section class="atlas-top">
       <div><p class="atlas-kicker">${escape(current.region)} · Sala ${escape(state.code)}</p>
-        <h1>${state.practice?.done ? 'Treino concluído' : finished ? (atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
-        ${finished ? `<p>${atlas.winners.map(escape).join(' · ')} · ${Math.max(1, Math.round((atlas.finishedAt - atlas.startedAt) / 60000))} min de partida</p>` : `<p>${escape(atlas.timing.label)}${atlas.timing.minutes ? ' (~' + atlas.timing.minutes + ' min)' : ''} · Rodada ${atlas.round} de ${atlas.limit} · <span id="atlas-clock" data-until="${atlas.until}"></span></p>`}
+        <h1>${state.practice?.done ? 'Treino concluído' : finished ? (atlas.winners.length === 0 ? 'Expedição encerrada' : atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
+        ${finished ? `<p>${atlas.winners.length ? atlas.winners.map(escape).join(' · ') + ' · ' : ''}${Math.max(1, Math.round((atlas.finishedAt - atlas.startedAt) / 60000))} min de partida</p>` : `<p>${escape(atlas.timing.label)}${atlas.timing.minutes ? ' (~' + atlas.timing.minutes + ' min)' : ''} · Rodada ${atlas.round} de ${atlas.limit} · <span id="atlas-clock" data-until="${atlas.until}"></span></p>`}
       </div>
       <div class="atlas-top-actions">
         ${finished ? '' : '<a class="atlas-shortcut" href="#atlas-hand">Mão</a><a class="atlas-shortcut" href="#atlas-market">Mercado</a>'}
@@ -54,6 +69,7 @@ function atlasHud(state, escape) {
         ${playing ? button('Encerrar turno', 'atlas-end', true, '', 'primary') : ''}
       </div>
     </section>
+    ${relicPanel}
     <div class="atlas-status">
       ${Object.entries(resources).map(([name, value]) => `<div><span>${name}</span><strong>${value}</strong></div>`).join('')}
       <div><span>Vida</span><strong>${mine.life}/${atlas.maxLife}</strong></div>
@@ -70,11 +86,12 @@ function atlasHud(state, escape) {
             const east = place.column < 4 && linked(place.id, place.id + 1);
             const south = place.row < 3 && linked(place.id, place.id + 5);
             const available = playing && resources.passos > 0 && linked(mine.place, place.id);
-            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}" data-atlas-place="${place.id}">
+            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}" data-atlas-place="${place.id}" data-relic-place="${Boolean(relic && relic.place === place.id)}">
               <button type="button" class="atlas-node" data-region="${place.region}" data-current="${mine.place === place.id}"
                 data-atlas-action="atlas-move" data-atlas-value="${place.id}" ${available ? '' : 'disabled'}>
                 <span class="atlas-symbol" aria-hidden="true">${icons[place.kind]}</span>
                 <strong>${escape(place.name)}</strong><small>${place.kind}</small>
+                ${relic?.place === place.id ? '<small class="atlas-relic-marker">Relíquia</small>' : ''}
               </button>
               <div class="atlas-tokens">${occupants.map(member => `<span data-player="${atlas.members.indexOf(member)}" data-atlas-token="${member.id}" title="${escape(member.name)}">${escape(member.name.slice(0, 2))}</span>`).join('')}</div>
             </div>`;

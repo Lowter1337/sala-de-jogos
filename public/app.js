@@ -80,6 +80,7 @@ let timelineLapCount = 2;
 let raceGoal = 15;
 let assist = true;
 let atlasDuration = 75;
+let atlasScenario = 'classic';
 let atlasTimeoutTurn;
 let cityTalkTime = 75;
 let cityAdvancePhase;
@@ -1547,7 +1548,11 @@ function renderGame() {
     if (cityGame) settings += cityRoleSettings(state.city, owner, escape);
     if (owner && atlasGame) {
       const profile = state.atlas.durations.find(({ minutes }) => minutes === atlasDuration);
-      settings = `<div><label for="atlas-duration">Duração estimada</label><select id="atlas-duration" aria-describedby="atlas-duration-info">${state.atlas.durations.map(({ minutes, label }) =>
+      const selection = state.atlas.scenarios.find(item => item.id === atlasScenario);
+      settings = `<div><label for="atlas-scenario">Cenário</label><select id="atlas-scenario" aria-describedby="atlas-scenario-info">
+        ${state.atlas.scenarios.map(({ id, name }) => `<option value="${id}" ${id === atlasScenario ? 'selected' : ''}>${name}</option>`).join('')}</select>
+        <p class="muted" id="atlas-scenario-info">${escape(selection.description)}</p></div>
+        <div><label for="atlas-duration">Duração estimada</label><select id="atlas-duration" aria-describedby="atlas-duration-info">${state.atlas.durations.map(({ minutes, label }) =>
         `<option value="${minutes}" ${minutes === atlasDuration ? 'selected' : ''}>${label} · ${minutes} min</option>`).join('')}</select>
         <p class="muted" id="atlas-duration-info">${profile.rounds} rodadas com até ${profile.seconds} s por turno. A estimativa usa ${profile.tempo} s por turno. O ritmo do grupo pode encurtar ou alongar a partida.</p></div>`;
     }
@@ -1725,6 +1730,10 @@ game.addEventListener('change', event => {
   if (event.target.id === 'truth-index') truthIndex = event.target.value;
   if (event.target.id === 'truth-question') truthQuestion = Number(event.target.value);
   if (event.target.id === 'answer-assist') assist = event.target.checked;
+  if (event.target.id === 'atlas-scenario') {
+    atlasScenario = event.target.value;
+    byId('atlas-scenario-info').textContent = state.atlas.scenarios.find(item => item.id === atlasScenario).description;
+  }
   if (event.target.id === 'atlas-duration') {
     atlasDuration = Number(event.target.value);
     render();
@@ -1807,7 +1816,7 @@ game.addEventListener('click', async event => {
     const payload = {
       'atlas-recruit': { slot, card }, 'atlas-play': { card: slot }, 'atlas-trim': { card: slot },
       'atlas-lead': { card: slot }, 'atlas-evolve': { card: slot },
-      'atlas-move': { to: slot }, 'atlas-duel': { target: atlasValue },
+      'atlas-move': { to: slot }, 'atlas-duel': { target: atlasValue }, 'atlas-relic-pass': { target: atlasValue },
     };
     send(atlasAction, payload[atlasAction]);
     return;
@@ -1900,7 +1909,7 @@ game.addEventListener('click', async event => {
     feiraRounds: feiraGame ? feiraLength : undefined,
     opsScene: gambGame ? gambScene : undefined, opsMinutes: gambGame ? gambMinutes : undefined,
     cityTalkTime: cityGame ? cityTalkTime : undefined,
-    atlasDuration: atlasGame ? atlasDuration : undefined,
+    atlasDuration: atlasGame ? atlasDuration : undefined, atlasScenario: atlasGame ? atlasScenario : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
     goal: raceGoal, assist, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
   });

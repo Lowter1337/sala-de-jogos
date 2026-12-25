@@ -5,6 +5,12 @@ const atlasPlaces = [
   ['Ilha das Brumas','rota','Maré'], ['Passo Estelar','jazida','Éter'], ['Observatório','santuário','Éter'], ['Campo Magnético','jazida','Éter'], ['Refúgio Lunar','abrigo','Éter'],
 ].map(([name, kind, region], id) => ({ id, name, kind, region, column: id % 5, row: Math.floor(id / 5) }));
 
+const atlasScenarios = [
+  { id: 'classic', name: 'Expedição clássica', description: 'Explore, cumpra contratos e some mais pontos.' },
+  { id: 'relic', name: 'A Relíquia do Porto', description: 'Pegue a relíquia no Observatório e leve-a de volta ao Porto-Aurora. Se o portador cair em duelo, o objeto fica na casa.' },
+];
+const atlasRelicOrigin = 17;
+
 const atlasLinks = [
   [0,1],[0,5],[1,2],[2,3],[2,7],[3,4],[3,8],[4,9],[5,6],[5,10],[6,7],[6,11],[7,12],[8,9],[8,13],[9,14],
   [10,11],[10,15],[11,12],[11,16],[12,13],[12,17],[13,14],[14,19],[15,16],[16,17],[17,18],[18,19],
@@ -177,15 +183,19 @@ function atlasStartTurn(room, randomInt) {
   atlasDraw(member, 5, randomInt);
 }
 
+function atlasFinish(room) {
+  room.phase = 'finished';
+  room.atlas.finishedAt = Date.now();
+  room.atlas.active = null;
+}
+
 function atlasEndTurn(room, randomInt) {
   const match = room.atlas;
   const member = match.members[match.active];
   member.discard.push(...member.hand.splice(0), ...member.played.splice(0));
   room.index++;
   if (room.index >= match.limit * match.order.length) {
-    room.phase = 'finished';
-    match.finishedAt = Date.now();
-    match.active = null;
+    atlasFinish(room);
     return;
   }
   if (room.index % match.order.length === 0) {
@@ -219,7 +229,7 @@ function atlasDuelPreview(attacker, defender) {
 export function atlasView(room, player) {
   const match = room.atlas;
   const finished = room.phase === 'finished';
-  if (!match || room.phase === 'lobby') return { atlas: { durations: atlasDurations.map(profile => atlasTiming(profile, room.players.length)) } };
+  if (!match || room.phase === 'lobby') return { atlas: { scenarios: atlasScenarios, durations: atlasDurations.map(profile => atlasTiming(profile, room.players.length)) } };
   const mine = match.members[player.id];
   const members = room.players.map(({ id, name }) => {
     const { place, life, cargo, banked, seals, team, resources, deck, discard, contractPoints, lead } = match.members[id];
@@ -229,6 +239,14 @@ export function atlasView(room, player) {
     ...team, score: members.filter(member => member.team === index).reduce((sum, member) => sum + member.score, 0),
   }));
   const ranking = teams.length ? teams : members;
+  let winners = [];
+  if (finished && match.relic) {
+    const delivered = members.find(member => member.id === match.relic.deliveredBy);
+    if (delivered) winners = [delivered.team >= 0 ? teams[delivered.team].name : delivered.name];
+  } else if (finished) {
+    const best = Math.max(...ranking.map(item => item.score));
+    winners = ranking.filter(entry => entry.score === best).map(entry => entry.name);
+  }
   const collection = {};
   for (const id of [...mine.deck, ...mine.discard, ...mine.hand, ...mine.played]) collection[id] = (collection[id] ?? 0) + 1;
   return {
@@ -237,6 +255,8 @@ export function atlasView(room, player) {
       places: atlasPlaces, links: atlasLinks, cards: atlasCards, eras: atlasEras, types: atlasTypes, members, teams,
       active: match.active, round: Math.min(match.limit, Math.floor(room.index / match.order.length) + 1),
       limit: match.limit, until: match.until, weather: atlasWeather[match.weather], log: match.log,
+      scenario: match.relic ? 'relic' : 'classic',
+      relic: match.relic ? { ...match.relic, place: match.relic.carrier ? match.members[match.relic.carrier].place : match.relic.place } : undefined,
       timing: match.timing, startedAt: match.startedAt, finishedAt: match.finishedAt,
       effects: match.effects ?? [],
       maxLife: atlasLife, market: match.market, hand: mine.hand, played: mine.played,
@@ -247,7 +267,7 @@ export function atlasView(room, player) {
       duels: Object.fromEntries(members.filter(({ id, place, team }) => id !== player.id && place === mine.place &&
         !atlasSafe(atlasPlaces[place]) && (mine.team < 0 || mine.team !== team)).map(({ id }) => [id, atlasDuelPreview(mine, match.members[id])])),
       contracts: mine.contracts.map(id => atlasContractView(mine, id)),
-      winners: finished ? ranking.filter(entry => entry.score === Math.max(...ranking.map(item => item.score))).map(entry => entry.name) : [],
+      winners,
     },
   };
 }
@@ -267,10 +287,14 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
     const legacy = [8,12,16].includes(data.atlasDuration);
     requireGame(profile || legacy, 'Escolha a duração da partida.');
     const timing = profile ? atlasTiming(profile, room.players.length) : { label: 'Clássica', rounds: data.atlasDuration, seconds: 150 };
+    const scenario = data.atlasScenario ?? 'classic';
+    requireGame(atlasScenarios.some(item => item.id === scenario), 'Escolha um cenário válido.');
     const teams = data.groupMembers ?? [];
     const order = atlasShuffle(room.players.map(({ id }) => id), randomInt);
     room.atlas = {
-      order, limit: timing.rounds, timing, weather: 0, log: ['Expedição iniciada no Porto-Aurora.'],
+      order, limit: timing.rounds, timing, weather: 0,
+      log: scenario === 'relic' ? ['A relíquia está no Observatório. Levem-na ao Porto-Aurora.'] : ['Expedição iniciada no Porto-Aurora.'],
+      relic: scenario === 'relic' ? { place: atlasRelicOrigin, carrier: null, deliveredBy: null } : undefined,
       market: Array(6).fill(null), marketEra: 0, effects: [], effectCount: 0,
       packs: atlasEras.map((_, era) => atlasShuffle(atlasCreatures.filter(card => card.era === era).flatMap(({ id }) => [id, id]), randomInt)),
       teams: teams.map((members, index) => ({ members, name: 'Equipe ' + (index + 1) })),
@@ -345,6 +369,23 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       atlasVisualEvent(match, { kind: 'evolution', player: player.id, from: card, to: evolution.id });
       break;
     }
+    case 'atlas-relic-take': {
+      const relic = match.relic;
+      requireGame(relic && !relic.carrier && relic.place === member.place, 'A relíquia não está disponível nesta casa.');
+      relic.carrier = player.id;
+      atlasHistory(match, player.name + ' pegou a relíquia em ' + place.name + '.');
+      break;
+    }
+    case 'atlas-relic-pass': {
+      const relic = match.relic;
+      const target = typeof data.target === 'string' && Object.hasOwn(match.members, data.target) ? match.members[data.target] : undefined;
+      requireGame(relic?.carrier === player.id && target && data.target !== player.id && member.team >= 0 &&
+        member.team === target.team && member.place === target.place && place.kind === 'abrigo',
+        'Só é possível passar a relíquia para um aliado no mesmo abrigo.');
+      relic.carrier = data.target;
+      atlasHistory(match, player.name + ' passou a relíquia para ' + room.players.find(other => other.id === data.target).name + '.');
+      break;
+    }
     case 'atlas-move': {
       const next = atlasPlaces[data.to];
       requireGame(Number.isInteger(data.to) && next && atlasLinks.some(([a,b]) => (a === place.id && b === next.id) || (b === place.id && a === next.id)), 'Escolha um local ligado à sua posição.');
@@ -353,6 +394,12 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       member.place = next.id;
       atlasRemember(member.visits, next.id);
       if (next.region === 'Éter') atlasRemember(member.ether, next.id);
+      if (next.id === 0 && match.relic?.carrier === player.id) {
+        match.relic.deliveredBy = player.id;
+        match.relic.place = 0;
+        atlasHistory(match, player.name + ' entregou a relíquia no Porto-Aurora.');
+        atlasFinish(room);
+      }
       break;
     }
     case 'atlas-survey': {
@@ -416,6 +463,11 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       });
       else atlasVisualEvent(match, { kind: 'duel' });
       if (target.life <= 0) {
+        if (match.relic?.carrier === rival.id) {
+          match.relic.carrier = null;
+          match.relic.place = place.id;
+          atlasHistory(match, rival.name + ' deixou a relíquia cair em ' + place.name + '.');
+        }
         member.cargo += Math.ceil(target.cargo / 2) + 2;
         target.cargo = Math.floor(target.cargo / 2);
         target.place = 0;

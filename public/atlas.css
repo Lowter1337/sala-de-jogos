@@ -484,3 +484,21 @@ body[data-atlas-region][data-atlas-motion="on"] .atlas-atmosphere { display: blo
   .atlas-status { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .atlas-status > div { grid-template-columns: 1fr; }
 }
+
+.atlas-relic {
+  padding: .9rem 1rem;
+  background: #2e263b;
+  color: #fff1dd;
+  border: 1px solid #d6b573;
+  border-radius: .75rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .7rem 1rem;
+}
+.atlas-relic h2, .atlas-relic p { margin: .15rem 0; }
+.atlas-relic .atlas-kicker { color: #ffda95; }
+.atlas-relic > p { max-width: 42ch; }
+.atlas-tile[data-relic-place="true"] .atlas-node { box-shadow: inset 0 0 0 3px #ffd16a; }
+.atlas-relic-marker { color: #2c1e12; background: #ffd16a; border-radius: .3rem; padding: .1rem .25rem; font-weight: 750; }
