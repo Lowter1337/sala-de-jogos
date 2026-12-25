@@ -76,6 +76,7 @@
 .sala-score-chart canvas { width: min(100%, 620px); height: auto; display: block; cursor: crosshair; }
 .sala-score-chart select { color: #20342d; background: #fff6dd; }
 .sala-score-chart output { display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.sala-chart-replay { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
 .sala-chart-swaps { margin: 6px 0 0; padding-inline-start: 18px; }
 .sala-chart-swaps button[aria-pressed="true"] { color: #f6d47f; }
 .sala-chart-swap-detail { margin-top: 8px; padding: 8px; border: 1px solid #90a69855; border-radius: 8px; }

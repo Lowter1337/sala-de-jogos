@@ -279,6 +279,10 @@ function salaScoreChart(timeline, picks, groups, key, escapeText) {
     <ul class="sala-chart-legend">${picks.map((row, index) =>
       `<li><span class="sala-chart-line sala-chart-line-${index}" aria-hidden="true"></span><span data-chart-name>${escapeText(row.name)}</span></li>`).join('')}</ul>
     <canvas width="480" height="212" aria-hidden="true"></canvas>
+    <div class="sala-chart-replay">
+      <button type="button" class="secondary" data-score-replay>Reproduzir replay</button>
+      <span data-replay-status role="status"></span>
+    </div>
     <label for="sala-chart-round">Consultar ${stage.toLowerCase()}</label>
     <select id="sala-chart-round">${timeline.map(({ round }) =>
       `<option value="${round}" ${round === timeline.at(-1).round ? 'selected' : ''}>${round ? stage + ' ' + round : 'Saldo inicial'}</option>`).join('')}</select>
@@ -310,6 +314,8 @@ function salaMountScoreChart(panel) {
   const pen = canvas.getContext('2d');
   const roundPicker = chart.querySelector('select');
   const output = chart.querySelector('[data-chart-readout]');
+  const replayButton = chart.querySelector('[data-score-replay]');
+  const replayStatus = chart.querySelector('[data-replay-status]');
   const swapButtons = [...chart.querySelectorAll('[data-chart-swap]')];
   const swapDetails = [...chart.querySelectorAll('[data-chart-swap-detail]')];
   const names = [...chart.querySelectorAll('[data-chart-name]')].map(node => node.textContent);
@@ -319,6 +325,9 @@ function salaMountScoreChart(panel) {
   const x = round => 48 + round * (canvas.width - 72) / (timeline.length - 1);
   const y = score => 18 + (max - score) * (canvas.height - 48) / (max - min);
   const colors = ['#70e2ef', '#ffcf70'];
+  const lastRound = timeline.length - 1;
+  let timer = null;
+  let replay = false;
   function draw(round) {
     const point = timeline[round];
     output.textContent = names.map((name, index) => `${name} · ${point.scores[index]}`).join(' | ') +
@@ -347,7 +356,8 @@ function salaMountScoreChart(panel) {
       pen.lineWidth = 3;
       pen.setLineDash(index ? [7, 4] : []);
       pen.beginPath();
-      timeline.forEach((entry, i) => {
+      const visible = replay ? timeline.slice(0, round + 1) : timeline;
+      visible.forEach((entry, i) => {
         if (i === 0) pen.moveTo(x(i), y(entry.scores[index]));
         else pen.lineTo(x(i), y(entry.scores[index]));
       });
@@ -355,16 +365,67 @@ function salaMountScoreChart(panel) {
       pen.setLineDash([]);
       pen.lineWidth = 1;
       pen.fillStyle = color;
-      for (const entry of timeline) {
+      for (const entry of visible) {
         if (entry.round !== round && !(entry.passed && index === (entry.leader > 0 ? 0 : 1))) continue;
         pen.beginPath(); pen.arc(x(entry.round), y(entry.scores[index]), 5, 0, 2 * Math.PI); pen.fill();
       }
     }
   }
-  roundPicker.addEventListener('change', () => draw(Number(roundPicker.value)));
+  function stopTimer() {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  }
+  function updateReplayButton() {
+    replayButton.textContent = timer !== null ? 'Pausar replay' : !replay ? 'Reproduzir replay'
+      : Number(roundPicker.value) === lastRound ? 'Rever replay' : 'Continuar replay';
+  }
+  function scheduleReplay() {
+    timer = setTimeout(() => {
+      timer = null;
+      const round = Number(roundPicker.value) + 1;
+      roundPicker.value = String(round);
+      draw(round);
+      if (timeline[round].passed) {
+        replayStatus.textContent = round === lastRound ? 'Replay concluído com uma virada.' : 'Replay pausado na virada.';
+      } else if (round === lastRound) {
+        replayStatus.textContent = 'Replay concluído.';
+      } else {
+        scheduleReplay();
+      }
+      updateReplayButton();
+    }, 900);
+  }
+  function pauseReplay() {
+    stopTimer();
+    replayStatus.textContent = 'Replay pausado.';
+    updateReplayButton();
+  }
+  replayButton.addEventListener('click', () => {
+    if (timer !== null) { pauseReplay(); return; }
+    if (!replay || Number(roundPicker.value) === lastRound) {
+      replay = true;
+      roundPicker.value = '0';
+      draw(0);
+    }
+    replayStatus.textContent = 'Replay em andamento.';
+    scheduleReplay();
+    updateReplayButton();
+  });
+  function inspectRound() {
+    stopTimer();
+    replay = false;
+    replayStatus.textContent = '';
+    updateReplayButton();
+    draw(Number(roundPicker.value));
+  }
+  const pauseWhenClosed = () => {
+    if (!panel.open && timer !== null) pauseReplay();
+  };
+  panel.addEventListener('toggle', pauseWhenClosed);
+  roundPicker.addEventListener('change', inspectRound);
   for (const button of swapButtons) button.addEventListener('click', () => {
     roundPicker.value = button.dataset.chartSwap;
-    draw(Number(roundPicker.value));
+    inspectRound();
   });
   canvas.addEventListener('click', event => {
     const rect = canvas.getBoundingClientRect();
@@ -378,9 +439,13 @@ function salaMountScoreChart(panel) {
     }
     roundPicker.value = String(hit ?? Math.max(0, Math.min(timeline.length - 1,
       Math.round((px - x(0)) / (x(1) - x(0))))));
-    draw(Number(roundPicker.value));
+    inspectRound();
   });
   draw(Number(roundPicker.value));
+  return () => {
+    stopTimer();
+    panel.removeEventListener('toggle', pauseWhenClosed);
+  };
 }
 
 function salaScoreComparison(board, key, pair, escapeText, through = 0) {
@@ -512,10 +577,11 @@ function salaRenderScoreboard(game, snapshot, escapeText) {
     const remembered = panel.querySelector('#sala-chart-round');
     const chartRound = remembered?.selectedIndex === remembered?.options.length - 1 ? null : remembered?.value;
     const chartFocused = document.activeElement === remembered;
+    hud.unmountChart?.();
     panel.querySelector('[data-hud-body]').innerHTML = salaScoreboardBody(board, key, tab, escapeText, hud.selected, hud.pair, through);
     const chartPicker = panel.querySelector('#sala-chart-round');
     if (chartRound != null && chartPicker?.options[Number(chartRound)]) chartPicker.value = chartRound;
-    salaMountScoreChart(panel);
+    hud.unmountChart = salaMountScoreChart(panel);
     if (chartFocused) chartPicker?.focus({ preventScroll: true });
     if (focused !== undefined) panel.querySelector('#sala-score-pick-' + focused)?.focus({ preventScroll: true });
   };
