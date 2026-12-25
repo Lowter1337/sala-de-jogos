@@ -1890,7 +1890,7 @@ function updateIntruderRoundLimit() {
   updateIntruderRollover();
 }
 
-function intruderThemeCombinations(remaining, marked, rounds, target) {
+function intruderThemeCombinations(remaining, marked, rounds, target, preferFewer = false) {
   if (!marked.size) return [];
   const fewestLeft = Math.min(...[...marked].map(theme => remaining[theme]));
   if (fewestLeft <= target) return [];
@@ -1917,6 +1917,7 @@ function intruderThemeCombinations(remaining, marked, rounds, target) {
       suggestions.push(Array.from({ length: extra }, (_, offset) => eligible[(start + offset) % eligible.length]));
     }
   }
+  if (preferFewer) return suggestions;
   if (!recommended) return [];
   const alternatives = suggestions.filter(choice => choice.length !== recommended.length ||
     choice.some((theme, index) => theme !== recommended[index]));
@@ -1942,7 +1943,7 @@ function intruderCombinationPreview(extra, index, remaining, list, adjustedRound
   return `<div class="intruder-combination${recommended ? ' intruder-combination-recommended' : ''}">
     <table>
       <caption id="${title}">${adjustedRounds ? `${rounds} rodadas com` : 'Com'} ${escape(list.format(extra))}
-        ${recommended ? `<span class="intruder-reserve">Melhor saldo garantido · ${reserve === 0
+        ${recommended ? `<span class="intruder-reserve">${adjustedRounds ? 'Menos temas extras' : 'Melhor saldo garantido'} · ${reserve === 0
           ? 'ainda pode deixar um tema zerado'
           : `pelo menos ${intruderReserveLabel(reserve)}`}</span>` : ''}</caption>
       <thead><tr><th scope="col">Tema</th><th scope="col">Rodadas</th><th scope="col">Cartas após a partida</th></tr></thead>
@@ -1958,7 +1959,7 @@ function intruderCombinationPreview(extra, index, remaining, list, adjustedRound
 function intruderCombinedAdjustment(remaining, safeRounds) {
   for (const rounds of [...state.lengths].reverse()) {
     if (rounds >= matchLength || rounds <= (safeRounds ?? 0)) continue;
-    const choices = intruderThemeCombinations(remaining, selectedThemes, rounds, intruderReserveTarget);
+    const choices = intruderThemeCombinations(remaining, selectedThemes, rounds, intruderReserveTarget, true);
     if (choices.length) return { rounds, choices };
   }
 }
@@ -2077,7 +2078,8 @@ game.addEventListener('click', async event => {
   if (!button) return;
   if ('intruderCombination' in button.dataset) {
     const rounds = Number(button.dataset.intruderRounds ?? matchLength);
-    const choices = intruderThemeCombinations(state.hardRemaining, selectedThemes, rounds, intruderReserveTarget);
+    const choices = intruderThemeCombinations(state.hardRemaining, selectedThemes, rounds, intruderReserveTarget,
+      button.dataset.intruderRounds !== undefined);
     const chosen = choices[Number(button.dataset.intruderCombination)];
     if (!chosen) return;
     matchLength = rounds;
