@@ -205,7 +205,7 @@ async function cityPlayNarration(beginTransition) {
 
 function citySyncNarration(state, previous) {
   const phase = state && state.phase !== 'lobby' ? state.code + ':' + state.number : undefined;
-  if (state?.city?.pausedAt !== undefined || state?.city?.resumeAt > matchClockNow()) {
+  if (state?.openingAt > matchClockNow() || state?.city?.pausedAt !== undefined || state?.city?.resumeAt > matchClockNow()) {
     cityNarrationCue = undefined;
     cityStopNarration();
     return;

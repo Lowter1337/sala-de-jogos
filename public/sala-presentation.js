@@ -695,6 +695,7 @@ function salaResumeUrl() {
 
 function salaTurnSignal(state) {
   const { game, phase, round = {}, me, players } = state;
+  if (state.openingAt > matchClockNow()) return;
   if (state.night?.ready) return ['Etapa concluída. ' + (state.host === me ? 'Você pode iniciar o próximo jogo.' : 'Aguarde o próximo jogo.'), state.host === me];
   if (['lobby', 'result', 'finished'].includes(phase) || state.practice?.done) return;
   const timed = state.atlas ?? state.city ?? state.ops ?? state.archive;
@@ -885,7 +886,7 @@ function salaSetupTurnNotice(game) {
 
   salaTurnNotice = state => {
     const timed = state && (state.atlas ?? state.city ?? state.ops ?? state.archive);
-    if (!(timed?.resumeAt > matchClockNow()) && countdownKey !== undefined) {
+    if (!((state?.openingAt ?? timed?.resumeAt) > matchClockNow()) && countdownKey !== undefined) {
       stopCountdown();
       countdownKey = undefined;
     }

@@ -627,7 +627,7 @@ function update(next) {
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
-  if (!next.practice && !distortGame && !nightHub && !gambGame && !feiraGame && !alibiGame) salaNarrateMatch(previous, next, scored);
+  if (!(next.openingAt > matchClockNow()) && !next.practice && !distortGame && !nightHub && !gambGame && !feiraGame && !alibiGame) salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
@@ -1538,7 +1538,8 @@ game.addEventListener('click', event => {
 
 function render() {
   renderGame();
-  salaRenderScoreboard(game, state, escape);
+  if (!(state.openingAt > matchClockNow())) salaRenderScoreboard(game, state, escape);
+  else if (salaScoreboardPanel) salaScoreboardPanel.panel.hidden = true;
   showPracticeHint();
   showNightPanel();
 }
@@ -1546,6 +1547,23 @@ function render() {
 function renderGame() {
   if (!state) return;
   salaTurnNotice?.(state);
+  const wasOpening = Boolean(byId('match-opening-count'));
+  if (state.openingAt > matchClockNow()) {
+    home.hidden = true;
+    game.hidden = false;
+    if (!wasOpening) {
+      game.className = 'game';
+      game.innerHTML = '<section class="panel sala-opening" role="status" aria-atomic="true"><h2>A partida vai começar</h2><p id="match-opening-count"></p></section>';
+    }
+    refreshMatchOpening(false);
+    return;
+  }
+  if (wasOpening) {
+    if (cityGame) citySyncNarration(state, state);
+    else if (!distortGame && !nightHub && !gambGame && !feiraGame && !alibiGame) {
+      salaNarrateMatch({ code: state.code, phase: 'lobby' }, state, false);
+    }
+  }
   const { code, phase, me, host, number, players, round } = state;
   if (nightHub) {
     home.hidden = true;
@@ -1837,7 +1855,7 @@ function renderGame() {
 }
 
 async function send(action, extra = {}) {
-  if (busy || reconnecting || !state) return;
+  if (busy || reconnecting || !state || state.openingAt > matchClockNow()) return;
   const activeGroupField = action.startsWith('group-') ? document.activeElement?.id : '';
   busy = true;
   revision++;
@@ -2418,6 +2436,23 @@ if (forbidden || listGame) setInterval(refreshRoundClock, 250);
 function matchClockNow() {
   return serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
 }
+
+function refreshMatchOpening(allowRender = true) {
+  const countdown = byId('match-opening-count');
+  if (!countdown) return;
+  const now = matchClockNow();
+  const openingAt = state.openingAt;
+  const second = Math.ceil((openingAt - now) / 1000);
+  if (second > 5) {
+    if (countdown.textContent !== 'Preparando a partida…') countdown.textContent = 'Preparando a partida…';
+  } else if (second > 0) {
+    showMatchResumeSecond(countdown, openingAt, now);
+  } else if (allowRender) {
+    render();
+  }
+}
+
+setInterval(refreshMatchOpening, 200);
 
 function showMatchResumeSecond(element, resumeAt, now) {
   if (!element) return;

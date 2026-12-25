@@ -105,6 +105,7 @@ function startRound(room) {
 
 export function view(room, player) {
   const state = gameView(room, player);
+  if (room.openingAt > Date.now()) state.openingAt = room.openingAt;
   Object.assign(state, roomGroupsView(room, state, player));
   state.scoreboard = {
     ...scoreboardSnapshot(state),
@@ -313,6 +314,8 @@ function committedScoreboard(room, state, player) {
 }
 
 function scoreableAct(room, player, data) {
+  requireGame(!(room.openingAt > Date.now()), 'Aguarde a contagem para começar a partida.');
+  if (room.openingAt !== undefined) delete room.openingAt;
   if (['pair-send', 'pair-accept', 'pair-decline', 'pair-cancel', 'pair-leave'].includes(data.action)) {
     return handlePairInvite(room, player, data, requireGame);
   }
@@ -328,9 +331,24 @@ function scoreableAct(room, player, data) {
       groupMembers: nativeGroups ? setup.groups?.map(group => group.members) : undefined,
     });
     room.matchGroups = nativeGroups ? undefined : setup.groups;
+    if (!room.practice) scheduleMatchOpening(room);
     return;
   }
   return gameAct(room, player, data);
+}
+
+function scheduleMatchOpening(room) {
+  // Leave one polling interval for the room to receive the countdown.
+  const delay = 6300;
+  room.openingAt = Date.now() + delay;
+  if (room.game === 'palavra-proibida') room.round.deadline += delay;
+  if (room.atlas) {
+    room.atlas.until += delay;
+    room.atlas.startedAt += delay;
+  }
+  if (room.city) room.city.until += delay;
+  if (room.ops) room.ops.until += delay;
+  if (room.alibi) room.alibi.startedAt += delay;
 }
 
 function gameAct(room, player, data) {
