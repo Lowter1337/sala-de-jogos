@@ -67,6 +67,7 @@ let polling = false;
 let revision = 0;
 let serverClock;
 let matchLength = 6;
+let intruderDifficulty = 'normal';
 let roundTime = 60;
 let selectedThemes;
 let rankingMode = 'casa';
@@ -1179,7 +1180,7 @@ function intruderChoices(options, action, selected) {
 }
 
 function intruderContent({ phase, number, total, players, round }, owner, nameOf) {
-  const header = `<p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>`;
+  const header = `<p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme ?? 'Tema oculto')}</p>`;
   if (phase === 'intruder-vote') {
     const voted = round.ownGuess !== undefined;
     return header + '<h2>Quem é o intruso?</h2>' + (voted
@@ -1633,6 +1634,12 @@ function renderGame() {
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
     </div>`;
+    if (owner && intruder) settings += `<div class="room-settings"><div>
+      <label for="intruder-difficulty">Dificuldade</label>
+      <select id="intruder-difficulty" aria-describedby="intruder-difficulty-info">${state.difficulties.map(option =>
+        `<option value="${escape(option.id)}" ${option.id === intruderDifficulty ? 'selected' : ''}>${escape(option.label)}</option>`).join('')}</select>
+      <p class="muted" id="intruder-difficulty-info">${escape(state.difficulties.find(option => option.id === intruderDifficulty).description)}</p>
+    </div></div>`;
     if (owner && (race || top5)) settings += `<label class="assist-option">
       <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
@@ -1806,6 +1813,10 @@ game.addEventListener('change', event => {
   if (event.target.id === 'timeline-laps') timelineLapCount = Number(event.target.value);
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'match-length') matchLength = Number(event.target.value);
+  if (event.target.id === 'intruder-difficulty') {
+    intruderDifficulty = event.target.value;
+    document.querySelector('#intruder-difficulty-info').textContent = state.difficulties.find(option => option.id === intruderDifficulty).description;
+  }
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
   if (event.target.id === 'ranking-mode') rankingMode = event.target.value;
   if (event.target.id === 'top5-cycles') top5Cycles = Number(event.target.value);
@@ -1962,6 +1973,7 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
+    intruderDifficulty: intruder ? intruderDifficulty : undefined,
     categories: button.dataset.action === 'start' && !atlasGame && !cityGame && !gambGame && !feiraGame && !alibiGame ? [...selectedThemes] : undefined,
     alibiCase: alibiGame ? alibiCase : undefined, alibiDifficulty: alibiGame ? alibiDifficulty : undefined,
     feiraRounds: feiraGame ? feiraLength : undefined,

@@ -3,6 +3,16 @@ import { intruderChallenges } from './intruder-challenges.mjs';
 
 const intruderThemes = Object.keys(intruderChallenges);
 const intruderLengths = [4, 6, 8];
+const intruderDifficulties = [
+  { id: 'easy', label: 'Fácil', description: 'O tema aparece e o intruso é de um grupo bem diferente.' },
+  { id: 'normal', label: 'Normal', description: 'O tema aparece e o intruso se parece com as outras opções.' },
+  { id: 'hard', label: 'Difícil', description: 'O tema fica oculto durante a votação e o bônus tem quatro regras possíveis.' },
+];
+const easyIntruders = [
+  'Lanterna', 'Chave de fenda', 'Guarda-chuva', 'Tesoura de papel',
+  'Mochila', 'Binóculo', 'Estojo escolar', 'Relógio de parede',
+  'Lupa', 'Grampeador', 'Borracha escolar', 'Carrinho de mão',
+];
 
 function shuffleIntruder(items, randomInt) {
   for (let index = items.length - 1; index > 0; index--) {
@@ -21,13 +31,27 @@ function startIntruderRound(room, randomInt) {
     for (const card of unused) room.used.delete(card.rule);
     available = unused;
   }
-  const { theme, rule, members, odd: oddOne, decoys, reason } = drawThemedCard(room, available, randomInt);
-  const alternatives = intruderChallenges[theme].filter(candidate => candidate.rule !== rule);
+  const hard = room.intruderDifficulty === 'hard';
+  const easy = room.intruderDifficulty === 'easy';
+  if (hard) {
+    const advancedThemes = new Set(available.filter(card => card.decoys).map(card => card.theme));
+    available = available.filter(card => card.decoys || !advancedThemes.has(card.theme));
+  }
+  const { theme, rule, members, odd, decoys, reason } = drawThemedCard(room, available, randomInt);
+  let oddOne = odd;
+  if (easy) {
+    const candidates = easyIntruders.filter(item => !room.intruderEasyUsed.includes(item) && !members.includes(item));
+    oddOne = candidates[randomInt(candidates.length)];
+    room.intruderEasyUsed.push(oddOne);
+  }
+  const alternatives = intruderChallenges[theme].filter(candidate => candidate.rule !== rule).map(card => card.rule);
+  const bonusDecoys = [...new Set([...(decoys ?? []), ...shuffleIntruder(alternatives, randomInt)])]
+    .filter(candidate => candidate !== rule).slice(0, hard ? 3 : 2);
   const options = shuffleIntruder([...members, oddOne], randomInt);
-  const rules = shuffleIntruder([rule, ...(decoys ?? shuffleIntruder(alternatives, randomInt).slice(0, 2).map(card => card.rule))], randomInt);
+  const rules = shuffleIntruder([rule, ...bonusDecoys], randomInt);
   room.used.add(rule);
   room.intruderRules.push(rule);
-  room.round = { theme, options, rules, reason, odd: options.indexOf(oddOne), rule: rules.indexOf(rule), guesses: {}, explanations: {} };
+  room.round = { theme, options, rules, reason: easy ? undefined : reason, odd: options.indexOf(oddOne), rule: rules.indexOf(rule), guesses: {}, explanations: {} };
   room.phase = 'intruder-vote';
 }
 
@@ -38,9 +62,11 @@ export function intruderView(room, player) {
   return {
     categories: intruderThemes,
     lengths: intruderLengths,
+    difficulties: intruderDifficulties,
+    difficulty: room.intruderDifficulty ?? 'normal',
     total: room.total,
     round: round && {
-      theme: round.theme,
+      theme: room.intruderDifficulty === 'hard' && phase === 'intruder-vote' ? undefined : round.theme,
       options: round.options,
       ownGuess: round.guesses[player.id],
       guessCount: Object.keys(round.guesses).length,
@@ -62,14 +88,19 @@ export function intruderAct(room, player, data, { requireGame, randomInt }) {
   const current = data.number === room.index + 1;
   const { round } = room;
   switch (data.action) {
-    case 'start':
+    case 'start': {
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
       requireGame(intruderLengths.includes(data.total), 'Escolha a quantidade de rodadas.');
+      const difficulty = data.intruderDifficulty === undefined ? 'normal' : data.intruderDifficulty;
+      requireGame(intruderDifficulties.some(option => option.id === difficulty), 'Escolha uma dificuldade válida.');
       setGameThemes(room, data, intruderThemes, requireGame);
       room.total = data.total;
+      room.intruderDifficulty = difficulty;
       room.intruderRules = [];
+      room.intruderEasyUsed = [];
       startIntruderRound(room, randomInt);
       break;
+    }
     case 'intruder-guess':
       requireGame(current && room.phase === 'intruder-vote' && round.guesses[player.id] === undefined, 'A rodada não está aceitando seu voto.');
       requireGame(Number.isInteger(data.guess) && data.guess >= 0 && data.guess < round.options.length, 'Escolha uma opção.');
