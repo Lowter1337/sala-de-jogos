@@ -68,6 +68,7 @@ let revision = 0;
 let serverClock;
 let matchLength = 6;
 let intruderDifficulty = 'normal';
+let intruderReserveTarget = 1;
 let roundTime = 60;
 let selectedThemes;
 let rankingMode = 'casa';
@@ -1656,6 +1657,13 @@ function renderGame() {
       <select id="intruder-difficulty" aria-describedby="intruder-difficulty-info">${state.difficulties.map(option =>
         `<option value="${escape(option.id)}" ${option.id === intruderDifficulty ? 'selected' : ''}>${escape(option.label)}</option>`).join('')}</select>
       <p class="muted" id="intruder-difficulty-info">${escape(state.difficulties.find(option => option.id === intruderDifficulty).description)}</p>
+      <div id="intruder-reserve-settings" hidden>
+        <label for="intruder-reserve-target">Mínimo de cartas restantes por tema</label>
+        <select id="intruder-reserve-target" aria-describedby="intruder-rollover">${Array.from({
+          length: Math.max(...Object.values(state.cardCounts).map(count => count.hard)),
+        }, (_, count) => `<option value="${count}" ${count === intruderReserveTarget ? 'selected' : ''}>${count === 0
+          ? '0 · Só evitar reinício' : count}</option>`).join('')}</select>
+      </div>
     </div></div>`;
     if (owner && (race || top5)) settings += `<label class="assist-option">
       <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
@@ -1843,6 +1851,10 @@ game.addEventListener('change', event => {
     document.querySelector('#intruder-difficulty-info').textContent = state.difficulties.find(option => option.id === intruderDifficulty).description;
     updateIntruderRoundLimit();
   }
+  if (event.target.id === 'intruder-reserve-target') {
+    intruderReserveTarget = Number(event.target.value);
+    updateIntruderRollover();
+  }
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
   if (event.target.id === 'ranking-mode') rankingMode = event.target.value;
   if (event.target.id === 'top5-cycles') top5Cycles = Number(event.target.value);
@@ -1878,20 +1890,20 @@ function updateIntruderRoundLimit() {
   updateIntruderRollover();
 }
 
-function intruderThemeCombinations(remaining, marked, rounds) {
+function intruderThemeCombinations(remaining, marked, rounds, target) {
   if (!marked.size) return [];
   const fewestLeft = Math.min(...[...marked].map(theme => remaining[theme]));
-  if (fewestLeft === 0) return [];
+  if (fewestLeft <= target) return [];
   const candidates = Object.keys(remaining).filter(theme => !marked.has(theme)).sort((a, b) =>
     remaining[b] - remaining[a] || a.localeCompare(b, 'pt-BR'));
-  const minimum = Math.max(1, Math.ceil(rounds / fewestLeft) - marked.size);
+  const minimum = Math.max(1, Math.ceil(rounds / (fewestLeft - target)) - marked.size);
   const suggestions = [];
   const limit = 4;
   let recommended;
   let bestReserve = -1;
   for (let extra = minimum; extra <= candidates.length; extra++) {
     const mostDraws = Math.ceil(rounds / (marked.size + extra));
-    const eligible = candidates.filter(theme => remaining[theme] >= mostDraws);
+    const eligible = candidates.filter(theme => remaining[theme] >= mostDraws + target);
     if (eligible.length < extra) continue;
     // For a fixed size, the fullest extra decks maximize the smallest remaining reserve.
     const reserve = Math.min(fewestLeft, remaining[eligible[extra - 1]]) - mostDraws;
@@ -1915,6 +1927,10 @@ function intruderRange(min, max) {
   return min === max ? String(min) : `${min} a ${max}`;
 }
 
+function intruderReserveLabel(count) {
+  return `${count} ${count === 1 ? 'carta' : 'cartas'} em cada tema`;
+}
+
 function intruderCombinationPreview(extra, index, remaining, list) {
   const themes = [...selectedThemes, ...extra];
   const min = Math.floor(matchLength / themes.length);
@@ -1927,7 +1943,7 @@ function intruderCombinationPreview(extra, index, remaining, list) {
       <caption id="${title}">Com ${escape(list.format(extra))}
         ${recommended ? `<span class="intruder-reserve">Melhor saldo garantido · ${reserve === 0
           ? 'ainda pode deixar um tema zerado'
-          : `pelo menos ${reserve} ${reserve === 1 ? 'carta' : 'cartas'} em cada tema`}</span>` : ''}</caption>
+          : `pelo menos ${intruderReserveLabel(reserve)}`}</span>` : ''}</caption>
       <thead><tr><th scope="col">Tema</th><th scope="col">Rodadas</th><th scope="col">Cartas após a partida</th></tr></thead>
       <tbody>${themes.map(theme => `<tr><th scope="row">${escape(theme)}</th>
         <td>${intruderRange(min, max)}</td>
@@ -1942,6 +1958,7 @@ function updateIntruderRollover() {
   const adjust = byId('intruder-safe-rounds');
   const combinations = byId('intruder-theme-combinations');
   const remaining = state.hardRemaining;
+  byId('intruder-reserve-settings').hidden = intruderDifficulty !== 'hard';
   combinations.hidden = true;
   combinations.replaceChildren();
   notice.hidden = intruderDifficulty !== 'hard' || !selectedThemes.size || !remaining;
@@ -1968,18 +1985,21 @@ function updateIntruderRollover() {
   const risksRollover = certain.length || possible.length;
   const fewestLeft = Math.min(...[...selectedThemes].map(theme => remaining[theme]));
   if (!risksRollover && fewestLeft === maxDraws) messages.push('Com os temas marcados, um baralho pode terminar zerado.');
-  if (fewestLeft <= maxDraws) {
-    const suggested = intruderThemeCombinations(remaining, selectedThemes, matchLength);
+  if (fewestLeft - maxDraws < intruderReserveTarget) {
+    const suggested = intruderThemeCombinations(remaining, selectedThemes, matchLength, intruderReserveTarget);
     combinations.hidden = !suggested.length;
+    const goal = intruderReserveTarget ? `deixar pelo menos ${intruderReserveLabel(intruderReserveTarget)}` : 'evitar reinícios';
     if (suggested.length) {
-      messages.push(`Escolha os temas extras para manter ${matchLength} rodadas sem reinício.`);
+      messages.push(`Escolha os temas extras para manter ${matchLength} rodadas e ${goal}.`);
       if (suggested.some(extra => matchLength % (selectedThemes.size + extra.length))) {
         messages.push('As faixas dependem de quais temas recebem as rodadas extras.');
       }
       combinations.innerHTML = suggested.map((extra, index) => intruderCombinationPreview(extra, index, remaining, list)).join('');
-    } else if (risksRollover) {
-      messages.push(`O saldo dos baralhos não permite garantir ${matchLength} rodadas sem reinício mantendo os temas já marcados.`);
+    } else {
+      messages.push(`Com os temas já marcados e ${matchLength} rodadas, nenhuma combinação extra garante a meta de ${goal}.`);
     }
+  } else if (intruderReserveTarget) {
+    messages.push(`A seleção já garante pelo menos ${intruderReserveLabel(intruderReserveTarget)} ao fim da partida.`);
   }
   const safeLimit = fewestLeft * selectedThemes.size;
   const safeRounds = state.lengths.findLast(total => total <= safeLimit);
@@ -2036,7 +2056,7 @@ game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   if ('intruderCombination' in button.dataset) {
-    const choices = intruderThemeCombinations(state.hardRemaining, selectedThemes, matchLength);
+    const choices = intruderThemeCombinations(state.hardRemaining, selectedThemes, matchLength, intruderReserveTarget);
     const chosen = choices[Number(button.dataset.intruderCombination)];
     if (!chosen) return;
     for (const theme of chosen) selectedThemes.add(theme);
