@@ -45,6 +45,12 @@
 .gamb-hero .eyebrow { color: var(--gamb-accent); }
 .gamb-hero p { margin-block: 0; }
 .gamb-time { padding: .4rem .6rem; border: 1px solid #ffffff66; border-radius: .4rem; }
+.gamb-phase-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.gamb-pause-panel { margin-top: .75rem; }
+.gamb-pause-panel ul { display: flex; flex-wrap: wrap; gap: .4rem 1rem; list-style: none; margin: .45rem 0 0; padding: 0; }
+.gamb-pause-panel li strong { margin-left: .25rem; font-size: .8rem; color: #55515e; }
+.gamb-pause-panel [data-ready="true"] { color: #176448; }
+.gamb-hud .gamb-ready[aria-pressed="true"] { color: #173b32; background: var(--gamb-accent); border-color: var(--gamb-accent); }
 .gamb-time span, .gamb-time strong { display: block; }
 .gamb-time strong { font-variant-numeric: tabular-nums; font-size: 1.45rem; }
 .gamb-progress { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 0; list-style: none; }

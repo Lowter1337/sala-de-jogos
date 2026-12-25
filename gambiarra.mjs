@@ -1,3 +1,5 @@
+import { applyMatchPause, matchPauseView } from './match-pause.mjs';
+
 const gambScenes = {
   fliperama: {
     name: 'Última ficha', place: 'Fliperama da Vila', palette: 'arcade',
@@ -97,14 +99,14 @@ export function gambView(room, player, now = Date.now()) {
   const match = room.ops;
   const { name, place, palette, objective } = gambScenes[match.scene];
   const playerIndex = room.players.indexOf(player);
-  const finished = room.phase === 'finished' || now >= match.until;
+  const finished = room.phase === 'finished' || (match.pausedAt === undefined && now >= match.until);
   const step = match.steps[room.index];
   const operator = room.players[(match.first + room.index) % room.players.length].id;
   const clues = step.clues.filter((_, index) => index % room.players.length === playerIndex);
   return {
     phase: finished ? 'finished' : room.phase,
     ops: {
-      name, place, palette, objective, until: match.until, attempts: match.attempts,
+      name, place, palette, objective, until: match.until, ...matchPauseView(match), attempts: match.attempts,
       progress: match.completed, total: match.steps.length,
       success: finished ? match.completed === match.steps.length : undefined,
       endedAt: finished ? match.endedAt ?? match.until : undefined,
@@ -137,15 +139,16 @@ export function gambAct(room, player, data, { requireGame, randomInt }) {
   }
   const match = room.ops;
   if (data.action === 'reset') {
-    requireGame(host && match && (room.phase === 'finished' || now >= match.until),
+    requireGame(host && match && (room.phase === 'finished' || (match.pausedAt === undefined && now >= match.until)),
       'Só o anfitrião pode preparar outra missão depois do fim.');
     room.index = 0;
     room.phase = 'lobby';
     room.ops = undefined;
     return;
   }
-  requireGame(room.phase === 'ops-active' && now < match.until && data.number === room.index + 1,
-    'Esta etapa já terminou.');
+  requireGame(room.phase === 'ops-active' && data.number === room.index + 1, 'Esta etapa já terminou.');
+  if (applyMatchPause(room, match, player, data, 'ops', requireGame, now)) return;
+  requireGame(now < match.until, 'Esta etapa já terminou.');
   if (data.action === 'ops-talk') {
     const text = typeof data.text === 'string' ? data.text.trim() : '';
     requireGame(text.length && text.length <= 180, 'Escreva uma mensagem de até 180 caracteres.');
@@ -184,5 +187,8 @@ export function gambAct(room, player, data, { requireGame, randomInt }) {
   if (match.completed === match.steps.length) {
     match.endedAt = now;
     room.phase = 'finished';
-  } else room.index++;
+  } else {
+    room.index++;
+    delete match.resumeAt;
+  }
 }

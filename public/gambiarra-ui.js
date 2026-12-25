@@ -1,25 +1,36 @@
 let gambDraft = { key: '', sequence: [], code: '', route: null, message: '' };
 
-function gambHud(state, escape) {
+function gambHud(state, escape, now) {
   const { ops, me, host, players, phase, number } = state;
   // A penalidade altera o relógio, mas não descarta um rascunho da etapa.
   const stableKey = [state.code, state.night?.revision, number].join(':');
   if (gambDraft.key !== stableKey) gambDraft = { key: stableKey, sequence: [], code: '', route: null, message: '' };
   const name = id => escape(players.find(member => member.id === id)?.name ?? 'Jogador');
   const finished = phase === 'finished';
-  const operating = me === ops.operator;
+  const paused = ops.pausedAt !== undefined;
+  const counting = ops.resumeAt > now;
+  const blocked = paused || counting;
+  const ready = new Set(ops.ready ?? []);
+  const canManagePause = !finished && me === host && !state.practice;
+  const operating = !blocked && me === ops.operator;
   const elapsed = ops.success ? 'A equipe cumpriu as três etapas.' : 'O tempo acabou com ' + ops.progress + ' de ' + ops.total + ' etapas concluídas.';
   const header = `<section class="gamb-hero">
     <div><p class="eyebrow">${escape(ops.place)} · Sala ${state.code}</p>
       <h1>${finished ? ops.success ? 'Missão cumprida' : 'Missão encerrada' : escape(ops.name)}</h1>
       <p>${finished ? elapsed : escape(ops.objective)}</p></div>
-    ${finished ? '' : '<div class="gamb-time"><span>Tempo restante</span><strong id="gamb-clock"></strong></div>'}
+    ${finished ? '' : `<div class="gamb-phase-controls">
+      <div class="gamb-time"><span>Tempo restante</span><strong id="gamb-clock"></strong></div>
+      ${paused ? `<button class="secondary gamb-ready" type="button" data-gamb-pause-action="ops-ready" aria-pressed="${ready.has(me)}">Estou pronto</button>` : ''}
+      ${canManagePause && !counting ? (paused
+        ? '<button class="primary" type="button" data-gamb-pause-action="ops-resume">Retomar missão</button>'
+        : '<button class="secondary" type="button" data-gamb-pause-action="ops-pause">Pausar missão</button>') : ''}
+    </div>`}
     <ol class="gamb-progress" aria-label="Etapas da missão">${['Sequência', 'Disco', 'Destino'].map((title, index) =>
       `<li data-state="${index < ops.progress ? 'done' : index === ops.progress && !finished ? 'current' : 'pending'}">${index + 1}. ${title}</li>`).join('')}</ol>
   </section>`;
   const evidence = `<section class="gamb-panel gamb-evidence"><p class="eyebrow">Só você vê · ${escape(ops.role)}</p>
     <h2>Suas pistas</h2><ul>${ops.clues.map((clue, index) => `<li><p>${escape(clue)}</p>
-      <button type="button" class="text-button" data-gamb-share="${index}">Compartilhar no chat</button></li>`).join('')}</ul></section>`;
+      <button type="button" class="text-button" data-gamb-share="${index}" ${blocked ? 'disabled' : ''}>Compartilhar no chat</button></li>`).join('')}</ul></section>`;
   const sorted = gambDraft.sequence;
   let puzzle;
   if (ops.kind === 'sequence') puzzle = `<div class="gamb-choices">${ops.tiles.map((tile, index) => {
@@ -38,7 +49,7 @@ function gambHud(state, escape) {
     <h2>${escape(ops.title)}</h2><p>${escape(ops.briefing)}</p>
     ${operating ? `<form id="gamb-action">${puzzle}
       <button class="primary" type="submit" id="gamb-confirm">Confirmar tentativa</button></form>`
-      : puzzle + '<p class="muted">Ajude quem está no painel a escolher a resposta.</p>'}
+      : puzzle + (blocked ? '' : '<p class="muted">Ajude quem está no painel a escolher a resposta.</p>')}
     ${ops.log.at(-1)?.step === number && !ops.log.at(-1)?.correct ? '<p class="gamb-warning" role="status">Tentativa incorreta. A equipe perdeu 30 segundos.</p>' : ''}
     <p id="word-feedback" class="error" role="status" hidden></p></section>`;
   const chat = `<section class="gamb-panel gamb-chat"><h2>Rádio da equipe</h2>
@@ -47,14 +58,23 @@ function gambHud(state, escape) {
       || '<p>Compartilhem o que apareceu nas fichas privadas.</p>'}</div>
     ${finished ? '' : `<form id="gamb-chat-form"><label for="gamb-chat-input">Sua mensagem</label>
       <input id="gamb-chat-input" maxlength="180" value="${escape(gambDraft.message)}" autocomplete="off" required>
-      <button class="secondary">Enviar</button></form>`}</section>`;
+      <button class="secondary" ${blocked ? 'disabled' : ''}>Enviar</button></form>`}</section>`;
   const result = `<section class="gamb-panel"><h2>Relatório da missão</h2><p>${ops.attempts} ${ops.attempts === 1 ? 'tentativa' : 'tentativas'} · ${ops.progress}/${ops.total} etapas concluídas.</p>
     ${me === host && !state.practice && !state.night ? '<button class="primary" data-action="reset">Preparar outra missão</button>' : ''}</section>`;
   return `<div class="gamb-hud" data-gamb-palette="${escape(ops.palette)}">${header}
+    ${paused ? `<section class="gamb-panel gamb-pause-panel" aria-label="Jogadores prontos">
+      <strong role="status">Missão pausada · ${ready.size} de ${players.length} prontos</strong>
+      <ul>${players.map(player => `<li>${name(player.id)} <strong data-ready="${ready.has(player.id)}">${ready.has(player.id) ? 'Pronto' : 'Aguardando'}</strong></li>`).join('')}</ul>
+    </section>` : ''}
+    ${counting ? '<p class="gamb-panel gamb-pause-panel" role="status">A missão continua em <strong id="gamb-resume-count"></strong> s.</p>' : ''}
     <div class="gamb-grid">${finished ? result : evidence + controls}${chat}</div></div>`;
 }
 
 function gambMount(container, state, send) {
+  for (const button of container.querySelectorAll('[data-gamb-pause-action]')) button.onclick = () => {
+    const action = button.dataset.gambPauseAction;
+    send(action, action === 'ops-ready' ? { ready: button.getAttribute('aria-pressed') !== 'true' } : {});
+  };
   const tiles = [...container.querySelectorAll('[data-gamb-tile]')];
   const routes = [...container.querySelectorAll('[data-gamb-route]')];
   const confirm = container.querySelector('#gamb-confirm');
@@ -93,7 +113,7 @@ function gambMount(container, state, send) {
   const chatForm = container.querySelector('#gamb-chat-form');
   if (chatForm) chatForm.onsubmit = event => {
     event.preventDefault();
-    send('ops-talk', { text: chat.value });
+    if (!chatForm.querySelector('button').disabled) send('ops-talk', { text: chat.value });
   };
   const form = container.querySelector('#gamb-action');
   if (form) form.onsubmit = event => {

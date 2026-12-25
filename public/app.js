@@ -1591,7 +1591,7 @@ function renderGame() {
     const scroll = oldChat && oldChat.scrollHeight - oldChat.clientHeight - oldChat.scrollTop > 24 ? oldChat.scrollTop : null;
     home.hidden = true;
     game.hidden = false;
-    game.innerHTML = gambHud(state, escape);
+    game.innerHTML = gambHud(state, escape, matchClockNow());
     gambMount(game, state, send);
     const chat = byId('gamb-messages');
     chat.scrollTop = scroll ?? chat.scrollHeight;
@@ -2493,10 +2493,23 @@ if (cityGame) setInterval(refreshCityClock, 400);
 function refreshGambClock() {
   const clock = byId('gamb-clock');
   if (!clock) return;
-  const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
-  const seconds = Math.max(0, Math.ceil((state.ops.until - now) / 1000));
+  const now = matchClockNow();
+  const { pausedAt, resumeAt, until } = state.ops;
+  const counting = resumeAt > now;
+  const countdown = byId('gamb-resume-count');
+  if (countdown && !counting) {
+    renderGame();
+    return;
+  }
+  if (countdown) {
+    const remaining = String(Math.ceil((resumeAt - now) / 1000));
+    if (countdown.textContent !== remaining) countdown.textContent = remaining;
+  }
+  const seconds = Math.max(0, Math.ceil((until - (pausedAt ?? Math.max(now, resumeAt ?? now))) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   clock.classList.toggle('gamb-warning', seconds <= 30);
+  const pause = game.querySelector('[data-gamb-pause-action="ops-pause"]');
+  if (pause) pause.disabled = seconds === 0;
 }
 
 if (gambGame) setInterval(refreshGambClock, 250);
