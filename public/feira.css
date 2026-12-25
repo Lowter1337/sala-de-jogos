@@ -1,0 +1,50 @@
+.feira-cover {
+  min-height: 11rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  background: radial-gradient(ellipse at top, #554263, #211f3c 74%);
+  color: #2d2535;
+}
+.intro .feira-cover { margin-top: 1rem; border-radius: 1rem; min-height: clamp(12rem, 26vw, 18rem); }
+.feira-cover span {
+  display: grid;
+  place-items: center;
+  width: clamp(3rem, 10vw, 5.6rem);
+  aspect-ratio: 1;
+  border-radius: .7rem;
+  font-size: clamp(1.3rem, 4vw, 3rem);
+  background: #ffd68c;
+  box-shadow: .25rem .4rem #171329;
+  transform: rotate(-10deg);
+}
+.feira-cover span:nth-child(2) { background: #bfe5c2; transform: translateY(-.4rem) rotate(5deg); }
+.feira-cover span:nth-child(3) { background: #ffbdce; transform: rotate(12deg); }
+.game.feira-active:not([hidden]) { display: block; }
+.feira-hero, .feira-panel { padding: clamp(.9rem, 3vw, 1.4rem); border-radius: .85rem; }
+.feira-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; color: #fff9e8; background: #29243f; }
+.feira-hero h1 { margin: .3rem 0; font-size: clamp(2rem, 5vw, 3rem); }
+.feira-hero p { margin: 0; }
+.feira-hero .eyebrow { color: #ffd19a; }
+.feira-wallet { padding: .45rem .7rem; border: 1px solid #cbb6cb; border-radius: .45rem; }
+.feira-wallet strong { color: #ffdd83; }
+.feira-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: .8rem; margin-top: .8rem; }
+.feira-panel { color: #292338; background: #fffdf4; border: 1px solid #dcd0cf; min-width: 0; }
+.feira-panel h2 { margin: 0 0 .5rem; }
+.feira-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .55rem; }
+.feira-stall, .feira-order, .feira-offer { padding: .65rem; border: 1px solid #dacbc6; border-radius: .55rem; background: #fff8ef; }
+.feira-stall > div:first-child { border-top: .35rem solid #bb6b67; display: flex; align-items: center; gap: .45rem; padding-top: .3rem; }
+.feira-stall:nth-child(even) > div:first-child { border-color: #507b69; }
+.feira-stall h3, .feira-order h3, .feira-stall p { margin: .2rem 0; }
+.feira-icon { font-size: 1.35rem; }
+.feira-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
+.feira-actions button { flex: 1 1 auto; }
+.feira-order + .feira-order, .feira-offer + .feira-offer { margin-top: .5rem; }
+.feira-stock { padding-left: 1.25rem; }
+.feira-trade-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, .45fr); gap: .5rem; }
+#feira-trade > button { margin-top: .5rem; }
+.feira-ranking { padding-left: 1.3rem; }
+.feira-ranking li { padding-block: .35rem; border-bottom: 1px solid #ded1cb; }
+.feira-ranking small { display: block; }
+@media (max-width: 720px) { .feira-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -6,7 +6,7 @@ const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration')?.getAttribute('src');
 salaSetupGuide(gameKey, cover);
 salaSetupDepth(gameKey);
-if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra'].includes(gameKey)) salaSetupMatchNarration(gameKey);
+if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra', 'feira-da-madrugada'].includes(gameKey)) salaSetupMatchNarration(gameKey);
 const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
@@ -17,6 +17,8 @@ const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
 const archive = gameKey === 'expedicao-ao-arquivo';
 const atlasGame = gameKey === 'atlas-dos-vinculos';
+const feiraGame = gameKey === 'feira-da-madrugada';
+let feiraLength = 6;
 const gambGame = gameKey === 'operacao-gambiarra';
 let gambScene = 'fliperama';
 let gambMinutes = 14;
@@ -37,7 +39,7 @@ function themeArt(theme) {
   return look && '/midia/jogos/tema-' + look[0] + '.webp';
 }
 
-const minimumPlayers = impostor || top5 || cityGame || distortGame ? 4 : (bluff && !creative) || duvido || mentira || gambGame ? 3 : 2;
+const minimumPlayers = impostor || top5 || cityGame || distortGame ? 4 : (bluff && !creative) || duvido || mentira || gambGame || feiraGame ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -367,6 +369,11 @@ function practiceInstruction() {
     const [tip, selector, cue, tab] = archivePracticeSteps[practice.step];
     return [tip, tab && archiveTab !== tab ? '[data-archive-tab-button="' + tab + '"]' : selector, cue];
   }
+  if (feiraGame && !practice.done) {
+    return state.feira.offers.some(offer => offer.to === state.me)
+      ? ['Um bot enviou uma proposta. Veja o que vai entrar e sair do seu estoque antes de aceitar ou recusar.', '.feira-offer', 1]
+      : ['Compre produtos para cumprir suas encomendas ou faça uma proposta aos bots. Depois, encerre seu turno.', '.feira-board, [data-feira-action="feira-end"]', 2];
+  }
   if (gambGame && !practice.done) {
     const tips = {
       sequence: ['Compare as suas pistas com as que os bots enviaram. Depois, selecione os três controles na ordem indicada.', '.gamb-choices', 1],
@@ -485,7 +492,7 @@ function update(next) {
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
-  if (!next.practice && !distortGame && !nightHub && !gambGame) salaNarrateMatch(previous, next, scored);
+  if (!next.practice && !distortGame && !nightHub && !gambGame && !feiraGame) salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
@@ -1379,6 +1386,19 @@ function renderGame() {
     game.innerHTML = nightLobby(state);
     return;
   }
+  game.classList.toggle('feira-active', feiraGame && phase !== 'lobby');
+  if (feiraGame && phase === 'lobby') feiraDraftRoom = undefined;
+  if (feiraGame && phase !== 'lobby') {
+    const focus = document.activeElement?.closest('#feira-trade') ? document.activeElement.name : undefined;
+    const open = game.querySelector('.feira-panel details')?.open;
+    home.hidden = true;
+    game.hidden = false;
+    game.innerHTML = feiraHud(state, escape);
+    feiraMount(game, send);
+    if (open) game.querySelector('.feira-panel details').open = true;
+    if (focus) byId('feira-trade')?.elements.namedItem(focus)?.focus({ preventScroll: true });
+    return;
+  }
   game.classList.toggle('gamb-active', gambGame && phase !== 'lobby');
   if (gambGame && phase === 'lobby') gambDraft.key = '';
   if (gambGame && phase !== 'lobby') {
@@ -1460,6 +1480,8 @@ function renderGame() {
   if (phase === 'lobby') {
     let settings = '';
     if (owner && gambGame) settings = gambSettings(state.ops);
+    if (owner && feiraGame) settings = `<label for="feira-rounds">Rodadas de mercado</label><select id="feira-rounds">${state.feira.rounds.map(rounds =>
+      `<option value="${rounds}" ${rounds === feiraLength ? 'selected' : ''}>${rounds} rodadas</option>`).join('')}</select>`;
     if (owner && cityGame) settings = `<label for="city-discussion-time">Tempo de discussão</label><select id="city-discussion-time">${state.city.talkTimes.map(seconds =>
       `<option value="${seconds}" ${seconds === cityTalkTime ? 'selected' : ''}>${seconds} s</option>`).join('')}</select>`;
     if (cityGame) settings += cityRoleSettings(state.city, owner, escape);
@@ -1492,14 +1514,14 @@ function renderGame() {
       <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
     </label>`;
-    const themes = owner && !atlasGame && !cityGame && !gambGame ? themeSettings() : '';
+    const themes = owner && !atlasGame && !cityGame && !gambGame && !feiraGame ? themeSettings() : '';
     const groupSetup = state.groupSetup;
     const requiredPlayers = cityGame ? state.city.minimum : minimumPlayers;
-    const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || gambGame || selectedThemes?.size > 0) && groupSetup.canStart;
+    const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || gambGame || feiraGame || selectedThemes?.size > 0) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
-      ${cityGame || distortGame || gambGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
+      ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -1624,6 +1646,7 @@ game.addEventListener('input', event => {
 });
 game.addEventListener('change', event => {
   if (event.target.dataset.cityRole) send('city-role-setting', { role: event.target.dataset.cityRole, enabled: event.target.checked });
+  if (event.target.id === 'feira-rounds') feiraLength = Number(event.target.value);
   if (event.target.id === 'gamb-scene') {
     gambScene = event.target.value;
     byId('gamb-brief').textContent = state.ops.scenes.find(scene => scene.id === gambScene).objective;
@@ -1803,7 +1826,8 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
-    categories: button.dataset.action === 'start' && !atlasGame && !cityGame && !gambGame ? [...selectedThemes] : undefined,
+    categories: button.dataset.action === 'start' && !atlasGame && !cityGame && !gambGame && !feiraGame ? [...selectedThemes] : undefined,
+    feiraRounds: feiraGame ? feiraLength : undefined,
     opsScene: gambGame ? gambScene : undefined, opsMinutes: gambGame ? gambMinutes : undefined,
     cityTalkTime: cityGame ? cityTalkTime : undefined,
     atlasDuration: atlasGame ? atlasDuration : undefined,

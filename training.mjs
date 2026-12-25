@@ -3,7 +3,7 @@ import { act, addPlayer, view, requireGame } from './game.mjs';
 
 const practiceCounts = {
   'resposta-falsa': 3, duvido: 3, impostor: 4, 'top-5': 4,
-  'quem-mente-melhor': 3, 'cidade-dorme': 10, 'desenha-e-distorce': 4, 'operacao-gambiarra': 3,
+  'quem-mente-melhor': 3, 'cidade-dorme': 10, 'desenha-e-distorce': 4, 'operacao-gambiarra': 3, 'feira-da-madrugada': 3,
 };
 
 const practiceDo = (room, player, action, data = {}) =>
@@ -23,7 +23,7 @@ export function startPractice(room, human, options = {}) {
   }
   practiceDo(room, human, 'start', {
     category: 'Misturar temas', total: 6, roundTime: 60, goal: 15, laps: 1,
-    rankingMode: 'casa', cycles: 2, assist: true, atlasDuration: 40,
+    rankingMode: 'casa', cycles: 2, assist: true, atlasDuration: 40, feiraRounds: 4,
   });
   const round = room.round;
   switch (room.game) {
@@ -79,6 +79,36 @@ function practiceBotStep(room, human) {
     return true;
   };
   switch (phase) {
+    case 'feira-active': {
+      const active = room.players[room.index % room.players.length];
+      const snapshot = view(room, active).feira;
+      const pending = snapshot.offers.find(offer => offer.from === human.id && offer.to === active.id);
+      if (active === human) {
+        const offer = room.feira.offers.find(item => item.from === human.id);
+        if (offer) {
+          const bot = room.players.find(member => member.id === offer.to);
+          const { coins, stock } = view(room, bot).feira.mine;
+          const price = asset => asset.quantity * (asset.good === 'coins' ? 1 : snapshot.stalls.find(stall => stall.id === asset.good).buy);
+          const available = (offer.want.good === 'coins' ? coins : stock[offer.want.good]) >= offer.want.quantity;
+          return play(bot, available && price(offer.give) >= price(offer.want) ? 'feira-accept' : 'feira-decline', { offer: offer.id });
+        }
+        if (room.index === 0 && room.feira.nextOffer === 0) {
+          const botStock = view(room, bot).feira.mine.stock;
+          const good = Object.keys(botStock).find(key => botStock[key]);
+          return play(bot, 'feira-offer', { to: human.id, give: { good, quantity: 1 }, want: { good: 'coins', quantity: 2 } });
+        }
+        return false;
+      }
+      if (pending) return play(active, 'feira-decline', { offer: pending.id });
+      const order = snapshot.mine.orders[0];
+      if (order && snapshot.actions) {
+        const needed = Object.entries(order.needs).find(([good, count]) => snapshot.mine.stock[good] < count);
+        if (!needed) return play(active, 'feira-deliver', { order: order.id });
+        const stall = snapshot.stalls.find(item => item.id === needed[0]);
+        if (stall.stock > 0 && snapshot.mine.coins >= stall.buy) return play(active, 'feira-buy', { good: stall.id });
+      }
+      return play(active, 'feira-end');
+    }
     case 'ops-active': {
       const player = room.players.slice(1).find(member => !room.ops.chat.some(line => line.player === member.id && line.step === room.index + 1));
       if (!player) return false;

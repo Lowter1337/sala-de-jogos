@@ -3,7 +3,7 @@ const groupPairs = 'duplas';
 const groupTeams = 'equipes';
 
 function groupModes(room) {
-  if (room.game === 'cidade-dorme' || room.game === 'desenha-e-distorce' || room.game === 'operacao-gambiarra') return [groupSolo];
+  if (room.game === 'cidade-dorme' || room.game === 'desenha-e-distorce' || room.game === 'operacao-gambiarra' || room.game === 'feira-da-madrugada') return [groupSolo];
   if (room.game === 'atlas-dos-vinculos') return [groupSolo, groupTeams];
   if (room.game === 'top-5') return [groupPairs];
   if (room.game === 'expedicao-ao-arquivo') return [groupSolo, groupPairs];
