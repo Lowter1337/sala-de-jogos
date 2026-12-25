@@ -15,7 +15,9 @@ function alibiBoard(state, escape, name) {
     <span class="alibi-relation">${alibiRelationLabels[link.relation]}</span>
     <strong>${escape(alibi.suspects[link.suspect][0])} <span aria-hidden="true">↔</span> ${clueTitle(link.clue)}</strong>
     ${link.text ? '<p>' + escape(link.text) + '</p>' : ''}
-    <small>${name(link.player)}</small>${remove('link', link.id, 'vínculo')}</li>`).join('');
+    <small>${name(link.player)}</small>
+    ${link.review ? '<p class="alibi-bot-review"><strong>Revisão de ' + name(link.review.player) + '</strong> · ' + escape(link.review.text) + '</p>' : ''}
+    ${remove('link', link.id, 'vínculo')}</li>`).join('');
   const timeline = alibi.board.timeline.map(event => `<li class="alibi-timeline-item">
     <time datetime="${event.time}">${event.time}</time>
     <div><strong>${escape(event.text)}</strong><small>${event.clue === null ? '' : clueTitle(event.clue) + ' · '}${name(event.player)}</small></div>

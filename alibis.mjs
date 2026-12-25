@@ -326,8 +326,16 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
         'Escolha um suspeito, uma pista encontrada e o tipo de vínculo.');
       const board = team.board ??= { links: [], timeline: [], sequence: 0 };
       const existing = board.links.find(item => item.suspect === suspect && item.clue === clue);
-      if (existing) Object.assign(existing, { relation, text, player: player.id });
+      if (existing) Object.assign(existing, { relation, text, player: player.id, review: undefined });
       else board.links.push({ id: ++board.sequence, suspect, clue, relation, text, player: player.id });
+      break;
+    }
+    case 'alibi-board-review': {
+      const link = team.board?.links.find(item => item.id === data.entry);
+      const text = typeof data.text === 'string' ? data.text.trim() : '';
+      requireGame(room.practice && !host && link?.relation === 'contradicts' && text && text.length <= 140,
+        'Essa revisão é exclusiva do parceiro do treino.');
+      link.review = { player: player.id, text };
       break;
     }
     case 'alibi-event': {

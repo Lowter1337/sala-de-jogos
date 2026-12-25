@@ -92,6 +92,7 @@ function practiceBotStep(room, human) {
       const nextClue = snapshot.clues.find(clue => !memory.seen.includes(clue.id));
       if (nextClue) {
         memory.seen.push(nextClue.id);
+        alibiBotBoard(room, teammate, snapshot, nextClue);
         return play(teammate, 'alibi-note', { text: alibiDiscussClue(snapshot, nextClue, memory) });
       }
       const rival = bots.find(member => view(room, member).alibi.team !== snapshot.team);
@@ -659,6 +660,41 @@ function alibiReply(snapshot, note, memory) {
   return 'Diga o nome de uma pessoa ou de uma pista que já encontramos. Assim podemos testar uma hipótese de cada vez.';
 }
 
+function alibiBotReview(room, teammate, snapshot, link) {
+  const [name, statement] = snapshot.suspects[link.suspect];
+  const source = snapshot.clues.find(clue => clue.id === link.clue);
+  const other = snapshot.clues.find(clue => clue.id !== link.clue && alibiCorroborated([clue], name, statement));
+  const text = other ? 'Reveja esta marcação: surgiu um registro que sustenta parte do depoimento. Compare local, horário e origem.'
+    : alibiSource(source) === 'uncertain' ? 'Esta fonte precisa de confirmação antes de tratarmos o conflito como prova.'
+    : 'Compare a afirmação exata do depoimento com o que a pista registra. Falta algum elo entre as duas?';
+  if (link.review?.text !== text) practiceDo(room, teammate, 'alibi-board-review', { entry: link.id, text });
+}
+
+function alibiBotBoard(room, teammate, snapshot, clue) {
+  const source = alibiSource(clue);
+  const words = alibiWords(clue.text);
+  for (const [suspect, [name, statement]] of snapshot.suspects.entries()) {
+    if (!alibiMentions(words, name) || snapshot.board.links.some(link => link.suspect === suspect && link.clue === clue.id)) continue;
+    const support = alibiCorroborated([clue], name, statement);
+    practiceDo(room, teammate, 'alibi-link', {
+      suspect, clue: clue.id, relation: support ? 'supports' : 'question',
+      text: support ? 'Registro compatível com parte do relato. Confira o local também.'
+        : 'A pista menciona esta pessoa. Ainda vale verificar o contexto.',
+    });
+  }
+  const times = [...new Set(Array.from(clue.text.matchAll(/\b([01]?\d|2[0-3])h([0-5]\d)\b/g), match =>
+    match[1].padStart(2, '0') + ':' + match[2]))];
+  for (const time of times.slice(0, Math.min(2, 30 - snapshot.board.timeline.length))) {
+    if (snapshot.board.timeline.some(event => event.time === time && event.clue === clue.id)) continue;
+    practiceDo(room, teammate, 'alibi-event', {
+      time, clue: clue.id,
+      text: source === 'uncertain' ? 'Horário citado em ' + clue.title + ' · a verificar'
+        : 'Horário registrado em ' + clue.title + ' · confira a referência',
+    });
+  }
+  for (const link of snapshot.board.links) if (link.relation === 'contradicts') alibiBotReview(room, teammate, snapshot, link);
+}
+
 export function actPractice(room, human, data) {
   const state = view(room, human);
   requireGame(!room.practice.done && !practiceFinished(room, state), 'Este treino terminou. Inicie outro para jogar de novo.');
@@ -674,6 +710,11 @@ export function actPractice(room, human, data) {
   if (room.game === 'atlas-dos-vinculos') return actAtlasLesson(room, human, data);
   if (room.game === 'expedicao-ao-arquivo') return actArchiveLesson(room, human, data);
   act(room, human, data);
+  if (room.game === 'arquivo-de-alibis' && data.action === 'alibi-link' && data.relation === 'contradicts') {
+    const snapshot = view(room, human).alibi;
+    const link = snapshot.board.links.find(item => item.clue === data.clue && item.suspect === data.suspect);
+    alibiBotReview(room, alibiPracticePartner(room, human), snapshot, link);
+  }
   if (room.game === 'arquivo-de-alibis' && data.action === 'alibi-note') {
     const memory = room.practice.alibiDiscussion ??= { seen: [], focus: null };
     const snapshot = view(room, human).alibi;
