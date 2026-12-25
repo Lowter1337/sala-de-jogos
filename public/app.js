@@ -1958,8 +1958,8 @@ function intruderCombinationPreview(extra, index, remaining, list, adjustedRound
 function intruderCombinedAdjustment(remaining, safeRounds) {
   for (const rounds of [...state.lengths].reverse()) {
     if (rounds >= matchLength || rounds <= (safeRounds ?? 0)) continue;
-    const [extra] = intruderThemeCombinations(remaining, selectedThemes, rounds, intruderReserveTarget);
-    if (extra) return { rounds, extra };
+    const choices = intruderThemeCombinations(remaining, selectedThemes, rounds, intruderReserveTarget);
+    if (choices.length) return { rounds, choices };
   }
 }
 
@@ -2011,9 +2011,12 @@ function updateIntruderRollover() {
       messages.push(`Com os temas já marcados e ${matchLength} rodadas, nenhuma combinação extra garante a meta de ${goal}.`);
       const adjustment = intruderCombinedAdjustment(remaining, safeRounds);
       if (adjustment) {
-        messages.push(`Com o ajuste combinado, você pode jogar até ${adjustment.rounds} rodadas mantendo a meta.`);
+        messages.push(adjustment.choices.length > 1
+          ? `Escolha quais temas adicionar para jogar ${adjustment.rounds} rodadas mantendo a meta.`
+          : `Com o ajuste combinado, você pode jogar até ${adjustment.rounds} rodadas mantendo a meta.`);
         combinations.hidden = false;
-        combinations.innerHTML = intruderCombinationPreview(adjustment.extra, 0, remaining, list, adjustment.rounds);
+        combinations.innerHTML = adjustment.choices.map((extra, index) =>
+          intruderCombinationPreview(extra, index, remaining, list, adjustment.rounds)).join('');
       }
     }
   } else if (intruderReserveTarget) {
