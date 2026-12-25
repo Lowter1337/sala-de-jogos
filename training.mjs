@@ -1,3 +1,4 @@
+import { advanceAtlasFreeBots } from './atlas-bots.mjs';
 import { atlasCards } from './atlas.mjs';
 import { act, addPlayer, view, requireGame } from './game.mjs';
 
@@ -12,7 +13,9 @@ const practiceDo = (room, player, action, data = {}) =>
 export function startPractice(room, human, options = {}) {
   room.practice = { done: false };
   room.publicRoom = false;
-  const relicLesson = room.game === 'atlas-dos-vinculos' && options.atlasScenario === 'relic';
+  const relicFree = room.game === 'atlas-dos-vinculos' && options.atlasScenario === 'relic-free';
+  const relicLesson = room.game === 'atlas-dos-vinculos' && (options.atlasScenario === 'relic' || relicFree);
+  if (relicFree) room.practice.atlasFree = true;
   const seats = relicLesson ? 4 : practiceCounts[room.game] ?? 2;
   const bots = ['Bia', 'Caio', 'Duda', 'Lia', 'Rafa', 'Nina', 'Ivo', 'Júlia', 'Leo'].slice(0, seats - 1)
     .map(name => addPlayer(room, name + ' (bot)'));
@@ -62,7 +65,8 @@ export function startPractice(room, human, options = {}) {
       Object.assign(round, { spy: bot.id, theme: 'Animais', card: 'Capivara' });
       break;
     case 'atlas-dos-vinculos':
-      if (relicLesson) startAtlasRelicLesson(room, human);
+      if (relicFree) advanceAtlasFreeBots(room, human);
+      else if (relicLesson) startAtlasRelicLesson(room, human);
       else startAtlasLesson(room, human, bot);
       break;
     case 'expedicao-ao-arquivo':
@@ -788,6 +792,11 @@ export function actPractice(room, human, data) {
   }
   if (room.game === 'cidade-dorme') return actCityPractice(room, human, data);
   if (room.game === 'atlas-dos-vinculos') {
+    if (room.practice.atlasFree) {
+      act(room, human, data);
+      advanceAtlasFreeBots(room, human);
+      return;
+    }
     return room.atlas.relic ? actAtlasRelicLesson(room, human, data) : actAtlasLesson(room, human, data);
   }
   if (room.game === 'expedicao-ao-arquivo') return actArchiveLesson(room, human, data);
@@ -811,6 +820,6 @@ function practiceFinished(room, state) {
 
 export function viewPractice(room, human) {
   const state = view(room, human);
-  return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step, cityCycles: room.practice.cityCycles,
+  return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step, cityCycles: room.practice.cityCycles, atlasFree: room.practice.atlasFree,
     alibiHintsLeft: room.practice.alibiHints === undefined ? undefined : alibiPracticeHints.length - room.practice.alibiHints } };
 }

@@ -318,7 +318,8 @@ if (atlasPracticeDialog) {
     <label for="atlas-practice-scenario">Cenário do treino</label>
     <select id="atlas-practice-scenario">
       <option value="classic">Expedição clássica · recrutar, evoluir e duelar</option>
-      <option value="relic">A Relíquia do Porto · interceptar, recuperar e escoltar</option>
+      <option value="relic">A Relíquia do Porto · treino guiado</option>
+      <option value="relic-free">A Relíquia do Porto · modo livre com bots</option>
     </select>
     <div class="actions"><button class="secondary" value="cancel">Cancelar</button>
       <button class="primary" value="start">Começar treino</button></div>
@@ -426,6 +427,17 @@ function cityPracticeInstruction({ city, phase, me, practice }) {
 function practiceInstruction() {
   const { phase, practice, round } = state;
   if (practice.cityCycles) return cityPracticeInstruction(state);
+  if (practice.atlasFree && atlasGame) {
+    const { atlas, me } = state;
+    const carrier = atlas.members.find(member => member.id === atlas.relic.carrier);
+    if (practice.done) return ['Partida livre concluída. Confira o resultado e o diário de bordo.', ''];
+    if (!carrier) return ['A relíquia está em ' + atlas.places[atlas.relic.place].name + '. Jogue suas cartas e escolha por onde chegar.', ''];
+    if (carrier.id === me) return ['Você carrega a relíquia. Escolha uma rota de volta ao Porto-Aurora e use os abrigos para evitar duelos.', ''];
+    const member = atlas.members.find(player => player.id === me);
+    return carrier.team === member.team
+      ? ['Sua aliada carrega a relíquia. Você pode abrir caminho enfrentando rivais ou se encontrar com ela em um abrigo para revezar.', '']
+      : [carrier.name + ' está com a relíquia. Observe as ligações do mapa e tente alcançá-lo fora das áreas seguras.', ''];
+  }
   if (Number.isInteger(practice.step) && atlasGame && state.atlas.scenario === 'relic') {
     if (practice.done) return ['Relíquia entregue. Você interceptou Caio, recuperou a relíquia e protegeu Bia até a entrega no Porto-Aurora.', ''];
     return atlasRelicPracticeSteps[practice.step];
@@ -510,7 +522,7 @@ function showPracticeHint() {
   practicePanel.classList.toggle('practice-panel-guided', guided);
   practicePanel.querySelector('[data-practice-heading]').textContent = guided
     ? state.practice.done ? 'Treino concluído' : cityGuided ? 'Modo treino · Ciclo ' + state.city.day + ' de ' + state.practice.cityCycles : 'Modo treino · Etapa ' + (state.practice.step + 1) + ' de ' + steps
-    : 'Modo treino';
+    : state.practice.atlasFree ? 'Modo livre com bots' : 'Modo treino';
   practicePanel.querySelector('[data-practice-jump]').hidden = !guided || !target;
   const audioToggle = practicePanel.querySelector('[data-practice-audio]');
   audioToggle.hidden = relicGuided;
