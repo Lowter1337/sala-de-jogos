@@ -1931,16 +1931,17 @@ function intruderReserveLabel(count) {
   return `${count} ${count === 1 ? 'carta' : 'cartas'} em cada tema`;
 }
 
-function intruderCombinationPreview(extra, index, remaining, list) {
+function intruderCombinationPreview(extra, index, remaining, list, adjustedRounds) {
   const themes = [...selectedThemes, ...extra];
-  const min = Math.floor(matchLength / themes.length);
-  const max = Math.ceil(matchLength / themes.length);
+  const rounds = adjustedRounds ?? matchLength;
+  const min = Math.floor(rounds / themes.length);
+  const max = Math.ceil(rounds / themes.length);
   const title = `intruder-combination-title-${index}`;
   const recommended = index === 0;
   const reserve = Math.min(...themes.map(theme => remaining[theme])) - max;
   return `<div class="intruder-combination${recommended ? ' intruder-combination-recommended' : ''}">
     <table>
-      <caption id="${title}">Com ${escape(list.format(extra))}
+      <caption id="${title}">${adjustedRounds ? `${rounds} rodadas com` : 'Com'} ${escape(list.format(extra))}
         ${recommended ? `<span class="intruder-reserve">Melhor saldo garantido · ${reserve === 0
           ? 'ainda pode deixar um tema zerado'
           : `pelo menos ${intruderReserveLabel(reserve)}`}</span>` : ''}</caption>
@@ -1949,8 +1950,17 @@ function intruderCombinationPreview(extra, index, remaining, list) {
         <td>${intruderRange(min, max)}</td>
         <td>${intruderRange(remaining[theme] - max, remaining[theme] - min)}</td></tr>`).join('')}</tbody>
     </table>
-    <button class="secondary" type="button" data-intruder-combination="${index}" aria-describedby="${title}">Escolher combinação</button>
+    <button class="secondary" type="button" data-intruder-combination="${index}"${adjustedRounds
+      ? ` data-intruder-rounds="${rounds}"` : ''} aria-describedby="${title}">${adjustedRounds ? 'Aplicar ajuste combinado' : 'Escolher combinação'}</button>
   </div>`;
+}
+
+function intruderCombinedAdjustment(remaining, safeRounds) {
+  for (const rounds of [...state.lengths].reverse()) {
+    if (rounds >= matchLength || rounds <= (safeRounds ?? 0)) continue;
+    const [extra] = intruderThemeCombinations(remaining, selectedThemes, rounds, intruderReserveTarget);
+    if (extra) return { rounds, extra };
+  }
 }
 
 function updateIntruderRollover() {
@@ -1984,6 +1994,8 @@ function updateIntruderRollover() {
   if (possible.length) messages.push(`Pode haver reinício para ${list.format(possible)}, dependendo do sorteio.`);
   const risksRollover = certain.length || possible.length;
   const fewestLeft = Math.min(...[...selectedThemes].map(theme => remaining[theme]));
+  const safeLimit = (fewestLeft - intruderReserveTarget) * selectedThemes.size;
+  const safeRounds = state.lengths.findLast(total => total <= safeLimit);
   if (!risksRollover && fewestLeft === maxDraws) messages.push('Com os temas marcados, um baralho pode terminar zerado.');
   if (fewestLeft - maxDraws < intruderReserveTarget) {
     const suggested = intruderThemeCombinations(remaining, selectedThemes, matchLength, intruderReserveTarget);
@@ -1997,16 +2009,20 @@ function updateIntruderRollover() {
       combinations.innerHTML = suggested.map((extra, index) => intruderCombinationPreview(extra, index, remaining, list)).join('');
     } else {
       messages.push(`Com os temas já marcados e ${matchLength} rodadas, nenhuma combinação extra garante a meta de ${goal}.`);
+      const adjustment = intruderCombinedAdjustment(remaining, safeRounds);
+      if (adjustment) {
+        messages.push(`Com o ajuste combinado, você pode jogar até ${adjustment.rounds} rodadas mantendo a meta.`);
+        combinations.hidden = false;
+        combinations.innerHTML = intruderCombinationPreview(adjustment.extra, 0, remaining, list, adjustment.rounds);
+      }
     }
   } else if (intruderReserveTarget) {
     messages.push(`A seleção já garante pelo menos ${intruderReserveLabel(intruderReserveTarget)} ao fim da partida.`);
   }
-  const safeLimit = (fewestLeft - intruderReserveTarget) * selectedThemes.size;
-  const safeRounds = state.lengths.findLast(total => total <= safeLimit);
   const guarantee = intruderReserveTarget ? 'com essa meta' : 'sem reinício';
   adjust.hidden = safeRounds === undefined;
   if (safeRounds === undefined) {
-    messages.push(`Com esses temas, o mínimo de ${state.lengths[0]} rodadas é inviável ${guarantee}.`);
+    messages.push(`Com apenas os temas marcados, o mínimo de ${state.lengths[0]} rodadas é inviável ${guarantee}.`);
   } else {
     adjust.dataset.rounds = String(safeRounds);
     adjust.disabled = matchLength === safeRounds;
@@ -2057,9 +2073,11 @@ game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   if ('intruderCombination' in button.dataset) {
-    const choices = intruderThemeCombinations(state.hardRemaining, selectedThemes, matchLength, intruderReserveTarget);
+    const rounds = Number(button.dataset.intruderRounds ?? matchLength);
+    const choices = intruderThemeCombinations(state.hardRemaining, selectedThemes, rounds, intruderReserveTarget);
     const chosen = choices[Number(button.dataset.intruderCombination)];
     if (!chosen) return;
+    matchLength = rounds;
     for (const theme of chosen) selectedThemes.add(theme);
     for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectedThemes.has(input.value);
     updateThemeSelection();
