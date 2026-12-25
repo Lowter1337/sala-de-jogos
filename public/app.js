@@ -1670,7 +1670,8 @@ function renderGame() {
       ${settings}
       ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
-      ${intruder && owner ? '<p class="muted" id="intruder-rollover" role="status" hidden></p>' : ''}
+      ${intruder && owner ? `<p class="muted" id="intruder-rollover" role="status" hidden></p>
+        <button class="text-button" type="button" id="intruder-safe-rounds" aria-describedby="intruder-rollover" hidden></button>` : ''}
       ${intruder ? intruderDeckStatus() : ''}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -1878,10 +1879,12 @@ function updateIntruderRoundLimit() {
 
 function updateIntruderRollover() {
   const notice = byId('intruder-rollover');
+  const adjust = byId('intruder-safe-rounds');
   const remaining = state.hardRemaining;
   notice.hidden = intruderDifficulty !== 'hard' || !selectedThemes.size || !remaining;
   if (notice.hidden) {
     notice.textContent = '';
+    adjust.hidden = true;
     return;
   }
 
@@ -1899,6 +1902,16 @@ function updateIntruderRollover() {
   const messages = [];
   if (certain.length) messages.push(`O baralho vai reiniciar nesta partida para ${list.format(certain)}.`);
   if (possible.length) messages.push(`Pode haver reinício para ${list.format(possible)}, dependendo do sorteio.`);
+  const safeLimit = Math.min(...[...selectedThemes].map(theme => remaining[theme])) * selectedThemes.size;
+  const safeRounds = state.lengths.findLast(total => total <= safeLimit);
+  adjust.hidden = safeRounds === undefined;
+  if (safeRounds === undefined) {
+    messages.push(`Com esses temas, não dá para jogar o mínimo de ${state.lengths[0]} rodadas sem reiniciar um baralho.`);
+  } else {
+    adjust.dataset.rounds = String(safeRounds);
+    adjust.disabled = matchLength === safeRounds;
+    adjust.textContent = adjust.disabled ? `Limite de ${safeRounds} rodadas sem reinício` : `Ajustar para ${safeRounds} rodadas sem reinício`;
+  }
   notice.textContent = messages.join(' ') || 'Nenhum dos baralhos selecionados vai reiniciar nesta partida.';
 }
 
@@ -1943,6 +1956,13 @@ game.addEventListener('submit', event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.id === 'intruder-safe-rounds') {
+    if (button.hidden || button.disabled) return;
+    matchLength = Number(button.dataset.rounds);
+    updateIntruderRoundLimit();
+    byId('match-length').focus();
+    return;
+  }
   if (button.dataset.cityAction) {
     send(button.dataset.cityAction, { target: button.dataset.cityTarget, potion: button.dataset.cityPotion });
     return;
