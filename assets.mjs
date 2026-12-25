@@ -6,6 +6,9 @@ const salaCardGames = ['nota-secreta', 'resposta-falsa', 'quem-sou-eu', 'palavra
   'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo', 'cidade-dorme'];
 
 export const assets = [
+  ['/arquivo-de-alibis', 'arquivo-de-alibis.html', 'text/html'],
+  ['/alibis-ui.js', 'alibis-ui.js', 'text/javascript'],
+  ['/alibis.css', 'alibis.css', 'text/css'],
   ['/feira-da-madrugada', 'feira-da-madrugada.html', 'text/html'],
   ['/feira-ui.js', 'feira-ui.js', 'text/javascript'],
   ['/feira.css', 'feira.css', 'text/css'],

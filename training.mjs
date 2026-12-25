@@ -3,7 +3,7 @@ import { act, addPlayer, view, requireGame } from './game.mjs';
 
 const practiceCounts = {
   'resposta-falsa': 3, duvido: 3, impostor: 4, 'top-5': 4,
-  'quem-mente-melhor': 3, 'cidade-dorme': 10, 'desenha-e-distorce': 4, 'operacao-gambiarra': 3, 'feira-da-madrugada': 3,
+  'quem-mente-melhor': 3, 'cidade-dorme': 10, 'desenha-e-distorce': 4, 'operacao-gambiarra': 3, 'feira-da-madrugada': 3, 'arquivo-de-alibis': 4,
 };
 
 const practiceDo = (room, player, action, data = {}) =>
@@ -23,7 +23,7 @@ export function startPractice(room, human, options = {}) {
   }
   practiceDo(room, human, 'start', {
     category: 'Misturar temas', total: 6, roundTime: 60, goal: 15, laps: 1,
-    rankingMode: 'casa', cycles: 2, assist: true, atlasDuration: 40, feiraRounds: 4,
+    rankingMode: 'casa', cycles: 2, assist: true, atlasDuration: 40, feiraRounds: 4, alibiCase: room.game === 'arquivo-de-alibis' ? 'taça' : undefined,
   });
   const round = room.round;
   switch (room.game) {
@@ -79,6 +79,12 @@ function practiceBotStep(room, human) {
     return true;
   };
   switch (phase) {
+    case 'alibi-active': {
+      const teammate = bots.find(member => view(room, member).alibi.team === view(room, human).alibi.team);
+      const notes = view(room, teammate).alibi.notes;
+      if (!notes.length) return play(teammate, 'alibi-note', { text: 'Compare os horários dos depoimentos com os documentos de cada sala.' });
+      return false;
+    }
     case 'feira-active': {
       const active = room.players[room.index % room.players.length];
       const snapshot = view(room, active).feira;

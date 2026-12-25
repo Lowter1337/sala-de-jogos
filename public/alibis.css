@@ -1,0 +1,46 @@
+.alibi-cover {
+  min-height: 11rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  background: radial-gradient(ellipse at top, #496074, #202732 76%);
+  color: #2a2630;
+}
+.intro .alibi-cover { margin-top: 1rem; border-radius: 1rem; min-height: clamp(12rem, 26vw, 18rem); }
+.alibi-cover span {
+  display: grid;
+  place-items: center;
+  width: clamp(3rem, 10vw, 5.6rem);
+  aspect-ratio: 4 / 5;
+  border-radius: .55rem;
+  font-size: clamp(1.5rem, 5vw, 3.4rem);
+  background: #ffd59a;
+  box-shadow: .25rem .4rem #151c27;
+  transform: rotate(-12deg);
+}
+.alibi-cover span:nth-child(2) { background: #a4d1ca; transform: translateY(-.4rem) rotate(4deg); }
+.alibi-cover span:nth-child(3) { background: #ecc5ce; transform: rotate(12deg); }
+.game.alibi-active:not([hidden]) { display: block; }
+.alibi-hero, .alibi-panel { padding: clamp(.9rem, 3vw, 1.5rem); border-radius: .85rem; }
+.alibi-hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .7rem; background: #202d3d; color: #fff9e7; }
+.alibi-hero h1 { margin: .3rem 0; font-size: clamp(2rem, 6vw, 3.25rem); }
+.alibi-hero p { margin: 0; }
+.alibi-hero .eyebrow { color: #f0c69b; }
+.alibi-badge { color: #201e28; background: #ffdb9b; padding: .45rem .65rem; border-radius: .45rem; font-weight: 700; }
+.alibi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin-top: .8rem; }
+.alibi-panel { background: #fffdf3; border: 1px solid #d5ccc0; color: #252935; min-width: 0; }
+.alibi-panel h2 { margin: 0 0 .5rem; }
+.alibi-map, .alibi-suspects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.alibi-map button { text-align: left; overflow-wrap: anywhere; }
+.alibi-map button[data-alibi-here="true"] { background: #d5e8e5; opacity: 1; color: #14372d; border-color: #3e6d62; }
+.alibi-map small, .alibi-evidence small { display: block; margin-top: .15rem; }
+.alibi-evidence article, .alibi-suspects article { background: #f5ede0; border-left: .25rem solid #98764b; padding: .65rem; border-radius: .4rem; }
+.alibi-evidence article + article { margin-top: .5rem; }
+.alibi-evidence h3, .alibi-evidence p { margin: .25rem 0; }
+.alibi-suspects blockquote { margin: .35rem 0 0; }
+.alibi-verdict button, #alibi-note-form button { margin-top: .55rem; }
+.alibi-notes { background: #edf1f1; padding: .65rem; border-radius: .45rem; max-height: 14rem; overflow: auto; overflow-wrap: anywhere; }
+.alibi-notes p, .alibi-teams p { margin: .25rem 0; }
+.alibi-result { border-left: .4rem solid #4a8270; }
+@media (max-width: 720px) { .alibi-grid { grid-template-columns: minmax(0, 1fr); } }

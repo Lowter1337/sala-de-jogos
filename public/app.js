@@ -6,7 +6,7 @@ const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration')?.getAttribute('src');
 salaSetupGuide(gameKey, cover);
 salaSetupDepth(gameKey);
-if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra', 'feira-da-madrugada'].includes(gameKey)) salaSetupMatchNarration(gameKey);
+if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra', 'feira-da-madrugada', 'arquivo-de-alibis'].includes(gameKey)) salaSetupMatchNarration(gameKey);
 const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
@@ -17,6 +17,8 @@ const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
 const archive = gameKey === 'expedicao-ao-arquivo';
 const atlasGame = gameKey === 'atlas-dos-vinculos';
+const alibiGame = gameKey === 'arquivo-de-alibis';
+let alibiCase = 'random';
 const feiraGame = gameKey === 'feira-da-madrugada';
 let feiraLength = 6;
 const gambGame = gameKey === 'operacao-gambiarra';
@@ -39,7 +41,7 @@ function themeArt(theme) {
   return look && '/midia/jogos/tema-' + look[0] + '.webp';
 }
 
-const minimumPlayers = impostor || top5 || cityGame || distortGame ? 4 : (bluff && !creative) || duvido || mentira || gambGame || feiraGame ? 3 : 2;
+const minimumPlayers = impostor || top5 || cityGame || distortGame || alibiGame ? 4 : (bluff && !creative) || duvido || mentira || gambGame || feiraGame ? 3 : 2;
 const invite = new URL(location.href).searchParams.get('sala')?.toUpperCase();
 const hasInvite = Boolean(invite && /^[A-Z0-9]{6}$/.test(invite));
 const visibility = document.createElement('label');
@@ -369,6 +371,9 @@ function practiceInstruction() {
     const [tip, selector, cue, tab] = archivePracticeSteps[practice.step];
     return [tip, tab && archiveTab !== tab ? '[data-archive-tab-button="' + tab + '"]' : selector, cue];
   }
+  if (alibiGame && !practice.done) return state.alibi.clues.length < 3
+    ? ['Visite salas vizinhas para reunir pistas. Compare os documentos com os depoimentos e anote o que não bate.', '.alibi-map', 2]
+    : ['Selecione o suspeito e a evidência que contradiz o álibi. Você pode explorar mais salas antes de confirmar.', '#alibi-verdict-form', 1];
   if (feiraGame && !practice.done) {
     return state.feira.offers.some(offer => offer.to === state.me)
       ? ['Um bot enviou uma proposta. Veja o que vai entrar e sair do seu estoque antes de aceitar ou recusar.', '.feira-offer', 1]
@@ -492,7 +497,7 @@ function update(next) {
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
-  if (!next.practice && !distortGame && !nightHub && !gambGame && !feiraGame) salaNarrateMatch(previous, next, scored);
+  if (!next.practice && !distortGame && !nightHub && !gambGame && !feiraGame && !alibiGame) salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
@@ -1386,6 +1391,24 @@ function renderGame() {
     game.innerHTML = nightLobby(state);
     return;
   }
+  game.classList.toggle('alibi-active', alibiGame && phase !== 'lobby');
+  if (alibiGame && phase === 'lobby') alibiDraftKey = undefined;
+  if (alibiGame && phase !== 'lobby') {
+    const focused = document.activeElement?.id;
+    const input = focused === 'alibi-note' ? document.activeElement : null;
+    const cursor = input && [input.selectionStart, input.selectionEnd];
+    const oldChat = byId('alibi-notes');
+    const scroll = oldChat && oldChat.scrollHeight - oldChat.clientHeight - oldChat.scrollTop > 24 ? oldChat.scrollTop : null;
+    home.hidden = true;
+    game.hidden = false;
+    game.innerHTML = alibiHud(state, escape);
+    alibiMount(game, state, send);
+    const chat = byId('alibi-notes');
+    chat.scrollTop = scroll ?? chat.scrollHeight;
+    if (['alibi-note', 'alibi-suspect', 'alibi-clue'].includes(focused)) byId(focused)?.focus({ preventScroll: true });
+    if (cursor) byId('alibi-note')?.setSelectionRange(...cursor);
+    return;
+  }
   game.classList.toggle('feira-active', feiraGame && phase !== 'lobby');
   if (feiraGame && phase === 'lobby') feiraDraftRoom = undefined;
   if (feiraGame && phase !== 'lobby') {
@@ -1479,6 +1502,9 @@ function renderGame() {
   let content;
   if (phase === 'lobby') {
     let settings = '';
+    if (owner && alibiGame) settings = `<label for="alibi-case">Caso da investigação</label>
+      <select id="alibi-case"><option value="random">Caso surpresa</option>${state.alibi.cases.map(({ id, title }) =>
+        `<option value="${escape(id)}" ${id === alibiCase ? 'selected' : ''}>${escape(title)}</option>`).join('')}</select>`;
     if (owner && gambGame) settings = gambSettings(state.ops);
     if (owner && feiraGame) settings = `<label for="feira-rounds">Rodadas de mercado</label><select id="feira-rounds">${state.feira.rounds.map(rounds =>
       `<option value="${rounds}" ${rounds === feiraLength ? 'selected' : ''}>${rounds} rodadas</option>`).join('')}</select>`;
@@ -1514,10 +1540,10 @@ function renderGame() {
       <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
     </label>`;
-    const themes = owner && !atlasGame && !cityGame && !gambGame && !feiraGame ? themeSettings() : '';
+    const themes = owner && !atlasGame && !cityGame && !gambGame && !feiraGame && !alibiGame ? themeSettings() : '';
     const groupSetup = state.groupSetup;
     const requiredPlayers = cityGame ? state.city.minimum : minimumPlayers;
-    const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || gambGame || feiraGame || selectedThemes?.size > 0) && groupSetup.canStart;
+    const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || gambGame || feiraGame || alibiGame || selectedThemes?.size > 0) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
@@ -1622,6 +1648,7 @@ async function send(action, extra = {}) {
   try {
     const next = await api('action', { action, number: state.number, nightRevision: state.night?.revision, ...extra });
     if (action === 'city-talk' && draft === extra.text) draft = undefined;
+    if (action === 'alibi-note' && alibiDraft.note === extra.text) alibiDraft.note = '';
     if (action === 'ops-talk' && gambDraft.message === extra.text) gambDraft.message = '';
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
@@ -1646,6 +1673,7 @@ game.addEventListener('input', event => {
 });
 game.addEventListener('change', event => {
   if (event.target.dataset.cityRole) send('city-role-setting', { role: event.target.dataset.cityRole, enabled: event.target.checked });
+  if (event.target.id === 'alibi-case') alibiCase = event.target.value;
   if (event.target.id === 'feira-rounds') feiraLength = Number(event.target.value);
   if (event.target.id === 'gamb-scene') {
     gambScene = event.target.value;
@@ -1826,7 +1854,8 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
-    categories: button.dataset.action === 'start' && !atlasGame && !cityGame && !gambGame && !feiraGame ? [...selectedThemes] : undefined,
+    categories: button.dataset.action === 'start' && !atlasGame && !cityGame && !gambGame && !feiraGame && !alibiGame ? [...selectedThemes] : undefined,
+    alibiCase: alibiGame ? alibiCase : undefined,
     feiraRounds: feiraGame ? feiraLength : undefined,
     opsScene: gambGame ? gambScene : undefined, opsMinutes: gambGame ? gambMinutes : undefined,
     cityTalkTime: cityGame ? cityTalkTime : undefined,

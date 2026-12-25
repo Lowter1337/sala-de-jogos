@@ -15,6 +15,7 @@ export const nightGames = {
   'corrida-das-pistas': { name: 'Corrida das Pistas', min: 2, format: 'Um desafio', rounds: 1 },
   'linha-do-tempo': { name: 'Linha do Tempo', min: 2, format: 'Uma carta por pessoa' },
   'o-intruso': { name: 'O Intruso', min: 2, format: 'Uma rodada', rounds: 1 },
+  'arquivo-de-alibis': { name: 'Arquivo de Álibis', min: 4, even: true, format: 'Um caso em equipes' },
   'feira-da-madrugada': { name: 'Feira da Madrugada', min: 3, format: 'Quatro rodadas de mercado' },
   'operacao-gambiarra': { name: 'Operação Gambiarra', min: 3, format: 'Uma missão cooperativa' },
   'desenha-e-distorce': { name: 'Desenha e Distorce', min: 4, format: 'Uma corrente por pessoa' },
@@ -41,7 +42,7 @@ function nightIssue(queue, count) {
   const limits = nightRules(queue);
   if (count < limits.minimum) return 'A sequência precisa de pelo menos ' + limits.minimum + ' pessoas.';
   if (count > limits.capacity) return 'A sequência comporta no máximo ' + limits.capacity + ' pessoas.';
-  if (limits.even && count % 2) return 'O Jogo do Top 5 precisa de um número par de pessoas.';
+  if (limits.even && count % 2) return 'A sequência inclui um jogo que precisa de um número par de pessoas.';
   return '';
 }
 

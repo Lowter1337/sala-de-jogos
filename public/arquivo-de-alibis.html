@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ec">
+  <title>Arquivo de Álibis</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/sala-presentation.css">
+  <script src="/sala-presentation.js" defer></script>
+  <link rel="stylesheet" href="/alibis.css">
+  <script src="/alibis-ui.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body data-game="arquivo-de-alibis">
+  <header>
+    <a class="brand" href="/arquivo-de-alibis"><span class="logo" aria-hidden="true">◈</span> Arquivo de Álibis</a>
+    <nav class="site-nav" aria-label="Navegação">
+      <a class="text-button" href="/">Jogos</a>
+      <button class="text-button" id="rules-button" type="button">Como jogar</button>
+    </nav>
+  </header>
+  <main>
+    <section class="home" id="home">
+      <div class="intro">
+        <p class="eyebrow">Dedução em equipes · 4, 6 ou 8 pessoas</p>
+        <h1>Arquivo de<br><em>Álibis</em></h1>
+        <p class="subtitle">Explore o mapa, compare os depoimentos e prove qual álibi cai quando vocês encontram a pista certa.</p>
+        <div class="alibi-cover" aria-hidden="true"><span>▤</span><span>⌕</span><span>◷</span></div>
+      </div>
+      <div class="panel entry">
+        <div class="tabs" aria-label="Opções de sala">
+          <button id="create-tab" type="button" aria-pressed="true">Criar sala</button>
+          <button id="join-tab" type="button" aria-pressed="false">Entrar na sala</button>
+        </div>
+        <h2 id="entry-title">Monte sua sala</h2>
+        <p id="entry-description">Crie uma sala e mande o link para seus amigos.</p>
+        <form id="entry-form">
+          <label for="name">Seu apelido</label>
+          <input id="name" maxlength="24" placeholder="Ex.: Bia" required autocomplete="nickname">
+          <div id="code-field" hidden>
+            <label for="code">Código da sala</label>
+            <input id="code" maxlength="6" placeholder="Ex.: A7C4W9" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z0-9]{6}">
+          </div>
+          <button class="primary" id="entry-submit">Criar sala</button>
+        </form>
+      </div>
+    </section>
+    <section class="game" id="game" hidden></section>
+    <p class="error" id="error" role="status" hidden></p>
+  </main>
+  <dialog id="rules">
+    <h2>Como jogar</h2>
+    <ol>
+      <li>Escolham um caso ou deixem o jogo sortear. A sala forma duas equipes de mesmo tamanho.</li>
+      <li>Movam a equipe entre salas vizinhas para reunir pistas. Leiam os depoimentos e compartilhem observações no caderno privado.</li>
+      <li>Com pelo menos três pistas, apresentem um suspeito junto da evidência que contradiz o álibi.</li>
+      <li>A primeira equipe que acertar a combinação vence. Cada equipe tem três tentativas.</li>
+    </ol>
+    <form method="dialog"><button class="primary">Fechar</button></form>
+  </dialog>
+</body>
+</html>
