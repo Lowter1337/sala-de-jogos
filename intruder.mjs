@@ -26,12 +26,23 @@ function shuffleIntruder(items, randomInt) {
 function startIntruderRound(room, randomInt) {
   const hard = room.intruderDifficulty === 'hard';
   const easy = room.intruderDifficulty === 'easy';
-  const pool = activeThemes(room, intruderThemes).flatMap(theme => [
-    ...(hard ? (intruderHardChallenges[theme] ?? []) : []).map(card => ({ ...card, theme, dedicated: true })),
-    ...intruderChallenges[theme].map(card => ({ ...card, theme })),
-  ]);
+  const themes = activeThemes(room, intruderThemes);
+  const pool = themes.flatMap(theme => {
+    const dedicated = hard ? (intruderHardChallenges[theme] ?? []) : [];
+    const cards = dedicated.map(card => ({ ...card, theme, dedicated: true }));
+    if (dedicated.length >= room.total) return cards;
+    return [...cards, ...intruderChallenges[theme].map(card => ({ ...card, theme }))];
+  });
   const unused = pool.filter(card => !room.intruderRules.includes(card.rule));
   let available = unused.filter(card => !room.used.has(card.rule));
+  if (hard) {
+    for (const theme of themes) {
+      if (available.some(card => card.theme === theme)) continue;
+      const remaining = unused.filter(card => card.theme === theme);
+      for (const card of remaining) room.used.delete(card.rule);
+      available.push(...remaining);
+    }
+  }
   if (!available.length) {
     for (const card of unused) room.used.delete(card.rule);
     available = unused;
