@@ -309,8 +309,30 @@ if (alibiPracticeDialog) {
     enterPractice({ alibiDifficulty: byId('alibi-practice-level').value });
   };
 }
+const atlasPracticeDialog = atlasGame ? document.createElement('dialog') : undefined;
+if (atlasPracticeDialog) {
+  atlasPracticeDialog.setAttribute('aria-labelledby', 'atlas-practice-title');
+  atlasPracticeDialog.className = 'atlas-practice-dialog';
+  atlasPracticeDialog.innerHTML = `<form method="dialog">
+    <h2 id="atlas-practice-title">Escolha o treino</h2>
+    <label for="atlas-practice-scenario">Cenário do treino</label>
+    <select id="atlas-practice-scenario">
+      <option value="classic">Expedição clássica · recrutar, evoluir e duelar</option>
+      <option value="relic">A Relíquia do Porto · coletar, revezar e entregar</option>
+    </select>
+    <div class="actions"><button class="secondary" value="cancel">Cancelar</button>
+      <button class="primary" value="start">Começar treino</button></div>
+  </form>`;
+  document.body.append(atlasPracticeDialog);
+  atlasPracticeDialog.querySelector('form').onsubmit = event => {
+    if (event.submitter?.value === 'cancel') return;
+    event.preventDefault();
+    atlasPracticeDialog.close();
+    enterPractice({ atlasScenario: byId('atlas-practice-scenario').value });
+  };
+}
 const openPractice = () => {
-  const dialog = cityPracticeDialog ?? alibiPracticeDialog;
+  const dialog = cityPracticeDialog ?? alibiPracticeDialog ?? atlasPracticeDialog;
   if (dialog) dialog.showModal();
   else enterPractice();
 };
@@ -341,6 +363,25 @@ const atlasPracticeSteps = [
   ['Clique na Estação das Marés, ligada ao porto. Lá está o bot com uma criatura do tipo Maré.', '[data-atlas-action="atlas-move"][data-atlas-value="5"]', 11],
   ['Na seção Duelos, confira a vantagem de Raiz sobre Maré e clique em Duelar. O ataque custa 3 de força.', '[data-atlas-action="atlas-duel"]', 12],
 ];
+
+const atlasRelicPracticeSteps = [
+  ['Seu treino começa perto do Observatório. Clique em Jogar todas para ganhar passos.', '[data-atlas-action="atlas-play-all"]'],
+  ['Vá ao Observatório. A casa dourada indica onde a relíquia está.', '[data-atlas-action="atlas-move"][data-atlas-value="17"]'],
+  ['Clique em Pegar relíquia. O marcador dourado passa a acompanhar sua peça.', '[data-atlas-action="atlas-relic-take"]'],
+  ['Volte ao Passo Estelar com a relíquia.', '[data-atlas-action="atlas-move"][data-atlas-value="16"]'],
+  ['Vá ao Pátio dos Ventos. Bia espera nesse abrigo para o primeiro revezamento.', '[data-atlas-action="atlas-move"][data-atlas-value="11"]'],
+  ['Passe a relíquia para Bia. O revezamento funciona entre aliados no mesmo abrigo.', '[data-atlas-action="atlas-relic-pass"]'],
+  ['Encerre o turno. Bia vai levar a relíquia ao próximo abrigo, no Jardim Suspenso.', '[data-atlas-action="atlas-end"]'],
+  ['Bia chegou ao Jardim Suspenso. Jogue todas as cartas para seguir o caminho dela.', '[data-atlas-action="atlas-play-all"]'],
+  ['Passe pela Encruzilhada. O marcador da relíquia mostra onde sua aliada está.', '[data-atlas-action="atlas-move"][data-atlas-value="12"]'],
+  ['Continue até o Farol Afundado.', '[data-atlas-action="atlas-move"][data-atlas-value="7"]'],
+  ['Atravesse a Ponte das Copas.', '[data-atlas-action="atlas-move"][data-atlas-value="2"]'],
+  ['Entre no Jardim Suspenso para ficar no mesmo abrigo que Bia.', '[data-atlas-action="atlas-move"][data-atlas-value="1"]'],
+  ['Encerre o turno. Na vez de Bia, ela devolve a relíquia a você.', '[data-atlas-action="atlas-end"]'],
+  ['Você voltou a carregar a relíquia. Jogue a mão para ganhar o último passo.', '[data-atlas-action="atlas-play-all"]'],
+  ['Entre no Porto-Aurora. A entrega acontece automaticamente quando sua peça chega com a relíquia.', '[data-atlas-action="atlas-move"][data-atlas-value="0"]'],
+];
+
 
 const archivePracticeSteps = [
   ['Abra a aba Missão e leia Dossiê reservado. Você precisa reunir 3 documentos e investigar pelo menos um deles em segredo.', '[data-archive-tab-button="mission"]', 13],
@@ -389,6 +430,10 @@ function cityPracticeInstruction({ city, phase, me, practice }) {
 function practiceInstruction() {
   const { phase, practice, round } = state;
   if (practice.cityCycles) return cityPracticeInstruction(state);
+  if (Number.isInteger(practice.step) && atlasGame && state.atlas.scenario === 'relic') {
+    if (practice.done) return ['Relíquia entregue. Você pegou o objeto, revezou com Bia e chegou ao Porto-Aurora.', ''];
+    return atlasRelicPracticeSteps[practice.step];
+  }
   if (Number.isInteger(practice.step) && atlasGame) {
     if (practice.done) return ['Treino concluído. Você recrutou e evoluiu Triscasca e duelou com vantagem de tipo. Veja o efeito e o registro do duelo.', '', 3];
     return atlasPracticeSteps[practice.step];
@@ -464,13 +509,15 @@ function showPracticeHint() {
   const [tip, target, cue] = practiceInstruction();
   const cityGuided = Boolean(state.practice.cityCycles);
   const guided = cityGuided || Number.isInteger(state.practice.step);
-  const steps = atlasGame ? atlasPracticeSteps.length : archivePracticeSteps.length;
+  const relicGuided = atlasGame && state.atlas.scenario === 'relic';
+  const steps = atlasGame ? (relicGuided ? atlasRelicPracticeSteps.length : atlasPracticeSteps.length) : archivePracticeSteps.length;
   practicePanel.classList.toggle('practice-panel-guided', guided);
   practicePanel.querySelector('[data-practice-heading]').textContent = guided
     ? state.practice.done ? 'Treino concluído' : cityGuided ? 'Modo treino · Ciclo ' + state.city.day + ' de ' + state.practice.cityCycles : 'Modo treino · Etapa ' + (state.practice.step + 1) + ' de ' + steps
     : 'Modo treino';
   practicePanel.querySelector('[data-practice-jump]').hidden = !guided || !target;
   const audioToggle = practicePanel.querySelector('[data-practice-audio]');
+  audioToggle.hidden = relicGuided;
   audioToggle.textContent = practiceAudioEnabled ? 'Narração ligada' : 'Narração desligada';
   audioToggle.setAttribute('aria-pressed', practiceAudioEnabled);
   practicePanel.querySelector('p').textContent = tip;
