@@ -51,11 +51,11 @@ function shuffleIntruder(items, randomInt) {
 }
 
 function intruderHardHistory(room) {
-  return room.intruderHardSeen ??= room.intruderDifficulty === 'hard'
+  return room.intruderHardSeen ?? (room.intruderDifficulty === 'hard'
     ? Object.fromEntries(intruderThemes.map(theme => [
       theme, intruderHardDecks[theme].filter(card => room.used.has(card.rule)).map(card => card.rule),
     ]))
-    : {};
+    : {});
 }
 
 function startIntruderRound(room, randomInt) {
@@ -64,7 +64,7 @@ function startIntruderRound(room, randomInt) {
   const themes = activeThemes(room, intruderThemes);
   const decks = hard ? intruderHardDecks : intruderNormalDecks;
   const unused = themes.flatMap(theme => decks[theme]).filter(card => !room.intruderRules.includes(card.rule));
-  const history = hard ? intruderHardHistory(room) : null;
+  const history = hard ? (room.intruderHardSeen ??= intruderHardHistory(room)) : null;
   let available;
   if (history) {
     available = themes.flatMap(theme => {
@@ -113,10 +113,14 @@ export function intruderView(room, player) {
   const { round, phase } = room;
   const solved = phase === 'result';
   const bonus = phase === 'intruder-bonus';
+  const history = phase === 'lobby' ? intruderHardHistory(room) : null;
   return {
     categories: intruderThemes,
     lengths: intruderLengths,
     cardCounts: intruderCardCounts,
+    hardRemaining: history ? Object.fromEntries(intruderThemes.map(theme => [
+      theme, intruderHardDecks[theme].filter(card => !history[theme]?.includes(card.rule)).length,
+    ])) : undefined,
     difficulties: intruderDifficulties,
     difficulty: room.intruderDifficulty ?? 'normal',
     total: room.total,
@@ -152,7 +156,7 @@ export function intruderAct(room, player, data, { requireGame, randomInt }) {
       const deckType = difficulty === 'hard' ? 'hard' : 'normal';
       const cardCount = room.categories.reduce((count, theme) => count + intruderCardCounts[theme][deckType], 0);
       requireGame(data.total <= cardCount, `Os temas selecionados têm ${cardCount} cartas. Escolha menos rodadas ou adicione temas.`);
-      if (difficulty === 'hard') intruderHardHistory(room);
+      if (difficulty === 'hard') room.intruderHardSeen ??= intruderHardHistory(room);
       room.total = data.total;
       room.intruderDifficulty = difficulty;
       room.intruderRules = [];

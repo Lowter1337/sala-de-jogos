@@ -719,6 +719,22 @@ function roomThemeOptions() {
   return state.categories.filter(theme => theme !== 'Misturar temas');
 }
 
+function intruderDeckStatus() {
+  const { cardCounts, hardRemaining } = state;
+  if (!hardRemaining) return '';
+  const themes = roomThemeOptions().sort((a, b) =>
+    hardRemaining[a] - hardRemaining[b] || a.localeCompare(b, 'pt-BR'));
+  return `<fieldset class="theme-picker">
+    <legend>Cartas restantes no Difícil</legend>
+    <dl class="intruder-deck-list">${themes.map(theme => {
+      const left = hardRemaining[theme];
+      return `<div><dt>${escape(theme)}</dt>
+        <dd>${left} de ${cardCounts[theme].hard} por sair
+        ${left === 0 ? '<strong>Reinicia ao sortear este tema</strong>' : ''}</dd></div>`;
+    }).join('')}</dl>
+  </fieldset>`;
+}
+
 function themeSettings() {
   const categories = roomThemeOptions();
   selectedThemes ??= new Set(categories.includes(themeFromLink) ? [themeFromLink] :
@@ -1654,6 +1670,7 @@ function renderGame() {
       ${settings}
       ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
+      ${intruder ? intruderDeckStatus() : ''}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
         ${owner ? `<button class="primary" data-action="start" ${canStart ? '' : 'disabled'}>Começar partida</button>` : ''}
