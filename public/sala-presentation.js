@@ -270,6 +270,7 @@ function salaScoreTimeline(board, picks, groups, through) {
   });
 }
 
+let salaReplaySpeed = 1;
 function salaScoreChart(timeline, picks, groups, key, escapeText) {
   if (timeline.length < 2) return '';
   const stage = salaScoreStage(key);
@@ -281,6 +282,11 @@ function salaScoreChart(timeline, picks, groups, key, escapeText) {
     <canvas width="480" height="212" aria-hidden="true"></canvas>
     <div class="sala-chart-replay">
       <button type="button" class="secondary" data-score-replay>Reproduzir replay</button>
+      <label for="sala-replay-speed">Velocidade</label>
+      <select id="sala-replay-speed">${[0.5, 1, 1.5, 2].map(speed =>
+        `<option value="${speed}"${speed === salaReplaySpeed ? ' selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select>
+      <button type="button" class="secondary" data-replay-previous disabled>Virada anterior</button>
+      <button type="button" class="secondary" data-replay-next disabled>Próxima virada</button>
       <span data-replay-status role="status"></span>
     </div>
     <label for="sala-chart-round">Consultar ${stage.toLowerCase()}</label>
@@ -312,10 +318,14 @@ function salaMountScoreChart(panel) {
   const timeline = JSON.parse(chart.dataset.timeline);
   const canvas = chart.querySelector('canvas');
   const pen = canvas.getContext('2d');
-  const roundPicker = chart.querySelector('select');
+  const roundPicker = chart.querySelector('#sala-chart-round');
   const output = chart.querySelector('[data-chart-readout]');
   const replayButton = chart.querySelector('[data-score-replay]');
   const replayStatus = chart.querySelector('[data-replay-status]');
+  const speedPicker = chart.querySelector('#sala-replay-speed');
+  const previousSwap = chart.querySelector('[data-replay-previous]');
+  const nextSwap = chart.querySelector('[data-replay-next]');
+  const turns = timeline.filter(point => point.passed);
   const swapButtons = [...chart.querySelectorAll('[data-chart-swap]')];
   const swapDetails = [...chart.querySelectorAll('[data-chart-swap-detail]')];
   const names = [...chart.querySelectorAll('[data-chart-name]')].map(node => node.textContent);
@@ -334,6 +344,8 @@ function salaMountScoreChart(panel) {
       (point.passed ? ' · Troca de liderança' : '');
     for (const detail of swapDetails) detail.hidden = Number(detail.dataset.chartSwapDetail) !== round;
     for (const button of swapButtons) button.setAttribute('aria-pressed', Number(button.dataset.chartSwap) === round);
+    previousSwap.disabled = !turns.some(turn => turn.round < round);
+    nextSwap.disabled = !turns.some(turn => turn.round > round);
     if (!pen) return;
     pen.clearRect(0, 0, canvas.width, canvas.height);
     pen.font = '14px system-ui';
@@ -393,7 +405,7 @@ function salaMountScoreChart(panel) {
         scheduleReplay();
       }
       updateReplayButton();
-    }, 900);
+    }, 900 / salaReplaySpeed);
   }
   function pauseReplay() {
     stopTimer();
@@ -411,6 +423,24 @@ function salaMountScoreChart(panel) {
     scheduleReplay();
     updateReplayButton();
   });
+  speedPicker.addEventListener('change', () => {
+    salaReplaySpeed = Number(speedPicker.value);
+    if (timer !== null) {
+      stopTimer();
+      scheduleReplay();
+    }
+  });
+  function jumpToSwap(point) {
+    if (!point) return;
+    stopTimer();
+    replay = true;
+    roundPicker.value = String(point.round);
+    draw(point.round);
+    replayStatus.textContent = 'Replay pausado na virada.';
+    updateReplayButton();
+  }
+  previousSwap.addEventListener('click', () => jumpToSwap(turns.findLast(turn => turn.round < Number(roundPicker.value))));
+  nextSwap.addEventListener('click', () => jumpToSwap(turns.find(turn => turn.round > Number(roundPicker.value))));
   function inspectRound() {
     stopTimer();
     replay = false;
@@ -431,7 +461,7 @@ function salaMountScoreChart(panel) {
     const rect = canvas.getBoundingClientRect();
     const px = (event.clientX - rect.left) * canvas.width / rect.width;
     let hit, nearest = 12;
-    for (const point of timeline.filter(entry => entry.passed)) {
+    for (const point of turns) {
       const centerX = rect.left + x(point.round) * rect.width / canvas.width;
       const centerY = rect.top + y(point.scores[point.leader > 0 ? 0 : 1]) * rect.height / canvas.height;
       const distance = Math.hypot(event.clientX - centerX, event.clientY - centerY);
