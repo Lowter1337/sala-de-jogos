@@ -3,6 +3,14 @@ let alibiDraftKey;
 
 const alibiRelationLabels = { question: 'A verificar', supports: 'Sustenta o álibi', contradicts: 'Contradição' };
 
+const alibiReviewLabels = { good: 'Confirmado no dossiê', partial: 'Parte da prova', revise: 'Precisa de revisão', open: 'Em aberto' };
+
+function alibiReviewMarkup(review, escape, confirmed = 'Confirmado no dossiê') {
+  if (!review) return '';
+  return `<p class="alibi-reconstruction-review" data-review-status="${review.status}">
+    <strong>${review.status === 'good' ? confirmed : alibiReviewLabels[review.status]}</strong> · ${escape(review.reason)}</p>`;
+}
+
 function alibiBoard(state, escape, name) {
   const { alibi, phase } = state;
   const editable = phase !== 'finished';
@@ -17,16 +25,22 @@ function alibiBoard(state, escape, name) {
     ${link.text ? '<p>' + escape(link.text) + '</p>' : ''}
     <small>${name(link.player)}</small>
     ${link.review ? '<p class="alibi-bot-review"><strong>Revisão de ' + name(link.review.player) + '</strong> · ' + escape(link.review.text) + '</p>' : ''}
+    ${alibiReviewMarkup(alibi.reconstruction?.links.find(item => item.id === link.id), escape)}
     ${remove('link', link.id, 'vínculo')}</li>`).join('');
   const timeline = alibi.board.timeline.map(event => `<li class="alibi-timeline-item">
     <time datetime="${event.time}">${event.time}</time>
     <div><strong>${escape(event.text)}</strong><small>${event.clue === null ? '' : clueTitle(event.clue) + ' · '}${name(event.player)}</small></div>
+    ${alibiReviewMarkup(alibi.reconstruction?.timeline.find(item => item.id === event.id), escape, 'Horário coincide')}
     ${remove('event', event.id, 'evento')}</li>`).join('');
+  const events = alibi.reconstruction?.events.map(event => `<li class="alibi-timeline-item">
+    <time datetime="${event.time}">${event.time}</time><div><strong>${escape(event.text)}</strong>
+    <small>${event.clues.map(clueTitle).join(' · ')}</small></div></li>`).join('');
   return `<section class="alibi-panel alibi-investigation" aria-labelledby="alibi-board-title">
     <div class="alibi-board-heading"><div><p class="eyebrow">Só sua equipe vê</p><h2 id="alibi-board-title">Quadro de investigação</h2></div>
     <span>${alibi.board.links.filter(link => link.relation === 'contradicts').length} ${alibi.board.links.filter(link => link.relation === 'contradicts').length === 1 ? 'contradição marcada' : 'contradições marcadas'}</span></div>
-    <p>Registre hipóteses e horários para a equipe consultar. As marcações vêm da equipe.</p>
-    <div class="alibi-organizer">
+    <p>${editable ? 'Registre hipóteses e horários para a equipe consultar. As marcações vêm da equipe.'
+      : 'Compare sua investigação com o dossiê. As revisões avaliam os vínculos e os horários registrados pela equipe.'}</p>
+    <div class="alibi-organizer" data-alibi-final="${!editable}">
       <section><h3>Vínculos entre suspeitos e pistas</h3>
         ${editable ? `<form id="alibi-link-form">
           <label for="alibi-board-suspect">Suspeito</label><select id="alibi-board-suspect" name="boardSuspect" required>
@@ -40,7 +54,8 @@ function alibiBoard(state, escape, name) {
           <button class="secondary">Salvar vínculo</button></form>` : ''}
         ${links ? '<ul class="alibi-links" aria-label="Vínculos da equipe">' + links + '</ul>' : '<p class="muted">Nenhum vínculo registrado.</p>'}
       </section>
-      <section><h3>Linha do tempo</h3>
+      ${events ? '<section class="alibi-official"><h3>Linha do tempo oficial</h3><ol class="alibi-timeline" aria-label="Cronologia oficial">' + events + '</ol></section>' : ''}
+      <section><h3>${editable ? 'Linha do tempo' : 'Linha do tempo da equipe'}</h3>
         ${editable ? `<form id="alibi-timeline-form">
           <label for="alibi-event-time">Horário</label><input id="alibi-event-time" name="eventTime" type="time" required value="${escape(alibiDraft.eventTime ?? '')}">
           <label for="alibi-event-text">O que aconteceu?</label>
@@ -112,6 +127,16 @@ function alibiHud(state, escape) {
     <p class="eyebrow">Resultado do caso</p><h2>${alibi.winner === null ? 'Nenhuma equipe resolveu o caso' : 'Equipe ' + (alibi.winner + 1) + ' venceu'}</h2>
     <p><strong>${escape(alibi.suspects[solve.suspect][0])}</strong> · ${[solve.evidence].flat().map(evidenceTitle).join(' + ')}</p>
     <p>${escape(solve.why)}</p>
+    <a class="text-button" href="#alibi-board-title">Comparar quadro e cronologia oficial</a>
+    <h3>Vereditos da sua equipe</h3>
+    ${alibi.reconstruction.verdicts.length ? '<ol class="alibi-verdict-review">' +
+      alibi.reconstruction.verdicts.map(verdict => {
+        const proof = [solve.evidence].flat();
+        const matched = verdict.evidence.filter(id => proof.includes(id)).length;
+        return `<li><strong>${escape(alibi.suspects[verdict.suspect][0])}</strong> · ${verdict.evidence.map(evidenceTitle).join(' + ')}
+          <p>${verdict.correctSuspect ? 'Suspeito certo.' : 'Suspeito diferente do confirmado no dossiê.'}
+          ${verdict.correctEvidence ? 'Evidência completa.' : matched ? 'Parte da prova foi encontrada. Faltou cruzá-la com a evidência da solução.' : 'As pistas escolhidas não fazem parte da prova decisiva.'}</p></li>`;
+      }).join('') + '</ol>' : '<p>A equipe não apresentou um veredito.</p>'}
     ${solve.falseClues?.length ? '<h3>Pistas enganosas</h3><ul>' + solve.falseClues.map(([id, explanation]) =>
       '<li><strong>' + evidenceTitle(id) + '</strong> · ' + escape(explanation) + '</li>').join('') + '</ul>' : ''}
     ${me === host && !state.practice && !state.night ? '<button class="primary" data-action="reset">Abrir outro caso</button>' : ''}</section>` : '';

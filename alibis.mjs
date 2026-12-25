@@ -242,6 +242,126 @@ const alibiLevels = { beginner: 'Iniciante', intermediate: 'Intermediário', adv
 const alibiLevel = dossier => dossier.difficulty ?? 'beginner';
 const alibiProof = dossier => Array.isArray(dossier.evidence) ? dossier.evidence : [dossier.evidence];
 
+const alibiReconstructions = {
+  taça: { support: [[0, 1], [2, 3], [3, 4]], events: [
+    ['20:45', 'Davi aparece de casaco na foto da premiação.', [5]],
+    ['20:50', 'O zelador tranca o vestiário. A sala fica fechada até 21h10.', [2]],
+    ['20:58', 'A taça ainda está na estante.', [0]],
+    ['21:00', 'A taça desaparece. Nara fecha o caixa, Celina está no ar e Breno recebe o ônibus.', [1, 3, 4]],
+    ['21:02', 'A ausência da taça é registrada.', [0]],
+  ] },
+  rolo: { support: [[0, 0], [2, 1], [3, 2]], events: [
+    ['18:00', 'O ensaio começa. Ele termina antes das 18h40.', [3]],
+    ['19:00', 'A sala de ensaio é fechada e fica vazia até 20h.', [4]],
+    ['19:30', 'O rolo some. Lia está no saguão, Helena atende no café e Ícaro recebe os cartazes no pátio.', [0, 1, 2]],
+    ['20:00', 'Termina a interdição da sala de ensaio.', [4]],
+  ] },
+  quadro: { support: [[0, 1], [2, 3], [3, 0]], events: [
+    ['13:00', 'A cadeira prevista para a leitura é colocada no jardim.', [2]],
+    ['14:50', 'A chuva fecha o jardim e cancela a leitura.', [4]],
+    ['15:10', 'O quadro é trocado. Fátima está na oficina, Malu guia a visita e João atende no balcão.', [0, 1, 3]],
+    ['16:00', 'Termina o fechamento do jardim.', [4]],
+  ] },
+  disco: { support: [[1, 1], [2, 3], [3, 0]], events: [
+    ['23:00', 'O estúdio externo é fechado e fica vazio até a meia-noite.', [4]],
+    ['23:40', 'O disco some. Rosa atende no ar, Gil revisa a pauta e Cris recebe o convidado.', [0, 1, 3]],
+  ] },
+  bandeira: { support: [[0, 1], [2, 3], [3, 5]], events: [
+    ['17:00', 'Uma cópia do mapa do cortejo já está na entrada.', [0]],
+    ['18:00', 'O palco é isolado por atraso na montagem.', [4]],
+    ['18:20', 'A bandeira some. Jéssica está no caixa, Cida toca no camarim e Leo entrega o mapa.', [1, 3, 5]],
+    ['18:35', 'Termina o isolamento do palco.', [4]],
+  ] },
+  origami: { support: [[0, 1], [2, 3], [3, 0]], events: [
+    ['14:00', 'Nino retira papel. A lista registra apenas o material.', [2]],
+    ['15:50', 'A oficina é esvaziada e trancada.', [4]],
+    ['16:05', 'O troféu some. Bia está no auditório, Aline assina a súmula e Tomás troca os ingressos.', [0, 1, 3]],
+    ['16:30', 'Termina o fechamento da oficina.', [4]],
+  ] },
+  maquete: { support: [[0, 3], [2, 0], [3, 2]], events: [
+    ['17:00', 'A manutenção fecha a sala de impressão.', [4]],
+    ['17:10', 'A maquete sai do laboratório. Luana está no planetário, Tânia na entrada e Joel no pátio.', [0, 2, 3]],
+    ['17:25', 'Termina o fechamento da sala de impressão.', [4]],
+  ] },
+  receita: { support: [[0, 4], [1, 0], [2, 3]], events: [
+    ['11:40', 'Ravi reserva uma mesa. A reserva não registra presença.', [1]],
+    ['12:00', 'A biblioteca é esvaziada e fechada.', [5]],
+    ['12:05', 'Ada começa a apresentação na oficina.', [4]],
+    ['12:15', 'O caderno some. Ada segue na oficina, Luan atende o salão e Neli entrega o troféu.', [0, 3, 4]],
+    ['12:20', 'Termina a transmissão da oficina.', [4]],
+    ['13:00', 'Termina o fechamento da biblioteca.', [5]],
+  ] },
+  medalha: { support: [[1, 5], [2, 1], [3, 0]], events: [
+    ['14:00', 'A sala de ensaio é lacrada e fica vazia.', [3]],
+    ['14:20', 'A medalha some. Vera está na loja, Ísis apresenta o concurso e Dora distribui senhas.', [0, 1, 5]],
+    ['14:45', 'A sala de ensaio é aberta.', [3]],
+  ] },
+  selo: { support: [[0, 1], [1, 3], [3, 5]], events: [
+    ['20:05', 'Começa o trecho contínuo da filmagem de Lina na bilheteria.', [1]],
+    ['20:10', 'O selo some. Ari entra no arquivo com a credencial C-7. Neto anuncia no palco e Sueli confere mapas.', [2, 3, 4, 5]],
+    ['20:15', 'Termina o trecho da filmagem da bilheteria.', [1]],
+  ] },
+  cartaz: { support: [[0, 3], [2, 4], [3, 0]], clock: [2, '18:42', '18:30'], events: [
+    ['18:30', 'O cartaz some. Iara entra na galeria. A câmera marca 18h42 porque está 12 minutos adiantada.', [2, 5]],
+    ['18:30', 'Téo entrega o pedido, Moara responde ao público e Dinho confere os bilhetes.', [0, 3, 4]],
+  ] },
+  fita: { support: [[1, 2], [2, 4], [3, 5]], events: [
+    ['22:20', 'A fita some. Beto, registrado como Faísca, entra na cabine.', [1, 3]],
+    ['22:20', 'Jana entrega água, Noa anuncia o resultado e Gil entrega o troféu.', [2, 4, 5]],
+  ] },
+};
+
+function alibiAssessLink(link, dossier, reconstruction, suspects) {
+  const suspect = suspects[link.suspect];
+  const proof = alibiProof(dossier);
+  const falseClue = dossier.falseClues?.find(([id]) => id === link.clue);
+  const support = reconstruction.support.find(([, id]) => id === link.clue);
+  const result = (status, reason) => ({ id: link.id, status, reason });
+  if (falseClue) return result(link.relation === 'question' ? 'good' : 'revise', falseClue[1]);
+  if (proof.includes(link.clue) && suspect === dossier.suspect) {
+    if (link.relation === 'supports') return result('revise', 'A evidência faz parte da contradição do depoimento, em vez de sustentar o álibi.');
+    return proof.length > 1 ? result('partial', 'A pista é parte da prova. Ela precisa ser cruzada com a outra evidência destacada na revelação.')
+      : result('good', dossier.why);
+  }
+  if (support?.[0] === suspect) return link.relation === 'contradicts'
+    ? result('revise', 'O registro confirma a presença desta pessoa no local e horário declarados.')
+    : result('good', 'O registro sustenta o álibi desta pessoa no horário investigado.');
+  if (support) return result('open', 'O registro confirma o álibi de outra pessoa. Sozinho, ele não resolve este vínculo.');
+  return result('open', 'O dossiê não permite confirmar essa ligação entre a pista e a pessoa.');
+}
+
+function alibiAssessTime(event, reconstruction, dossier) {
+  if (event.clue === null) return { id: event.id, status: 'open', reason: 'Compare a anotação com a cronologia oficial. Nenhuma fonte foi vinculada.' };
+  const [clockId, reported, official] = reconstruction.clock ?? [];
+  if (event.clue === clockId && event.time === reported) {
+    return { id: event.id, status: 'revise', reason: 'O relógio da câmera estava adiantado. No horário oficial, eram ' + official + '.' };
+  }
+  const falseClue = dossier.falseClues?.find(([id]) => id === event.clue);
+  if (falseClue) return { id: event.id, status: 'revise', reason: falseClue[1] };
+  const matches = reconstruction.events.some(([time, , clues]) => time === event.time && clues.includes(event.clue));
+  return { id: event.id, status: matches ? 'good' : 'open', reason: matches
+    ? 'O horário coincide com o registro ligado a essa pista. Compare a descrição com o acontecimento oficial.'
+    : 'O dossiê não confirma esse horário para a pista vinculada. Confira se é outro acontecimento ou apenas uma estimativa.' };
+}
+
+function alibiReconstruct(match, team, dossier) {
+  const narrative = alibiReconstructions[match.case];
+  const proof = alibiProof(dossier);
+  const board = team.board ?? { links: [], timeline: [] };
+  return {
+    events: narrative.events.map(([time, text, clues]) => ({ time, text, clues })),
+    links: board.links.map(link => alibiAssessLink(link, dossier, narrative, match.suspects)),
+    timeline: board.timeline.map(event => alibiAssessTime(event, narrative, dossier)),
+    verdicts: team.tried.map(entry => {
+      const [index, values] = entry.split(':');
+      const suspect = Number(index);
+      const evidence = values.split(',').map(Number);
+      const correctSuspect = match.suspects[suspect] === dossier.suspect;
+      return { suspect, evidence, correctSuspect, correctEvidence: proof.every(id => evidence.includes(id)) };
+    }),
+  };
+}
+
 export function alibiView(room, player) {
   if (room.phase === 'lobby') return { alibi: {
     cases: Object.entries(alibiCases).map(([id, item]) => ({ id, title: item.title, place: item.place, difficulty: alibiLevel(item) })),
@@ -268,6 +388,7 @@ export function alibiView(room, player) {
       },
       teams: match.teams.map(({ members, clues, attempts }) => ({ members, clues: clues.length, attempts })),
       winner: finished ? match.winner : undefined,
+      reconstruction: finished ? alibiReconstruct(match, team, dossier) : undefined,
       solution: finished ? { suspect: match.suspects.indexOf(dossier.suspect), evidence: dossier.evidence, why: dossier.why, falseClues: dossier.falseClues ?? [] } : undefined,
     },
   };

@@ -68,3 +68,14 @@
 .alibi-timeline-item time { font-variant-numeric: tabular-nums; font-weight: 750; color: #224c52; }
 .alibi-timeline-item div { flex: 1 1 8rem; }
 @media (max-width: 720px) { .alibi-organizer { grid-template-columns: minmax(0, 1fr); } }
+
+.alibi-official { margin-block: .8rem; padding: .8rem; border: 1px solid #aac2bd; border-radius: .55rem; background: #edf5ef; }
+.alibi-official h3 { margin: 0; }
+.alibi-reconstruction-review { padding: .4rem .55rem; margin: .35rem 0; border-radius: .35rem; background: #f2ede2; color: #37342b; }
+.alibi-reconstruction-review[data-review-status="good"] { background: #e1eee5; color: #224333; }
+.alibi-reconstruction-review[data-review-status="revise"] { background: #f7e4df; color: #722e31; }
+.alibi-timeline-item .alibi-reconstruction-review { flex-basis: 100%; }
+.alibi-verdict-review li { padding-block: .35rem; }
+.alibi-verdict-review p { margin: .2rem 0; }
+.alibi-organizer[data-alibi-final="true"] > section:first-child { grid-column: 1 / -1; }
+.alibi-organizer > .alibi-official { margin: 0; border-color: #aac2bd; }
