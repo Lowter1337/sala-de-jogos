@@ -19,6 +19,7 @@ const archive = gameKey === 'expedicao-ao-arquivo';
 const atlasGame = gameKey === 'atlas-dos-vinculos';
 const alibiGame = gameKey === 'arquivo-de-alibis';
 let alibiCase = 'random';
+let alibiDifficulty = 'all';
 const feiraGame = gameKey === 'feira-da-madrugada';
 let feiraLength = 6;
 const gambGame = gameKey === 'operacao-gambiarra';
@@ -1405,7 +1406,7 @@ function renderGame() {
     alibiMount(game, state, send);
     const chat = byId('alibi-notes');
     chat.scrollTop = scroll ?? chat.scrollHeight;
-    if (['alibi-note', 'alibi-suspect', 'alibi-clue'].includes(focused)) byId(focused)?.focus({ preventScroll: true });
+    if (['alibi-note', 'alibi-suspect', 'alibi-clue', 'alibi-clue-2'].includes(focused)) byId(focused)?.focus({ preventScroll: true });
     if (cursor) byId('alibi-note')?.setSelectionRange(...cursor);
     return;
   }
@@ -1502,9 +1503,12 @@ function renderGame() {
   let content;
   if (phase === 'lobby') {
     let settings = '';
-    if (owner && alibiGame) settings = `<label for="alibi-case">Caso da investigação</label>
-      <select id="alibi-case"><option value="random">Caso surpresa</option>${state.alibi.cases.map(({ id, title }) =>
-        `<option value="${escape(id)}" ${id === alibiCase ? 'selected' : ''}>${escape(title)}</option>`).join('')}</select>`;
+    if (owner && alibiGame) settings = `<div class="room-settings">
+      <div><label for="alibi-difficulty">Dificuldade</label><select id="alibi-difficulty">
+      <option value="all">Todas as dificuldades</option>${Object.entries(state.alibi.levels).map(([key, label]) =>
+        `<option value="${key}" ${key === alibiDifficulty ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
+      <div><label for="alibi-case">Caso da investigação</label>
+      <select id="alibi-case">${alibiCaseOptions(state.alibi.cases, alibiDifficulty, alibiCase, escape)}</select></div></div>`;
     if (owner && gambGame) settings = gambSettings(state.ops);
     if (owner && feiraGame) settings = `<label for="feira-rounds">Rodadas de mercado</label><select id="feira-rounds">${state.feira.rounds.map(rounds =>
       `<option value="${rounds}" ${rounds === feiraLength ? 'selected' : ''}>${rounds} rodadas</option>`).join('')}</select>`;
@@ -1673,6 +1677,11 @@ game.addEventListener('input', event => {
 });
 game.addEventListener('change', event => {
   if (event.target.dataset.cityRole) send('city-role-setting', { role: event.target.dataset.cityRole, enabled: event.target.checked });
+  if (event.target.id === 'alibi-difficulty') {
+    alibiDifficulty = event.target.value;
+    if (!state.alibi.cases.some(item => item.id === alibiCase && (alibiDifficulty === 'all' || item.difficulty === alibiDifficulty))) alibiCase = 'random';
+    byId('alibi-case').innerHTML = alibiCaseOptions(state.alibi.cases, alibiDifficulty, alibiCase, escape);
+  }
   if (event.target.id === 'alibi-case') alibiCase = event.target.value;
   if (event.target.id === 'feira-rounds') feiraLength = Number(event.target.value);
   if (event.target.id === 'gamb-scene') {
@@ -1855,7 +1864,7 @@ game.addEventListener('click', async event => {
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
     categories: button.dataset.action === 'start' && !atlasGame && !cityGame && !gambGame && !feiraGame && !alibiGame ? [...selectedThemes] : undefined,
-    alibiCase: alibiGame ? alibiCase : undefined,
+    alibiCase: alibiGame ? alibiCase : undefined, alibiDifficulty: alibiGame ? alibiDifficulty : undefined,
     feiraRounds: feiraGame ? feiraLength : undefined,
     opsScene: gambGame ? gambScene : undefined, opsMinutes: gambGame ? gambMinutes : undefined,
     cityTalkTime: cityGame ? cityTalkTime : undefined,

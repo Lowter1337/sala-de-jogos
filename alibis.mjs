@@ -113,14 +113,138 @@ const alibiCases = {
     suspect: 1, evidence: 4,
     why: 'Nino disse que estava na oficina às 16h05. O aviso mostra que ninguém podia entrar nesse intervalo.',
   },
+  maquete: {
+    difficulty: 'intermediate', title: 'A maquete do coreto', place: 'Feira de Ciências',
+    brief: 'A maquete da praça saiu do laboratório às 17h10. A equipe precisa verificar os registros antes de acusar alguém.',
+    suspects: [
+      ['Luana', 'Estava no planetário explicando Saturno às 17h10.'],
+      ['Miguel', 'Fiquei na sala de impressão preparando etiquetas às 17h10.'],
+      ['Tânia', 'Às 17h10 eu recebia o grupo na entrada.'],
+      ['Joel', 'Eu estava no pátio acompanhando o teste do carrinho às 17h10.'],
+    ],
+    rooms: [
+      ['Entrada', 'Foto da recepção', 'A foto marcada às 17h10 mostra Tânia entregando crachás ao grupo.'],
+      ['Planetário', 'Ficha anônima', 'Sem assinatura ou horário: “Vi um casaco prateado perto da maquete. Devia ser Luana.” A feira emprestou vários casacos iguais.'],
+      ['Pátio', 'Vídeo do carrinho', 'Joel aparece ao lado do cronômetro do teste às 17h10.'],
+      ['Cabine de som', 'Gravação sobre Saturno', 'Luana respondia a uma pergunta no planetário às 17h10. O relógio da cabine identifica o minuto.'],
+      ['Sala de impressão', 'Ata da manutenção', 'A equipe da manutenção lacrou e esvaziou a sala de impressão das 17h às 17h25.'],
+      ['Laboratório', 'Etiqueta da maquete', 'A etiqueta diz “Praça do Coreto”. A recepção usava o mesmo modelo de etiqueta para todas as exposições.'],
+    ],
+    suspect: 1, evidence: 4, falseClues: [[1, 'O bilhete tira uma conclusão pela roupa, que não identificava uma única pessoa. A gravação confirma onde Luana estava.']],
+    why: 'Miguel disse que imprimia etiquetas às 17h10. A ata atesta que a sala permaneceu lacrada e vazia nesse horário.',
+  },
+  receita: {
+    difficulty: 'intermediate', title: 'O caderno da festa', place: 'Festival da Cocada',
+    brief: 'O caderno de receitas da família sumiu da exposição às 12h15.',
+    suspects: [
+      ['Ada', 'Eu estava na oficina de degustação às 12h15.'],
+      ['Luan', 'Ajudava a fila do salão às 12h15.'],
+      ['Neli', 'Às 12h15 entreguei o troféu do concurso no palco.'],
+      ['Ravi', 'Detalhava as fichas do concurso na biblioteca às 12h15.'],
+    ],
+    rooms: [
+      ['Recepção', 'Folha da fila', 'A coordenadora confirmou que Luan organizava a fila do salão às 12h15.'],
+      ['Biblioteca', 'Agenda de reserva', 'Ravi reservou a mesa às 11h40. A agenda registra reservas, não confirma presença.'],
+      ['Corredor', 'Bilhete no avental', 'Um bilhete afirma: “Ada saiu da degustação às 12h05.” O papel não tem assinatura e não explica quem escreveu.'],
+      ['Palco', 'Vídeo da entrega', 'A transmissão mostra Neli entregando o troféu no palco às 12h15.'],
+      ['Degustação', 'Vídeo da oficina', 'Ada apresentou a receita em uma transmissão contínua entre 12h05 e 12h20.'],
+      ['Secretaria', 'Registro da reforma', 'Às 12h a biblioteca foi esvaziada e ficou fechada até as 13h. Nenhum participante permaneceu no local.'],
+    ],
+    suspect: 3, evidence: 5, falseClues: [[2, 'A transmissão mostra Ada na oficina durante todo o período. O bilhete contradiz o registro contínuo.']],
+    why: 'Ravi afirmou que preenchia fichas na biblioteca às 12h15, quando o registro oficial aponta que ela estava vazia e fechada.',
+  },
+  medalha: {
+    difficulty: 'intermediate', title: 'A medalha de papel', place: 'Festival do Bairro',
+    brief: 'A medalha artesanal saiu da vitrine durante o intervalo das 14h20.',
+    suspects: [
+      ['Eva', 'Às 14h20 eu estava na sala de ensaio guardando os instrumentos.'],
+      ['Vera', 'Eu montava as prateleiras da loja às 14h20.'],
+      ['Ísis', 'Estava apresentando o concurso no pátio às 14h20.'],
+      ['Dora', 'Eu distribuía as senhas no saguão às 14h20.'],
+    ],
+    rooms: [
+      ['Saguão', 'Controle de senhas', 'Dora registrou a senha 42 às 14h20 na presença da coordenação.'],
+      ['Pátio', 'Vídeo do concurso', 'A gravação das 14h20 mostra Ísis falando com o júri do pátio.'],
+      ['Loja', 'Foto reenviada', 'Uma mensagem acusa Vera de aparecer ao fundo da vitrine às 14h20. No canto da própria foto consta o dia da montagem, dois dias antes do festival.'],
+      ['Sala de ensaio', 'Aviso do encarregado', 'A sala foi lacrada às 14h e aberta às 14h45. A inspeção confirmou que estava vazia.'],
+      ['Exposição', 'Recibo de devolução', 'A medalha foi retirada na semana anterior para uma foto e devolvida no mesmo dia.'],
+      ['Estoque', 'Registro da montagem', 'Uma funcionária e a supervisora registraram Vera montando a prateleira da loja às 14h20.'],
+    ],
+    suspect: 0, evidence: 3, falseClues: [[2, 'A data na imagem é da montagem. Ela não mostra onde Vera estava no dia do sumiço.']],
+    why: 'Eva disse que guardava instrumentos na sala de ensaio às 14h20. O encarregado registrou que ela estava lacrada e vazia.',
+  },
+  selo: {
+    difficulty: 'advanced', title: 'O selo da inauguração', place: 'Arquivo Ferroviário',
+    brief: 'O selo comemorativo sumiu da sala de arquivo às 20h10. Os registros usam códigos, e há anotações sem assinatura.',
+    suspects: [
+      ['Lina', 'Eu atendia a fila da bilheteria às 20h10.'],
+      ['Neto', 'Eu estava no palco fazendo o anúncio das 20h10.'],
+      ['Ari', 'Eu estava no café às 20h10 preparando a bandeja.'],
+      ['Sueli', 'Eu organizava os mapas da sala de leitura às 20h10.'],
+    ],
+    rooms: [
+      ['Recepção', 'Bilhete sem assinatura', '“A credencial C-7 era de Lina. Procurem na bilheteria.” O bilhete não traz número de protocolo.'],
+      ['Bilheteria', 'Gravação do caixa', 'Lina aparece na filmagem contínua da bilheteria das 20h05 às 20h15.'],
+      ['Sala de arquivo', 'Livro de entrada', 'Às 20h10, o portador da credencial C-7 assinou entrada na sala de arquivo. A arquivista conferiu o rosto com a foto da credencial. O livro não registra o nome.'],
+      ['Palco', 'Áudio da programação', 'Neto fez o anúncio no palco às 20h10. A transmissão foi ao vivo.'],
+      ['Administração', 'Cadastro assinado das credenciais', 'C-7 corresponde a Ari, com foto conferida. A emissão foi única naquele dia. A credencial de Lina foi B-2.'],
+      ['Sala de leitura', 'Protocolo de mapas', 'Sueli e a atendente assinaram a conferência dos mapas na sala de leitura às 20h10.'],
+    ],
+    suspect: 2, evidence: [2, 4], falseClues: [[0, 'O cadastro assinado contradiz o bilhete. A credencial de Lina era B-2.']],
+    why: 'O livro localiza a pessoa de credencial C-7 na sala de arquivo às 20h10. O cadastro identifica essa pessoa como Ari, que afirmou estar no café.',
+  },
+  cartaz: {
+    difficulty: 'advanced', title: 'O cartaz desaparecido', place: 'Mostra da Meia-Noite',
+    brief: 'O cartaz original sumiu da galeria às 18h30 pelo horário oficial. Algumas câmeras usam o relógio local.',
+    suspects: [
+      ['Téo', 'Às 18h30 eu estava no café entregando o pedido da mesa 2.'],
+      ['Iara', 'Eu cheguei à galeria só às 18h42. Às 18h30 estava no pátio.'],
+      ['Moara', 'Eu mediava a conversa na sala de leitura às 18h30.'],
+      ['Dinho', 'Às 18h30 eu conferia os bilhetes na entrada.'],
+    ],
+    rooms: [
+      ['Entrada', 'Conferência de bilhetes', 'Dinho e a coordenadora registraram juntos o último grupo às 18h30.'],
+      ['Pátio', 'Captura cortada', 'Uma foto reenviada diz “Iara no pátio às 18h30”, mas no calendário visível no canto aparece a data do ensaio de ontem.'],
+      ['Galeria', 'Imagem original da galeria', 'Uma gravação mostra Iara entrando na galeria quando o relógio da câmera exibe 18h42. A data é a de hoje.'],
+      ['Café', 'Canhoto da mesa 2', 'Às 18h30, Téo entregou o pedido na mesa. O gerente e a cliente confirmaram o horário oficial.'],
+      ['Sala de leitura', 'Áudio da conversa', 'Moara respondia ao público às 18h30, horário indicado na transmissão ao vivo.'],
+      ['Controle', 'Relatório de sincronização', 'Comparada ao relógio oficial, a câmera da galeria estava adiantada exatamente 12 minutos durante toda a mostra.'],
+    ],
+    suspect: 1, evidence: [2, 5], falseClues: [[1, 'A data visível é a do ensaio. A foto não serve como álibi para o dia do sumiço.']],
+    why: 'A imagem mostra Iara na galeria às 18h42 da câmera. O relatório manda subtrair 12 minutos: eram 18h30 oficiais, quando Iara disse estar no pátio.',
+  },
+  fita: {
+    difficulty: 'advanced', title: 'A fita da final', place: 'Festival do Fliperama',
+    brief: 'A fita com a gravação da final desapareceu da cabine às 22h20. Os acompanhantes foram orientados a usar apelidos de crachá.',
+    suspects: [
+      ['Beto', 'Fiquei na sala da final comemorando às 22h20. Nem fui à cabine.'],
+      ['Jana', 'Às 22h20 eu estava na praça de alimentação distribuindo água.'],
+      ['Noa', 'Às 22h20 eu avisava os resultados na sala da final.'],
+      ['Gil', 'Estava na mesa de troféus fazendo a entrega das 22h20.'],
+    ],
+    rooms: [
+      ['Saguão', 'Mapa dos apelidos', 'Mapa improvisado sem carimbo: “Faísca = Jana”. Há um aviso na recepção para consultar o credenciamento oficial.'],
+      ['Credenciamento', 'Cadastro oficial dos crachás', 'Faísca é o apelido exclusivo de Beto. Jana usava Sete, e os crachás foram conferidos contra as fotos.'],
+      ['Praça de alimentação', 'Depoimento da copeira', 'Às 22h20, Jana entregou a última caixa de água ao balcão da praça.'],
+      ['Cabine', 'Depoimento do técnico', 'Às 22h20, a pessoa com crachá Faísca entrou na cabine. O técnico reconheceu a pessoa da foto no crachá, mas não sabia o nome.'],
+      ['Sala da final', 'Transmissão do resultado', 'Noa anunciou os resultados às 22h20. A gravação mostra apenas a área do microfone.'],
+      ['Mesa de troféus', 'Recibo do troféu', 'Gil assinou a entrega às 22h20 na mesa de troféus, junto da vencedora.'],
+    ],
+    suspect: 0, evidence: [1, 3], falseClues: [[0, 'A informação do mapa improvisado diverge do cadastro oficial. Jana usava o apelido Sete.']],
+    why: 'O técnico situou Faísca na cabine às 22h20. O cadastro prova que Faísca era Beto, que afirmou estar na sala da final.',
+  },
 };
 
 const alibiLinks = [[1, 2], [0, 3, 4], [0, 4, 5], [1, 4], [1, 2, 3, 5], [2, 4]];
 const alibiAttempts = 3;
+const alibiLevels = { beginner: 'Iniciante', intermediate: 'Intermediário', advanced: 'Avançado' };
+const alibiLevel = dossier => dossier.difficulty ?? 'beginner';
+const alibiProof = dossier => Array.isArray(dossier.evidence) ? dossier.evidence : [dossier.evidence];
 
 export function alibiView(room, player) {
   if (room.phase === 'lobby') return { alibi: {
-    cases: Object.entries(alibiCases).map(([id, item]) => ({ id, title: item.title, place: item.place })),
+    cases: Object.entries(alibiCases).map(([id, item]) => ({ id, title: item.title, place: item.place, difficulty: alibiLevel(item) })),
+    levels: alibiLevels,
   } };
   const match = room.alibi;
   const dossier = alibiCases[match.case];
@@ -129,7 +253,8 @@ export function alibiView(room, player) {
   const finished = room.phase === 'finished';
   return {
     alibi: {
-      title: dossier.title, place: dossier.place, brief: dossier.brief, suspects: match.suspects.map(index => dossier.suspects[index]),
+      title: dossier.title, place: dossier.place, brief: dossier.brief, difficulty: alibiLevels[alibiLevel(dossier)],
+      proofCount: alibiProof(dossier).length, suspects: match.suspects.map(index => dossier.suspects[index]),
       rooms: dossier.rooms.map(([name], index) => ({ name, links: alibiLinks[index] })),
       team: mine, position: team.position, attempts: team.attempts, limit: alibiAttempts,
       clues: (finished ? dossier.rooms.map((_, i) => i) : team.clues).map(id => ({
@@ -138,7 +263,7 @@ export function alibiView(room, player) {
       notes: team.notes.slice(-30),
       teams: match.teams.map(({ members, clues, attempts }) => ({ members, clues: clues.length, attempts })),
       winner: finished ? match.winner : undefined,
-      solution: finished ? { suspect: match.suspects.indexOf(dossier.suspect), evidence: dossier.evidence, why: dossier.why } : undefined,
+      solution: finished ? { suspect: match.suspects.indexOf(dossier.suspect), evidence: dossier.evidence, why: dossier.why, falseClues: dossier.falseClues ?? [] } : undefined,
     },
   };
 }
@@ -148,9 +273,11 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
   if (data.action === 'start') {
     requireGame(host && room.phase === 'lobby' && [4, 6, 8].includes(room.players.length) &&
       data.groupMembers?.length === 2, 'Forme duas equipes com 4, 6 ou 8 pessoas.');
-    const ids = Object.keys(alibiCases);
+    const level = data.alibiDifficulty ?? 'all';
+    requireGame(level === 'all' || (typeof level === 'string' && Object.hasOwn(alibiLevels, level)), 'Escolha uma dificuldade válida.');
+    const ids = Object.keys(alibiCases).filter(id => level === 'all' || alibiLevel(alibiCases[id]) === level);
     const id = data.alibiCase === undefined || data.alibiCase === 'random' ? ids[randomInt(ids.length)] : data.alibiCase;
-    requireGame(typeof id === 'string' && Object.hasOwn(alibiCases, id), 'Escolha um caso válido.');
+    requireGame(typeof id === 'string' && Object.hasOwn(alibiCases, id) && ids.includes(id), 'Escolha um caso dessa dificuldade.');
     const indices = alibiCases[id].suspects.map((_, index) => index);
     const suspects = Array.from({ length: indices.length }, () => indices.splice(randomInt(indices.length), 1)[0]);
     room.alibi = { case: id, suspects, winner: null, teams: data.groupMembers.map(members => ({
@@ -188,13 +315,17 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
     }
     case 'alibi-verdict': {
       requireGame(team.clues.length >= 3 && team.attempts < alibiAttempts, 'Colete pelo menos três pistas e confira as tentativas restantes.');
+      const proof = alibiProof(dossier);
+      const evidence = Array.isArray(data.evidence) ? data.evidence : [data.evidence];
       requireGame(Number.isInteger(data.suspect) && dossier.suspects[data.suspect] &&
-        Number.isInteger(data.evidence) && team.clues.includes(data.evidence), 'Escolha um suspeito e uma pista que a sua equipe encontrou.');
-      const pair = data.suspect + ':' + data.evidence;
+        evidence.length === proof.length && new Set(evidence).size === proof.length &&
+        evidence.every(id => Number.isInteger(id) && team.clues.includes(id)),
+        proof.length === 2 ? 'Escolha um suspeito e duas pistas diferentes que a equipe encontrou.' : 'Escolha um suspeito e uma pista que a equipe encontrou.');
+      const pair = data.suspect + ':' + [...evidence].sort((a, b) => a - b).join(',');
       requireGame(!team.tried.includes(pair), 'A equipe já apresentou esse suspeito com essa pista.');
       team.tried.push(pair);
       team.attempts++;
-      if (match.suspects[data.suspect] === dossier.suspect && data.evidence === dossier.evidence) {
+      if (match.suspects[data.suspect] === dossier.suspect && proof.every(id => evidence.includes(id))) {
         match.winner = match.teams.indexOf(team);
         for (const member of room.players.filter(candidate => team.members.includes(candidate.id))) member.score = 1;
         room.phase = 'finished';
