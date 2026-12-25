@@ -1,7 +1,7 @@
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
-import { intruderDeck } from './intruder-deck.mjs';
+import { intruderChallenges } from './intruder-challenges.mjs';
 
-const intruderThemes = Object.keys(intruderDeck);
+const intruderThemes = Object.keys(intruderChallenges);
 const intruderLengths = [4, 6, 8];
 
 function shuffleIntruder(items, randomInt) {
@@ -13,23 +13,21 @@ function shuffleIntruder(items, randomInt) {
 }
 
 function startIntruderRound(room, randomInt) {
-  const pool = activeThemes(room, intruderThemes).flatMap(theme => intruderDeck[theme]
-    .map(([rule, ...members]) => ({ theme, rule, members })));
+  const pool = activeThemes(room, intruderThemes).flatMap(theme => intruderChallenges[theme]
+    .map(card => ({ ...card, theme })));
   const unused = pool.filter(card => !room.intruderRules.includes(card.rule));
   let available = unused.filter(card => !room.used.has(card.rule));
   if (!available.length) {
     for (const card of unused) room.used.delete(card.rule);
     available = unused;
   }
-  const { theme, rule, members } = drawThemedCard(room, available, randomInt);
-  const alternatives = intruderDeck[theme].filter(([candidate]) => candidate !== rule);
-  const [outsider, decoy] = shuffleIntruder(alternatives, randomInt);
-  const oddOne = outsider[randomInt(outsider.length - 1) + 1];
+  const { theme, rule, members, odd: oddOne, decoys, reason } = drawThemedCard(room, available, randomInt);
+  const alternatives = intruderChallenges[theme].filter(candidate => candidate.rule !== rule);
   const options = shuffleIntruder([...members, oddOne], randomInt);
-  const rules = shuffleIntruder([rule, outsider[0], decoy[0]], randomInt);
+  const rules = shuffleIntruder([rule, ...(decoys ?? shuffleIntruder(alternatives, randomInt).slice(0, 2).map(card => card.rule))], randomInt);
   room.used.add(rule);
   room.intruderRules.push(rule);
-  room.round = { theme, options, rules, odd: options.indexOf(oddOne), rule: rules.indexOf(rule), guesses: {}, explanations: {} };
+  room.round = { theme, options, rules, reason, odd: options.indexOf(oddOne), rule: rules.indexOf(rule), guesses: {}, explanations: {} };
   room.phase = 'intruder-vote';
 }
 
@@ -49,6 +47,7 @@ export function intruderView(room, player) {
       odd: bonus || solved ? round.odd : undefined,
       rules: bonus || solved ? round.rules : undefined,
       rule: solved ? round.rule : undefined,
+      reason: solved ? round.reason : undefined,
       ownExplanation: round.explanations[player.id],
       bonusCount: bonus || solved ? Object.values(round.guesses).filter(guess => guess === round.odd).length : undefined,
       explanationCount: Object.keys(round.explanations).length,

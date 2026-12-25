@@ -1203,6 +1203,7 @@ function intruderContent({ phase, number, total, players, round }, owner, nameOf
 
   return header + '<h2>A regra da rodada</h2>' + reveal +
     `<p class="intruder-rule"><strong>${escape(round.rules[round.rule])}.</strong></p>
+    ${round.reason ? `<p>${escape(round.reason)}</p>` : ''}
     <ul class="list">${players.map(player => {
       const points = Number(round.guesses[player.id] === round.odd) + Number(round.explanations[player.id] === round.rule);
       return `<li><span>${nameOf(player.id)} · ${escape(round.options[round.guesses[player.id]])}</span>
