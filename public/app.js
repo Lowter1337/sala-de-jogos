@@ -1426,7 +1426,7 @@ function renderGame() {
   if (alibiGame && phase === 'lobby') alibiDraftKey = undefined;
   if (alibiGame && phase !== 'lobby') {
     const focused = document.activeElement?.id;
-    const input = focused === 'alibi-note' ? document.activeElement : null;
+    const input = ['alibi-note', 'alibi-board-comment', 'alibi-event-text'].includes(focused) ? document.activeElement : null;
     const cursor = input && [input.selectionStart, input.selectionEnd];
     const oldChat = byId('alibi-notes');
     const scroll = oldChat && oldChat.scrollHeight - oldChat.clientHeight - oldChat.scrollTop > 24 ? oldChat.scrollTop : null;
@@ -1436,8 +1436,8 @@ function renderGame() {
     alibiMount(game, state, send);
     const chat = byId('alibi-notes');
     chat.scrollTop = scroll ?? chat.scrollHeight;
-    if (['alibi-note', 'alibi-suspect', 'alibi-clue', 'alibi-clue-2'].includes(focused)) byId(focused)?.focus({ preventScroll: true });
-    if (cursor) byId('alibi-note')?.setSelectionRange(...cursor);
+    if (typeof focused === 'string' && focused.startsWith('alibi-')) byId(focused)?.focus({ preventScroll: true });
+    if (cursor) byId(focused)?.setSelectionRange(...cursor);
     return;
   }
   game.classList.toggle('feira-active', feiraGame && phase !== 'lobby');
@@ -1683,6 +1683,8 @@ async function send(action, extra = {}) {
     const next = await api('action', { action, number: state.number, nightRevision: state.night?.revision, ...extra });
     if (action === 'city-talk' && draft === extra.text) draft = undefined;
     if (action === 'alibi-note' && alibiDraft.note === extra.text) alibiDraft.note = '';
+    if (action === 'alibi-event' && alibiDraft.eventText === extra.text) alibiDraft.eventText = '';
+    if (action === 'alibi-link' && alibiDraft.boardComment === extra.text) alibiDraft.boardComment = '';
     if (action === 'ops-talk' && gambDraft.message === extra.text) gambDraft.message = '';
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);

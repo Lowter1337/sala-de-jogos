@@ -237,6 +237,7 @@ const alibiCases = {
 
 const alibiLinks = [[1, 2], [0, 3, 4], [0, 4, 5], [1, 4], [1, 2, 3, 5], [2, 4]];
 const alibiAttempts = 3;
+const alibiRelations = new Set(['question', 'supports', 'contradicts']);
 const alibiLevels = { beginner: 'Iniciante', intermediate: 'Intermediário', advanced: 'Avançado' };
 const alibiLevel = dossier => dossier.difficulty ?? 'beginner';
 const alibiProof = dossier => Array.isArray(dossier.evidence) ? dossier.evidence : [dossier.evidence];
@@ -261,6 +262,10 @@ export function alibiView(room, player) {
         id, room: dossier.rooms[id][0], title: dossier.rooms[id][1], text: dossier.rooms[id][2],
       })),
       notes: team.notes.slice(-30),
+      board: {
+        links: team.board?.links ?? [],
+        timeline: [...(team.board?.timeline ?? [])].sort((a, b) => a.time.localeCompare(b.time) || a.id - b.id),
+      },
       teams: match.teams.map(({ members, clues, attempts }) => ({ members, clues: clues.length, attempts })),
       winner: finished ? match.winner : undefined,
       solution: finished ? { suspect: match.suspects.indexOf(dossier.suspect), evidence: dossier.evidence, why: dossier.why, falseClues: dossier.falseClues ?? [] } : undefined,
@@ -311,6 +316,39 @@ export function alibiAct(room, player, data, { requireGame, randomInt }) {
       requireGame(text && text.length <= 180, 'Escreva uma nota de até 180 caracteres.');
       team.notes.push({ player: player.id, text });
       if (team.notes.length > 40) team.notes.shift();
+      break;
+    }
+    case 'alibi-link': {
+      const { suspect, clue, relation } = data;
+      const text = typeof data.text === 'string' ? data.text.trim() : '';
+      requireGame(Number.isInteger(suspect) && match.suspects[suspect] !== undefined &&
+        Number.isInteger(clue) && team.clues.includes(clue) && alibiRelations.has(relation) && text.length <= 140,
+        'Escolha um suspeito, uma pista encontrada e o tipo de vínculo.');
+      const board = team.board ??= { links: [], timeline: [], sequence: 0 };
+      const existing = board.links.find(item => item.suspect === suspect && item.clue === clue);
+      if (existing) Object.assign(existing, { relation, text, player: player.id });
+      else board.links.push({ id: ++board.sequence, suspect, clue, relation, text, player: player.id });
+      break;
+    }
+    case 'alibi-event': {
+      const text = typeof data.text === 'string' ? data.text.trim() : '';
+      const { time, clue } = data;
+      requireGame(typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) &&
+        text && text.length <= 140 && (clue === null || Number.isInteger(clue) && team.clues.includes(clue)),
+        'Informe um horário válido, descreva o evento e escolha apenas pistas encontradas.');
+      const board = team.board ??= { links: [], timeline: [], sequence: 0 };
+      requireGame(board.timeline.length < 30, 'O quadro já tem 30 eventos. Remova algum para adicionar outro.');
+      if (!board.timeline.some(event => event.time === time && event.text === text && event.clue === clue)) {
+        board.timeline.push({ id: ++board.sequence, time, text, clue, player: player.id });
+      }
+      break;
+    }
+    case 'alibi-board-remove': {
+      const board = team.board;
+      const collection = data.kind === 'link' ? board?.links : data.kind === 'event' ? board?.timeline : undefined;
+      const position = collection?.findIndex(item => item.id === data.entry) ?? -1;
+      requireGame(position >= 0, 'Esse item já saiu do quadro da equipe.');
+      collection.splice(position, 1);
       break;
     }
     case 'alibi-verdict': {

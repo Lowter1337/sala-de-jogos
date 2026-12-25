@@ -49,3 +49,22 @@
 .alibi-practice-dialog form { display: grid; gap: .75rem; }
 .alibi-practice-dialog h2, .alibi-practice-dialog p { margin: 0; }
 .alibi-practice-dialog .actions { display: flex; flex-wrap: wrap; gap: .55rem; justify-content: flex-end; }
+
+.alibi-investigation { grid-column: 1 / -1; }
+.alibi-board-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; }
+.alibi-board-heading span { padding: .35rem .6rem; border-radius: .35rem; color: #762c30; background: #f9e0dc; }
+.alibi-organizer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.alibi-organizer > section { border: 1px solid #d5ccc0; border-radius: .55rem; padding: .8rem; min-width: 0; }
+.alibi-organizer h3 { margin: 0 0 .5rem; }
+.alibi-organizer form button { margin-top: .5rem; }
+.alibi-links, .alibi-timeline { list-style: none; padding: 0; margin: .75rem 0 0; }
+.alibi-link, .alibi-timeline-item { border-bottom: 1px solid #d9d0c5; padding-block: .55rem; overflow-wrap: anywhere; }
+.alibi-relation { display: table; background: #ece8dd; color: #392c1e; padding: .1rem .4rem; border-radius: .25rem; }
+.alibi-link[data-alibi-relation="supports"] .alibi-relation { background: #dceee2; color: #244a34; }
+.alibi-link[data-alibi-relation="contradicts"] .alibi-relation { background: #f9e0dc; color: #762c30; }
+.alibi-link small, .alibi-timeline small { display: block; }
+.alibi-link p { margin: .2rem 0; }
+.alibi-timeline-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+.alibi-timeline-item time { font-variant-numeric: tabular-nums; font-weight: 750; color: #224c52; }
+.alibi-timeline-item div { flex: 1 1 8rem; }
+@media (max-width: 720px) { .alibi-organizer { grid-template-columns: minmax(0, 1fr); } }

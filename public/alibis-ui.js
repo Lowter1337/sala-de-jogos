@@ -1,6 +1,56 @@
 let alibiDraft = {};
 let alibiDraftKey;
 
+const alibiRelationLabels = { question: 'A verificar', supports: 'Sustenta o álibi', contradicts: 'Contradição' };
+
+function alibiBoard(state, escape, name) {
+  const { alibi, phase } = state;
+  const editable = phase !== 'finished';
+  const clueTitle = id => escape(alibi.clues.find(clue => clue.id === id)?.title ?? '');
+  const options = (items, field) => items.map(([value, label]) =>
+    `<option value="${value}" ${alibiDraft[field] === String(value) ? 'selected' : ''}>${label}</option>`).join('');
+  const clues = alibi.clues.map(clue => [clue.id, escape(clue.title)]);
+  const remove = (kind, id, label) => editable ? `<button type="button" class="text-button" data-alibi-remove="${kind}" data-alibi-entry="${id}" aria-label="Remover ${label}">Remover</button>` : '';
+  const links = alibi.board.links.map(link => `<li class="alibi-link" data-alibi-relation="${link.relation}">
+    <span class="alibi-relation">${alibiRelationLabels[link.relation]}</span>
+    <strong>${escape(alibi.suspects[link.suspect][0])} <span aria-hidden="true">↔</span> ${clueTitle(link.clue)}</strong>
+    ${link.text ? '<p>' + escape(link.text) + '</p>' : ''}
+    <small>${name(link.player)}</small>${remove('link', link.id, 'vínculo')}</li>`).join('');
+  const timeline = alibi.board.timeline.map(event => `<li class="alibi-timeline-item">
+    <time datetime="${event.time}">${event.time}</time>
+    <div><strong>${escape(event.text)}</strong><small>${event.clue === null ? '' : clueTitle(event.clue) + ' · '}${name(event.player)}</small></div>
+    ${remove('event', event.id, 'evento')}</li>`).join('');
+  return `<section class="alibi-panel alibi-investigation" aria-labelledby="alibi-board-title">
+    <div class="alibi-board-heading"><div><p class="eyebrow">Só sua equipe vê</p><h2 id="alibi-board-title">Quadro de investigação</h2></div>
+    <span>${alibi.board.links.filter(link => link.relation === 'contradicts').length} ${alibi.board.links.filter(link => link.relation === 'contradicts').length === 1 ? 'contradição marcada' : 'contradições marcadas'}</span></div>
+    <p>Registre hipóteses e horários para a equipe consultar. As marcações vêm da equipe.</p>
+    <div class="alibi-organizer">
+      <section><h3>Vínculos entre suspeitos e pistas</h3>
+        ${editable ? `<form id="alibi-link-form">
+          <label for="alibi-board-suspect">Suspeito</label><select id="alibi-board-suspect" name="boardSuspect" required>
+            <option value="">Escolha uma pessoa</option>${options(alibi.suspects.map(([suspect], id) => [id, escape(suspect)]), 'boardSuspect')}</select>
+          <label for="alibi-board-clue">Pista encontrada</label><select id="alibi-board-clue" name="boardClue" required>
+            <option value="">Escolha uma pista</option>${options(clues, 'boardClue')}</select>
+          <label for="alibi-board-relation">Relação</label><select id="alibi-board-relation" name="boardRelation">
+            ${options(Object.entries(alibiRelationLabels), 'boardRelation')}</select>
+          <label for="alibi-board-comment">Observação (opcional)</label>
+          <input id="alibi-board-comment" name="boardComment" maxlength="140" value="${escape(alibiDraft.boardComment ?? '')}">
+          <button class="secondary">Salvar vínculo</button></form>` : ''}
+        ${links ? '<ul class="alibi-links" aria-label="Vínculos da equipe">' + links + '</ul>' : '<p class="muted">Nenhum vínculo registrado.</p>'}
+      </section>
+      <section><h3>Linha do tempo</h3>
+        ${editable ? `<form id="alibi-timeline-form">
+          <label for="alibi-event-time">Horário</label><input id="alibi-event-time" name="eventTime" type="time" required value="${escape(alibiDraft.eventTime ?? '')}">
+          <label for="alibi-event-text">O que aconteceu?</label>
+          <input id="alibi-event-text" name="eventText" maxlength="140" required value="${escape(alibiDraft.eventText ?? '')}">
+          <label for="alibi-event-clue">Pista de apoio (opcional)</label><select id="alibi-event-clue" name="eventClue">
+            <option value="">Sem pista vinculada</option>${options(clues, 'eventClue')}</select>
+          <button class="secondary">Adicionar evento</button></form>` : ''}
+        ${timeline ? '<ol class="alibi-timeline" aria-label="Eventos em ordem de horário">' + timeline + '</ol>' : '<p class="muted">Nenhum evento registrado.</p>'}
+      </section>
+    </div></section>`;
+}
+
 function alibiHud(state, escape) {
   const { alibi, phase, players, me, host, code } = state;
   const key = [code, state.night?.revision, alibi.title].join(':');
@@ -64,13 +114,15 @@ function alibiHud(state, escape) {
       '<li><strong>' + evidenceTitle(id) + '</strong> · ' + escape(explanation) + '</li>').join('') + '</ul>' : ''}
     ${me === host && !state.practice && !state.night ? '<button class="primary" data-action="reset">Abrir outro caso</button>' : ''}</section>` : '';
   return `<div class="alibi-hud">${header}<p id="word-feedback" class="error" role="status" hidden></p>
-    <div class="alibi-grid">${done ? result : board}${dossier}${clues}${done ? '' : verdict}${notes}${teams}</div></div>`;
+    <div class="alibi-grid">${done ? result : board}${dossier}${alibiBoard(state, escape, name)}${clues}${done ? '' : verdict}${notes}${teams}</div></div>`;
 }
 
 function alibiMount(container, state, send) {
   for (const button of container.querySelectorAll('[data-alibi-move]')) button.onclick = () =>
     send('alibi-move', { from: state.alibi.position, destination: Number(button.dataset.alibiMove) });
-  for (const form of container.querySelectorAll('#alibi-verdict-form, #alibi-note-form')) {
+  for (const button of container.querySelectorAll('[data-alibi-remove]')) button.onclick = () =>
+    send('alibi-board-remove', { kind: button.dataset.alibiRemove, entry: Number(button.dataset.alibiEntry) });
+  for (const form of container.querySelectorAll('#alibi-verdict-form, #alibi-note-form, #alibi-link-form, #alibi-timeline-form')) {
     form.oninput = () => Object.assign(alibiDraft, Object.fromEntries(new FormData(form)));
     form.onsubmit = event => {
       event.preventDefault();
@@ -80,6 +132,12 @@ function alibiMount(container, state, send) {
         const second = Number(data.get('evidence2'));
         const evidence = state.alibi.proofCount === 2 ? [first, second] : first;
         send('alibi-verdict', { suspect: Number(data.get('suspect')), evidence });
+      } else if (form.id === 'alibi-link-form') {
+        send('alibi-link', { suspect: Number(data.get('boardSuspect')), clue: Number(data.get('boardClue')),
+          relation: data.get('boardRelation'), text: data.get('boardComment') });
+      } else if (form.id === 'alibi-timeline-form') {
+        const clue = data.get('eventClue');
+        send('alibi-event', { time: data.get('eventTime'), text: data.get('eventText'), clue: clue === '' ? null : Number(clue) });
       } else send('alibi-note', { text: data.get('note') });
     };
   }
