@@ -67,6 +67,16 @@
 .sala-comparison-table thead small { display: block; font-weight: 400; }
 .sala-comparison-table td { font-variant-numeric: tabular-nums; }
 .sala-comparison-total { background: #ffffff12; font-weight: 750; }
+.sala-score-chart { margin: 10px 0; padding: 8px; border: 1px solid #90a69855; border-radius: 8px; }
+.sala-score-chart figcaption { font-weight: 750; }
+.sala-chart-legend { display: flex; gap: 6px 12px; flex-wrap: wrap; padding: 0; list-style: none; }
+.sala-chart-legend li { display: flex; gap: 6px; align-items: center; }
+.sala-chart-line { width: 20px; border-top: 3px solid #70e2ef; }
+.sala-chart-line-1 { border-top: 3px dashed #ffcf70; }
+.sala-score-chart canvas { width: min(100%, 620px); height: auto; display: block; cursor: crosshair; }
+.sala-score-chart select { color: #20342d; background: #fff6dd; }
+.sala-score-chart output { display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.sala-chart-swaps { margin: 6px 0 0; padding-inline-start: 18px; }
 .archive-roster.sala-scoreboard { padding: .45rem; border: 2px solid #927356; border-radius: 8px; background: #233c33; color: var(--sala-ink); }
 .archive-roster.sala-scoreboard li { background: #345349; }
 .sala-score-number {

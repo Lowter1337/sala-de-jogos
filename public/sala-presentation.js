@@ -253,7 +253,109 @@ function salaScoreDetail(board, key, row, escapeText) {
   </section>`;
 }
 
-function salaScoreComparison(board, key, pair, escapeText) {
+function salaScoreTimeline(board, picks, groups, through) {
+  const totals = groups.map(rounds => new Map([...rounds].map(([round, kinds]) => [
+    round, [...kinds.values()].flat().reduce((sum, part) => sum + part.delta, 0),
+  ])));
+  const scores = picks.map((row, index) =>
+    row.score - [...totals[index].values()].reduce((sum, delta) => sum + delta, 0));
+  const lastRound = Math.max(through, 0, ...board.history.map(event => event.round));
+  let lastLeader = Math.sign(scores[0] - scores[1]);
+  return Array.from({ length: lastRound + 1 }, (_, round) => {
+    for (let index = 0; index < scores.length; index++) scores[index] += totals[index].get(round) ?? 0;
+    const leader = Math.sign(scores[0] - scores[1]);
+    const passed = Boolean(lastLeader && leader && lastLeader !== leader);
+    if (leader) lastLeader = leader;
+    return { round, scores: [...scores], leader, passed };
+  });
+}
+
+function salaScoreChart(timeline, picks, key, escapeText) {
+  if (timeline.length < 2) return '';
+  const stage = salaScoreStage(key);
+  const swaps = timeline.filter(point => point.passed);
+  return `<figure class="sala-score-chart" data-sala-score-chart data-timeline="${escapeText(JSON.stringify(timeline))}">
+    <figcaption>Placar acumulado</figcaption>
+    <ul class="sala-chart-legend">${picks.map((row, index) =>
+      `<li><span class="sala-chart-line sala-chart-line-${index}" aria-hidden="true"></span><span data-chart-name>${escapeText(row.name)}</span></li>`).join('')}</ul>
+    <canvas width="480" height="212" aria-hidden="true"></canvas>
+    <label for="sala-chart-round">Consultar ${stage.toLowerCase()}</label>
+    <select id="sala-chart-round">${timeline.map(({ round }) =>
+      `<option value="${round}" ${round === timeline.at(-1).round ? 'selected' : ''}>${round ? stage + ' ' + round : 'Saldo inicial'}</option>`).join('')}</select>
+    <output for="sala-chart-round" data-chart-readout></output>
+    ${swaps.length ? `<ul class="sala-chart-swaps">${swaps.map(({ round, leader }) =>
+      `<li>${stage} ${round} · ${escapeText(picks[leader > 0 ? 0 : 1].name)} passou à frente</li>`).join('')}</ul>`
+      : '<p>Nenhuma troca de liderança registrada.</p>'}
+  </figure>`;
+}
+
+function salaMountScoreChart(panel) {
+  const chart = panel.querySelector('[data-sala-score-chart]');
+  if (!chart) return;
+  const timeline = JSON.parse(chart.dataset.timeline);
+  const canvas = chart.querySelector('canvas');
+  const pen = canvas.getContext('2d');
+  const roundPicker = chart.querySelector('select');
+  const output = chart.querySelector('[data-chart-readout]');
+  const names = [...chart.querySelectorAll('[data-chart-name]')].map(node => node.textContent);
+  const scores = timeline.flatMap(point => point.scores);
+  const min = Math.min(...scores);
+  const max = Math.max(min + 1, ...scores);
+  const x = round => 48 + round * (canvas.width - 72) / (timeline.length - 1);
+  const y = score => 18 + (max - score) * (canvas.height - 48) / (max - min);
+  const colors = ['#70e2ef', '#ffcf70'];
+  function draw(round) {
+    const point = timeline[round];
+    output.textContent = names.map((name, index) => `${name} · ${point.scores[index]}`).join(' | ') +
+      (point.passed ? ' · Troca de liderança' : '');
+    if (!pen) return;
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.font = '14px system-ui';
+    const labels = [...new Set([min, Math.round((max + min) / 2), max])];
+    for (const score of labels) {
+      pen.strokeStyle = '#fff3';
+      pen.beginPath(); pen.moveTo(x(0), y(score)); pen.lineTo(x(timeline.length - 1), y(score)); pen.stroke();
+      pen.fillStyle = '#fff6dd';
+      pen.fillText(String(score), 6, y(score) + 5);
+    }
+    pen.strokeStyle = '#fff8';
+    pen.beginPath(); pen.moveTo(x(round), y(max)); pen.lineTo(x(round), y(min)); pen.stroke();
+    const interval = Math.ceil((timeline.length - 1) / 6);
+    for (const { round: index } of timeline) if (index % interval === 0 || index === timeline.length - 1) {
+      if (interval > 1 && index !== timeline.length - 1 && timeline.length - 1 - index < interval / 2) continue;
+      pen.fillText(String(index), x(index) - 4, canvas.height - 8);
+    }
+    for (const [index, color] of colors.entries()) {
+      pen.strokeStyle = color;
+      pen.lineWidth = 3;
+      pen.setLineDash(index ? [7, 4] : []);
+      pen.beginPath();
+      timeline.forEach((entry, i) => {
+        if (i === 0) pen.moveTo(x(i), y(entry.scores[index]));
+        else pen.lineTo(x(i), y(entry.scores[index]));
+      });
+      pen.stroke();
+      pen.setLineDash([]);
+      pen.lineWidth = 1;
+      pen.fillStyle = color;
+      for (const entry of timeline) {
+        if (entry.round !== round && !(entry.passed && index === (entry.leader > 0 ? 0 : 1))) continue;
+        pen.beginPath(); pen.arc(x(entry.round), y(entry.scores[index]), 5, 0, 2 * Math.PI); pen.fill();
+      }
+    }
+  }
+  roundPicker.addEventListener('change', () => draw(Number(roundPicker.value)));
+  canvas.addEventListener('click', event => {
+    const rect = canvas.getBoundingClientRect();
+    const px = (event.clientX - rect.left) * canvas.width / rect.width;
+    roundPicker.value = String(Math.max(0, Math.min(timeline.length - 1,
+      Math.round((px - x(0)) / (x(1) - x(0))))));
+    draw(Number(roundPicker.value));
+  });
+  draw(Number(roundPicker.value));
+}
+
+function salaScoreComparison(board, key, pair, escapeText, through = 0) {
   if (board.rows.length < 2) return '<p>A comparação fica disponível quando o placar tiver duas pessoas ou equipes.</p>';
   const picks = pair.map(id => board.rows.find(row => row.id === id));
   const [left, right] = picks.map(row => salaScoreRoundParts(board, row));
@@ -263,6 +365,7 @@ function salaScoreComparison(board, key, pair, escapeText) {
     <select id="sala-score-pick-${index}" data-score-pick="${index}">${board.rows.map(row =>
       `<option value="${escapeText(row.id)}"${row.id === pick.id ? ' selected' : ''}${row.id === picks[1 - index].id ? ' disabled' : ''}>${escapeText(row.name)}</option>`).join('')}</select></div>`).join('');
   return `<div class="sala-score-picks">${controls}</div>
+    ${salaScoreChart(salaScoreTimeline(board, picks, [left, right], through), picks, key, escapeText)}
     ${rounds.length ? `<div class="sala-comparison-scroll" role="region" aria-label="Comparação por rodada" tabindex="0"><table class="sala-comparison-table">
       <caption>Variação em ${escapeText(board.unit)} por categoria</caption>
       <thead><tr><th scope="col">${salaScoreStage(key)}</th><th scope="col">Categoria</th>
@@ -279,8 +382,8 @@ function salaScoreComparison(board, key, pair, escapeText) {
     </table></div>` : '<p>As alterações das duas seleções aparecem aqui conforme a partida avança.</p>'}`;
 }
 
-function salaScoreboardBody(board, key, tab, escapeText, selected, pair) {
-  if (tab === 'comparar') return salaScoreComparison(board, key, pair, escapeText);
+function salaScoreboardBody(board, key, tab, escapeText, selected, pair, through) {
+  if (tab === 'comparar') return salaScoreComparison(board, key, pair, escapeText, through);
   if (tab === 'regras') return `<ul class="sala-hud-rules">${(salaScoringRules[key] ?? []).map(rule =>
     `<li>${escapeText(rule)}</li>`).join('')}</ul>`;
   if (tab === 'historico') {
@@ -367,7 +470,8 @@ function salaRenderScoreboard(game, snapshot, escapeText) {
   hud.board = board;
   hud.paint = () => {
     const { panel, tab } = hud;
-    const stamp = JSON.stringify([scope, tab, hud.selected, hud.pair, board]);
+    const through = key === 'noite-de-jogos' ? snapshot.night.results.length : snapshot.city?.day ?? snapshot.number ?? 0;
+    const stamp = JSON.stringify([scope, tab, hud.selected, hud.pair, board, through]);
     if (hud.stamp === stamp) return;
     hud.stamp = stamp;
     for (const button of panel.querySelectorAll('[data-hud-tab]')) button.setAttribute('aria-pressed', button.dataset.hudTab === tab);
@@ -377,7 +481,14 @@ function salaRenderScoreboard(game, snapshot, escapeText) {
       ? board.ranked ? `${tied ? 'Empate na liderança' : leader.name} · ${leader.score} ${board.unit}`
         : board.rows.length === 1 ? `${leader.score} ${board.unit}` : '' : 'Regras de pontuação');
     const focused = document.activeElement?.dataset.scorePick;
-    panel.querySelector('[data-hud-body]').innerHTML = salaScoreboardBody(board, key, tab, escapeText, hud.selected, hud.pair);
+    const remembered = panel.querySelector('#sala-chart-round');
+    const chartRound = remembered?.selectedIndex === remembered?.options.length - 1 ? null : remembered?.value;
+    const chartFocused = document.activeElement === remembered;
+    panel.querySelector('[data-hud-body]').innerHTML = salaScoreboardBody(board, key, tab, escapeText, hud.selected, hud.pair, through);
+    const chartPicker = panel.querySelector('#sala-chart-round');
+    if (chartRound != null && chartPicker?.options[Number(chartRound)]) chartPicker.value = chartRound;
+    salaMountScoreChart(panel);
+    if (chartFocused) chartPicker?.focus({ preventScroll: true });
     if (focused !== undefined) panel.querySelector('#sala-score-pick-' + focused)?.focus({ preventScroll: true });
   };
   hud.paint();
