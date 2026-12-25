@@ -33,7 +33,7 @@ export const assets = [
     const file = 'midia/sala/guias/' + key + '.mp3';
     return ['/' + file, file, 'audio/mpeg'];
   }),
-  ...['inicio', 'ponto', 'fim', 'sua-vez', 'votacao-aberta'].map(key => {
+  ...['inicio', 'ponto', 'fim', 'sua-vez', 'votacao-aberta', 'contagem-retomada'].map(key => {
     const file = 'midia/sala/locucao/' + key + '.mp3';
     return ['/' + file, file, 'audio/mpeg'];
   }),

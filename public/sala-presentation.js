@@ -761,16 +761,22 @@ function salaTurnSignal(state) {
 }
 
 let salaTurnNotice;
+let salaResumeTick;
 let salaTurnSpeechSnapshot;
 function salaSetupTurnNotice(game) {
   const nav = document.querySelector('.site-nav');
   if (!nav) return;
-  const cues = ['sua-vez', 'votacao-aberta'];
+  const countdownCue = 'contagem-retomada';
+  const cues = ['sua-vez', 'votacao-aberta', countdownCue];
   let mode = 'tone';
   let audio;
   let key;
   let speech;
   let version = 0;
+  let countdownSpeech;
+  let countdownKey;
+  let lastSecond;
+  let countdownVersion = 0;
   const buffers = new Map();
   try {
     const saved = localStorage.getItem('sala:turn-sound');
@@ -790,6 +796,25 @@ function salaSetupTurnNotice(game) {
     version++;
     speech?.stop();
     speech = undefined;
+  };
+  const stopCountdown = () => {
+    countdownVersion++;
+    countdownSpeech?.stop();
+    countdownSpeech = undefined;
+  };
+  const playTone = () => {
+    const oscillator = audio.createOscillator();
+    const envelope = audio.createGain();
+    const start = audio.currentTime;
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(660, start);
+    oscillator.frequency.setValueAtTime(880, start + .065);
+    envelope.gain.setValueAtTime(.001, start);
+    envelope.gain.exponentialRampToValueAtTime(.075, start + .016);
+    envelope.gain.exponentialRampToValueAtTime(.001, start + .16);
+    oscillator.connect(envelope).connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start + .17);
   };
   const unlock = () => {
     if (mode === 'mute') return;
@@ -814,6 +839,7 @@ function salaSetupTurnNotice(game) {
   select.value = mode;
   select.addEventListener('change', () => {
     stopSpeech();
+    stopCountdown();
     mode = select.value;
     unlock();
     try { localStorage.setItem('sala:turn-sound', mode); } catch { /* Optional preference. */ }
@@ -828,7 +854,41 @@ function salaSetupTurnNotice(game) {
   status.hidden = true;
   game.before(status);
 
+  salaResumeTick = (state, resumeAt, second) => {
+    const nextKey = [state.code, state.game, state.night?.revision, resumeAt].join('/');
+    if (countdownKey !== nextKey) {
+      countdownKey = nextKey;
+      lastSecond = 6;
+    }
+    if (second < 1 || second >= lastSecond) return;
+    lastSecond = second;
+    stopCountdown();
+    if (mode === 'mute' || audio?.state !== 'running' || document.getElementById('rules')?.open) return;
+    if (mode === 'tone') {
+      playTone();
+      return;
+    }
+    const request = countdownVersion;
+    loadCue(countdownCue).then(buffer => {
+      if (request !== countdownVersion || audio.state !== 'running' || document.getElementById('rules')?.open ||
+          Math.ceil((resumeAt - matchClockNow()) / 1000) !== second) return;
+      const source = audio.createBufferSource();
+      const volume = audio.createGain();
+      volume.gain.value = .75;
+      source.buffer = buffer;
+      source.connect(volume).connect(audio.destination);
+      source.onended = () => { if (countdownSpeech === source) countdownSpeech = undefined; };
+      countdownSpeech = source;
+      source.start(0, 5 - second, .94);
+    }).catch(() => {});
+  };
+
   salaTurnNotice = state => {
+    const timed = state && (state.atlas ?? state.city ?? state.ops ?? state.archive);
+    if (!(timed?.resumeAt > matchClockNow()) && countdownKey !== undefined) {
+      stopCountdown();
+      countdownKey = undefined;
+    }
     const signal = state && salaTurnSignal(state);
     status.hidden = !signal;
     if (!signal) {
@@ -865,18 +925,6 @@ function salaSetupTurnNotice(game) {
       return;
     }
 
-    // A short, quiet cue leaves room for the game's existing narration.
-    const oscillator = audio.createOscillator();
-    const envelope = audio.createGain();
-    const start = audio.currentTime;
-    oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(660, start);
-    oscillator.frequency.setValueAtTime(880, start + .065);
-    envelope.gain.setValueAtTime(.001, start);
-    envelope.gain.exponentialRampToValueAtTime(.075, start + .016);
-    envelope.gain.exponentialRampToValueAtTime(.001, start + .16);
-    oscillator.connect(envelope).connect(audio.destination);
-    oscillator.start(start);
-    oscillator.stop(start + .17);
+    playTone();
   };
 }

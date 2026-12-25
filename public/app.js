@@ -2419,16 +2419,20 @@ function matchClockNow() {
   return serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
 }
 
+function showMatchResumeSecond(element, resumeAt, now) {
+  if (!element) return;
+  const second = Math.ceil((resumeAt - now) / 1000);
+  const text = String(Math.max(1, second));
+  if (element.textContent !== text) element.textContent = text;
+  salaResumeTick?.(state, resumeAt, second);
+}
+
 function refreshArchiveCountdown(allowRender = true) {
   const countdown = byId('archive-resume-count');
   if (!countdown) return;
-  const remaining = Math.ceil((state.archive.resumeAt - matchClockNow()) / 1000);
-  if (remaining <= 0 && allowRender) {
-    renderGame();
-  } else {
-    const text = String(Math.max(1, remaining));
-    if (countdown.textContent !== text) countdown.textContent = text;
-  }
+  const now = matchClockNow();
+  if (state.archive.resumeAt <= now && allowRender) renderGame();
+  else showMatchResumeSecond(countdown, state.archive.resumeAt, now);
 }
 
 if (archive) setInterval(refreshArchiveCountdown, 200);
@@ -2445,10 +2449,7 @@ function refreshAtlasClock() {
     renderGame();
     return;
   }
-  if (countdown) {
-    const secondsToResume = String(Math.ceil((resumeAt - now) / 1000));
-    if (countdown.textContent !== secondsToResume) countdown.textContent = secondsToResume;
-  }
+  showMatchResumeSecond(countdown, resumeAt, now);
   const seconds = Math.max(0, Math.ceil((until - (pausedAt ?? Math.max(now, resumeAt ?? now))) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   byId('atlas-timeout').hidden = pausedAt !== undefined || seconds > 0;
@@ -2460,7 +2461,7 @@ function refreshAtlasClock() {
   }
 }
 
-if (atlasGame) setInterval(refreshAtlasClock, 500);
+if (atlasGame) setInterval(refreshAtlasClock, 200);
 
 function refreshCityClock() {
   const clock = byId('city-clock');
@@ -2476,10 +2477,7 @@ function refreshCityClock() {
     citySyncNarration(state, state);
     return;
   }
-  if (countdown) {
-    const remaining = String(Math.ceil((resumeAt - now) / 1000));
-    if (countdown.textContent !== remaining) countdown.textContent = remaining;
-  }
+  showMatchResumeSecond(countdown, resumeAt, now);
   const seconds = Math.max(0, Math.ceil((until - (pausedAt ?? Math.max(now, resumeAt ?? now))) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const host = state.me === state.host;
@@ -2492,7 +2490,7 @@ function refreshCityClock() {
   }
 }
 
-if (cityGame) setInterval(refreshCityClock, 400);
+if (cityGame) setInterval(refreshCityClock, 200);
 
 function refreshGambClock() {
   const clock = byId('gamb-clock');
@@ -2505,10 +2503,7 @@ function refreshGambClock() {
     renderGame();
     return;
   }
-  if (countdown) {
-    const remaining = String(Math.ceil((resumeAt - now) / 1000));
-    if (countdown.textContent !== remaining) countdown.textContent = remaining;
-  }
+  showMatchResumeSecond(countdown, resumeAt, now);
   const seconds = Math.max(0, Math.ceil((until - (pausedAt ?? Math.max(now, resumeAt ?? now))) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   clock.classList.toggle('gamb-warning', seconds <= 30);
@@ -2516,4 +2511,4 @@ function refreshGambClock() {
   if (pause) pause.disabled = seconds === 0;
 }
 
-if (gambGame) setInterval(refreshGambClock, 250);
+if (gambGame) setInterval(refreshGambClock, 200);
