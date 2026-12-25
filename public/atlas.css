@@ -234,6 +234,7 @@ body[data-atlas-region][data-atlas-motion="on"] .atlas-atmosphere { display: blo
 }
 .atlas-top-actions, .atlas-site-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .atlas-top-actions { align-items: center; }
+.atlas-top .atlas-pause-note { color: #ffe6a8; font-weight: 650; }
 .atlas-shortcut { color: #fff3d2; padding: .4rem; font-weight: 700; font-size: .8rem; }
 .atlas-hud .primary, .atlas-hud .secondary {
   width: auto;

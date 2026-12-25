@@ -2394,10 +2394,14 @@ function refreshAtlasClock() {
   const clock = byId('atlas-clock');
   if (!clock) return;
   const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
-  const seconds = Math.max(0, Math.ceil((Number(clock.dataset.until) - now) / 1000));
+  const pausedAt = state.atlas.pausedAt;
+  const until = Number(clock.dataset.until);
+  const seconds = Math.max(0, Math.ceil((until - (pausedAt ?? now)) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-  byId('atlas-timeout').hidden = seconds > 0;
-  if (!busy && !reconnecting && now >= Number(clock.dataset.until) + 800 && state.me === state.host && atlasTimeoutTurn !== state.number) {
+  byId('atlas-timeout').hidden = pausedAt !== undefined || seconds > 0;
+  const pause = game.querySelector('[data-atlas-action="atlas-pause"]');
+  if (pause) pause.disabled = seconds === 0;
+  if (pausedAt === undefined && !busy && !reconnecting && now >= until + 800 && state.me === state.host && atlasTimeoutTurn !== state.number) {
     atlasTimeoutTurn = state.number;
     send('atlas-timeout');
   }
