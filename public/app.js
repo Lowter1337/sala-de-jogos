@@ -1272,7 +1272,11 @@ function intruderContent({ phase, number, total, players, round }, owner, nameOf
 
 function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   const { turn, rooms, room, tokens, mission, collection, log, card, winners, teams, partner, teamNotes } = archive;
-  const playing = !finished && turn === me;
+  const paused = archive.pausedAt !== undefined;
+  const counting = archive.resumeAt > matchClockNow();
+  const playing = !finished && !paused && !counting && turn === me;
+  const canManagePause = !finished && owner && !state.practice;
+  const ready = new Set(archive.ready ?? []);
   const tabs = [['map', 'Mapa'], ['challenge', 'Desafio'], ['mission', 'Missão']];
   const standings = teams ? teams.map((team, index) => ({ id: 'team-' + index, name: team.members.map(id => players.find(player => player.id === id).name).join(' e '), score: team.documents }))
     : players.map(player => ({ ...player, id: 'player-' + player.id }));
@@ -1289,7 +1293,7 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
       const contents = `<strong>${escape(name)}</strong><small>${escape(theme)}</small>
         <span class="archive-occupants">${players.length ? players.map(nameOf).join(', ') : 'Vazia'}</span>`;
       return `<div class="archive-node ${current ? 'archive-current' : ''}">
-        ${reachable && !finished ? `<button class="archive-room" type="button" data-archive-room="${index}">${contents}</button>`
+        ${reachable && playing ? `<button class="archive-room" type="button" data-archive-room="${index}">${contents}</button>`
           : `<div class="archive-room" ${current ? 'aria-current="location"' : ''}>${contents}</div>`}
       </div>`;
     }).join('')}</div>
@@ -1357,10 +1361,19 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
   return `<section class="archive-hud" data-archive-tab="${archiveTab}">
     <div class="archive-status">
       <div><p class="eyebrow">${finished ? 'Fim da expedição' : 'Turno ' + number}</p>
-        <h2>${finished ? winTitle : playing ? 'É sua vez de explorar' : 'Vez de ' + nameOf(turn)}</h2>${partner ? `<p class="archive-partner">Seu par: ${nameOf(partner)}</p>` : ''}</div>
+        <h2>${finished ? winTitle : paused ? 'Expedição pausada' : counting ? 'Retomando expedição' : playing ? 'É sua vez de explorar' : 'Vez de ' + nameOf(turn)}</h2>${partner ? `<p class="archive-partner">Seu par: ${nameOf(partner)}</p>` : ''}</div>
       <div class="archive-wallet"><strong>${tokens}</strong> ${tokens === 1 ? 'ficha' : 'fichas'}</div>
+      ${paused ? `<button class="secondary archive-ready" type="button" data-action="archive-ready" aria-pressed="${ready.has(me)}">Estou pronto</button>` : ''}
+      ${canManagePause && !counting ? (paused
+        ? '<button class="primary" type="button" data-action="archive-resume">Retomar partida</button>'
+        : '<button class="secondary" type="button" data-action="archive-pause">Pausar partida</button>') : ''}
       ${finished && owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : ''}
     </div>
+    ${paused ? `<section class="archive-pause-panel" aria-label="Jogadores prontos">
+      <strong role="status">${ready.size} de ${players.length} prontos</strong>
+      <ul>${players.map(player => `<li>${nameOf(player.id)} <strong data-ready="${ready.has(player.id)}">${ready.has(player.id) ? 'Pronto' : 'Aguardando'}</strong></li>`).join('')}</ul>
+    </section>` : ''}
+    ${counting ? '<p class="archive-pause-panel" role="status">O turno volta em <strong id="archive-resume-count"></strong> s.</p>' : ''}
     <p class="error" id="word-feedback" role="status" hidden></p>
     <nav aria-label="Painéis da expedição" class="archive-tabs">${tabs.map(([key, label]) =>
       `<button type="button" class="secondary" data-archive-tab-button="${key}" aria-pressed="${archiveTab === key}">${label}</button>`).join('')}</nav>
@@ -1606,7 +1619,7 @@ function renderGame() {
     const mapOffset = game.querySelector('.atlas-map-scroll')?.scrollLeft ?? 0;
     home.hidden = true;
     game.hidden = false;
-    game.innerHTML = atlasHud(state, escape, atlasClockNow());
+    game.innerHTML = atlasHud(state, escape, matchClockNow());
     atlasAttachAtmosphere(game);
     for (const panel of openPanels) game.querySelector('.' + panel)?.setAttribute('open', '');
     for (const preview of game.querySelectorAll('[data-atlas-preview]')) preview.open = openPreviews.has(preview.dataset.atlasPreview);
@@ -1812,6 +1825,7 @@ function renderGame() {
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? 'Jogadores' : scoresByGroup ? 'Placar coletivo' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
   if (intruder && phase === 'lobby' && owner) updateIntruderRoundLimit();
+  if (archive) refreshArchiveCountdown(false);
   if (forbidden || listGame) refreshRoundClock();
   if (cursor && byId('clue')) {
     byId('clue').focus();
@@ -2258,6 +2272,10 @@ game.addEventListener('click', async event => {
     if (state.practice) showPracticeHint();
     return;
   }
+  if (button.dataset.action === 'archive-ready') {
+    send('archive-ready', { ready: button.getAttribute('aria-pressed') !== 'true' });
+    return;
+  }
   if ('archiveRoom' in button.dataset) {
     selection = undefined;
     archiveTab = 'challenge';
@@ -2390,14 +2408,28 @@ if (token) {
 setInterval(poll, 1200);
 if (forbidden || listGame) setInterval(refreshRoundClock, 250);
 
-function atlasClockNow() {
+function matchClockNow() {
   return serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
 }
+
+function refreshArchiveCountdown(allowRender = true) {
+  const countdown = byId('archive-resume-count');
+  if (!countdown) return;
+  const remaining = Math.ceil((state.archive.resumeAt - matchClockNow()) / 1000);
+  if (remaining <= 0 && allowRender) {
+    renderGame();
+  } else {
+    const text = String(Math.max(1, remaining));
+    if (countdown.textContent !== text) countdown.textContent = text;
+  }
+}
+
+if (archive) setInterval(refreshArchiveCountdown, 200);
 
 function refreshAtlasClock() {
   const clock = byId('atlas-clock');
   if (!clock) return;
-  const now = atlasClockNow();
+  const now = matchClockNow();
   const { pausedAt, resumeAt } = state.atlas;
   const until = Number(clock.dataset.until);
   const counting = resumeAt > now;

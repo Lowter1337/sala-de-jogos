@@ -740,6 +740,11 @@ body[data-game="expedicao-ao-arquivo"] { --accent: #a9e6cf; --stage: #1d3548; }
   font-weight: 650;
 }
 .archive-wallet strong { color: #ffe19b; font-size: 1.25rem; }
+.archive-pause-panel { margin: .75rem 0; padding: .7rem .9rem; background: #e1f1e8; border: 1px solid #aacdbd; border-radius: .6rem; color: #17453a; }
+.archive-pause-panel ul { display: flex; flex-wrap: wrap; gap: .35rem 1rem; padding: 0; margin: .4rem 0 0; list-style: none; }
+.archive-pause-panel li strong { margin-left: .3rem; font-size: .8rem; }
+.archive-pause-panel [data-ready="false"] { color: #5e5347; }
+.archive-ready[aria-pressed="true"] { background: #c9ecdc; border-color: #8ebfa7; color: #173b38; }
 .archive-grid { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: .9rem; margin-top: .85rem; }
 .archive-grid > section {
   min-width: 0;

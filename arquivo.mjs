@@ -1,5 +1,6 @@
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { archiveDeck } from './archive-deck.mjs';
+import { applyMatchPause, matchPauseView } from './match-pause.mjs';
 
 const archiveThemes = Object.keys(archiveDeck);
 const archiveRooms = [
@@ -146,7 +147,7 @@ export function archiveView(room, player) {
     categories: archiveThemes,
     archive: {
       turn, winner: game.winner, winners: game.winner && (game.teams?.[game.progress[game.winner].team].members ?? [game.winner]),
-      partner, teamNotes,
+      partner, teamNotes, ...matchPauseView(game),
       teams: game.teams?.map(({ members, collection }) => ({ members, documents: collection.length })),
       tokens: progress.tokens, room: progress.room, mission: archiveMission(shared),
       collection: shared.collection, log: game.log,
@@ -206,9 +207,10 @@ export function archiveAct(room, player, data, { requireGame, randomInt }) {
     for (const member of room.players) member.score = 0;
     return;
   }
-  requireGame(room.phase === 'archive-turn' && data.number === room.index + 1 &&
-    player.id === archiveTurnId(room), 'Aguarde sua vez na expedição.');
+  requireGame(room.phase === 'archive-turn' && data.number === room.index + 1, 'Este turno já terminou.');
   const game = room.archive;
+  if (applyMatchPause(room, game, player, data, 'archive', requireGame)) return;
+  requireGame(player.id === archiveTurnId(room), 'Aguarde sua vez na expedição.');
   const progress = game.progress[player.id];
   const shared = game.teams?.[progress.team] ?? progress;
   const key = shared.members?.[0] ?? player.id;
