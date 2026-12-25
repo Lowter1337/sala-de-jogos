@@ -151,3 +151,24 @@
   .sala-score-changed::after { opacity: 1; }
   [data-sala-depth="on"] .race-track, [data-sala-depth="on"] .archive-map, [data-sala-depth="on"] .atlas-map { transform: none; }
 }
+
+.sala-turn-notice {
+  position: sticky;
+  top: .4rem;
+  z-index: 8;
+  margin: .55rem 0;
+  padding: .65rem .9rem;
+  border-radius: .65rem;
+  background: #f4effc;
+  border: 1px solid #bba4d8;
+  color: #2a1844;
+  font-weight: 700;
+}
+.sala-turn-notice[data-actionable="true"] {
+  background: #e6f6cf;
+  border-color: #8ab461;
+  color: #273c25;
+}
+@media (max-width: 520px) {
+  body[data-game] .site-nav:has(.sala-turn-toggle) { flex-wrap: wrap; }
+}

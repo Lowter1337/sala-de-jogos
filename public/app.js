@@ -6,6 +6,7 @@ const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration')?.getAttribute('src');
 salaSetupGuide(gameKey, cover);
 salaSetupDepth(gameKey);
+salaSetupTurnNotice(game);
 if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra', 'feira-da-madrugada', 'arquivo-de-alibis'].includes(gameKey)) salaSetupMatchNarration(gameKey);
 const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
@@ -592,6 +593,7 @@ function update(next) {
     location.replace('/' + next.game + '?sala=' + encodeURIComponent(next.code));
     return;
   }
+  salaTurnNotice?.(next);
   if (JSON.stringify(next) === JSON.stringify(state)) return;
   if (distortGame && state?.code === next.code && state.phase === 'distort-turn' && next.phase === state.phase &&
       state.number === next.number && state.distort.submitted === next.distort.submitted) {
@@ -1543,6 +1545,7 @@ function render() {
 
 function renderGame() {
   if (!state) return;
+  salaTurnNotice?.(state);
   const { code, phase, me, host, number, players, round } = state;
   if (nightHub) {
     home.hidden = true;
@@ -2379,6 +2382,7 @@ async function poll() {
       practicePanel.hidden = true;
       nightPanel.hidden = true;
       game.hidden = true;
+      salaTurnNotice?.();
       if (salaScoreboardPanel) salaScoreboardPanel.panel.hidden = true;
       home.hidden = false;
       showError(error.message);
