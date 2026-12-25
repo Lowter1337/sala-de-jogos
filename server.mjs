@@ -18,7 +18,7 @@ const roomState = (room, player) => room.night ? viewNight(room, player)
 const expiry = 6 * 60 * 60 * 1000;
 setInterval(() => {
   for (const [code, room] of rooms) {
-    if (Date.now() - room.touched > expiry) rooms.delete(code);
+    if (Date.now() - Math.max(room.touched, room.lastSeen ?? 0) > expiry) rooms.delete(code);
   }
 }, 60_000).unref();
 
@@ -103,6 +103,7 @@ const server = createServer(async (req, res) => {
       if (!room) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
       const player = room.players.find(member => member.token === req.headers['x-player']);
       if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
+      room.lastSeen = Date.now();
       if (player === room.players[0] && publicRoomSummary(room) && Date.now() - room.touched >= roomHeartbeatInterval) {
         room.touched = Date.now();
       }

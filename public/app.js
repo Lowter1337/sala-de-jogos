@@ -59,6 +59,27 @@ directory.textContent = 'Ver salas abertas';
 byId('entry-form').after(directory);
 let mode = 'create';
 let session;
+let reconnecting = false;
+let retryAt = 0;
+let retryDelay = 1200;
+const connectionNotice = document.createElement('p');
+connectionNotice.className = 'connection-notice';
+connectionNotice.setAttribute('role', 'status');
+connectionNotice.hidden = true;
+home.before(connectionNotice);
+
+function setReconnecting(pending) {
+  reconnecting = pending;
+  connectionNotice.hidden = !pending;
+  connectionNotice.textContent = pending ? 'Reconectando à partida…' : '';
+  if (!busy) byId('entry-submit').disabled = pending && !state;
+}
+
+function retryConnection() {
+  setReconnecting(true);
+  retryAt = Date.now() + retryDelay;
+  retryDelay = Math.min(10000, retryDelay * 2);
+}
 let state;
 let draft;
 let selection;
@@ -142,9 +163,14 @@ async function api(path, payload) {
       signal: AbortSignal.timeout(8000),
     });
   } catch {
-    throw new Error('Conexão indisponível. Tentando reconectar…');
+    throw new Error('Conexão indisponível.');
   }
-  const data = await response.json();
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('Servidor temporariamente indisponível.');
+  }
   const serverTime = Number(response.headers.get('X-Game-Time'));
   if (serverTime > (serverClock?.time ?? 0)) serverClock = { time: serverTime, receivedAt: performance.now() };
   if (!response.ok) {
@@ -163,14 +189,22 @@ function roomLink() {
 
 byId('entry-form').onsubmit = async event => {
   event.preventDefault();
-  if (busy) return;
+  if (busy || session) return;
+  const code = (hasInvite ? invite : byId('code').value).trim().toUpperCase();
+  const token = mode === 'join' && /^[A-Z0-9]{6}$/.test(code) && salaRoomToken(code);
+  if (token) {
+    session = { code, token };
+    history.replaceState(null, '', roomLink());
+    setReconnecting(true);
+    void poll();
+    return;
+  }
   busy = true;
   byId('entry-submit').disabled = true;
   showError();
   try {
     const data = await api(mode, { name: byId('name').value, code: byId('code').value, game: gameKey, publicRoom: publicRoom.checked });
     session = { code: data.state.code, token: data.token };
-    sessionStorage.setItem('nota-secreta:' + session.code, session.token);
     history.replaceState(null, '', roomLink());
     update(data.state);
   } catch (error) {
@@ -238,7 +272,7 @@ async function playPracticeCue(cue, key) {
 }
 
 async function enterPractice(options = {}) {
-  if (busy) return;
+  if (busy || reconnecting) return;
   unlockPracticeAudio();
   busy = true;
   revision++;
@@ -248,7 +282,6 @@ async function enterPractice(options = {}) {
   try {
     const data = await api('practice', { game: gameKey, name: byId('name').value.trim() || 'Jogador', ...options });
     session = { code: data.state.code, token: data.token };
-    sessionStorage.setItem('nota-secreta:' + session.code, session.token);
     history.replaceState(null, '', roomLink());
     update(data.state);
   } catch (error) {
@@ -551,6 +584,10 @@ function showPracticeHint() {
 
 
 function update(next) {
+  if (session && !session.remembered) {
+    salaRememberRoom(session, next);
+    session.remembered = true;
+  }
   if (next.game && next.game !== gameKey) {
     location.replace('/' + next.game + '?sala=' + encodeURIComponent(next.code));
     return;
@@ -1783,7 +1820,7 @@ function renderGame() {
 }
 
 async function send(action, extra = {}) {
-  if (busy) return;
+  if (busy || reconnecting || !state) return;
   const activeGroupField = action.startsWith('group-') ? document.activeElement?.id : '';
   busy = true;
   revision++;
@@ -1799,7 +1836,11 @@ async function send(action, extra = {}) {
     update(next);
   } catch (error) {
     if (action.startsWith('group-') || action.startsWith('pair-')) render();
-    showError(error.message);
+    if (!error.status || error.status >= 500 || [401, 404, 408, 429].includes(error.status)) {
+      retryConnection();
+    } else {
+      showError(error.message);
+    }
   } finally {
     if (activeGroupField) byId(activeGroupField)?.focus({ preventScroll: true });
     busy = false;
@@ -2283,22 +2324,27 @@ game.addEventListener('click', async event => {
 });
 
 async function poll() {
-  if (!session || busy || polling) return;
+  if (!session || busy || polling || navigator.onLine === false || Date.now() < retryAt) return;
+  const currentSession = session;
   const currentRevision = revision;
   polling = true;
   try {
     const next = await api('state');
-    if (currentRevision !== revision) return;
-    if (next.game && next.game !== gameKey) {
-      location.replace('/' + next.game + location.search);
-      return;
+    if (currentSession !== session || currentRevision !== revision) return;
+    if (reconnecting && navigator.onLine !== false) {
+      atlasTimeoutTurn = cityAdvancePhase = undefined;
+      setReconnecting(false);
     }
+    retryAt = 0;
+    retryDelay = 1200;
     update(next);
-    if ((byId('word-feedback') ?? errorBox).textContent.startsWith('Conexão indisponível')) showError();
   } catch (error) {
-    if (currentRevision !== revision) return;
+    if (currentSession !== session || currentRevision !== revision) return;
     if (error.status === 401 || error.status === 404) {
-      sessionStorage.removeItem('nota-secreta:' + session.code);
+      salaForgetRoom(session);
+      setReconnecting(false);
+      retryAt = 0;
+      retryDelay = 1200;
       session = state = undefined;
       if (atlasGame) {
         atlasClearEffects();
@@ -2312,18 +2358,34 @@ async function poll() {
       practicePanel.hidden = true;
       nightPanel.hidden = true;
       game.hidden = true;
+      if (salaScoreboardPanel) salaScoreboardPanel.panel.hidden = true;
       home.hidden = false;
+      showError(error.message);
+    } else {
+      retryConnection();
     }
-    showError(error.message);
   } finally {
     polling = false;
   }
 }
 
-const token = invite && sessionStorage.getItem('nota-secreta:' + invite);
+window.addEventListener('offline', () => {
+  if (session) setReconnecting(true);
+});
+window.addEventListener('online', () => {
+  retryAt = 0;
+  void poll();
+});
+window.addEventListener('pageshow', () => {
+  retryAt = 0;
+  void poll();
+});
+
+const token = hasInvite && salaRoomToken(invite);
 if (token) {
   session = { code: invite, token };
-  poll();
+  setReconnecting(true);
+  void poll();
 }
 setInterval(poll, 1200);
 if (forbidden || listGame) setInterval(refreshRoundClock, 250);
@@ -2335,7 +2397,7 @@ function refreshAtlasClock() {
   const seconds = Math.max(0, Math.ceil((Number(clock.dataset.until) - now) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   byId('atlas-timeout').hidden = seconds > 0;
-  if (!busy && now >= Number(clock.dataset.until) + 800 && state.me === state.host && atlasTimeoutTurn !== state.number) {
+  if (!busy && !reconnecting && now >= Number(clock.dataset.until) + 800 && state.me === state.host && atlasTimeoutTurn !== state.number) {
     atlasTimeoutTurn = state.number;
     send('atlas-timeout');
   }
@@ -2352,7 +2414,7 @@ function refreshCityClock() {
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const host = state.me === state.host;
   byId('city-advance').hidden = seconds > 0 && !(host && state.phase === 'city-discuss');
-  if (host && !busy && now >= until + 500 && cityAdvancePhase !== state.number) {
+  if (host && !busy && !reconnecting && now >= until + 500 && cityAdvancePhase !== state.number) {
     cityAdvancePhase = state.number;
     send('city-advance');
   }

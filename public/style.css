@@ -919,3 +919,14 @@ button.archive-room:hover { background: #e6f6ed; }
 .night-panel p { margin: .2rem 0 0; }
 .night-panel details summary { cursor: pointer; font-weight: 700; }
 .night-panel details { min-width: 8rem; }
+
+.connection-notice {
+  margin: 1rem auto;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  padding: .65rem 1rem;
+  border-radius: .65rem;
+  background: #37234e;
+  color: #fff;
+}
+#resume-room[hidden] { display: none; }

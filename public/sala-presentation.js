@@ -582,6 +582,7 @@ function salaRenderScoreboard(game, snapshot, escapeText) {
     game.before(panel);
   }
   const hud = salaScoreboardPanel;
+  hud.panel.hidden = false;
   const scope = snapshot.code + '/' + key + '/' + (snapshot.night?.index ?? '');
   const before = scope === hud.key && snapshot.phase !== 'lobby' ? hud.board : null;
   if (scope !== hud.key || snapshot.phase === 'lobby') hud.selected = null;
@@ -649,4 +650,45 @@ function salaSetupDepth(key) {
     try { localStorage.setItem('sala:board-depth', enabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
   });
   nav.insertBefore(button, document.getElementById('rules-button'));
+}
+
+function salaRoomToken(code) {
+  const key = 'nota-secreta:' + code;
+  try {
+    const token = localStorage.getItem(key);
+    if (token) return token;
+  } catch { /* Storage may be disabled. */ }
+  try { return sessionStorage.getItem(key); } catch { return null; }
+}
+
+function salaRememberRoom(session, snapshot) {
+  const key = 'nota-secreta:' + session.code;
+  try { sessionStorage.setItem(key, session.token); } catch { /* Storage may be disabled. */ }
+  try {
+    localStorage.setItem(key, session.token);
+    if (!snapshot.practice) {
+      const game = snapshot.night ? 'noite-de-jogos' : snapshot.game;
+      localStorage.setItem('sala:resume-room', JSON.stringify({ code: session.code, game }));
+    }
+  } catch { /* Keep playing if the browser blocks storage. */ }
+}
+
+function salaForgetRoom({ code, token }) {
+  const key = 'nota-secreta:' + code;
+  for (const name of ['localStorage', 'sessionStorage']) {
+    try {
+      const storage = window[name];
+      if (storage.getItem(key) === token) storage.removeItem(key);
+    } catch { /* Storage may be disabled. */ }
+  }
+}
+
+function salaResumeUrl() {
+  try {
+    const { code, game } = JSON.parse(localStorage.getItem('sala:resume-room'));
+    if (/^[A-Z0-9]{6}$/.test(code) && /^[a-z0-9-]+$/.test(game) && salaRoomToken(code)) {
+      return '/' + game + '?sala=' + code;
+    }
+  } catch { /* Nothing to resume. */ }
+  return null;
 }

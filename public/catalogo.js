@@ -1,3 +1,14 @@
+const resumeRoom = document.getElementById('resume-room');
+function refreshResumeRoom() {
+  const url = salaResumeUrl();
+  resumeRoom.hidden = !url;
+  if (url) resumeRoom.href = url;
+  else resumeRoom.removeAttribute('href');
+}
+window.addEventListener('pageshow', refreshResumeRoom);
+window.addEventListener('storage', refreshResumeRoom);
+refreshResumeRoom();
+
 const roomList = document.getElementById('room-list');
 const roomStatus = document.getElementById('room-status');
 const roomFilter = document.getElementById('room-filter');
