@@ -129,7 +129,7 @@ function salaSetupMatchNarration(key) {
 }
 
 function salaNarrateMatch(previous, next, scored) {
-  if (!salaMatchNarration || next.game === 'cidade-dorme' || !previous || previous.code !== next.code || document.getElementById('rules')?.open) return;
+  if (salaTurnSpeechSnapshot === next || !salaMatchNarration || next.game === 'cidade-dorme' || !previous || previous.code !== next.code || document.getElementById('rules')?.open) return;
   const cue = previous.phase === 'lobby' && next.phase !== 'lobby' ? 'inicio' :
     previous.phase !== 'finished' && next.phase === 'finished' ? 'fim' : scored ? 'ponto' : undefined;
   if (!cue) return;
@@ -699,8 +699,10 @@ function salaTurnSignal(state) {
   if (['lobby', 'result', 'finished'].includes(phase) || state.practice?.done) return;
   const timed = state.atlas ?? state.city ?? state.ops ?? state.archive;
   if (timed?.pausedAt !== undefined || timed?.resumeAt > matchClockNow()) return;
+  const ownTurn = message => [message, true, undefined, 'sua-vez'];
+  const voting = (message, audible = true) => [message, audible, undefined, 'votacao-aberta'];
   const turn = (id, instruction) => {
-    if (id === me) return ['Sua vez. ' + instruction, true];
+    if (id === me) return ownTurn('Sua vez. ' + instruction);
     const player = players.find(member => member.id === id);
     if (player) return [`Vez de ${player.name}.`, false];
   };
@@ -711,35 +713,35 @@ function salaTurnSignal(state) {
     case 'feira-active': return turn(state.feira.turn, 'Escolha sua próxima ação na feira.');
     case 'timeline-place': return turn(round.turn, 'Posicione a carta na linha do tempo.');
     case 'identity':
-      return round.guesser === me ? ['Sua vez de adivinhar quem você é.', true] : ['Nova carta. Ajude quem está adivinhando com uma dica.', true];
+      return round.guesser === me ? ownTurn('Sua vez de adivinhar quem você é.') : ['Nova carta. Ajude quem está adivinhando com uma dica.', true];
     case 'clues':
       if (game === 'nota-secreta') {
         return round.guesser === me ? ['Aguarde as pistas para dar seu palpite.', false] : ['Envie uma pista para esta rodada.', !round.clues.some(clue => clue.id === me)];
       }
       return [game === 'respostas-sem-perguntas' ? 'Escreva uma pergunta para a resposta da rodada.' : 'Escreva seu blefe para esta rodada.', true];
     case 'guess': return turn(round.guesser, 'Leia as pistas e dê seu palpite.');
-    case 'vote': return ['Votação aberta. Escolha uma opção.', true];
-    case 'word-live': return [round.giver === me ? 'Sua vez de dar pistas.' : 'Rodada aberta. Tente adivinhar a palavra.', true];
+    case 'vote': return voting('Votação aberta. Escolha uma opção.', round.ownVote === undefined);
+    case 'word-live': return round.giver === me ? ownTurn('Sua vez de dar pistas.') : ['Rodada aberta. Tente adivinhar a palavra.', true];
     case 'duel-bid': return turn(round.turn, 'Escolha seu lance.');
     case 'duel-list': {
       const bidder = round.bids.at(-1)?.player;
       return round.preparing ? (bidder === me ? ['Prepare-se para listar os itens.', true, 'preparação'] : ['Aguarde o início da lista.', false, 'preparação'])
         : turn(bidder, 'Comece a listar os itens.');
     }
-    case 'duel-vote': return ['Votação aberta. Confira os itens da lista.', round.bids.at(-1)?.player !== me && !round.ownVote];
+    case 'duel-vote': return voting('Votação aberta. Confira os itens da lista.', round.bids.at(-1)?.player !== me && !round.ownVote);
     case 'spy-clues': return [`Dica ${round.wave} de ${round.waveCount}. Envie uma palavra.`, !round.clues.some(clue => clue.id === me), round.wave];
-    case 'spy-vote': return ['Votação aberta. Escolha um suspeito.', !round.ownVote];
+    case 'spy-vote': return voting('Votação aberta. Escolha um suspeito.', !round.ownVote);
     case 'spy-guess': return ['Etapa do palpite final.', true];
     case 'limit-guess': return ['Nova pergunta. Envie sua estimativa.', true];
-    case 'top5-poll': return round.plays ? ['Aguarde a votação para abrir o painel.', false] : ['Votação aberta. Escolha as respostas do painel.', !round.ownVote];
+    case 'top5-poll': return round.plays ? ['Aguarde a votação para abrir o painel.', false] : voting('Votação aberta. Escolha as respostas do painel.', !round.ownVote);
     case 'top5-play':
-      return round.plays ? ['Vez da sua dupla. Tente uma resposta do painel.', true] :
+      return round.plays ? ownTurn('Vez da sua dupla. Tente uma resposta do painel.') :
         [team ? `Vez da dupla de ${team.members.map(id => players.find(player => player.id === id)?.name).join(' e ')}.` : 'A vez é da outra dupla.', false];
     case 'truth-prepare': return turn(round.presenter, 'Prepare suas três afirmações.');
     case 'truth-interview': return [round.presenter === me ? 'Interrogatório aberto. Responda às perguntas.' : 'Interrogatório aberto. Faça suas perguntas.', true];
-    case 'truth-vote': return [round.presenter === me ? 'Aguarde o resultado da votação.' : 'Votação aberta. Escolha a afirmação verdadeira.', round.presenter !== me];
+    case 'truth-vote': return round.presenter === me ? ['Aguarde o resultado da votação.', false] : voting('Votação aberta. Escolha a afirmação verdadeira.', !round.ownVote);
     case 'race-clue': return [`Pista ${round.stage} revelada. Você pode arriscar ou esperar.`, !round.attempt && !round.replied, round.stage];
-    case 'intruder-vote': return ['Nova carta. Escolha a opção intrusa.', round.ownGuess === undefined];
+    case 'intruder-vote': return voting('Nova carta. Escolha a opção intrusa.', round.ownGuess === undefined);
     case 'intruder-bonus':
       return round.ownGuess === round.odd ? ['Bônus aberto. Identifique a regra do grupo.', round.ownExplanation === undefined] : ['O bônus começou. Aguarde o resultado.', false];
     case 'city-night': {
@@ -749,50 +751,75 @@ function salaTurnSignal(state) {
       return [calls[state.city.nightRole] ?? 'Fase da noite.', true];
     }
     case 'city-discuss': return ['A cidade acordou. A discussão está aberta.', true];
-    case 'city-vote': return ['A votação da cidade está aberta.', state.city.alive.includes(me) && !state.city.chosen];
+    case 'city-vote': return voting('A votação da cidade está aberta.', state.city.alive.includes(me) && !state.city.chosen);
     case 'distort-turn':
-      return [state.number % 2 === 0 ? 'Sua vez de desenhar.' : 'Sua vez de escrever.', !state.distort.submitted];
+      return [state.number % 2 === 0 ? 'Sua vez de desenhar.' : 'Sua vez de escrever.', !state.distort.submitted, undefined, 'sua-vez'];
     case 'ops-active':
-      return [state.ops.operator === me ? 'Sua vez de operar o painel.' : 'Nova etapa. Confira suas pistas privadas.', true];
+      return state.ops.operator === me ? ownTurn('Sua vez de operar o painel.') : ['Nova etapa. Confira suas pistas privadas.', true];
     case 'alibi-active': return ['A investigação começou. Confira o caso da sua equipe.', true];
   }
 }
 
 let salaTurnNotice;
+let salaTurnSpeechSnapshot;
 function salaSetupTurnNotice(game) {
   const nav = document.querySelector('.site-nav');
   if (!nav) return;
-  let enabled = true;
+  const cues = ['sua-vez', 'votacao-aberta'];
+  let mode = 'tone';
   let audio;
   let key;
-  try { enabled = localStorage.getItem('sala:turn-sound') !== 'off'; } catch { /* Optional preference. */ }
+  let speech;
+  let version = 0;
+  const buffers = new Map();
+  try {
+    const saved = localStorage.getItem('sala:turn-sound');
+    mode = saved === 'voice' ? 'voice' : saved === 'off' || saved === 'mute' ? 'mute' : 'tone';
+  } catch { /* Optional preference. */ }
+  const loadCue = cue => {
+    if (!buffers.has(cue)) buffers.set(cue, fetch('/midia/sala/locucao/' + cue + '.mp3').then(response => {
+      if (!response.ok) throw new Error('Aviso de voz indisponível.');
+      return response.arrayBuffer();
+    }).then(data => audio.decodeAudioData(data)).catch(error => {
+      buffers.delete(cue);
+      throw error;
+    }));
+    return buffers.get(cue);
+  };
+  const stopSpeech = () => {
+    version++;
+    speech?.stop();
+    speech = undefined;
+  };
   const unlock = () => {
-    if (!enabled) return;
+    if (mode === 'mute') return;
     const Context = window.AudioContext ?? window.webkitAudioContext;
     if (!Context) return;
     try {
       audio ??= new Context();
       if (audio.state !== 'running') audio.resume().catch(() => {});
+      if (mode === 'voice') for (const cue of cues) loadCue(cue).catch(() => {});
     } catch { /* Keep the written notification available. */ }
   };
   window.addEventListener('pointerup', unlock, { passive: true });
   window.addEventListener('keydown', unlock);
 
-  const toggle = document.createElement('button');
-  toggle.className = 'text-button sala-turn-toggle';
-  toggle.type = 'button';
-  const updateToggle = () => {
-    toggle.textContent = enabled ? 'Som de turno ligado' : 'Som de turno desligado';
-    toggle.setAttribute('aria-pressed', enabled);
-  };
-  toggle.addEventListener('click', () => {
-    enabled = !enabled;
-    updateToggle();
-    if (enabled) unlock();
-    try { localStorage.setItem('sala:turn-sound', enabled ? 'on' : 'off'); } catch { /* Optional preference. */ }
+  const label = document.createElement('label');
+  label.className = 'sala-turn-toggle';
+  label.textContent = 'Som de turno';
+  const select = document.createElement('select');
+  for (const [value, title] of [['voice', 'Voz'], ['tone', 'Toque'], ['mute', 'Mudo']]) {
+    select.add(new Option(title, value));
+  }
+  select.value = mode;
+  select.addEventListener('change', () => {
+    stopSpeech();
+    mode = select.value;
+    unlock();
+    try { localStorage.setItem('sala:turn-sound', mode); } catch { /* Optional preference. */ }
   });
-  updateToggle();
-  nav.insertBefore(toggle, document.getElementById('rules-button'));
+  label.append(select);
+  nav.insertBefore(label, document.getElementById('rules-button'));
 
   const status = document.createElement('p');
   status.className = 'sala-turn-notice';
@@ -805,19 +832,38 @@ function salaSetupTurnNotice(game) {
     const signal = state && salaTurnSignal(state);
     status.hidden = !signal;
     if (!signal) {
+      stopSpeech();
       if (!state || state.phase === 'lobby') key = undefined;
       return;
     }
-    const [message, audible, subphase] = signal;
+    const [message, audible, subphase, cue] = signal;
     const nextKey = [state.code, state.game, state.night?.revision, state.number, state.phase, message, subphase].join('/');
     if (nextKey === key) return;
     key = nextKey;
+    stopSpeech();
     status.textContent = message;
     status.dataset.actionable = String(audible);
     status.animate([{ opacity: .55 }, { opacity: 1 }], {
       duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200,
     });
-    if (!audible || !enabled || audio?.state !== 'running' || document.getElementById('rules')?.open) return;
+    if (!audible || mode === 'mute' || audio?.state !== 'running' || document.getElementById('rules')?.open) return;
+    if (mode === 'voice') {
+      if (!cue) return;
+      salaTurnSpeechSnapshot = state;
+      const request = version;
+      loadCue(cue).then(buffer => {
+        if (request !== version || audio.state !== 'running' || document.getElementById('rules')?.open) return;
+        const source = audio.createBufferSource();
+        const volume = audio.createGain();
+        volume.gain.value = .75;
+        source.buffer = buffer;
+        source.connect(volume).connect(audio.destination);
+        source.onended = () => { if (speech === source) speech = undefined; };
+        speech = source;
+        source.start();
+      }).catch(() => {});
+      return;
+    }
 
     // A short, quiet cue leaves room for the game's existing narration.
     const oscillator = audio.createOscillator();

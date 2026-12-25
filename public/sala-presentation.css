@@ -152,6 +152,9 @@
   [data-sala-depth="on"] .race-track, [data-sala-depth="on"] .archive-map, [data-sala-depth="on"] .atlas-map { transform: none; }
 }
 
+.sala-turn-toggle { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem; font-size: .87rem; font-weight: 700; }
+.sala-turn-toggle select { width: auto; min-height: 38px; padding: .25rem .4rem; }
+
 .sala-turn-notice {
   position: sticky;
   top: .4rem;

@@ -218,7 +218,8 @@ function citySyncNarration(state, previous) {
   const to = citySky(state);
   const transition = state?.phase === 'lobby' || !state ? cityPrepareSkyTransition(undefined, to) :
     from !== to && state.phase !== 'finished' ? cityPrepareSkyTransition(from, to) : undefined;
-  cityPlayNarration(transition);
+  if (salaTurnSpeechSnapshot === state && state?.phase === 'city-vote') transition?.();
+  else cityPlayNarration(transition);
 }
 
 function cityUnlockNarration() {
