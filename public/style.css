@@ -189,6 +189,18 @@ form .primary { width: 100%; margin-top: 16px; }
 }
 .intruder-combination td { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .intruder-combination button { margin-top: auto; }
+.intruder-adjustment-scroll { overflow-x: auto; margin: 10px 0; }
+.intruder-adjustment-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: .86rem; }
+.intruder-adjustment-table caption { text-align: left; font-weight: 750; margin-bottom: 6px; }
+.intruder-adjustment-table th, .intruder-adjustment-table td {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.intruder-adjustment-table small { display: block; }
+.intruder-adjustment-table summary { cursor: pointer; }
+.intruder-adjustment-table ul { padding-inline-start: 16px; }
 .identity-card {
   display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); align-items: center;
   gap: clamp(10px, 3vw, 20px); margin: 16px 0; padding: 10px;
