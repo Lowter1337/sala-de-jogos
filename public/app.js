@@ -318,7 +318,7 @@ if (atlasPracticeDialog) {
     <label for="atlas-practice-scenario">Cenário do treino</label>
     <select id="atlas-practice-scenario">
       <option value="classic">Expedição clássica · recrutar, evoluir e duelar</option>
-      <option value="relic">A Relíquia do Porto · coletar, revezar e entregar</option>
+      <option value="relic">A Relíquia do Porto · interceptar, recuperar e escoltar</option>
     </select>
     <div class="actions"><button class="secondary" value="cancel">Cancelar</button>
       <button class="primary" value="start">Começar treino</button></div>
@@ -365,23 +365,19 @@ const atlasPracticeSteps = [
 ];
 
 const atlasRelicPracticeSteps = [
-  ['Seu treino começa perto do Observatório. Clique em Jogar todas para ganhar passos.', '[data-atlas-action="atlas-play-all"]'],
-  ['Vá ao Observatório. A casa dourada indica onde a relíquia está.', '[data-atlas-action="atlas-move"][data-atlas-value="17"]'],
-  ['Clique em Pegar relíquia. O marcador dourado passa a acompanhar sua peça.', '[data-atlas-action="atlas-relic-take"]'],
-  ['Volte ao Passo Estelar com a relíquia.', '[data-atlas-action="atlas-move"][data-atlas-value="16"]'],
-  ['Vá ao Pátio dos Ventos. Bia espera nesse abrigo para o primeiro revezamento.', '[data-atlas-action="atlas-move"][data-atlas-value="11"]'],
-  ['Passe a relíquia para Bia. O revezamento funciona entre aliados no mesmo abrigo.', '[data-atlas-action="atlas-relic-pass"]'],
-  ['Encerre o turno. Bia vai levar a relíquia ao próximo abrigo, no Jardim Suspenso.', '[data-atlas-action="atlas-end"]'],
-  ['Bia chegou ao Jardim Suspenso. Jogue todas as cartas para seguir o caminho dela.', '[data-atlas-action="atlas-play-all"]'],
-  ['Passe pela Encruzilhada. O marcador da relíquia mostra onde sua aliada está.', '[data-atlas-action="atlas-move"][data-atlas-value="12"]'],
-  ['Continue até o Farol Afundado.', '[data-atlas-action="atlas-move"][data-atlas-value="7"]'],
-  ['Atravesse a Ponte das Copas.', '[data-atlas-action="atlas-move"][data-atlas-value="2"]'],
-  ['Entre no Jardim Suspenso para ficar no mesmo abrigo que Bia.', '[data-atlas-action="atlas-move"][data-atlas-value="1"]'],
-  ['Encerre o turno. Na vez de Bia, ela devolve a relíquia a você.', '[data-atlas-action="atlas-end"]'],
-  ['Você voltou a carregar a relíquia. Jogue a mão para ganhar o último passo.', '[data-atlas-action="atlas-play-all"]'],
-  ['Entre no Porto-Aurora. A entrega acontece automaticamente quando sua peça chega com a relíquia.', '[data-atlas-action="atlas-move"][data-atlas-value="0"]'],
+  ['Caio pegou a relíquia e saiu do Observatório. Jogue todas as cartas para ganhar passos e força antes de interceptá-lo.', '[data-atlas-action="atlas-play-all"]'],
+  ['Vá ao Pátio dos Ventos. Esse abrigo liga o Passo Estelar à rota do portador.', '[data-atlas-action="atlas-move"][data-atlas-value="11"]'],
+  ['Entre na Encruzilhada, onde Caio está com a relíquia. Para duelar, vocês precisam estar na mesma casa fora de um abrigo.', '[data-atlas-action="atlas-move"][data-atlas-value="12"]'],
+  ['Duele com Caio. O ataque custa 3 de força. Se ele voltar ao porto, a relíquia fica nesta casa.', '[data-atlas-action="atlas-duel"]'],
+  ['Caio deixou a relíquia cair. Clique em Pegar relíquia para recuperá-la antes que outro jogador chegue.', '[data-atlas-action="atlas-relic-take"]'],
+  ['Volte ao Pátio dos Ventos. Bia espera no abrigo para levar a relíquia enquanto você cobre a rota.', '[data-atlas-action="atlas-move"][data-atlas-value="11"]'],
+  ['Passe a relíquia para Bia. Aliados só podem revezar no mesmo abrigo.', '[data-atlas-action="atlas-relic-pass"]'],
+  ['Encerre o turno. Bia vai seguir para o Lago Espelhado e Duda pode tentar interceptá-la.', '[data-atlas-action="atlas-end"]'],
+  ['Duda atacou Bia no Lago Espelhado. Jogue todas as cartas para ganhar passos e força e ajudar sua aliada.', '[data-atlas-action="atlas-play-all"]'],
+  ['Vá ao Lago Espelhado, onde estão Bia e Duda.', '[data-atlas-action="atlas-move"][data-atlas-value="6"]'],
+  ['Duele com Duda para tirar a rival da rota. Bia continua com a relíquia.', '[data-atlas-action="atlas-duel"]'],
+  ['Encerre o turno. Com a rota livre, Bia passa pela Estação das Marés e entrega a relíquia no Porto-Aurora.', '[data-atlas-action="atlas-end"]'],
 ];
-
 
 const archivePracticeSteps = [
   ['Abra a aba Missão e leia Dossiê reservado. Você precisa reunir 3 documentos e investigar pelo menos um deles em segredo.', '[data-archive-tab-button="mission"]', 13],
@@ -431,7 +427,7 @@ function practiceInstruction() {
   const { phase, practice, round } = state;
   if (practice.cityCycles) return cityPracticeInstruction(state);
   if (Number.isInteger(practice.step) && atlasGame && state.atlas.scenario === 'relic') {
-    if (practice.done) return ['Relíquia entregue. Você pegou o objeto, revezou com Bia e chegou ao Porto-Aurora.', ''];
+    if (practice.done) return ['Relíquia entregue. Você interceptou Caio, recuperou a relíquia e protegeu Bia até a entrega no Porto-Aurora.', ''];
     return atlasRelicPracticeSteps[practice.step];
   }
   if (Number.isInteger(practice.step) && atlasGame) {

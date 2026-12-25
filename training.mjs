@@ -62,7 +62,7 @@ export function startPractice(room, human, options = {}) {
       Object.assign(round, { spy: bot.id, theme: 'Animais', card: 'Capivara' });
       break;
     case 'atlas-dos-vinculos':
-      if (relicLesson) startAtlasRelicLesson(room, human, bot);
+      if (relicLesson) startAtlasRelicLesson(room, human);
       else startAtlasLesson(room, human, bot);
       break;
     case 'expedicao-ao-arquivo':
@@ -300,58 +300,72 @@ function actAtlasLesson(room, human, data) {
 }
 
 const atlasRelicSteps = [
-  ['atlas-play-all'], ['atlas-move', 17], ['atlas-relic-take'],
-  ['atlas-move', 16], ['atlas-move', 11], ['atlas-relic-pass'], ['atlas-end'],
-  ['atlas-play-all'], ['atlas-move', 12], ['atlas-move', 7], ['atlas-move', 2], ['atlas-move', 1], ['atlas-end'],
-  ['atlas-play-all'], ['atlas-move', 0],
+  ['atlas-play-all'], ['atlas-move', 11], ['atlas-move', 12], ['atlas-duel', 2], ['atlas-relic-take'],
+  ['atlas-move', 11], ['atlas-relic-pass', 1], ['atlas-end'],
+  ['atlas-play-all'], ['atlas-move', 6], ['atlas-duel', 3], ['atlas-end'],
 ];
 
-function atlasRelicLessonHand(member) {
-  setLessonHand(member, [0, 0, 1, 1, 2]);
+function atlasRelicLessonHand(member, combat = false) {
+  setLessonHand(member, combat ? [0, 0, 2, 2, 1] : [0, 0, 1, 1, 1]);
 }
 
-function atlasRelicLessonBots(room, human, ally, phase) {
+function atlasRelicLessonBots(room, human, phase) {
   const match = room.atlas;
-  while (match.active !== human.id) {
+  const [, ally, carrier, interceptor] = room.players;
+  while (match.active && match.active !== human.id) {
     const bot = room.players.find(member => member.id === match.active);
     const piece = match.members[bot.id];
-    if (bot === ally && phase === 'walk') {
+    if (bot === carrier && phase === 'setup' && !match.relic.carrier) {
+      atlasRelicLessonHand(piece);
+      practiceDo(room, bot, 'atlas-relic-take');
+      practiceDo(room, bot, 'atlas-play-all');
+      practiceDo(room, bot, 'atlas-move', { to: 12 });
+    } else if (bot === ally && phase !== 'setup') {
       atlasRelicLessonHand(piece);
       practiceDo(room, bot, 'atlas-play-all');
-      for (const to of [12, 7, 2, 1]) practiceDo(room, bot, 'atlas-move', { to });
-    } else if (bot === ally && phase === 'pass') {
-      practiceDo(room, bot, 'atlas-relic-pass', { target: human.id });
-    } else if (bot !== ally && piece.place === 0) {
-      atlasRelicLessonHand(piece);
+      for (const to of (phase === 'threat' ? [6] : [5, 0])) practiceDo(room, bot, 'atlas-move', { to });
+      if (room.phase === 'finished') return;
+    } else if (bot === interceptor && phase === 'threat') {
+      setLessonHand(piece, [0, 0, lessonCreature.id, 1, 1]);
       practiceDo(room, bot, 'atlas-play-all');
-      practiceDo(room, bot, 'atlas-move', { to: 5 });
+      practiceDo(room, bot, 'atlas-move', { to: 6 });
+      practiceDo(room, bot, 'atlas-duel', { target: ally.id });
     }
     practiceDo(room, bot, 'atlas-end');
   }
-  atlasRelicLessonHand(match.members[human.id]);
+  if (room.phase === 'atlas-play') atlasRelicLessonHand(match.members[human.id], true);
 }
 
-function startAtlasRelicLesson(room, human, ally) {
+function startAtlasRelicLesson(room, human) {
   room.practice.step = 0;
   const match = room.atlas;
-  match.limit = 5;
+  const [, ally, carrier, interceptor] = room.players;
+  match.limit = 6;
+  match.fixedWeather = 0;
   match.timing = { label: 'Treino da Relíquia', seconds: 30 * 60 };
   match.until = Date.now() + match.timing.seconds * 1000;
   Object.assign(match.members[human.id], { place: 16, visits: [0, 16] });
   Object.assign(match.members[ally.id], { place: 11, visits: [0, 11] });
-  match.log.unshift('Treino: sua peça começa no Passo Estelar e Bia espera no Pátio dos Ventos.');
-  atlasRelicLessonBots(room, human, ally, 'setup');
+  Object.assign(match.members[carrier.id], { place: 17, visits: [0, 17], life: 2 });
+  Object.assign(match.members[interceptor.id], { place: 7, visits: [0, 7], life: 2 });
+  match.members[interceptor.id].deck.push(lessonCreature.id);
+  const sequence = [carrier.id, human.id, ally.id, interceptor.id];
+  const activeIndex = sequence.indexOf(match.active);
+  match.order = [...sequence.slice(activeIndex), ...sequence.slice(0, activeIndex)];
+  if (match.active === human.id) practiceDo(room, human, 'atlas-end');
+  atlasRelicLessonBots(room, human, 'setup');
 }
 
 function actAtlasRelicLesson(room, human, data) {
   const step = room.practice.step;
-  const [action, destination] = atlasRelicSteps[step];
-  const ally = room.players[1];
+  const [action, value] = atlasRelicSteps[step];
   requireGame(data.action === action, 'Siga a ação destacada para avançar no treino.');
-  if (action === 'atlas-move') requireGame(data.to === destination, 'Mova para a casa destacada.');
-  if (action === 'atlas-relic-pass') requireGame(data.target === ally.id, 'Passe a relíquia para sua aliada no abrigo.');
+  if (action === 'atlas-move') requireGame(data.to === value, 'Mova para a casa destacada.');
+  if (action === 'atlas-relic-pass' || action === 'atlas-duel') {
+    requireGame(data.target === room.players[value].id, 'Escolha o jogador indicado na dica.');
+  }
   act(room, human, data);
-  if (action === 'atlas-end') atlasRelicLessonBots(room, human, ally, step === 6 ? 'walk' : 'pass');
+  if (action === 'atlas-end') atlasRelicLessonBots(room, human, step === 7 ? 'threat' : 'escape');
   room.practice.step++;
 }
 

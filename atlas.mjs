@@ -199,7 +199,7 @@ function atlasEndTurn(room, randomInt) {
     return;
   }
   if (room.index % match.order.length === 0) {
-    match.weather = randomInt(atlasWeather.length);
+    match.weather = match.fixedWeather ?? randomInt(atlasWeather.length);
     atlasHistory(match, 'Clima · ' + atlasWeather[match.weather][0]);
   }
   atlasStartTurn(room, randomInt);
