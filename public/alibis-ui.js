@@ -46,6 +46,9 @@ function alibiHud(state, escape) {
   const notes = `<section class="alibi-panel"><h2>Notas da equipe</h2><p class="muted">Visíveis só para seus parceiros.</p>
     <div id="alibi-notes" class="alibi-notes" role="log" aria-label="Notas da equipe">
     ${alibi.notes.map(note => `<p><strong>${name(note.player)}</strong> ${escape(note.text)}</p>`).join('') || '<p>Nenhuma nota por enquanto.</p>'}</div>
+    ${state.practice && !done ? `<div class="actions"><button type="button" class="secondary" data-action="alibi-hint"
+      ${state.practice.alibiHintsLeft ? '' : 'disabled'}>Pedir dica ao parceiro</button>
+      <small>${state.practice.alibiHintsLeft} dicas disponíveis</small></div>` : ''}
     ${done ? '' : `<form id="alibi-note-form"><label for="alibi-note">Sua observação</label>
       <input id="alibi-note" name="note" maxlength="180" required autocomplete="off" value="${escape(alibiDraft.note ?? '')}">
       <button class="secondary">Enviar nota</button></form>`}</section>`;

@@ -233,7 +233,7 @@ async function playPracticeCue(cue, key) {
   } catch { /* Written guidance stays available if audio is blocked. */ }
 }
 
-async function enterPractice(cityRole) {
+async function enterPractice(options = {}) {
   if (busy) return;
   unlockPracticeAudio();
   busy = true;
@@ -242,7 +242,7 @@ async function enterPractice(cityRole) {
   practicePanel.querySelector('[data-practice-replay]').disabled = true;
   showError();
   try {
-    const data = await api('practice', { game: gameKey, name: byId('name').value.trim() || 'Jogador', cityRole });
+    const data = await api('practice', { game: gameKey, name: byId('name').value.trim() || 'Jogador', ...options });
     session = { code: data.state.code, token: data.token };
     sessionStorage.setItem('nota-secreta:' + session.code, session.token);
     history.replaceState(null, '', roomLink());
@@ -281,10 +281,38 @@ if (cityPracticeDialog) {
     if (event.submitter?.value === 'cancel') return;
     event.preventDefault();
     cityPracticeDialog.close();
-    enterPractice(byId('city-practice-role').value);
+    enterPractice({ cityRole: byId('city-practice-role').value });
   };
 }
-const openPractice = () => cityPracticeDialog ? cityPracticeDialog.showModal() : enterPractice();
+const alibiPracticeDialog = alibiGame ? document.createElement('dialog') : undefined;
+if (alibiPracticeDialog) {
+  alibiPracticeDialog.setAttribute('aria-labelledby', 'alibi-practice-title');
+  alibiPracticeDialog.className = 'alibi-practice-dialog';
+  alibiPracticeDialog.innerHTML = `<form method="dialog">
+    <h2 id="alibi-practice-title">Dificuldade do treino</h2>
+    <p>O jogo sorteia um caso do nível escolhido. Seu parceiro bot dá dicas de investigação quando você pedir.</p>
+    <label for="alibi-practice-level">Nível</label>
+    <select id="alibi-practice-level">
+      <option value="beginner">Iniciante · um indício decisivo</option>
+      <option value="intermediate">Intermediário · pistas enganosas</option>
+      <option value="advanced">Avançado · duas evidências cruzadas</option>
+    </select>
+    <div class="actions"><button class="secondary" value="cancel" formnovalidate>Cancelar</button>
+      <button class="primary" value="start">Começar treino</button></div>
+  </form>`;
+  document.body.append(alibiPracticeDialog);
+  alibiPracticeDialog.querySelector('form').onsubmit = event => {
+    if (event.submitter?.value === 'cancel') return;
+    event.preventDefault();
+    alibiPracticeDialog.close();
+    enterPractice({ alibiDifficulty: byId('alibi-practice-level').value });
+  };
+}
+const openPractice = () => {
+  const dialog = cityPracticeDialog ?? alibiPracticeDialog;
+  if (dialog) dialog.showModal();
+  else enterPractice();
+};
 practiceStartButton.onclick = openPractice;
 practicePanel.querySelector('[data-practice-jump]').onclick = () => {
   const target = [...game.querySelectorAll('.practice-target')].find(element => element.getClientRects().length);
@@ -374,7 +402,9 @@ function practiceInstruction() {
   }
   if (alibiGame && !practice.done) return state.alibi.clues.length < 3
     ? ['Visite salas vizinhas para reunir pistas. Compare os documentos com os depoimentos e anote o que não bate.', '.alibi-map', 2]
-    : ['Selecione o suspeito e a evidência que contradiz o álibi. Você pode explorar mais salas antes de confirmar.', '#alibi-verdict-form', 1];
+    : [state.alibi.proofCount === 2
+      ? 'Compare o que cada evidência confirma e escolha duas que, juntas, contradizem o depoimento. Se travar, peça uma dica ao parceiro.'
+      : 'Selecione o suspeito e a evidência que contradiz o álibi. Você pode explorar mais salas antes de confirmar.', '#alibi-verdict-form', 1];
   if (feiraGame && !practice.done) {
     return state.feira.offers.some(offer => offer.to === state.me)
       ? ['Um bot enviou uma proposta. Veja o que vai entrar e sair do seu estoque antes de aceitar ou recusar.', '.feira-offer', 1]

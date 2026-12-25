@@ -44,3 +44,8 @@
 .alibi-notes p, .alibi-teams p { margin: .25rem 0; }
 .alibi-result { border-left: .4rem solid #4a8270; }
 @media (max-width: 720px) { .alibi-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.alibi-practice-dialog { width: min(92vw, 30rem); }
+.alibi-practice-dialog form { display: grid; gap: .75rem; }
+.alibi-practice-dialog h2, .alibi-practice-dialog p { margin: 0; }
+.alibi-practice-dialog .actions { display: flex; flex-wrap: wrap; gap: .55rem; justify-content: flex-end; }

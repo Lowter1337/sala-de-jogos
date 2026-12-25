@@ -15,6 +15,11 @@ export function startPractice(room, human, options = {}) {
   const bots = ['Bia', 'Caio', 'Duda', 'Lia', 'Rafa', 'Nina', 'Ivo', 'Júlia', 'Leo'].slice(0, (practiceCounts[room.game] ?? 2) - 1)
     .map(name => addPlayer(room, name + ' (bot)'));
   const [bot] = bots;
+  const trainingLevel = options.alibiDifficulty ?? 'beginner';
+  if (room.game === 'arquivo-de-alibis') {
+    requireGame(['beginner', 'intermediate', 'advanced'].includes(trainingLevel), 'Escolha uma dificuldade para o treino.');
+    room.practice.alibiHints = 0;
+  }
   if (room.game === 'cidade-dorme') {
     requireGame(cityPracticeRoles.includes(options.cityRole ?? 'doctor'), 'Escolha um papel válido para o treino.');
     for (const role of ['witch', 'cupid', 'jester']) {
@@ -23,7 +28,7 @@ export function startPractice(room, human, options = {}) {
   }
   practiceDo(room, human, 'start', {
     category: 'Misturar temas', total: 6, roundTime: 60, goal: 15, laps: 1,
-    rankingMode: 'casa', cycles: 2, assist: true, atlasDuration: 40, feiraRounds: 4, alibiCase: room.game === 'arquivo-de-alibis' ? 'taça' : undefined,
+    rankingMode: 'casa', cycles: 2, assist: true, atlasDuration: 40, feiraRounds: 4, alibiDifficulty: room.game === 'arquivo-de-alibis' ? trainingLevel : undefined,
   });
   const round = room.round;
   switch (room.game) {
@@ -80,10 +85,16 @@ function practiceBotStep(room, human) {
   };
   switch (phase) {
     case 'alibi-active': {
-      const teammate = bots.find(member => view(room, member).alibi.team === view(room, human).alibi.team);
-      const notes = view(room, teammate).alibi.notes;
-      if (!notes.length) return play(teammate, 'alibi-note', { text: 'Compare os horários dos depoimentos com os documentos de cada sala.' });
-      return false;
+      const snapshot = view(room, human).alibi;
+      const teammate = alibiPracticePartner(room, human);
+      if (!view(room, teammate).alibi.notes.length) {
+        return play(teammate, 'alibi-note', { text: 'Anote o que cada pessoa diz que fazia na hora do sumiço. Depois compare essas versões com os registros do mapa.' });
+      }
+      const rival = bots.find(member => view(room, member).alibi.team !== snapshot.team);
+      const other = view(room, rival).alibi;
+      if (other.clues.length >= Math.min(4, snapshot.clues.length - 1)) return false;
+      const dest = other.rooms[other.position].links.find(id => !other.clues.some(clue => clue.id === id));
+      return dest !== undefined && play(rival, 'alibi-move', { from: other.position, destination: dest });
     }
     case 'feira-active': {
       const active = room.players[room.index % room.players.length];
@@ -551,10 +562,30 @@ function actCityPractice(room, human, data) {
 }
 
 
+const alibiPracticeHints = [
+  'Resuma cada depoimento em três campos: pessoa, local e horário. Assim fica mais fácil comparar versões e documentos.',
+  'Antes de confiar num bilhete ou numa foto, confira a origem, a data e o contexto. Quem fez o registro e o que ele realmente mostra?',
+  'Leia duas pistas lado a lado. Pergunte o que cada uma confirma sozinha e qual conclusão só aparece quando você junta as duas.',
+  'Teste sua hipótese contra os outros depoimentos. Uma pista que apenas parece suspeita vale menos que um registro que contradiz uma afirmação específica.',
+  'Antes do veredito, tente explicar a contradição em voz alta. Se faltar um elo entre o depoimento e as evidências, consulte mais uma sala.',
+];
+
+function alibiPracticePartner(room, human) {
+  const team = view(room, human).alibi.team;
+  return room.players.find(player => player !== human && view(room, player).alibi.team === team);
+}
+
 export function actPractice(room, human, data) {
   const state = view(room, human);
   requireGame(!room.practice.done && !practiceFinished(room, state), 'Este treino terminou. Inicie outro para jogar de novo.');
   requireGame(data.action !== 'next' && data.action !== 'reset', 'Inicie outro treino para jogar de novo.');
+  if (room.game === 'arquivo-de-alibis' && data.action === 'alibi-hint') {
+    const text = alibiPracticeHints[room.practice.alibiHints];
+    requireGame(text, 'Você já recebeu todas as dicas do parceiro.');
+    practiceDo(room, alibiPracticePartner(room, human), 'alibi-note', { text });
+    room.practice.alibiHints++;
+    return;
+  }
   if (room.game === 'cidade-dorme') return actCityPractice(room, human, data);
   if (room.game === 'atlas-dos-vinculos') return actAtlasLesson(room, human, data);
   if (room.game === 'expedicao-ao-arquivo') return actArchiveLesson(room, human, data);
@@ -568,5 +599,6 @@ function practiceFinished(room, state) {
 
 export function viewPractice(room, human) {
   const state = view(room, human);
-  return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step, cityCycles: room.practice.cityCycles } };
+  return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step, cityCycles: room.practice.cityCycles,
+    alibiHintsLeft: room.practice.alibiHints === undefined ? undefined : alibiPracticeHints.length - room.practice.alibiHints } };
 }
