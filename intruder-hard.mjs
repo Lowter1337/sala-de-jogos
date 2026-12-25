@@ -1,5 +1,5 @@
 // Each row contains three matches, the odd option, its explanation and three bonus distractors.
-const rows = {
+const intruderHardRows = {
   'Pokémon': [
     ['Bulbasaur', 'Ivysaur', 'Venusaur', 'Chikorita', 'Chikorita é só do tipo Planta.', 'Têm os tipos Planta e Veneno', 'Têm os tipos Planta e Psíquico', 'Têm os tipos Planta e Terra', 'Têm apenas o tipo Planta'],
     ['Charmander', 'Charmeleon', 'Cyndaquil', 'Charizard', 'Charizard tem os tipos Fogo e Voador.', 'Têm apenas o tipo Fogo', 'Têm os tipos Fogo e Voador', 'Têm os tipos Fogo e Lutador', 'Têm os tipos Fogo e Dragão'],
@@ -34,7 +34,7 @@ const rows = {
   ],
 };
 
-export const intruderHardChallenges = Object.fromEntries(Object.entries(rows).map(([theme, cards]) => [
+export const intruderHardChallenges = Object.fromEntries(Object.entries(intruderHardRows).map(([theme, cards]) => [
   theme,
   cards.map(([a, b, c, odd, reason, rule, ...decoys]) => ({ members: [a, b, c], odd, reason, rule, decoys })),
 ]));
