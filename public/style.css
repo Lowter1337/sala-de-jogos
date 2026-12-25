@@ -179,6 +179,8 @@ form .primary { width: 100%; margin-top: 16px; }
 }
 .intruder-combination table { width: 100%; border-collapse: collapse; font-size: .86rem; }
 .intruder-combination caption { margin-bottom: 6px; text-align: left; font-weight: 750; }
+.intruder-combination-recommended { border-color: #6547ac; background: #f1ebff; }
+.intruder-reserve { display: block; margin-top: 4px; color: #493282; }
 .intruder-combination th, .intruder-combination td {
   padding: 5px 4px;
   border-bottom: 1px solid var(--line);

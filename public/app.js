@@ -1887,17 +1887,28 @@ function intruderThemeCombinations(remaining, marked, rounds) {
   const minimum = Math.max(1, Math.ceil(rounds / fewestLeft) - marked.size);
   const suggestions = [];
   const limit = 4;
-  for (let extra = minimum; extra <= candidates.length && suggestions.length < limit; extra++) {
+  let recommended;
+  let bestReserve = -1;
+  for (let extra = minimum; extra <= candidates.length; extra++) {
     const mostDraws = Math.ceil(rounds / (marked.size + extra));
     const eligible = candidates.filter(theme => remaining[theme] >= mostDraws);
     if (eligible.length < extra) continue;
+    // For a fixed size, the fullest extra decks maximize the smallest remaining reserve.
+    const reserve = Math.min(fewestLeft, remaining[eligible[extra - 1]]) - mostDraws;
+    if (reserve > bestReserve) {
+      bestReserve = reserve;
+      recommended = eligible.slice(0, extra);
+    }
     // Rotate the eligible list to offer distinct choices without enumerating every subset.
     const choices = eligible.length === extra ? 1 : eligible.length;
     for (let start = 0; start < choices && suggestions.length < limit; start++) {
       suggestions.push(Array.from({ length: extra }, (_, offset) => eligible[(start + offset) % eligible.length]));
     }
   }
-  return suggestions;
+  if (!recommended) return [];
+  const alternatives = suggestions.filter(choice => choice.length !== recommended.length ||
+    choice.some((theme, index) => theme !== recommended[index]));
+  return [recommended, ...alternatives.slice(0, limit - 1)];
 }
 
 function intruderRange(min, max) {
@@ -1909,9 +1920,14 @@ function intruderCombinationPreview(extra, index, remaining, list) {
   const min = Math.floor(matchLength / themes.length);
   const max = Math.ceil(matchLength / themes.length);
   const title = `intruder-combination-title-${index}`;
-  return `<div class="intruder-combination">
+  const recommended = index === 0;
+  const reserve = Math.min(...themes.map(theme => remaining[theme])) - max;
+  return `<div class="intruder-combination${recommended ? ' intruder-combination-recommended' : ''}">
     <table>
-      <caption id="${title}">Com ${escape(list.format(extra))}</caption>
+      <caption id="${title}">Com ${escape(list.format(extra))}
+        ${recommended ? `<span class="intruder-reserve">Melhor saldo garantido · ${reserve === 0
+          ? 'ainda pode deixar um tema zerado'
+          : `pelo menos ${reserve} ${reserve === 1 ? 'carta' : 'cartas'} em cada tema`}</span>` : ''}</caption>
       <thead><tr><th scope="col">Tema</th><th scope="col">Rodadas</th><th scope="col">Cartas após a partida</th></tr></thead>
       <tbody>${themes.map(theme => `<tr><th scope="row">${escape(theme)}</th>
         <td>${intruderRange(min, max)}</td>
@@ -1949,7 +1965,10 @@ function updateIntruderRollover() {
   const messages = [];
   if (certain.length) messages.push(`O baralho vai reiniciar nesta partida para ${list.format(certain)}.`);
   if (possible.length) messages.push(`Pode haver reinício para ${list.format(possible)}, dependendo do sorteio.`);
-  if (certain.length || possible.length) {
+  const risksRollover = certain.length || possible.length;
+  const fewestLeft = Math.min(...[...selectedThemes].map(theme => remaining[theme]));
+  if (!risksRollover && fewestLeft === maxDraws) messages.push('Com os temas marcados, um baralho pode terminar zerado.');
+  if (fewestLeft <= maxDraws) {
     const suggested = intruderThemeCombinations(remaining, selectedThemes, matchLength);
     combinations.hidden = !suggested.length;
     if (suggested.length) {
@@ -1958,11 +1977,11 @@ function updateIntruderRollover() {
         messages.push('As faixas dependem de quais temas recebem as rodadas extras.');
       }
       combinations.innerHTML = suggested.map((extra, index) => intruderCombinationPreview(extra, index, remaining, list)).join('');
-    } else {
+    } else if (risksRollover) {
       messages.push(`O saldo dos baralhos não permite garantir ${matchLength} rodadas sem reinício mantendo os temas já marcados.`);
     }
   }
-  const safeLimit = Math.min(...[...selectedThemes].map(theme => remaining[theme])) * selectedThemes.size;
+  const safeLimit = fewestLeft * selectedThemes.size;
   const safeRounds = state.lengths.findLast(total => total <= safeLimit);
   adjust.hidden = safeRounds === undefined;
   if (safeRounds === undefined) {
