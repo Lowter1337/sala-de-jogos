@@ -1671,6 +1671,7 @@ function renderGame() {
       ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       ${intruder && owner ? `<p class="muted" id="intruder-rollover" role="status" hidden></p>
+        <button class="text-button" type="button" id="intruder-add-themes" aria-describedby="intruder-rollover" hidden>Adicionar temas sugeridos</button>
         <button class="text-button" type="button" id="intruder-safe-rounds" aria-describedby="intruder-rollover" hidden></button>` : ''}
       ${intruder ? intruderDeckStatus() : ''}
       <div class="actions">
@@ -1877,10 +1878,25 @@ function updateIntruderRoundLimit() {
   updateIntruderRollover();
 }
 
+function intruderExtraThemes(remaining, marked, rounds) {
+  const fewestLeft = Math.min(...[...marked].map(theme => remaining[theme]));
+  if (fewestLeft === 0) return [];
+  const candidates = Object.keys(remaining).filter(theme => !marked.has(theme)).sort((a, b) =>
+    remaining[b] - remaining[a] || a.localeCompare(b, 'pt-BR'));
+  const minimum = Math.max(1, Math.ceil(rounds / fewestLeft) - marked.size);
+  for (let extra = minimum; extra <= candidates.length; extra++) {
+    const mostDraws = Math.ceil(rounds / (marked.size + extra));
+    if (remaining[candidates[extra - 1]] >= mostDraws) return candidates.slice(0, extra);
+  }
+  return [];
+}
+
 function updateIntruderRollover() {
   const notice = byId('intruder-rollover');
   const adjust = byId('intruder-safe-rounds');
+  const addThemes = byId('intruder-add-themes');
   const remaining = state.hardRemaining;
+  addThemes.hidden = true;
   notice.hidden = intruderDifficulty !== 'hard' || !selectedThemes.size || !remaining;
   if (notice.hidden) {
     notice.textContent = '';
@@ -1902,6 +1918,15 @@ function updateIntruderRollover() {
   const messages = [];
   if (certain.length) messages.push(`O baralho vai reiniciar nesta partida para ${list.format(certain)}.`);
   if (possible.length) messages.push(`Pode haver reinício para ${list.format(possible)}, dependendo do sorteio.`);
+  if (certain.length || possible.length) {
+    const suggested = intruderExtraThemes(remaining, selectedThemes, matchLength);
+    addThemes.hidden = !suggested.length;
+    if (suggested.length) {
+      messages.push(`Para manter ${matchLength} rodadas sem reinício, adicione ${list.format(suggested)}.`);
+    } else {
+      messages.push(`O saldo dos baralhos não permite garantir ${matchLength} rodadas sem reinício mantendo os temas já marcados.`);
+    }
+  }
   const safeLimit = Math.min(...[...selectedThemes].map(theme => remaining[theme])) * selectedThemes.size;
   const safeRounds = state.lengths.findLast(total => total <= safeLimit);
   adjust.hidden = safeRounds === undefined;
@@ -1956,6 +1981,14 @@ game.addEventListener('submit', event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.id === 'intruder-add-themes') {
+    if (button.hidden) return;
+    for (const theme of intruderExtraThemes(state.hardRemaining, selectedThemes, matchLength)) selectedThemes.add(theme);
+    for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectedThemes.has(input.value);
+    updateThemeSelection();
+    byId('match-length').focus();
+    return;
+  }
   if (button.id === 'intruder-safe-rounds') {
     if (button.hidden || button.disabled) return;
     matchLength = Number(button.dataset.rounds);
