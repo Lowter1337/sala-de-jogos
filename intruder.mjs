@@ -3,7 +3,7 @@ import { intruderChallenges } from './intruder-challenges.mjs';
 import { intruderHardChallenges } from './intruder-hard.mjs';
 
 const intruderThemes = Object.keys(intruderChallenges);
-const intruderLengths = [4, 6, 8];
+const intruderLengths = Array.from({ length: 17 }, (_, index) => index + 4);
 const intruderDifficulties = [
   { id: 'easy', label: 'Fácil', description: 'O tema aparece e o intruso é de um grupo bem diferente.' },
   { id: 'normal', label: 'Normal', description: 'O tema aparece e o intruso se parece com as outras opções.' },
@@ -13,7 +13,34 @@ const easyIntruders = [
   'Lanterna', 'Chave de fenda', 'Guarda-chuva', 'Tesoura de papel',
   'Mochila', 'Binóculo', 'Estojo escolar', 'Relógio de parede',
   'Lupa', 'Grampeador', 'Borracha escolar', 'Carrinho de mão',
+  'Cabide', 'Régua', 'Peneira', 'Frigideira',
+  'Prendedor de roupa', 'Escorredor de macarrão', 'Trena', 'Saca-rolhas',
+  'Chaveiro', 'Escova de dentes', 'Rodo', 'Colher de pau',
 ];
+
+const intruderNormalDecks = Object.fromEntries(intruderThemes.map(theme => [
+  theme, intruderChallenges[theme].map(card => ({ ...card, theme })),
+]));
+
+const intruderHardDecks = Object.fromEntries(intruderThemes.map(theme => {
+  const rules = new Set();
+  const optionSets = new Set();
+  const cards = [
+    ...(intruderHardChallenges[theme] ?? []).map(card => ({ ...card, theme, dedicated: true })),
+    ...intruderNormalDecks[theme],
+  ].filter(card => {
+    const options = JSON.stringify([...card.members, card.odd].sort());
+    if (rules.has(card.rule) || optionSets.has(options)) return false;
+    rules.add(card.rule);
+    optionSets.add(options);
+    return true;
+  });
+  return [theme, cards];
+}));
+
+const intruderCardCounts = Object.fromEntries(intruderThemes.map(theme => [
+  theme, { normal: intruderNormalDecks[theme].length, hard: intruderHardDecks[theme].length },
+]));
 
 function shuffleIntruder(items, randomInt) {
   for (let index = items.length - 1; index > 0; index--) {
@@ -27,12 +54,8 @@ function startIntruderRound(room, randomInt) {
   const hard = room.intruderDifficulty === 'hard';
   const easy = room.intruderDifficulty === 'easy';
   const themes = activeThemes(room, intruderThemes);
-  const pool = themes.flatMap(theme => {
-    const dedicated = hard ? (intruderHardChallenges[theme] ?? []) : [];
-    const cards = dedicated.map(card => ({ ...card, theme, dedicated: true }));
-    if (dedicated.length >= room.total) return cards;
-    return [...cards, ...intruderChallenges[theme].map(card => ({ ...card, theme }))];
-  });
+  const decks = hard ? intruderHardDecks : intruderNormalDecks;
+  const pool = themes.flatMap(theme => decks[theme]);
   const unused = pool.filter(card => !room.intruderRules.includes(card.rule));
   let available = unused.filter(card => !room.used.has(card.rule));
   if (hard) {
@@ -79,6 +102,7 @@ export function intruderView(room, player) {
   return {
     categories: intruderThemes,
     lengths: intruderLengths,
+    cardCounts: intruderCardCounts,
     difficulties: intruderDifficulties,
     difficulty: room.intruderDifficulty ?? 'normal',
     total: room.total,
@@ -111,6 +135,9 @@ export function intruderAct(room, player, data, { requireGame, randomInt }) {
       const difficulty = data.intruderDifficulty === undefined ? 'normal' : data.intruderDifficulty;
       requireGame(intruderDifficulties.some(option => option.id === difficulty), 'Escolha uma dificuldade válida.');
       setGameThemes(room, data, intruderThemes, requireGame);
+      const deckType = difficulty === 'hard' ? 'hard' : 'normal';
+      const cardCount = room.categories.reduce((count, theme) => count + intruderCardCounts[theme][deckType], 0);
+      requireGame(data.total <= cardCount, `Os temas selecionados têm ${cardCount} cartas. Escolha menos rodadas ou adicione temas.`);
       room.total = data.total;
       room.intruderDifficulty = difficulty;
       room.intruderRules = [];

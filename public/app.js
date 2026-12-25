@@ -1629,8 +1629,9 @@ function renderGame() {
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
     if (owner && (bluff || forbidden || listGame || impostor || limite || intruder)) settings = `<div class="room-settings ${duvido ? 'duel-settings' : ''}">
-      ${bluff || forbidden || listGame || impostor || limite || intruder ? `<div><label for="match-length">Rodadas</label><select id="match-length">${state.lengths.map(item =>
-        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select></div>` : ''}
+      ${bluff || forbidden || listGame || impostor || limite || intruder ? `<div><label for="match-length">Rodadas</label><select id="match-length"${intruder ? ' aria-describedby="intruder-round-limit"' : ''}>${state.lengths.map(item =>
+        `<option ${item === matchLength ? 'selected' : ''}>${item}</option>`).join('')}</select>
+        ${intruder ? '<p class="muted" id="intruder-round-limit" aria-live="polite"></p>' : ''}</div>` : ''}
       ${forbidden || duvido ? `<div><label for="round-time">Tempo</label><select id="round-time">${state.times.map(time =>
         `<option value="${time}" ${time === roundTime ? 'selected' : ''}>${time} s</option>`).join('')}</select></div>` : ''}
     </div>`;
@@ -1736,6 +1737,7 @@ function renderGame() {
   game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar${phase === 'lobby' ? '' : ' sala-scoreboard'}">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? 'Jogadores' : scoresByGroup ? 'Placar coletivo' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
+  if (intruder && phase === 'lobby' && owner) updateIntruderRoundLimit();
   if (forbidden || listGame) refreshRoundClock();
   if (cursor && byId('clue')) {
     byId('clue').focus();
@@ -1816,6 +1818,7 @@ game.addEventListener('change', event => {
   if (event.target.id === 'intruder-difficulty') {
     intruderDifficulty = event.target.value;
     document.querySelector('#intruder-difficulty-info').textContent = state.difficulties.find(option => option.id === intruderDifficulty).description;
+    updateIntruderRoundLimit();
   }
   if (event.target.id === 'round-time') roundTime = Number(event.target.value);
   if (event.target.id === 'ranking-mode') rankingMode = event.target.value;
@@ -1835,11 +1838,28 @@ game.addEventListener('change', event => {
     updateThemeSelection();
   }
 });
+function updateIntruderRoundLimit() {
+  const deckType = intruderDifficulty === 'hard' ? 'hard' : 'normal';
+  const cardCount = [...selectedThemes].reduce((count, theme) => count + state.cardCounts[theme][deckType], 0);
+  const limit = Math.min(cardCount, state.lengths.at(-1));
+  const select = byId('match-length');
+  select.disabled = limit < state.lengths[0];
+  for (const option of select.options) option.disabled = Number(option.value) > limit;
+  if (!select.disabled) {
+    matchLength = Math.min(matchLength, limit);
+    select.value = String(matchLength);
+  }
+  byId('intruder-round-limit').textContent = select.disabled ? 'Escolha um tema para liberar as rodadas.'
+    : limit < state.lengths.at(-1) ? `Até ${limit} rodadas com esses temas. Marque mais temas para aumentar o limite.`
+      : `Até ${limit} rodadas sem repetir cartas.`;
+}
+
 function updateThemeSelection() {
   const total = roomThemeOptions().length;
   game.querySelector('[data-all-themes]').textContent = selectedThemes.size === total
     ? 'Limpar seleção' : 'Selecionar todos';
   byId('theme-count').textContent = selectedThemes.size + ' de ' + total + ' selecionados';
+  if (intruder) updateIntruderRoundLimit();
   if (state.players.length < minimumPlayers || !state.groupSetup.canStart) return;
   const chosen = selectedThemes.size > 0;
   game.querySelector('[data-action="start"]').disabled = !chosen;
