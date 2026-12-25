@@ -171,6 +171,7 @@ function atlasStartTurn(room, randomInt) {
   const match = room.atlas;
   const actor = match.order[room.index % match.order.length];
   match.active = actor;
+  delete match.resumeAt;
   const now = Date.now();
   match.until = now + match.timing.seconds * 1000;
   match.startedAt ??= now;
@@ -254,7 +255,9 @@ export function atlasView(room, player) {
     atlas: {
       places: atlasPlaces, links: atlasLinks, cards: atlasCards, eras: atlasEras, types: atlasTypes, members, teams,
       active: match.active, round: Math.min(match.limit, Math.floor(room.index / match.order.length) + 1),
-      limit: match.limit, until: match.until, pausedAt: match.pausedAt, weather: atlasWeather[match.weather], log: match.log,
+      limit: match.limit, until: match.until, pausedAt: match.pausedAt,
+      resumeAt: !finished && match.resumeAt > Date.now() ? match.resumeAt : undefined,
+      ready: match.pausedAt !== undefined ? match.ready ?? [] : undefined, weather: atlasWeather[match.weather], log: match.log,
       scenario: match.relic ? 'relic' : 'classic',
       relic: match.relic ? { ...match.relic, place: match.relic.carrier ? match.members[match.relic.carrier].place : match.relic.place } : undefined,
       timing: match.timing, startedAt: match.startedAt, finishedAt: match.finishedAt, pausedDuration: match.pausedDuration,
@@ -315,19 +318,31 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
   requireGame(room.phase === 'atlas-play' && data.number === room.index + 1, 'Este turno já terminou.');
   const match = room.atlas;
   const now = Date.now();
+  if (data.action === 'atlas-ready') {
+    requireGame(!room.practice && match.pausedAt !== undefined && typeof data.ready === 'boolean',
+      'Marque sua disponibilidade enquanto a partida estiver pausada.');
+    const ready = match.ready ?? [];
+    match.ready = data.ready ? [...new Set([...ready, player.id])] : ready.filter(id => id !== player.id);
+    return;
+  }
+  requireGame(!(match.resumeAt > now), 'Aguarde a contagem para retomar a partida.');
   if (data.action === 'atlas-pause' || data.action === 'atlas-resume') {
     requireGame(host && !room.practice, 'Só o anfitrião pode pausar ou retomar uma partida multiplayer.');
     if (data.action === 'atlas-pause') {
       requireGame(match.pausedAt === undefined && now < match.until, 'Só é possível pausar um turno em andamento.');
       match.pausedAt = now;
+      match.ready = [];
+      delete match.resumeAt;
       atlasHistory(match, 'O anfitrião pausou a expedição.');
     } else {
       requireGame(match.pausedAt !== undefined, 'A partida já está em andamento.');
-      const pause = Math.max(0, now - match.pausedAt);
+      match.resumeAt = now + 5000;
+      const pause = 5000 + Math.max(0, now - match.pausedAt);
       match.until += pause;
       match.pausedDuration = (match.pausedDuration ?? 0) + pause;
       delete match.pausedAt;
-      atlasHistory(match, 'A expedição foi retomada.');
+      delete match.ready;
+      atlasHistory(match, 'O anfitrião iniciou a contagem para retomar.');
     }
     return;
   }

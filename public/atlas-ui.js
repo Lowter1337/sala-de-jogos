@@ -1,4 +1,4 @@
-function atlasHud(state, escape) {
+function atlasHud(state, escape, now) {
   const { atlas, me, phase, host } = state;
   const mine = atlas.members.find(member => member.id === me);
   const active = atlas.members.find(member => member.id === atlas.active);
@@ -7,6 +7,8 @@ function atlasHud(state, escape) {
   const finished = phase === 'finished';
   const playing = atlas.active === me;
   const paused = atlas.pausedAt !== undefined;
+  const counting = atlas.resumeAt > now;
+  const ready = new Set(atlas.ready ?? []);
   const canManagePause = !finished && me === host && !state.practice;
   const safe = ['porto', 'abrigo'].includes(current.kind);
   const canEvolveHere = safe || current.kind === 'santuário';
@@ -16,7 +18,7 @@ function atlasHud(state, escape) {
   const icons = { porto: '⚓', abrigo: '⌂', rota: '◇', jazida: '◆', 'santuário': '✦' };
   const playerNames = ids => ids.map(id => escape(atlas.members.find(member => member.id === id).name)).join(' e ');
   const button = (label, action, enabled, value = '', style = 'secondary') =>
-    `<button type="button" class="${style}" data-atlas-action="${action}" data-atlas-value="${value}" ${enabled && (!paused || action === 'atlas-resume') ? '' : 'disabled'}>${label}</button>`;
+    `<button type="button" class="${style}" data-atlas-action="${action}" data-atlas-value="${value}" ${enabled && !counting && (!paused || action === 'atlas-resume') ? '' : 'disabled'}>${label}</button>`;
   const effects = ['Passos', 'Pesquisa', 'Força', 'Guarda'];
   const typeOf = card => atlas.types[card?.era];
   const canUse = playing && !finished;
@@ -61,17 +63,23 @@ function atlasHud(state, escape) {
   return `<div class="atlas-hud">
     <section class="atlas-top">
       <div><p class="atlas-kicker">${escape(current.region)} · Sala ${escape(state.code)}</p>
-        <h1>${state.practice?.done ? 'Treino concluído' : finished ? (atlas.winners.length === 0 ? 'Expedição encerrada' : atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : paused ? 'Partida pausada' : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
+        <h1>${state.practice?.done ? 'Treino concluído' : finished ? (atlas.winners.length === 0 ? 'Expedição encerrada' : atlas.winners.length > 1 ? 'Empate' : 'Vitória de ' + escape(atlas.winners[0])) : paused ? 'Partida pausada' : counting ? 'Retomando partida' : playing ? 'Sua vez de explorar' : 'Vez de ' + escape(active.name)}</h1>
         ${finished ? `<p>${atlas.winners.length ? atlas.winners.map(escape).join(' · ') + ' · ' : ''}${Math.max(1, Math.round((atlas.finishedAt - atlas.startedAt - (atlas.pausedDuration ?? 0)) / 60000))} min de partida</p>` : `<p>${escape(atlas.timing.label)}${atlas.timing.minutes ? ' (~' + atlas.timing.minutes + ' min)' : ''} · Rodada ${atlas.round} de ${atlas.limit} · <span id="atlas-clock" data-until="${atlas.until}"></span></p>${paused ? `<p class="atlas-pause-note" role="status">${canManagePause ? 'O relógio está parado. Você pode retomar quando o grupo estiver pronto.' : 'O relógio está parado. Aguarde o anfitrião retomar.'}</p>` : ''}`}
       </div>
+      ${counting ? '<p class="atlas-pause-note" role="status">O turno volta em <strong id="atlas-resume-count"></strong> s.</p>' : ''}
       <div class="atlas-top-actions">
         ${finished ? '' : '<a class="atlas-shortcut" href="#atlas-hand">Mão</a><a class="atlas-shortcut" href="#atlas-market">Mercado</a>'}
         ${finished ? '' : '<button type="button" class="secondary" id="atlas-timeout" data-atlas-action="atlas-timeout" data-atlas-value="" hidden>Avançar turno expirado</button>'}
-        ${canManagePause ? (paused ? button('Retomar partida', 'atlas-resume', true, '', 'primary') : button('Pausar partida', 'atlas-pause', true)) : ''}
+        ${paused ? `<button type="button" class="secondary" data-atlas-action="atlas-ready" data-atlas-value="${!ready.has(me)}" aria-pressed="${ready.has(me)}">Estou pronto</button>` : ''}
+        ${canManagePause && !counting ? (paused ? button('Retomar partida', 'atlas-resume', true, '', 'primary') : button('Pausar partida', 'atlas-pause', true)) : ''}
         ${finished && me === host ? button('Voltar à sala', 'reset', true, '', 'primary') : ''}
         ${playing ? button('Encerrar turno', 'atlas-end', true, '', 'primary') : ''}
       </div>
     </section>
+    ${paused ? `<section class="atlas-ready-panel" aria-label="Jogadores prontos">
+      <strong role="status">${ready.size} de ${atlas.members.length} prontos</strong>
+      <ul>${atlas.members.map(member => `<li><span>${escape(member.name)}</span><strong data-ready="${ready.has(member.id)}">${ready.has(member.id) ? 'Pronto' : 'Aguardando'}</strong></li>`).join('')}</ul>
+    </section>` : ''}
     ${relicPanel}
     <div class="atlas-status">
       ${Object.entries(resources).map(([name, value]) => `<div><span>${name}</span><strong>${value}</strong></div>`).join('')}
@@ -88,7 +96,7 @@ function atlasHud(state, escape) {
             const occupants = atlas.members.filter(member => member.place === place.id);
             const east = place.column < 4 && linked(place.id, place.id + 1);
             const south = place.row < 3 && linked(place.id, place.id + 5);
-            const available = canUse && !paused && resources.passos > 0 && linked(mine.place, place.id);
+            const available = canUse && !paused && !counting && resources.passos > 0 && linked(mine.place, place.id);
             return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}" data-atlas-place="${place.id}" data-relic-place="${Boolean(relic && relic.place === place.id)}">
               <button type="button" class="atlas-node" data-region="${place.region}" data-current="${mine.place === place.id}"
                 data-atlas-action="atlas-move" data-atlas-value="${place.id}" ${available ? '' : 'disabled'}>

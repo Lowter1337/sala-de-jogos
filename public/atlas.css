@@ -235,6 +235,15 @@ body[data-atlas-region][data-atlas-motion="on"] .atlas-atmosphere { display: blo
 .atlas-top-actions, .atlas-site-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .atlas-top-actions { align-items: center; }
 .atlas-top .atlas-pause-note { color: #ffe6a8; font-weight: 650; }
+.atlas-ready-panel {
+  padding: .8rem 1rem;
+  border: 1px solid #ffffff38;
+  border-radius: .8rem;
+}
+.atlas-ready-panel ul { display: flex; flex-wrap: wrap; gap: .5rem 1rem; list-style: none; padding: 0; margin: .45rem 0 0; }
+.atlas-ready-panel li { display: flex; gap: .4rem; align-items: baseline; }
+.atlas-ready-panel li strong { font-size: .8rem; }
+.atlas-ready-panel [data-ready="true"] { color: #c8f49e; }
 .atlas-shortcut { color: #fff3d2; padding: .4rem; font-weight: 700; font-size: .8rem; }
 .atlas-hud .primary, .atlas-hud .secondary {
   width: auto;
@@ -508,3 +517,9 @@ body[data-atlas-region][data-atlas-motion="on"] .atlas-atmosphere { display: blo
 .atlas-practice-dialog form { display: grid; gap: .75rem; }
 .atlas-practice-dialog h2 { margin: 0; }
 .atlas-practice-dialog .actions { display: flex; flex-wrap: wrap; gap: .55rem; justify-content: flex-end; }
+
+.atlas-hud [data-atlas-action="atlas-ready"][aria-pressed="true"] {
+  background: #c8f49e;
+  border-color: #c8f49e;
+  color: #172a18;
+}

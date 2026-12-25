@@ -1606,7 +1606,7 @@ function renderGame() {
     const mapOffset = game.querySelector('.atlas-map-scroll')?.scrollLeft ?? 0;
     home.hidden = true;
     game.hidden = false;
-    game.innerHTML = atlasHud(state, escape);
+    game.innerHTML = atlasHud(state, escape, atlasClockNow());
     atlasAttachAtmosphere(game);
     for (const panel of openPanels) game.querySelector('.' + panel)?.setAttribute('open', '');
     for (const preview of game.querySelectorAll('[data-atlas-preview]')) preview.open = openPreviews.has(preview.dataset.atlasPreview);
@@ -2222,7 +2222,7 @@ game.addEventListener('click', async event => {
     const [slot, card] = atlasValue.split(':').map(Number);
     const payload = {
       'atlas-recruit': { slot, card }, 'atlas-play': { card: slot }, 'atlas-trim': { card: slot },
-      'atlas-lead': { card: slot }, 'atlas-evolve': { card: slot },
+      'atlas-lead': { card: slot }, 'atlas-evolve': { card: slot }, 'atlas-ready': { ready: atlasValue === 'true' },
       'atlas-move': { to: slot }, 'atlas-duel': { target: atlasValue }, 'atlas-relic-pass': { target: atlasValue },
     };
     send(atlasAction, payload[atlasAction]);
@@ -2390,18 +2390,32 @@ if (token) {
 setInterval(poll, 1200);
 if (forbidden || listGame) setInterval(refreshRoundClock, 250);
 
+function atlasClockNow() {
+  return serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
+}
+
 function refreshAtlasClock() {
   const clock = byId('atlas-clock');
   if (!clock) return;
-  const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
-  const pausedAt = state.atlas.pausedAt;
+  const now = atlasClockNow();
+  const { pausedAt, resumeAt } = state.atlas;
   const until = Number(clock.dataset.until);
-  const seconds = Math.max(0, Math.ceil((until - (pausedAt ?? now)) / 1000));
+  const counting = resumeAt > now;
+  const countdown = byId('atlas-resume-count');
+  if (countdown && !counting) {
+    renderGame();
+    return;
+  }
+  if (countdown) {
+    const secondsToResume = String(Math.ceil((resumeAt - now) / 1000));
+    if (countdown.textContent !== secondsToResume) countdown.textContent = secondsToResume;
+  }
+  const seconds = Math.max(0, Math.ceil((until - (pausedAt ?? Math.max(now, resumeAt ?? now))) / 1000));
   clock.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   byId('atlas-timeout').hidden = pausedAt !== undefined || seconds > 0;
   const pause = game.querySelector('[data-atlas-action="atlas-pause"]');
   if (pause) pause.disabled = seconds === 0;
-  if (pausedAt === undefined && !busy && !reconnecting && now >= until + 800 && state.me === state.host && atlasTimeoutTurn !== state.number) {
+  if (pausedAt === undefined && !counting && !busy && !reconnecting && now >= until + 800 && state.me === state.host && atlasTimeoutTurn !== state.number) {
     atlasTimeoutTurn = state.number;
     send('atlas-timeout');
   }
