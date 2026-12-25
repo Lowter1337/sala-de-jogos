@@ -1969,6 +1969,24 @@ function intruderCombinedAdjustment(remaining, safeRounds) {
   }
 }
 
+function intruderShorterComparison(rounds, baseline, remaining, list) {
+  const marked = [...selectedThemes];
+  const summaries = [];
+  for (const shorter of [rounds - 1, rounds - 2]) {
+    if (!state.lengths.includes(shorter)) continue;
+    const [extra] = intruderThemeCombinations(remaining, selectedThemes, shorter, intruderReserveTarget);
+    const markedReserve = intruderMinimumReserve(marked, shorter, remaining);
+    const extraReserve = extra ? intruderMinimumReserve([...marked, ...extra], shorter, remaining) : markedReserve;
+    const reserve = Math.max(markedReserve, extraReserve);
+    if (reserve < intruderReserveTarget) continue;
+    const gain = reserve - baseline;
+    const difference = gain > 0 ? `${gain} ${gain === 1 ? 'carta' : 'cartas'} a mais` : 'mesmo saldo';
+    const additions = extraReserve > markedReserve ? ` ao adicionar ${list.format(extra)}` : ' com os temas já marcados';
+    summaries.push(`Com ${shorter} rodadas, o saldo mínimo garantido é de ${reserve} ${reserve === 1 ? 'carta' : 'cartas'}${additions} (${difference}).`);
+  }
+  return summaries;
+}
+
 function updateIntruderRollover() {
   const notice = byId('intruder-rollover');
   const adjust = byId('intruder-safe-rounds');
@@ -2025,6 +2043,10 @@ function updateIntruderRollover() {
         const best = Math.max(...reserves);
         if (reserves.length > 1 && reserves.every(reserve => reserve === best)) {
           messages.push('As opções empatam no saldo mínimo garantido.');
+        }
+        const shorter = intruderShorterComparison(adjustment.rounds, best, remaining, list);
+        if (shorter.length) {
+          messages.push(`Em ${adjustment.rounds} rodadas, o menor saldo garantido é de ${best} ${best === 1 ? 'carta' : 'cartas'}.`, ...shorter);
         }
         combinations.hidden = false;
         combinations.innerHTML = adjustment.choices.map((extra, index) =>
