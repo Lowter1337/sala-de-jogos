@@ -1,4 +1,29 @@
 export const timelineDeck = {
+  'Música brasileira': `
+1968|Sai o álbum coletivo Tropicália ou Panis et Circencis
+1972|Milton Nascimento e Lô Borges lançam Clube da Esquina
+1978|Milton Nascimento lança Clube da Esquina 2
+1986|A Legião Urbana lança o álbum Dois
+1986|Os Titãs lançam Cabeça Dinossauro
+1987|A Legião Urbana lança Que País É Este
+1993|Os Racionais MC’s lançam Raio X Brasil
+1997|Os Racionais MC’s lançam Sobrevivendo no Inferno
+`,
+  'TV brasileira': `
+1972|Estreia a primeira versão de A Grande Família
+1985|Estreia a versão de Roque Santeiro exibida originalmente pela Globo
+1988|Estreia a primeira versão da novela Vale Tudo
+1995|Malhação estreia, ambientada numa academia
+1996|O Rei do Gado estreia na Globo
+1999|O Auto da Compadecida estreia na Globo como minissérie
+2000|Luciano Huck estreia na Globo no Caldeirão do Huck
+2000|Jô Soares estreia o Programa do Jô na Globo
+2001|A Grande Família ganha uma segunda versão protagonizada por Lineu e Nenê
+2001|A novela O Clone estreia na Globo
+2002|A primeira edição do Big Brother Brasil vai ao ar
+2003|Chocolate com Pimenta estreia na Globo
+2012|Avenida Brasil estreia com a história de Rita e Carminha
+`,
   'Pokémon': `
 1996|Pokémon Red e Green chegam ao Game Boy no Japão
 1997|O anime de Pokémon estreia na televisão japonesa

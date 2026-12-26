@@ -39,6 +39,14 @@ const listGame = duvido || auction;
 const themeLooks = {"Pokémon":["pokemon","sun"],"Animes":["anime","violet"],"Personagens de anime":["anime","violet"],"Desenhos clássicos":["disney","rose"],"Personagens da Disney":["disney","rose"],"Futebol":["jogadores","green"],"Futebol internacional":["jogadores","green"],"Futebol brasileiro":["futebol-brasileiro","green"],"Jogadores famosos de futebol":["jogadores","green"],"Basquete":["esportes","sun"],"Esportes":["esportes","sun"],"Esportes em geral":["esportes","sun"],"Séries":["series","blue"],"Filmes":["series","blue"],"Cinema e séries":["series","blue"],"ARK: Survival Evolved":["videogame","green"],"SMITE":["personagens","violet"],"Mitologia":["personagens","sun"],"Jogos de videogame":["videogame","blue"],"Jogos de sobrevivência":["videogame","green"],"Cultura geek e quadrinhos":["memes-e-geek","violet"],"Memes e cultura geek":["memes-e-geek","violet"],"Animais":["animais","green"],"Natureza":["animais","green"],"Comidas":["comidas","rose"],"Objetos":["objetos","blue"],"Profissões":["profissoes","sun"],"Personagens":["personagens","violet"]};
 const themeFromLink = new URL(location.href).searchParams.get('tema');
 
+Object.assign(themeLooks, {
+  'Dia a dia': ['objetos', 'blue'],
+  'Música brasileira': ['memes-e-geek', 'violet'],
+  'Sabores e lanches': ['comidas', 'rose'],
+  'TV brasileira': ['series', 'blue'],
+  'Festas e tradições': ['comidas', 'sun'],
+});
+
 function themeArt(theme) {
   const look = Object.hasOwn(themeLooks, theme) ? themeLooks[theme] : undefined;
   return look && '/midia/jogos/tema-' + look[0] + '.webp';

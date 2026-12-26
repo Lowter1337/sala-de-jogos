@@ -10,6 +10,11 @@ const legacyForbiddenPairs = {
 };
 
 const thematicForbiddenPairs = {
+  'Dia a dia': 'vareta,cabo|sofá,pilha|livro,zíper|dentista,higiene|pregador,corda|cabeceira,manhã|imagem,refletir|chaveiro,trancar|tecido,sacola|Bluetooth,áudio|isolar,bebida|cabo,eletricidade',
+  'Música brasileira': 'Tempo Perdido,banda|Polícia,paulista|Racionais,grupo|Meu Erro,banda|Nordeste,chapéu|cantora,Lee|Regina,cantora|Lô Borges,MPB|maracatu,Ciência|samba,Estação Primeira|Salvador,axé|Xororó,dupla',
+  'Sabores e lanches': 'aniversário,recheio|padaria,forno|massa,barraca|festa,docinho|recheio,beiju|limão,açúcar|chapa,café|banana,tigela|grão,panela|churrasco,espeto|pão,tostado|doce,pedaço',
+  'TV brasileira': 'Silva,Beiçola|Rita,Tufão|colégio,jovens|clonagem,Marrocos|morte,novela|sertão,compadecida|pimenta,danilo|prova,reality|Globo,telejornal|TV Cultura,bruxaria|emissora,TV|quiz,prêmio',
+  'Festas e tradições': 'milho,forró|revelar,colegas|embrulho,domingo|meia-noite,ano|rua,folia|brasas,madeira|farofa,espetinho|doce,aniversário|enredo,avenida|jantar,dezembro|refrão,folia|folclore,Maranhense',
   'Pokémon': 'bochecha,raio|Kanto,Venusaur|chama,lagarto|inicial,Wartortle|Jolteon,Flareon|Poké Flauta,bloquear|psíquico,amarelo|Gastly,sorriso|asas,Dragonair|Splash,carpa|canto,microfone|Jessie,James',
   'Futebol': 'Madeira,Juventus|Inter Miami,Rosário|dez,Deus|les Bleus,1998|Laranja Mecânica,camisa 14|PSG,atacante|mundial,campeonato|Real Madrid,clubes|dourado,Ballon d’Or|atacante,penúltimo|lateral,escantear|onze metros,falta',
   'Futebol brasileiro': 'Mengão,Gávea|Itaquerão,alvinegro|Verdão,Palestra|Soberano,estádio|alvinegro,litoral|Gigante da Colina,Colina|Nilton Santos,Glorioso|Fla-Flu,guerreiro|Porto Alegre,Imortal|Colorado,Porto Alegre|alvinegro,Belo Horizonte|celeste,Belo Horizonte',

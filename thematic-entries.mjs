@@ -1,4 +1,74 @@
 export const themedEntries = {
+  'Dia a dia': `
+Guarda-chuva|Sombrinha;Pode ser dobrável;Tem uma armação que abre;É levado na bolsa quando o tempo fecha;chuva,água,molhar
+Controle remoto|Controle da TV;Costuma sumir entre as almofadas;Tem botões e funciona com pilhas em muitos modelos;Muda o canal sem levantar do sofá;canal,televisão,botão
+Mochila;Pode ter bolsos internos;Tem duas alças para vestir;Leva cadernos e livros nas costas;costas,escola,alça
+Escova de dentes|Escova dental;É um item de higiene particular;Tem cerdas numa ponta;Usa-se com creme dental;cerdas,pasta,boca
+Varal;Pode ficar na área de serviço;Costuma ser usado com pregadores;Serve para secar roupas estendidas;roupa,pendurar,secar
+Relógio despertador|Despertador;Pode ficar na cabeceira;É programado para uma hora específica;Emite um alarme para acordar alguém;alarme,acordar,hora
+Espelho;Está presente em muitos banheiros;Funciona melhor com boa iluminação;Mostra a imagem de quem está à sua frente;reflexo,rosto,vidro
+Chave de casa|Chave;Pode ficar num chaveiro;Tem recortes que variam conforme o segredo;Serve para abrir a fechadura da residência;porta,fechadura,abrir
+Sacola retornável|Ecobag;Normalmente é dobrada depois do uso;Pode ter alças de tecido;Vai ao mercado no lugar de uma sacola descartável;mercado,compras,plástico
+Fone de ouvido|Fone;Pode funcionar com cabo ou sem fio;Abafa parte do barulho ao redor em certos modelos;Permite ouvir música de forma individual;ouvido,música,som
+Garrafa térmica;É comum no trabalho ou no café da manhã;Tem isolamento entre as paredes;Conserva o café quente por mais tempo;café,temperatura,quente
+Extensão elétrica|Extensão;Pode ficar enrolada quando guardada;Estende o alcance de uma conexão na parede;Leva energia até um aparelho distante da tomada;tomada,fio,energia
+`,
+  'Música brasileira': `
+Legião Urbana|Legião;É uma banda associada a Brasília;Renato Russo foi seu vocalista;Gravou Faroeste Caboclo e tempo perdido;Renato,Brasília,Faroeste
+Titãs;É uma banda de rock paulista;Gravou o disco Cabeça Dinossauro;Gravou Polícia e Comida;rock,Comida,Dinossauro
+Racionais MC’s|Racionais|Racionais MCs;É um grupo de rap de São Paulo;Mano Brown faz parte do grupo;Lançou Sobrevivendo no Inferno;Brown,rap,Inferno
+Os Paralamas do Sucesso|Paralamas;O grupo mistura rock e reggae;Herbert Vianna canta e toca guitarra;A banda gravou Meu Erro e Óculos;Herbert,Óculos,reggae
+Luiz Gonzaga|Rei do Baião;É ligado à cultura musical nordestina;Tocava sanfona e se apresentava com chapéu de couro;É um dos autores de Asa Branca;Asa,sanfona,baião
+Rita Lee;Foi integrante dos Mutantes;Seguiu uma longa carreira solo;Gravou com Roberto de Carvalho e ficou conhecida como a rainha do rock brasileiro;Mutantes,Roberto,rock
+Elis Regina|Elis;Nasceu em Porto Alegre;Gravou um disco em parceria com Tom Jobim;Sua interpretação de Como Nossos Pais ficou famosa;Tom,Pais,Pimentinha
+Milton Nascimento|Milton|Bituca;Está ligado à música de Minas Gerais;Também é conhecido pelo apelido Bituca;Assina o álbum Clube da Esquina com Lô Borges;Minas,Bituca,Esquina
+Chico Science & Nação Zumbi|Chico Science e Nação Zumbi|Nação Zumbi;É associado a Recife;Mistura maracatu e rock no manguebeat;Lançou o disco Da Lama ao Caos;Recife,mangue,Lama
+Cartola;É ligado à escola de samba Mangueira;Também trabalhou como lavador de carros;Compôs As Rosas Não Falam e O Mundo é um Moinho;Mangueira,rosas,moinho
+Ivete Sangalo|Ivete;É uma cantora baiana;Ganhou projeção na Banda Eva;Gravou Festa e é conhecida pelos trios elétricos do Carnaval;Eva,Festa,trio
+Chitãozinho & Xororó|Chitãozinho e Xororó;São dois irmãos;A dupla é ligada ao sertanejo;Sua gravação de Evidências é muito lembrada em karaokês;irmãos,sertanejo,Evidências
+`,
+  'Sabores e lanches': `
+Coxinha;É vendida em lanchonetes e festas;Costuma ter formato de gota;A versão clássica é recheada de frango;frango,gota,salgado
+Pão de queijo;Pode ser servido pequeno e quentinho;É associado a Minas Gerais;Leva polvilho e o ingrediente que dá nome ao lanche;queijo,polvilho,Minas
+Pastel de feira|Pastel;Costuma sair da barraca em um saquinho de papel;É frito e tem massa crocante;Na feira é muitas vezes acompanhado de caldo de cana;feira,frito,cana
+Brigadeiro;É frequente em aniversários;Costuma ser servido em forminha;O clássico leva chocolate e é coberto com granulado;chocolate,granulado,leite condensado
+Tapioca|Beiju;É preparada na frigideira;Pode receber recheio doce ou salgado;A versão de goma é feita com fécula de mandioca;mandioca,goma,frigideira
+Caldo de cana|Garapa;Pode ser servido com gelo e limão;É extraído na hora em algumas feiras;Vem da moagem do talo da cana-de-açúcar;talos,moenda,pastel
+Pão na chapa;É um pedido tradicional de padaria;Combina com café com leite;O pão francês é aberto, passa manteiga e tosta numa superfície quente;pão,manteiga,padaria
+Açaí na tigela|Açaí;É roxo e servido frio;Pode vir com banana e granola;É preparado com uma fruta de palmeira amazônica;roxo,granola,Amazônia
+Pipoca;É um lanche comum no cinema;Pode ser salgada ou doce;Os grãos de milho estouram quando aquecidos;milho,estourar,cinema
+Espetinho;É vendido em barraquinhas e churrascos;Costuma ser preparado sobre brasas;Pedaços de carne são servidos atravessados por um palito;carne,palito,brasa
+Misto-quente|Misto quente;É feito com duas fatias de pão;É aquecido até o queijo derreter;O recheio clássico combina presunto e queijo;presunto,queijo,sanduíche
+Paçoca;É vendida em formatos que esfarelam;É doce de festa junina em muitas regiões;Na versão doce, o ingrediente marcante é amendoim;amendoim,farelo,junina
+`,
+  'TV brasileira': `
+A Grande Família|Grande Família;É uma comédia de convivência familiar;Lineu e Nenê formam o casal principal;Agostinho Carrara é o genro taxista da família Silva;Lineu,Nenê,Agostinho
+Avenida Brasil;É uma novela ambientada em grande parte num bairro fictício carioca;Rita volta ao país com outro nome;A rivalidade entre Nina e Carminha move a trama;Carminha,Nina,Divino
+Malhação;É uma produção voltada ao público jovem;A primeira fase se passa numa academia;Várias temporadas posteriores acompanharam grupos de alunos do ensino médio;academia,escola,adolescentes
+O Clone;Tem personagens em dois países;O romance entre Jade e Lucas é central;O cientista Albieri está ligado ao experimento que dá nome à novela;Jade,Léo,Albieri
+Vale Tudo;É uma novela sobre ambição e ética;Raquel e a filha Maria de Fátima entram em conflito;A morte de Odete Roitman virou um mistério famoso;Odete,Raquel,Fátima
+O Auto da Compadecida|Auto da Compadecida;Adapta uma peça de Ariano Suassuna;É ambientada no sertão;Chicó e João Grilo são a dupla central;João Grilo,Chicó,Ariano
+Chocolate com Pimenta;É ambientada na cidade fictícia de Ventura;Ana Francisca trabalha numa fábrica;O título combina um doce de cacau com um tempero picante;Ana,Cacau,Ventura
+Big Brother Brasil|BBB;Os participantes vivem sob câmeras;Tem provas e votação do público;Participantes disputam a liderança e correm risco de ir ao paredão;paredão,líder,casa
+Jornal Nacional|JN;É exibido à noite em dias de programação regular;É um noticiário da Globo;William Bonner se tornou um dos apresentadores mais conhecidos do programa;bancada,notícias,Bonner
+Castelo Rá-Tim-Bum|Castelo Ra Tim Bum;É um programa infantil da TV Cultura;Nino é um aprendiz de feiticeiro;Morgana e Doutor Victor vivem na construção que dá nome à série;Nino,Morgana,Victor
+TV Colosso;É um programa infantil com bonecos;Tinha uma emissora de televisão fictícia;Priscila era uma cachorra dos bastidores dessa emissora;cachorro,Priscila,bonecos
+Show do Milhão;É um programa de perguntas e respostas;Foi apresentado por Silvio Santos no SBT;O prêmio máximo dá nome a esse quiz;Silvio,dinheiro,perguntas
+`,
+  'Festas e tradições': `
+Festa junina|São João;Costuma ter enfeites de papel;Tem comidas como canjica e milho;A quadrilha é uma das danças típicas da comemoração;bandeirinha,quadrilha,junho
+Amigo secreto|Amigo oculto;Pode acontecer entre colegas de trabalho;Os nomes são distribuídos por sorteio;Cada pessoa compra um presente para alguém e revela quem tirou;presente,sorteio,Natal
+Ovo de Páscoa;Pode ser vendido num embrulho brilhante;Tem diversas variedades de recheio;É um doce de chocolate associado à Páscoa;coelho,chocolate,Páscoa
+Réveillon|Ano-Novo;É comemorado na virada do calendário;Muita gente usa roupa branca;A contagem regressiva termina à meia-noite de 31 de dezembro;virada,branco,dezembro
+Bloco de Carnaval|Bloco carnavalesco;Reúne pessoas atrás de música na rua;Pode ter fantasias e bateria;Desfila pelas ruas durante o Carnaval;fantasia,trio,Carnaval
+Fogueira de São João|Fogueira junina;É montada ao ar livre;É feita com lenha empilhada;É uma tradição que ilumina muitas festas juninas;lenha,fogo,São João
+Churrasco;É comum em encontros de fim de semana;Pode ter pão de alho e farofa;Usa uma grelha para assar alimentos sobre brasas;grelha,carne,carvão
+Bolo de aniversário;Pode ter cobertura e recheio;Fica em destaque na mesa;Recebe as velas que são apagadas depois do parabéns;vela,parabéns,fatia
+Desfile de escola de samba|Desfile de samba;Pode incluir carros alegóricos;A apresentação tem enredo e bateria;É a competição carnavalesca tradicional da avenida;alegoria,samba,bateria
+Ceia de Natal|Ceia natalina;É um jantar de confraternização;Pode incluir rabanada e pratos assados;É servida à noite para celebrar a chegada do Natal;peru,Natal,rabanada
+Marchinha de Carnaval|Marchinha;É uma música de festa popular;Tem ritmo marcado e refrão fácil;Pode embalar bailes e blocos carnavalescos;bloco,baile,Carnaval
+Bumba meu boi|Bumba-meu-boi;Mistura música, dança e teatro;É muito associado ao Maranhão;Na brincadeira, a figura central representa um boi;Maranhão,boi,dança
+`,
   'Pokémon': `
 Pikachu;É encontrado em Kanto;Tem bochechas vermelhas;É o parceiro elétrico de Ash no anime original;elétrico,amarelo,Ash
 Bulbasaur;É uma opção inicial em Kanto;Tem uma semente nas costas;É o primeiro Pokémon da Pokédex Nacional;planta,semente,Ivysaur

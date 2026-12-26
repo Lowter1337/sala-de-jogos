@@ -1,6 +1,14 @@
 import { extraAuctionAnswers } from './auction-answers-extra.mjs';
 
 const originalAuctionAnswers = {
+  'Música brasileira': [
+    ['Discos de estúdio da Legião Urbana', 'Legião Urbana;Dois;Que País É Este|Que País É Este 1978/1987;As Quatro Estações;V;O Descobrimento do Brasil;A Tempestade|A Tempestade ou O Livro dos Dias;Uma Outra Estação'],
+    ['Faixas com título na edição original de Sobrevivendo no Inferno dos Racionais MC’s', 'Jorge da Capadócia;Gênesis;Capítulo 4, Versículo 3|Capítulo 4 Versículo 3;Tô Ouvindo Alguém Me Chamar;Rapaz Comum;Diário de um Detento;Periferia É Periferia;Qual Mentira Vou Acreditar;Mágico de Oz;Fórmula Mágica da Paz;Salve'],
+  ],
+  'TV brasileira': [
+    ['Personagens de Avenida Brasil', 'Carminha|Carmem Lúcia;Nina|Rita;Jorginho|Batata;Tufão;Max;Lucinda;Nilo;Leleco;Muricy;Monalisa;Ivana;Cadinho'],
+    ['Personagens de A Grande Família', 'Lineu;Nenê|Dona Nenê;Agostinho Carrara|Agostinho;Bebel;Tuco;Seu Floriano|Floriano;Beiçola;Marilda'],
+  ],
   'Brasil e mundo': [
     ['Capitais brasileiras', 'Rio Branco;Maceió;Macapá;Manaus;Salvador;Fortaleza;Brasília;Vitória;Goiânia;São Luís;Cuiabá;Campo Grande;Belo Horizonte|BH;Belém;João Pessoa;Curitiba;Recife;Teresina;Rio de Janeiro|Rio;Natal;Porto Alegre;Porto Velho;Boa Vista;Florianópolis|Floripa;São Paulo;Aracaju;Palmas'],
     ['Países da América do Sul', 'Argentina;Bolívia;Brasil;Chile;Colômbia;Equador;Guiana;Paraguai;Peru;Suriname;Uruguai;Venezuela'],

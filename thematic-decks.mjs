@@ -28,6 +28,11 @@ function makeThemedDeck(toCards) {
 }
 
 export const themedSettings = {
+  'Dia a dia': ['uma ida ao mercado', 'uma manhã de segunda-feira', 'uma faxina em casa', 'itens da lista de compras'],
+  'Música brasileira': ['uma noite de karaokê', 'um show de música brasileira', 'uma roda de samba', 'faixas de um disco'],
+  'Sabores e lanches': ['uma feira livre', 'uma visita à padaria', 'uma festa de aniversário', 'porções de lanche'],
+  'TV brasileira': ['uma maratona de novelas', 'um programa de auditório', 'uma noite de televisão em família', 'capítulos de novela'],
+  'Festas e tradições': ['uma festa junina', 'uma noite de Réveillon', 'uma reunião de amigo secreto', 'enfeites de festa'],
   'Pokémon': ['uma batalha de ginásio', 'uma captura de Pokémon', 'um torneio entre treinadores', 'Poké Bolas'],
   'Futebol': ['um clássico internacional', 'uma disputa de pênaltis', 'uma coletiva pós-jogo', 'ingressos'],
   'Futebol brasileiro': ['uma rodada do Brasileirão', 'uma viagem de torcida', 'uma decisão no Maracanã', 'camisas da torcida'],
