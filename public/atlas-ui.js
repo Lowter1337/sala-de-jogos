@@ -15,30 +15,43 @@ function atlasHud(state, escape, now) {
   const nextSurvey = atlas.gathered[current.id] ?? atlas.round;
   const deckTotal = Object.values(atlas.collection).reduce((sum, count) => sum + count, 0);
   const resources = atlas.resources;
-  const icons = { porto: '⚓', abrigo: '⌂', rota: '◇', jazida: '◆', 'santuário': '✦' };
+  const icons = { porto: '⚓', abrigo: '⌂', rota: '◇', jazida: '◆', 'santuário': '✦', covil: '♜' };
+  const pawns = ['☀','❧','♆','♜','✦','☾'];
+  const traits = {
+    impeto: 'Ímpeto · +1 ao ataque.',
+    casco: 'Casco · Reduz o dano recebido em 1.',
+    cura: 'Cura · Recupere 1 de vida ao ferir um rival ou vencer um guardião.',
+    esquiva: 'Esquiva · Cancela a penalidade ao atacar com desvantagem de tipo.',
+  };
   const playerNames = ids => ids.map(id => escape(atlas.members.find(member => member.id === id).name)).join(' e ');
   const button = (label, action, enabled, value = '', style = 'secondary') =>
     `<button type="button" class="${style}" data-atlas-action="${action}" data-atlas-value="${value}" ${enabled && !counting && (!paused || action === 'atlas-resume') ? '' : 'disabled'}>${label}</button>`;
   const effects = ['Passos', 'Pesquisa', 'Força', 'Guarda'];
   const typeOf = card => atlas.types[card?.era];
   const canUse = playing && !finished;
-  const cardArt = card => `<img class="atlas-art" src="/midia/atlas/cartas/${card.id}.jpg" alt="" width="384" height="288" loading="lazy" decoding="async">`;
+  const cardArt = card => card.icon
+    ? `<div class="atlas-art atlas-equipment-art" data-skill="${card.skill}" aria-hidden="true"><span>${card.icon}</span></div>`
+    : `<img class="atlas-art" src="/midia/atlas/cartas/${card.id}.jpg" alt="" width="384" height="288" loading="lazy" decoding="async">`;
   const artPair = (base, evolved) => `<div class="atlas-art-pair">${[base, evolved].map(card =>
     `<figure>${cardArt(card)}<figcaption>${escape(card.name)}</figcaption></figure>`).join('')}</div>`;
-  const cardView = (id, marketSlot) => {
+  const cardView = (id, marketSlot, supply = false) => {
     const card = atlas.cards[id];
     const type = typeOf(card);
     const inMarket = marketSlot !== undefined;
+    const battleOnly = atlas.expanded && Boolean(type);
+    const family = card.cost <= 3 ? 'Comum' : card.cost <= 5 ? 'Especial' : 'Rara';
     return `<article class="atlas-card" data-era="${card.era}" data-evolved="${card.evolvedFrom !== undefined}">
       ${cardArt(card)}
-      <span class="atlas-era">${type?.name ?? 'Equipamento'}${card.evolvedFrom !== undefined ? ' · Evoluída' : ''}</span>
+      <span class="atlas-era">${type?.name ?? (card.icon ? 'Equipamento · ' + family : 'Equipamento')}${card.evolvedFrom !== undefined ? ' · Evoluída' : ''}</span>
       <strong>${escape(card.name)}</strong>
-      <ul>${card.effect.map((value, index) => value ? `<li>+${value} ${effects[index]}</li>` : '').join('')}
-      ${card.bonus ? `<li>${card.bonus === 'draw' ? 'Compre uma carta' : 'Recupere 2 de vida'}</li>` : ''}</ul>
+      ${battleOnly ? `<p class="atlas-card-role">${traits[card.trait]}</p>` : `<ul>${card.effect.map((value, index) => value ? `<li>+${value} ${effects[index]}</li>` : '').join('')}
+      ${card.bonus ? `<li>${card.bonus === 'draw' ? 'Compre uma carta' : 'Recupere 2 de vida'}</li>` : ''}</ul>`}
+      ${card.text ? `<p class="atlas-ability">${escape(card.text)}</p>` : ''}
       ${card.evolvedFrom !== undefined ? `<p class="atlas-ability"><strong>${escape(type.ability)}</strong>${escape(type.text)}</p>` : ''}
       ${inMarket && card.evolution ? `<details class="atlas-card-preview" data-atlas-preview="${card.id}"><summary>Ver evolução</summary>
         ${cardArt(atlas.cards[card.evolution.id])}<small>${escape(atlas.cards[card.evolution.id].name)}</small></details>` : ''}
-      ${inMarket ? button(`Recrutar · ${card.cost}`, 'atlas-recruit', playing && resources.pesquisa >= card.cost, marketSlot + ':' + id)
+      ${inMarket ? button(`${supply ? 'Comprar' : 'Recrutar'} · ${card.cost}`, supply ? 'atlas-buy' : 'atlas-recruit', playing &&
+        resources.pesquisa >= card.cost && (supply ? atlas.gear.bought < 2 : !atlas.gear?.recruited), marketSlot + ':' + id)
         : button('Jogar carta', 'atlas-play', playing, id)}
     </article>`;
   };
@@ -60,6 +73,8 @@ function atlasHud(state, escape, now) {
       ${!finished ? relay.map(member => button('Passar para ' + escape(member.name), 'atlas-relic-pass', canUse, member.id)).join('') : ''}</div>
   </section>` : '';
   const playedCreatures = [...new Set(atlas.played)].map(id => atlas.cards[id]).filter(card => card.era >= 0);
+  const atlasTileByPosition = new Map(atlas.places.map(place => [place.column + ',' + place.row, place.id]));
+  const encounter = atlas.encounter;
   return `<div class="atlas-hud">
     <section class="atlas-top">
       <div><p class="atlas-kicker">${escape(current.region)} · Sala ${escape(state.code)}</p>
@@ -68,7 +83,9 @@ function atlasHud(state, escape, now) {
       </div>
       ${counting ? '<p class="atlas-pause-note" role="status">O turno volta em <strong id="atlas-resume-count"></strong> s.</p>' : ''}
       <div class="atlas-top-actions">
-        ${finished ? '' : '<a class="atlas-shortcut" href="#atlas-hand">Mão</a><a class="atlas-shortcut" href="#atlas-market">Mercado</a>'}
+        ${finished ? '' : '<a class="atlas-shortcut" href="#atlas-hand">Mão</a>' + (atlas.expanded
+          ? '<a class="atlas-shortcut" href="#atlas-gear">Loja</a><a class="atlas-shortcut" href="#atlas-battle">Batalha</a>'
+          : '<a class="atlas-shortcut" href="#atlas-market">Mercado</a>')}
         ${finished ? '' : '<button type="button" class="secondary" id="atlas-timeout" data-atlas-action="atlas-timeout" data-atlas-value="" hidden>Avançar turno expirado</button>'}
         ${paused ? `<button type="button" class="secondary" data-atlas-action="atlas-ready" data-atlas-value="${!ready.has(me)}" aria-pressed="${ready.has(me)}">Estou pronto</button>` : ''}
         ${canManagePause && !counting ? (paused ? button('Retomar partida', 'atlas-resume', true, '', 'primary') : button('Pausar partida', 'atlas-pause', true)) : ''}
@@ -89,22 +106,28 @@ function atlasHud(state, escape, now) {
     </div>
     <div class="atlas-main">
       <section class="atlas-board-panel">
-        <div class="atlas-section-heading"><div><p class="atlas-kicker">${escape(atlas.weather[0])}</p><h2>Arquipélago</h2></div>
+        <div class="atlas-section-heading"><div><p class="atlas-kicker">${escape(atlas.weather[0])}</p><h2>Arquipélago</h2>
+          ${atlas.expanded ? `<p>${atlas.places.length} locais · Covis marcados com ♜</p>` : ''}</div>
           <p>${escape(atlas.weather[1])}</p></div>
-        <div class="atlas-map-scroll" tabindex="0" aria-label="Mapa do arquipélago"><div class="atlas-map">
+        <div class="atlas-map-scroll" tabindex="0" aria-label="Mapa do arquipélago"><div class="atlas-map" data-expanded="${atlas.expanded}">
           ${atlas.places.map(place => {
             const occupants = atlas.members.filter(member => member.place === place.id);
-            const east = place.column < 4 && linked(place.id, place.id + 1);
-            const south = place.row < 3 && linked(place.id, place.id + 5);
+            const east = linked(place.id, atlasTileByPosition.get((place.column + 1) + ',' + place.row));
+            const south = linked(place.id, atlasTileByPosition.get(place.column + ',' + (place.row + 1)));
             const available = canUse && !paused && !counting && resources.passos > 0 && linked(mine.place, place.id);
-            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}" data-atlas-place="${place.id}" data-relic-place="${Boolean(relic && relic.place === place.id)}">
+            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}" data-atlas-place="${place.id}" data-relic-place="${Boolean(relic && relic.place === place.id)}"
+              style="grid-column:${place.column + 1};grid-row:${place.row + 1}">
               <button type="button" class="atlas-node" data-region="${place.region}" data-current="${mine.place === place.id}"
                 data-atlas-action="atlas-move" data-atlas-value="${place.id}" ${available ? '' : 'disabled'}>
                 <span class="atlas-symbol" aria-hidden="true">${icons[place.kind]}</span>
                 <strong>${escape(place.name)}</strong><small>${place.kind}</small>
+                ${place.kind === 'covil' ? `<small class="atlas-wild-marker">${atlas.wildSites[place.id].readyAt ? 'Em descanso' : 'Guardião ativo'}</small>` : ''}
                 ${relic?.place === place.id ? '<small class="atlas-relic-marker">Relíquia</small>' : ''}
               </button>
-              <div class="atlas-tokens">${occupants.map(member => `<span data-player="${atlas.members.indexOf(member)}" data-atlas-token="${member.id}" title="${escape(member.name)}">${escape(member.name.slice(0, 2))}</span>`).join('')}</div>
+              <div class="atlas-tokens">${occupants.map(member => {
+                const seat = atlas.members.indexOf(member);
+                return `<span class="atlas-pawn" data-player="${seat}" data-atlas-token="${member.id}" title="${escape(member.name)}" aria-label="${escape(member.name)}">${pawns[seat]}</span>`;
+              }).join('')}</div>
             </div>`;
           }).join('')}
         </div></div>
@@ -115,21 +138,38 @@ function atlasHud(state, escape, now) {
           ${current.kind === 'jazida' ? `<p>${nextSurvey > atlas.round ? (nextSurvey > atlas.limit ? 'Esta jazida não se recupera antes do fim da partida.' : 'Disponível novamente na rodada ' + nextSurvey + '.') : 'Colete carga. A jazida leva três rodadas para se recuperar para você.'}</p>` : ''}
           ${current.kind === 'santuário' ? '<p>Conquiste o selo deste santuário para ganhar 7 de carga.</p>' : ''}
           ${current.kind === 'rota' ? '<p>Use as ligações do mapa para continuar a expedição.</p>' : ''}
+          ${encounter ? `<div class="atlas-encounter">
+            ${cardArt(atlas.cards[encounter.card])}<div><strong>${escape(atlas.cards[encounter.card].name)}</strong>
+            ${encounter.readyAt ? `<p>O covil volta na rodada ${encounter.readyAt}.</p>` :
+              `<p>Seu ataque ${encounter.power} · Defesa ${encounter.threat}</p>
+               <p>${encounter.power >= encounter.threat ? '+' + encounter.reward + ' de carga se atacar.' : encounter.damage + ' de dano se atacar.'} A criatura avança no baralho após o confronto.</p>
+               ${button('Batalhar · 2 força', 'atlas-hunt', canUse && !encounter.tried && resources.força >= 2)}`}
+            </div></div>` : ''}
           <div class="atlas-site-actions">
             ${safe ? button('Registrar carga', 'atlas-bank', playing && mine.cargo > 0) + button('Descansar · 1 pesquisa', 'atlas-rest', playing && resources.pesquisa >= 1 && mine.life < atlas.maxLife && !atlas.rested) : ''}
             ${current.kind === 'jazida' ? button('Explorar · 2 pesquisa', 'atlas-survey', playing && resources.pesquisa >= 2 && nextSurvey <= atlas.round) : ''}
             ${current.kind === 'santuário' ? button(mine.seals.includes(current.id) ? 'Selo conquistado' : 'Conquistar selo · 3 força', 'atlas-seal', playing && resources.força >= 3 && !mine.seals.includes(current.id)) : ''}
           </div>
         </section>
-        <section class="atlas-duels">
+        <section class="atlas-duels" id="atlas-battle">
           <h2>Duelos</h2>
           ${leading ? `<div class="atlas-leader">${cardArt(leading)}<p>Líder<br><strong>${escape(leading.name)}</strong> · ${escape(typeOf(leading).name)}</p></div>` : '<p>Jogue uma criatura para definir seu líder.</p>'}
+          ${atlas.battle ? `<p>${traits[leading?.trait] ?? ''}</p><p>${atlas.battle.deck} no baralho de batalha · ${atlas.battle.discard} no descarte. Após cada combate, outra criatura assume a frente.</p>
+            <div class="atlas-site-actions">
+              ${button('Trocar líder · 1 pesquisa', 'atlas-rotate', canUse && !atlas.battle.rotated && resources.pesquisa >= 1)}
+              ${leading?.evolution ? button('Evoluir · ' + leading.evolution.cost + ' pesquisa', 'atlas-evolve', canUse && canEvolveHere && !atlas.evolved && resources.pesquisa >= leading.evolution.cost, leading.id) : ''}
+            </div>
+            ${leading?.evolution ? `<details class="atlas-card-preview" data-atlas-preview="battle-${leading.id}"><summary>Ver evolução do líder</summary>
+              ${artPair(leading, atlas.cards[leading.evolution.id])}<p>Evoluções ganham +1 no ataque e reduzem em 1 o dano recebido em duelo.</p></details>` : ''}
+            <details class="atlas-card-preview"><summary>Criaturas do seu baralho de batalha</summary>
+              <p>${atlas.battle.roster.map(id => escape(atlas.cards[id].name)).join(' · ')}</p></details>` : ''}
           <ul>${contenders.map(member => {
             const rival = atlas.cards[member.lead];
-            const { modifier, blocked, damage } = atlas.duels[member.id];
+            const { modifier, blocked, damage, bonus, armor } = atlas.duels[member.id];
             const matchup = modifier > 0 ? 'Vantagem +1' : modifier < 0 ? 'Desvantagem −1' : 'Neutro';
             return `<li><strong>${escape(member.name)}${rival ? ' · ' + escape(typeOf(rival).name) : ''}</strong>
-              <p>${matchup} · ${damage} de dano${blocked ? ' após ' + blocked + ' de guarda' : ''}</p>
+              <p>${matchup} · ${damage} de dano${blocked ? ' após ' + blocked + ' de guarda' : ''}
+                ${bonus ? ' · bônus de ataque +' + bonus : ''}${armor ? ' · proteção da criatura −' + armor : ''}</p>
               ${button('Duelar · 3 força', 'atlas-duel', canUse && resources.força >= 3 && !atlas.dueled.includes(member.id), member.id)}</li>`;
           }).join('')}</ul>
           <details class="atlas-types"><summary>Vantagens de tipo</summary><ul>${atlas.types.map(({ name }, index) =>
@@ -140,7 +180,7 @@ function atlasHud(state, escape, now) {
             <progress aria-label="${escape(contract.name)}" value="${contract.progress}" max="${contract.goal}"></progress>
             <small>${contract.claimed ? 'Concluído' : contract.progress + '/' + contract.goal} · ${contract.points} pts</small></li>`).join('')}</ul>
         </section>
-        <section class="atlas-ranking sala-scoreboard"><div class="atlas-section-heading"><h2>Placar</h2><span>${mine.seals.length}/4 selos</span></div>
+        <section class="atlas-ranking sala-scoreboard"><div class="atlas-section-heading"><h2>Placar</h2><span>${mine.seals.length}/${atlas.places.filter(place => place.kind === 'santuário').length} selos</span></div>
           ${atlas.teams.length ? `<ul>${[...atlas.teams].sort((a,b) => b.score - a.score).map(team => `<li><span>${salaScoreName('team-' + atlas.teams.indexOf(team), team.name, escape)} · ${playerNames(team.members)}</span>${salaScoreMarkup('team-' + atlas.teams.indexOf(team), team.score)}</li>`).join('')}</ul>` : ''}
           <ul>${[...atlas.members].sort((a,b) => b.score - a.score).map(member => `<li>
             <span>${atlas.teams.length ? `<strong>${escape(member.name)}</strong>` : salaScoreName(member.id, member.name, escape)}${member.id === me ? ' (você)' : ''}<small>${member.life} vida · ${member.guard} guarda · ${member.cargo} carga</small></span>
@@ -149,7 +189,7 @@ function atlasHud(state, escape, now) {
         <details class="atlas-log"><summary>Diário de bordo</summary><ul>${atlas.log.map(event => `<li>${escape(event)}</li>`).join('')}</ul></details>
       </aside>
     </div>
-    ${finished ? '' : `<div class="atlas-deck">
+    ${finished ? '' : `<div class="atlas-deck" data-expanded="${atlas.expanded}">
       <section class="atlas-hand" id="atlas-hand"><div class="atlas-section-heading"><div><h2>Sua mão</h2><p>${mine.deck} no baralho · ${mine.discard} no descarte</p></div>
         ${playing && atlas.hand.length ? button('Jogar todas', 'atlas-play-all', true) : ''}</div>
         ${atlas.hand.length ? `<div class="atlas-cards">${atlas.hand.map(id => cardView(id)).join('')}</div>`
@@ -171,7 +211,12 @@ function atlasHud(state, escape, now) {
         <details class="atlas-collection"><summary>Ver composição do baralho</summary>
           <ul>${Object.entries(atlas.collection).map(([id, count]) => `<li>${cardArt(atlas.cards[id])}<span>${count}× ${escape(atlas.cards[id].name)}</span></li>`).join('')}</ul></details>
       </section>
-      <section class="atlas-market" id="atlas-market"><div class="atlas-section-heading"><h2>Mercado de criaturas</h2><p>As cartas recrutadas vão para o descarte.</p></div>
+      ${atlas.gear ? `<section class="atlas-market" id="atlas-gear"><div class="atlas-section-heading"><div><h2>Loja de equipamentos</h2>
+        <p>Use pesquisa para melhorar seu baralho de ações. Até duas compras por turno.</p></div><span>${atlas.gear.stock} em estoque</span></div>
+        <div class="atlas-cards">${atlas.gear.market.map((id, slot) => id === null ? '' : cardView(id, slot, true)).join('') || '<p>A loja está vazia.</p>'}</div>
+      </section>` : ''}
+      <section class="atlas-market" id="atlas-market"><div class="atlas-section-heading"><div><h2>Mercado de criaturas</h2>
+        <p>${atlas.expanded ? 'Recrute uma criatura por turno para seu baralho de batalha.' : 'As cartas recrutadas vão para o descarte.'}</p></div></div>
         <div class="atlas-cards">${atlas.market.map((id, slot) => id === null ? '' : cardView(id, slot)).join('') || '<p>O mercado está vazio.</p>'}</div>
       </section>
     </div>`}
@@ -182,7 +227,8 @@ const atlasEffectQueue = [];
 let atlasEffectTimer;
 const atlasAtmosphere = document.getElementById('atlas-atmosphere');
 const atlasReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const atlasMotionGroups = new Map([['token', new Set()], ['scene', new Set()]]);
+const atlasMotionGroups = new Map([['token', new Set()], ['scene', new Set()], ['card', new Set()]]);
+let atlasActionTimer;
 let atlasSceneFade;
 
 function atlasAttachAtmosphere(game) {
@@ -209,6 +255,7 @@ function atlasSetupMotion(name, dataKey, storageKey) {
 
 atlasSetupMotion('background', 'atlasMotion', 'atlas:background-motion');
 atlasSetupMotion('token', 'atlasTokenMotion', 'atlas:token-motion');
+atlasSetupMotion('card', 'atlasCardMotion', 'atlas:card-motion');
 atlasSetupMotion('scene', 'atlasSceneMotion', 'atlas:scene-motion');
 atlasReducedMotion.addEventListener('change', event => {
   if (event.matches) for (const group of atlasMotionGroups.values()) for (const animation of group) animation.cancel();
@@ -240,8 +287,11 @@ function atlasAnimateTokens(board, previous, links) {
     const x = old.rect.left - next.left;
     const y = old.rect.top - next.top;
     atlasTrackMotion('token', token, [
-      { transform: `translate(${x}px, ${y}px) scale(1.12)` }, { transform: 'translate(0, 0) scale(1)' },
-    ], { duration: 420, easing: 'cubic-bezier(.25,.75,.3,1)' });
+      { transform: `translate(${x}px, ${y}px) scale(.85)`, offset: 0 },
+      { transform: `translate(${x * .42}px, ${y * .42 - 13}px) rotate(-12deg) scale(1.18)`, offset: .58 },
+      { transform: 'translate(0, 0) scale(.9)', offset: .87 },
+      { transform: 'translate(0, 0) scale(1)', offset: 1 },
+    ], { duration: 520, easing: 'ease-out' });
   }
 }
 
@@ -494,6 +544,35 @@ function atlasClearEffects() {
   clearTimeout(atlasEffectTimer);
   atlasEffectTimer = undefined;
   document.getElementById('atlas-effects')?.replaceChildren();
+  clearTimeout(atlasActionTimer);
+  const flash = document.getElementById('atlas-action-flash');
+  if (flash) flash.hidden = true;
+}
+
+function atlasShowAction(event, atlas) {
+  const flash = document.getElementById('atlas-action-flash');
+  if (!flash) return;
+  const card = atlas.cards[event.card];
+  const player = atlas.members.find(member => member.id === event.player);
+  flash.textContent = event.kind === 'hunt' ? card.name + (event.won ? ' · Guardião vencido' : ' · Ataque defendido')
+    : player.name + ' jogou ' + (event.count === 1 ? card.name : event.count + ' cartas');
+  flash.hidden = false;
+  const group = atlasMotionGroups.get('card');
+  for (const animation of group) animation.cancel();
+  if (!atlasReducedMotion.matches && document.body.dataset.atlasCardMotion === 'on') {
+    atlasTrackMotion('card', flash, [
+      { opacity: 0, transform: 'translateY(20px) scale(.92)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+    ], { duration: 330, easing: 'ease-out' });
+    const token = [...document.querySelectorAll('[data-atlas-token]')].find(item => item.dataset.atlasToken === event.player);
+    if (token) atlasTrackMotion('card', token, [
+      { filter: 'drop-shadow(0 0 0 transparent)' },
+      { filter: 'drop-shadow(0 0 11px #ffdf7b) brightness(1.42)' },
+      { filter: 'drop-shadow(0 0 0 transparent)' },
+    ], { duration: 630 });
+  }
+  clearTimeout(atlasActionTimer);
+  atlasActionTimer = setTimeout(() => { flash.hidden = true; }, 1450);
 }
 
 function atlasSyncEffects(previous, next, escape) {
@@ -503,7 +582,11 @@ function atlasSyncEffects(previous, next, escape) {
   }
   const latest = previous.atlas.effects?.at(-1)?.id ?? 0;
   for (const event of next.atlas.effects ?? []) {
-    if (event.id > latest) atlasEffectQueue.push({ event, atlas: next.atlas });
+    if (event.id <= latest) continue;
+    if (event.kind === 'gear' || event.kind === 'hunt') {
+      atlasShowAction(event, next.atlas);
+      if (event.kind === 'hunt') atlasPlaySound('duelo');
+    } else atlasEffectQueue.push({ event, atlas: next.atlas });
   }
   if (atlasEffectTimer === undefined) atlasNextEffect(escape);
 }

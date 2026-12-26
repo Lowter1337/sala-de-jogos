@@ -2738,7 +2738,7 @@ game.addEventListener('click', async event => {
     const { atlasAction, atlasValue } = button.dataset;
     const [slot, card] = atlasValue.split(':').map(Number);
     const payload = {
-      'atlas-recruit': { slot, card }, 'atlas-play': { card: slot }, 'atlas-trim': { card: slot },
+      'atlas-recruit': { slot, card }, 'atlas-buy': { slot, card }, 'atlas-play': { card: slot }, 'atlas-trim': { card: slot },
       'atlas-lead': { card: slot }, 'atlas-evolve': { card: slot }, 'atlas-ready': { ready: atlasValue === 'true' },
       'atlas-move': { to: slot }, 'atlas-duel': { target: atlasValue }, 'atlas-relic-pass': { target: atlasValue },
     };

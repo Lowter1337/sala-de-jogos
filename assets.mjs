@@ -68,7 +68,7 @@ export const assets = [
   ['/midia/atlas/tutorial/como-jogar.mp4', 'midia/atlas/tutorial/como-jogar.mp4', 'video/mp4'],
   ['/midia/atlas/tutorial/capa.jpg', 'midia/atlas/tutorial/capa.jpg', 'image/jpeg'],
   ['/midia/jogos/atlas-capa.png', 'midia/jogos/atlas-capa.png', 'image/png'],
-  ...atlasCards.map(({ id }) => {
+  ...atlasCards.filter(card => !card.icon).map(({ id }) => {
     const file = 'midia/atlas/cartas/' + id + '.jpg';
     return ['/' + file, file, 'image/jpeg'];
   }),

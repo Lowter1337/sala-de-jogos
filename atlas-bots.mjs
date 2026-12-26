@@ -78,11 +78,25 @@ function atlasBotTurn(room, bot) {
   // A single recruitment keeps the bot developing its deck without stalling the turn.
   const offers = start.market.flatMap((id, slot) => Number.isInteger(id) && start.cards[id].cost <= start.resources.pesquisa
     ? [{ slot, card: start.cards[id] }] : []);
-  const offer = offers.sort((a, b) => (b.card.effect[0] + b.card.effect[2] - b.card.cost / 3) -
-    (a.card.effect[0] + a.card.effect[2] - a.card.cost / 3))[0];
-  if (offer) play('atlas-recruit', { slot: offer.slot, card: offer.card.id });
-  if (atlasBotSafe(place) && start.resources.pesquisa - (offer?.card.cost ?? 0) >= 1 &&
-      start.members.find(member => member.id === bot.id).life < start.maxLife - 2) play('atlas-rest');
+  if (start.expanded) {
+    if (atlasBotSafe(place) && start.resources.pesquisa >= 1 &&
+        start.members.find(member => member.id === bot.id).life < start.maxLife - 2) play('atlas-rest');
+    const stock = read();
+    const gear = stock.gear.market.flatMap((id, slot) => Number.isInteger(id) && stock.cards[id].cost <= stock.resources.pesquisa
+      ? [{ slot, card: stock.cards[id] }] : []).sort((a, b) =>
+      (b.card.effect[0] + b.card.effect[2]) - (a.card.effect[0] + a.card.effect[2]))[0];
+    if (gear) play('atlas-buy', { slot: gear.slot, card: gear.card.id });
+    else {
+      const offer = offers.find(({ card }) => card.cost <= stock.resources.pesquisa);
+      if (offer) play('atlas-recruit', { slot: offer.slot, card: offer.card.id });
+    }
+  } else {
+    const offer = offers.sort((a, b) => (b.card.effect[0] + b.card.effect[2] - b.card.cost / 3) -
+      (a.card.effect[0] + a.card.effect[2] - a.card.cost / 3))[0];
+    if (offer) play('atlas-recruit', { slot: offer.slot, card: offer.card.id });
+    if (atlasBotSafe(place) && start.resources.pesquisa - (offer?.card.cost ?? 0) >= 1 &&
+        start.members.find(member => member.id === bot.id).life < start.maxLife - 2) play('atlas-rest');
+  }
 
   const visited = new Set();
   for (let action = 0; action < 30 && room.phase === 'atlas-play'; action++) {
@@ -96,6 +110,11 @@ function atlasBotTurn(room, bot) {
     const rival = atlasBotDuel(atlas, bot);
     if (rival) {
       play('atlas-duel', { target: rival.id });
+      continue;
+    }
+    if (atlas.encounter && !atlas.encounter.readyAt && !atlas.encounter.tried && atlas.resources.força >= 2 &&
+        atlas.encounter.power >= atlas.encounter.threat && atlas.relic.carrier !== bot.id) {
+      play('atlas-hunt');
       continue;
     }
     if (!atlas.resources.passos) break;

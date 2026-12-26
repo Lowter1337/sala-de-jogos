@@ -348,6 +348,46 @@ body[data-atlas-region][data-atlas-motion="on"] .atlas-atmosphere { display: blo
 .atlas-tokens [data-player="3"] { background: #fba8a1; }
 .atlas-tokens [data-player="4"] { background: #a6d7ff; }
 .atlas-tokens [data-player="5"] { background: #d8f38b; }
+.atlas-map[data-expanded="true"] { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 738px; }
+.atlas-map[data-expanded="true"] .atlas-node { min-height: 6rem; }
+.atlas-node .atlas-wild-marker { color: #ffe1a1; }
+.atlas-tokens span.atlas-pawn {
+  flex: 0 1 22px;
+  height: 23px;
+  min-width: 13px;
+  margin-right: 0;
+  border: none;
+  background: linear-gradient(160deg, #fff7d5, var(--pawn, #edad3f) 62%, #70522f);
+  box-shadow: inset 0 0 0 2px #402e2a55;
+  font-size: .79rem;
+  clip-path: polygon(50% 0, 74% 23%, 68% 60%, 96% 83%, 96% 100%, 4% 100%, 4% 83%, 32% 60%, 26% 23%);
+}
+.atlas-tokens .atlas-pawn[data-player="1"] {
+  --pawn: #65d6a4;
+  clip-path: polygon(50% 0, 93% 37%, 77% 69%, 64% 72%, 95% 87%, 95% 100%, 5% 100%, 5% 87%, 36% 72%, 23% 69%, 7% 37%);
+}
+.atlas-tokens .atlas-pawn[data-player="2"] { --pawn: #78baff; clip-path: polygon(7% 0, 23% 21%, 40% 15%, 50% 0, 60% 15%, 77% 21%, 93% 0, 79% 65%, 99% 100%, 1% 100%, 21% 65%); }
+.atlas-tokens .atlas-pawn[data-player="3"] { --pawn: #fa907e; clip-path: polygon(6% 0, 30% 0, 30% 18%, 40% 18%, 40% 0, 60% 0, 60% 18%, 70% 18%, 70% 0, 94% 0, 94% 37%, 73% 40%, 73% 72%, 96% 91%, 96% 100%, 4% 100%, 4% 91%, 27% 72%, 27% 40%, 6% 37%); }
+.atlas-tokens .atlas-pawn[data-player="4"] { --pawn: #c7a5ff; clip-path: polygon(50% 0, 67% 17%, 100% 32%, 76% 61%, 67% 73%, 92% 91%, 92% 100%, 8% 100%, 8% 91%, 33% 73%, 24% 61%, 0 32%, 33% 17%); }
+.atlas-tokens .atlas-pawn[data-player="5"] { --pawn: #d7e38c; clip-path: polygon(32% 0, 78% 0, 97% 22%, 89% 57%, 64% 67%, 74% 82%, 98% 88%, 98% 100%, 2% 100%, 2% 88%, 28% 75%, 12% 51%, 8% 24%); }
+.atlas-encounter { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: start; gap: .55rem; margin: .5rem 0; }
+.atlas-encounter p, .atlas-card-role { color: var(--atlas-muted); font-size: .76rem; }
+.atlas-encounter p { margin-bottom: .35rem; }
+.atlas-equipment-art { display: grid; place-items: center; background: radial-gradient(circle, #d4ac644d, #132b32 65%); }
+.atlas-equipment-art span {
+  display: grid; place-items: center; width: 43%; aspect-ratio: 1; border: 1px solid #bd9b60;
+  border-radius: 24% 46%; background: #0b2228; color: #ffe0a0; font: 700 clamp(1.4rem, 3vw, 2.1rem) Georgia, serif;
+  box-shadow: inset 0 0 15px #e4be6d40, 0 0 0 6px #ebc37024;
+}
+.atlas-equipment-art[data-skill="tide"], .atlas-equipment-art[data-skill="astral"] { background: radial-gradient(circle, #907bda70, #13232f 65%); }
+.atlas-equipment-art[data-skill="shrine"], .atlas-equipment-art[data-skill="duelist"] { background: radial-gradient(circle, #e8816070, #352523 65%); }
+.atlas-action-flash {
+  position: fixed; z-index: 9; left: 1rem; bottom: 1rem; max-width: min(24rem, calc(100vw - 2rem));
+  padding: .65rem .85rem; border: 1px solid #d2aa65; border-radius: 8px; color: #fff4cf;
+  background: #142729f5; box-shadow: 0 8px 24px #0007; pointer-events: none;
+}
+.atlas-action-flash[hidden] { display: none; }
+@media (min-width: 841px) { .atlas-deck[data-expanded="true"] .atlas-hand { grid-row: span 2; } }
 .atlas-sidebar { display: grid; gap: .65rem; }
 .atlas-site > p { margin: .3rem 0 .45rem; font-size: .83rem; }
 .atlas-ranking li { display: flex; justify-content: space-between; gap: .5rem; padding: .42rem 0; border-top: 1px solid var(--atlas-border); font-size: .81rem; }
