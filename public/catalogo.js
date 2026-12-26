@@ -1,8 +1,12 @@
 const resumeRoom = document.getElementById('resume-room');
+const roomFilter = document.getElementById('room-filter');
+const gameNames = new Map(Array.from(roomFilter.options, option => [option.value, option.textContent]));
 function refreshResumeRoom() {
   const url = salaResumeUrl();
-  resumeRoom.hidden = !url;
-  if (url) resumeRoom.href = url;
+  const game = url && new URL(url, location.href).pathname.slice(1);
+  const listed = gameNames.has(game);
+  resumeRoom.hidden = !listed;
+  if (listed) resumeRoom.href = url;
   else resumeRoom.removeAttribute('href');
 }
 window.addEventListener('pageshow', refreshResumeRoom);
@@ -11,8 +15,6 @@ refreshResumeRoom();
 
 const roomList = document.getElementById('room-list');
 const roomStatus = document.getElementById('room-status');
-const roomFilter = document.getElementById('room-filter');
-const gameNames = new Map(Array.from(roomFilter.options, option => [option.value, option.textContent]));
 let rooms = [];
 let pending = false;
 let loaded = false;
