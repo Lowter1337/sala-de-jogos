@@ -103,6 +103,7 @@ export const assets = [
   ['/creditos-imagens', 'creditos-imagens.html', 'text/html'],
   ...[...Array(36).keys()].filter(cue => cue !== 16).map(cue => ['/midia/sala/treino/' + cue + '.mp3', 'midia/sala/treino/' + cue + '.mp3', 'audio/mpeg']),
   ['/app.js', 'app.js', 'text/javascript'],
+  ['/text-match.mjs', 'text-match.mjs', 'text/javascript'],
   ['/catalogo.js', 'catalogo.js', 'text/javascript'],
   ['/style.css', 'style.css', 'text/css'],
   ['/midia/noite-de-jogos.webp', 'midia/noite-de-jogos.webp', 'image/webp'],

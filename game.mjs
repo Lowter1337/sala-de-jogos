@@ -22,6 +22,7 @@ import { timelineAct, timelineView } from './timeline.mjs';
 import { intruderAct, intruderView } from './intruder.mjs';
 import { archiveAct, archiveView } from './arquivo.mjs';
 import { themedNote } from './thematic-decks.mjs';
+import { noteQuestionKey, noteQuestionRepeated } from './public/text-match.mjs';
 
 export function roomGame(game) {
   if (game === 'cidade-dorme' || game === 'desenha-e-distorce' || game === 'noite-de-jogos' || game === 'operacao-gambiarra' || game === 'feira-da-madrugada' || game === 'arquivo-de-alibis') return game;
@@ -139,13 +140,13 @@ function notePartner(room, id, direction) {
   return room.players[(index + count + direction * offset) % count].id;
 }
 
-function noteQuestionKey(question) {
-  return question.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function noteQuestionHistory(room) {
+  return [...new Set([...Array.from(room.used, noteQuestionKey), ...(room.noteUsedQuestions ?? [])])];
 }
 
-function noteSuggestions(room, player) {
+function noteSuggestions(room, player, history) {
   const themes = activeThemes(room, noteCategories, 'Dia a dia');
-  const seen = new Set([...Array.from(room.used, noteQuestionKey), ...(room.noteUsedQuestions ?? [])]);
+  const seen = new Set();
   const offset = room.index * 4 + room.players.indexOf(player);
   const decks = themes.map(theme => ({
     theme,
@@ -161,7 +162,7 @@ function noteSuggestions(room, player) {
       while (deck.cursor < deck.cards.length) {
         const question = deck.cards[deck.cursor++];
         const key = noteQuestionKey(question);
-        if (seen.has(key)) continue;
+        if (seen.has(key) || noteQuestionRepeated(key, history)) continue;
         seen.add(key);
         suggestions.push({ theme: deck.theme, question });
         break;
@@ -248,6 +249,7 @@ function gameView(room, player) {
   if (common.game === 'linha-do-tempo') return { ...common, ...timelineView(room) };
   if (common.game === 'corrida-das-pistas') return { ...common, ...raceView(room, player) };
   if (common.game === 'top-5') return { ...common, ...top5View(room, player) };
+  const questionHistory = room.phase === 'note-questions' ? noteQuestionHistory(room) : undefined;
   return {
     ...common,
     categories: noteCategories, lengths: noteLengths, total: room.noteRounds ?? room.players.length,
@@ -262,7 +264,8 @@ function gameView(room, player) {
       ...(round.questions && {
         twoQuestions: true, questionCount: round.questions.size, answerCount: round.clues.size,
         ownQuestion: round.questions.get(player.id), recipient: notePartner(room, player.id, 1),
-        suggestions: room.phase === 'note-questions' ? noteSuggestions(room, player) : undefined,
+        suggestions: questionHistory ? noteSuggestions(room, player, questionHistory) : undefined,
+        questionHistory,
         peerAuthor: notePartner(room, player.id, -1),
         peerQuestion: room.phase !== 'note-questions' ? round.questions.get(notePartner(room, player.id, -1)) : undefined,
         answerQuestions: ['guess', 'result'].includes(room.phase) ? Object.fromEntries(room.players.map(member =>

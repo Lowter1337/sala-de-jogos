@@ -3,7 +3,7 @@ import { assets } from './assets.mjs';
 const files = await Promise.all(assets.map(async ([path, file, type]) => [
   path, { type, body: await readFile('public/' + file, type.startsWith('text/') ? 'utf8' : 'base64') },
 ]));
-const ruleFiles = ['thematic-trivia.mjs', 'forbidden-pairs.mjs', 'auction-answers-extra.mjs', 'auction-answers.mjs', 'auction-spelling.mjs', 'theme-selection.mjs', 'thematic-entries.mjs', 'thematic-decks.mjs', 'creative-revisions.mjs', 'thematic-lists.mjs', 'bluff-expansion.mjs', 'answer-prompts.mjs', 'identity-expansion.mjs', 'bluff.mjs', 'identity-deck.mjs', 'artwork.mjs',
+const ruleFiles = ['public/text-match.mjs', 'thematic-trivia.mjs', 'forbidden-pairs.mjs', 'auction-answers-extra.mjs', 'auction-answers.mjs', 'auction-spelling.mjs', 'theme-selection.mjs', 'thematic-entries.mjs', 'thematic-decks.mjs', 'creative-revisions.mjs', 'thematic-lists.mjs', 'bluff-expansion.mjs', 'answer-prompts.mjs', 'identity-expansion.mjs', 'bluff.mjs', 'identity-deck.mjs', 'artwork.mjs',
   'identity.mjs', 'forbidden.mjs', 'duvido.mjs', 'impostor.mjs', 'limit-questions.mjs', 'limite.mjs',
   'top5-questions.mjs', 'top5.mjs', 'truth-cards.mjs', 'mentira.mjs', 'race-deck.mjs', 'corrida.mjs', 'timeline-deck.mjs', 'timeline.mjs', 'intruder-deck.mjs', 'intruder-challenges.mjs', 'intruder-hard.mjs', 'intruder.mjs', 'archive-deck.mjs', 'arquivo.mjs', 'room-groups.mjs', 'match-pause.mjs', 'oito-naipes.mjs', 'atlas.mjs', 'cidade.mjs', 'distorcao.mjs', 'gambiarra.mjs', 'feira.mjs', 'alibis.mjs', 'game.mjs', 'noite.mjs', 'atlas-bots.mjs', 'training.mjs'];
 const rules = (await Promise.all(ruleFiles.map(file => readFile(file, 'utf8'))))

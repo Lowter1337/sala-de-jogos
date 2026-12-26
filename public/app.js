@@ -672,6 +672,22 @@ function update(next) {
 let notePeerDraft;
 let noteQuestionDraft;
 let noteSuggestionIndex = 0;
+let noteQuestionMatcher;
+
+async function updateNoteQuestionWarning() {
+  const field = byId('note-question');
+  if (!field || !state?.round?.questionHistory) return;
+  noteQuestionMatcher ??= import('/text-match.mjs');
+  const { noteQuestionKey, noteQuestionRepeated } = await noteQuestionMatcher;
+  if (field !== byId('note-question')) return;
+  const repeated = noteQuestionRepeated(noteQuestionKey(field.value), state.round.questionHistory);
+  const warning = byId('note-repeat-warning');
+  warning.hidden = !repeated;
+  if (repeated) field.setAttribute('aria-describedby', warning.id);
+  else field.removeAttribute('aria-describedby');
+  const submit = field.form.querySelector('button[type="submit"]');
+  submit.textContent = repeated ? 'Enviar mesmo assim' : state.round.ownQuestion ? 'Atualizar pergunta' : 'Enviar pergunta';
+}
 
 function noteQuestionProgress({ round, players }) {
   return `${round.questionCount} de ${players.length} perguntas enviadas`;
@@ -1918,8 +1934,9 @@ function renderGame() {
           <input id="note-question" minlength="3" maxlength="160" placeholder="Ex.: Um jogo de PS2" value="${escape(noteQuestionDraft ?? round.ownQuestion ?? '')}" required>
           <div class="actions">
             ${round.suggestions?.length ? '<button class="secondary" type="button" data-note-suggest>Sugerir pergunta</button>' : ''}
-            <button class="primary">${round.ownQuestion ? 'Atualizar pergunta' : 'Enviar pergunta'}</button>
+            <button class="primary" type="submit">${round.ownQuestion ? 'Atualizar pergunta' : 'Enviar pergunta'}</button>
           </div>
+          <p class="error" id="note-repeat-warning" role="status" hidden>Essa pergunta parece com uma que já saiu. Você pode editar o texto ou pedir outra sugestão.</p>
           <p class="muted" id="note-suggestion-status" role="status">${round.suggestions?.length ? '' : 'As sugestões dos temas escolhidos já foram usadas. Você pode escrever sua pergunta.'}</p>
         </form><p class="muted" id="note-question-count" aria-live="polite">${noteQuestionProgress(state)}</p>`;
     } else if (phase === 'clues') {
@@ -1981,6 +1998,7 @@ function renderGame() {
     activeField.focus();
     activeField.setSelectionRange(...cursor);
   }
+  if (phase === 'note-questions') void updateNoteQuestionWarning();
 }
 
 async function send(action, extra = {}) {
@@ -2013,7 +2031,10 @@ async function send(action, extra = {}) {
 }
 
 game.addEventListener('input', event => {
-  if (event.target.id === 'note-question') noteQuestionDraft = event.target.value;
+  if (event.target.id === 'note-question') {
+    noteQuestionDraft = event.target.value;
+    void updateNoteQuestionWarning();
+  }
   if (event.target.id === 'note-peer') notePeerDraft = event.target.value;
   if (event.target.id === 'city-message') draft = event.target.value;
   if (event.target.id === 'clue') {
@@ -2383,6 +2404,7 @@ game.addEventListener('click', async event => {
       suggestion = suggestions[noteSuggestionIndex++ % suggestions.length];
     }
     field.value = noteQuestionDraft = suggestion.question;
+    void updateNoteQuestionWarning();
     byId('note-suggestion-status').textContent = 'Tema: ' + suggestion.theme + '. Você pode editar antes de enviar.';
     button.textContent = 'Sugerir outra pergunta';
     field.focus();

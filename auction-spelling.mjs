@@ -1,26 +1,9 @@
 import { auctionAnswerDeck } from './auction-answers.mjs';
+import { answerEditDistance } from './public/text-match.mjs';
 
 export function duelItemKey(text) {
   return text.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '')
     .replaceAll('♀', 'f').replaceAll('♂', 'm').replace(/[^\p{L}\p{N}]/gu, '');
-}
-
-function answerEditDistance(input, label) {
-  let twoRowsBack;
-  let previous = Array.from({ length: label.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= input.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= label.length; j++) {
-      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1,
-        previous[j - 1] + (input[i - 1] === label[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && input[i - 1] === label[j - 2] && input[i - 2] === label[j - 1]) {
-        current[j] = Math.min(current[j], twoRowsBack[j - 2] + 1);
-      }
-    }
-    twoRowsBack = previous;
-    previous = current;
-  }
-  return previous[label.length];
 }
 
 export function answerLabels(entries, keyFor = duelItemKey) {
