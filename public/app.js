@@ -876,8 +876,7 @@ function timelineRolloverForecast(decks, draws) {
   return { definite, possible, anyDefinite, newLine, distribution };
 }
 
-function timelineExtraCombinations(marked, unmarked, draws) {
-  const limit = 4;
+function timelineExtraCombinations(marked, unmarked, draws, limit = 4) {
   const levels = [...new Set([draws, ...[...marked, ...unmarked]
     .filter(deck => deck.remaining < deck.total).map(deck => deck.remaining)])].sort((a, b) => b - a);
   const combinations = new Map();
@@ -912,13 +911,33 @@ function timelineExtraCombinations(marked, unmarked, draws) {
   return [...combinations.values()].sort((a, b) => a.length - b.length).slice(0, limit);
 }
 
-function timelineCombinationMarkup(themes, marked, unmarked, draws) {
+function timelineBestReserve(marked, unmarked, draws, safeChoice) {
+  let best = safeChoice;
+  let floor = 1;
+  let ceiling = Math.min(...marked.map(deck => deck.remaining));
+  while (floor <= ceiling) {
+    const reserve = Math.floor((floor + ceiling) / 2);
+    const holdBack = deck => ({ ...deck, remaining: deck.remaining - reserve });
+    const [choice] = timelineExtraCombinations(marked.map(holdBack),
+      unmarked.filter(deck => deck.remaining >= reserve).map(holdBack), draws, 1);
+    if (choice) {
+      best = choice;
+      floor = reserve + 1;
+    } else ceiling = reserve - 1;
+  }
+  return best;
+}
+
+function timelineCombinationMarkup(themes, marked, unmarked, draws, recommended) {
   const decks = [...marked, ...unmarked.filter(deck => themes.includes(deck.theme))];
   const { distribution } = timelineRolloverForecast(decks, draws);
+  const reserve = Math.min(...distribution.map(deck => deck.leftMin));
   const range = (min, max) => min === max ? min : `${min} a ${max}`;
-  return `<div class="intruder-combination">
+  return `<div class="intruder-combination${recommended ? ' intruder-combination-recommended' : ''}">
     <table>
-      <caption>Adicionar ${themes.map(escape).join(', ')}</caption>
+      <caption>Adicionar ${themes.map(escape).join(', ')}
+        <small class="intruder-reserve">${recommended ? 'Maior saldo garantido · ' : 'Saldo garantido · '}
+          ${reserve} ${reserve === 1 ? 'carta' : 'cartas'} no baralho com menos</small></caption>
       <thead><tr><th scope="col">Tema</th><th scope="col">Podem sair</th><th scope="col">Vão sobrar</th></tr></thead>
       <tbody>${distribution.map(({ theme, min, max, leftMin, leftMax }) => `<tr>
         <th scope="row">${escape(theme)}</th><td>${range(min, max)}</td><td>${range(leftMin, leftMax)}</td>
@@ -963,9 +982,16 @@ function updateTimelineRollover() {
   if (suggestion && (anyDefinite || possible.length)) {
     const unmarked = state.timelineDeckStatus.filter(deck => !selectedThemes.has(deck.theme));
     const combinations = timelineExtraCombinations(decks, unmarked, rounds + 1);
+    const strongest = combinations.length ? timelineBestReserve(decks, unmarked, rounds + 1, combinations[0]) : null;
+    const sameThemes = (a, b) => a.length === b.length && a.every((theme, i) => theme === b[i]);
+    if (strongest && !combinations.some(themes => sameThemes(themes, strongest))) {
+      if (combinations.length === 4) combinations.pop();
+      combinations.push(strongest);
+      combinations.sort((a, b) => a.length - b.length);
+    }
     suggestion.innerHTML = combinations.length ? `<h3>Temas extras para manter ${timelineLapCount} ${timelineLapCount === 1 ? 'carta' : 'cartas'} por pessoa</h3>
       <p class="muted">As faixas variam conforme o sorteio e já incluem a carta inicial da mesa.</p>
-      <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1)).join('')}</div>`
+      <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1, sameThemes(themes, strongest))).join('')}</div>`
       : '<p class="muted">Nenhum conjunto de temas extras comporta essa duração com a seleção atual.</p>';
     suggestion.hidden = false;
   }
