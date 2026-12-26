@@ -934,7 +934,16 @@ function timelineBestReserve(marked, unmarked, draws, safeChoice, target) {
   return best;
 }
 
-function timelineCombinationMarkup(themes, marked, unmarked, draws, recommended) {
+function timelineCombinedPlan(marked, unmarked, lapsOptions, players, currentLaps, maxSafe, reserve) {
+  for (const laps of [...lapsOptions].reverse()) {
+    if (laps >= currentLaps || laps <= (maxSafe ?? 0)) continue;
+    const draws = laps * players + 1;
+    const [themes] = timelineReserveOptions(marked, unmarked, draws, reserve, 1);
+    if (themes?.length) return { laps, draws, themes };
+  }
+}
+
+function timelineCombinationMarkup(themes, marked, unmarked, draws, { recommended = false, laps } = {}) {
   const decks = [...marked, ...unmarked.filter(deck => themes.includes(deck.theme))];
   const { distribution } = timelineRolloverForecast(decks, draws);
   const reserve = Math.min(...distribution.map(deck => deck.leftMin));
@@ -950,7 +959,8 @@ function timelineCombinationMarkup(themes, marked, unmarked, draws, recommended)
       </tr>`).join('')}</tbody>
     </table>
     <button class="secondary" type="button" data-timeline-extra-themes="${escape(JSON.stringify(themes))}"
-      aria-label="Adicionar ${escape(themes.join(', '))}">Adicionar ${themes.length === 1 ? 'tema' : 'temas'}</button>
+      ${laps ? `data-timeline-combined-laps="${laps}"` : `aria-label="Adicionar ${escape(themes.join(', '))}"`}>${laps
+        ? 'Aplicar ajuste combinado' : themes.length === 1 ? 'Adicionar tema' : 'Adicionar temas'}</button>
   </div>`;
 }
 
@@ -1000,9 +1010,15 @@ function updateTimelineRollover() {
       combinations.push(strongest);
       combinations.sort((a, b) => a.length - b.length);
     }
+    const combined = combinations.length ? null
+      : timelineCombinedPlan(decks, unmarked, state.laps, state.players.length, timelineLapCount, maxSafe, timelineReserve);
     suggestion.innerHTML = combinations.length ? `<h3>Temas extras para manter ${timelineLapCount} ${timelineLapCount === 1 ? 'carta' : 'cartas'} por pessoa</h3>
       <p class="muted">As faixas variam conforme o sorteio e já incluem a carta inicial da mesa.</p>
-      <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1, sameThemes(themes, strongest))).join('')}</div>`
+      <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1, { recommended: sameThemes(themes, strongest) })).join('')}</div>`
+      : combined ? `<h3>Ajuste combinado</h3>
+        <p>A maior duração possível com os temas marcados é de <strong>${combined.laps} ${combined.laps === 1 ? 'carta' : 'cartas'} por pessoa</strong>, com os temas extras abaixo.
+          São ${combined.draws - 1} cartas jogadas + 1 carta inicial da mesa.</p>
+        ${timelineCombinationMarkup(combined.themes, decks, unmarked, combined.draws, { laps: combined.laps })}`
       : `<p class="muted">Nenhum conjunto de temas extras comporta essa duração${timelineReserve ? ' e garante a meta' : ''} com a seleção atual.</p>`;
     suggestion.hidden = false;
   }
@@ -2626,7 +2642,23 @@ game.addEventListener('click', async event => {
     return;
   }
   if ('timelineExtraThemes' in button.dataset) {
-    for (const theme of JSON.parse(button.dataset.timelineExtraThemes)) selectedThemes.add(theme);
+    const extras = JSON.parse(button.dataset.timelineExtraThemes);
+    if (button.dataset.timelineCombinedLaps) {
+      const pendingThemes = pendingThemeSelection;
+      const pendingSettings = pendingTimelineSettings;
+      const saved = await send('timeline-plan-setting', {
+        themes: [...new Set([...selectedThemes, ...extras])],
+        laps: Number(button.dataset.timelineCombinedLaps), reserve: timelineReserve,
+      });
+      if (saved) {
+        if (pendingThemeSelection === pendingThemes) pendingThemeSelection = undefined;
+        if (pendingTimelineSettings === pendingSettings) pendingTimelineSettings = undefined;
+        render();
+        byId('timeline-laps')?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    for (const theme of extras) selectedThemes.add(theme);
     for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectedThemes.has(input.value);
     updateThemeSelection();
     queueThemeSelection();

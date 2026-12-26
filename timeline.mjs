@@ -1,4 +1,4 @@
-import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
+import { activeThemes, applyLobbyThemeAction, drawThemedCard, setGameThemes } from './theme-selection.mjs';
 import { timelineDeck } from './timeline-deck.mjs';
 
 const timelineThemes = Object.keys(timelineDeck);
@@ -82,9 +82,14 @@ export function timelineAct(room, player, data, { requireGame, randomInt }) {
   const validReserve = data.reserve === undefined ||
     Number.isInteger(data.reserve) && data.reserve >= 0 && data.reserve <= timelineMaxReserve;
   switch (data.action) {
+    case 'timeline-plan-setting':
     case 'timeline-laps-setting':
       requireGame(host && room.phase === 'lobby' && timelineLaps.includes(data.laps), 'Escolha uma quantidade de cartas na sala de espera.');
       requireGame(validReserve, 'Escolha uma meta de cartas restantes válida.');
+      if (data.action === 'timeline-plan-setting') {
+        requireGame(Array.isArray(data.themes) && data.themes.length > 0, 'Escolha pelo menos um tema.');
+        applyLobbyThemeAction(room, timelineThemes, player, { action: 'theme-select', themes: data.themes }, requireGame);
+      }
       room.timelineLobbyLaps = data.laps;
       if (data.reserve !== undefined) room.timelineLobbyReserve = data.reserve;
       break;
