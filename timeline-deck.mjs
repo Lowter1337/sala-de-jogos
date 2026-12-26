@@ -1,4 +1,73 @@
 export const timelineDeck = {
+  'Dia a dia': `
+1843|Os primeiros selos postais brasileiros, conhecidos como Olhos de Boi, entram em circulação
+1854|A primeira ferrovia do Brasil começa a ligar Porto Mauá a Fragoso, no atual estado do Rio de Janeiro
+1880|O serviço postal brasileiro passa a oferecer bilhetes postais, os antecessores dos cartões-postais
+1942|O cruzeiro substitui os réis como moeda brasileira
+1969|É criada a Empresa Brasileira de Correios e Telégrafos
+1970|Os Correios criam o CEP para organizar a entrega de correspondências
+1974|O metrô de São Paulo abre seu primeiro trecho para passageiros, entre Jabaquara e Vila Mariana
+1982|Os Correios lançam o serviço de entrega expressa Sedex
+1986|O cruzado vira a moeda do Brasil durante o Plano Cruzado
+1989|O cruzado novo substitui o cruzado nas compras e pagamentos do Brasil
+1991|A Linha 2-Verde do metrô de São Paulo começa a operar
+1994|As primeiras notas e moedas do real chegam à população brasileira
+1996|A urna eletrônica estreia nas eleições municipais brasileiras
+2000|O Banco Central lança uma nota comemorativa de dez reais feita de polímero
+2004|Os Correios lançam o Sedex Hoje, com entrega no mesmo dia
+2007|Começam as transmissões regulares de TV digital aberta na Grande São Paulo
+2010|O primeiro trecho da Linha 4-Amarela do metrô de São Paulo abre entre Faria Lima e Paulista
+2012|Os números de celular do DDD 11 passam a ter nove dígitos
+2020|O Pix entra em funcionamento para pagamentos e transferências instantâneas
+2021|Pix Saque e Pix Troco passam a permitir a retirada de dinheiro em estabelecimentos participantes
+2022|Brasília é a primeira capital brasileira a receber o 5G na faixa de 3,5 GHz
+`,
+  'Sabores e lanches': `
+1921|A Antarctica lança o refrigerante que ficaria conhecido como Guaraná Antarctica
+1921|A primeira fábrica brasileira da Nestlé começa a produzir em Araras o leite condensado que viraria Leite Moça
+1932|O achocolatado que hoje se chama Nescau chega ao mercado brasileiro
+1938|A Nestlé lança o café solúvel Nescafé na Suíça
+1952|Abre em Copacabana a primeira lanchonete do Bob’s
+1959|O Bob’s cria seu milk-shake de Ovomaltine
+1975|O hambúrguer Big Bob entra para o cardápio do Bob’s
+1979|O primeiro McDonald’s do Brasil abre em Copacabana
+1984|O Bob’s abre sua primeira franquia, em Vitória
+1988|O Habib’s inaugura sua primeira unidade em São Paulo
+1988|Alexandre Costa começa a vender chocolates no negócio que se tornaria a Cacau Show
+2005|O Iphan registra o ofício das baianas de acarajé como patrimônio cultural brasileiro
+2005|O café do Cerrado Mineiro ganha o registro de Indicação de Procedência
+2008|O Iphan registra os modos artesanais de fazer queijo de Minas em regiões como Serro e Canastra
+2012|O café do Norte Pioneiro do Paraná recebe o registro de Indicação de Procedência
+2014|O Iphan registra a produção tradicional de cajuína do Piauí como patrimônio cultural brasileiro
+2017|A Unesco inscreve a arte dos pizzaiolos napolitanos na lista do patrimônio cultural imaterial
+2018|O estado de São Paulo reconhece o sanduíche bauru como patrimônio cultural imaterial
+2018|O Iphan registra as tradições doceiras da região de Pelotas e da antiga Pelotas
+2022|O saber artesanal da baguete francesa entra na lista de patrimônio imaterial da Unesco
+2024|Os modos de fazer o Queijo Minas Artesanal entram na lista de patrimônio imaterial da Unesco
+`,
+  'Festas e tradições': `
+1978|O Galo da Madrugada desfila pela primeira vez nas ruas do Recife
+1984|O Sambódromo da Marquês de Sapucaí recebe seus primeiros desfiles de Carnaval no Rio
+1985|A primeira edição do Rock in Rio acontece na Cidade do Rock
+1991|As escolas de samba de São Paulo desfilam pela primeira vez no Sambódromo do Anhembi
+2004|O Iphan registra o Círio de Nazaré de Belém como patrimônio cultural brasileiro
+2004|O Samba de Roda do Recôncavo Baiano entra no registro de patrimônio cultural imaterial do Brasil
+2008|O Iphan registra a roda de capoeira como patrimônio cultural brasileiro
+2010|A Festa do Divino Espírito Santo de Pirenópolis entra no Livro de Registro das Celebrações do Iphan
+2010|O Iphan registra a Festa de Sant’Ana de Caicó como patrimônio cultural brasileiro
+2011|O Rock in Rio volta à cidade do Rio de Janeiro depois de dez anos
+2011|O Iphan registra o Complexo Cultural do Bumba Meu Boi do Maranhão
+2012|O frevo entra na lista de patrimônio cultural imaterial da Unesco
+2013|O Iphan registra a Festa do Divino Espírito Santo de Paraty como patrimônio cultural brasileiro
+2013|A Festa do Senhor Bom Jesus do Bonfim, de Salvador, entra no registro nacional de patrimônio imaterial
+2014|O Iphan registra o carimbó do Pará como patrimônio cultural brasileiro
+2015|A Festa do Pau da Bandeira de Santo Antônio, de Barbalha, entra no Livro de Registro das Celebrações do Iphan
+2016|O Iphan registra a Romaria de Carros de Boi da Festa do Divino Pai Eterno de Trindade
+2018|O complexo cultural do Boi Bumbá do Médio Amazonas e Parintins entra no registro nacional de patrimônio imaterial
+2019|O Iphan registra o Bembé do Mercado de Santo Amaro, na Bahia
+2019|A Unesco inscreve o Bumba Meu Boi do Maranhão em sua lista de patrimônio cultural imaterial
+2024|Uma lei federal reconhece as quadrilhas juninas como manifestação da cultura nacional
+`,
   'Música brasileira': `
 1968|Sai o álbum coletivo Tropicália ou Panis et Circencis
 1972|Milton Nascimento e Lô Borges lançam Clube da Esquina
