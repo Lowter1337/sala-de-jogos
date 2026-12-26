@@ -864,13 +864,16 @@ function timelineRolloverForecast(decks, draws) {
   const newLine = unassigned > 0 && !partial.length;
   const definite = [];
   const possible = [];
-  decks.forEach((deck, i) => {
-    if (minimum[i] > deck.remaining || (newLine && decks.length === 1)) definite.push(deck.theme);
-    else if (partial.includes(i) && minimum[i] === deck.remaining) possible.push(deck.theme);
+  const distribution = decks.map((deck, i) => {
+    const min = minimum[i];
+    const max = min + Number(partial.includes(i));
+    if (min > deck.remaining || (newLine && decks.length === 1)) definite.push(deck.theme);
+    else if (max > deck.remaining) possible.push(deck.theme);
+    return { theme: deck.theme, min, max, leftMin: deck.remaining - max, leftMax: deck.remaining - min };
   });
   const anyDefinite = Boolean(definite.length || newLine ||
     (partial.length && unassigned > partial.length - possible.length));
-  return { definite, possible, anyDefinite, newLine };
+  return { definite, possible, anyDefinite, newLine, distribution };
 }
 
 function timelineExtraCombinations(marked, unmarked, draws) {
@@ -909,6 +912,23 @@ function timelineExtraCombinations(marked, unmarked, draws) {
   return [...combinations.values()].sort((a, b) => a.length - b.length).slice(0, limit);
 }
 
+function timelineCombinationMarkup(themes, marked, unmarked, draws) {
+  const decks = [...marked, ...unmarked.filter(deck => themes.includes(deck.theme))];
+  const { distribution } = timelineRolloverForecast(decks, draws);
+  const range = (min, max) => min === max ? min : `${min} a ${max}`;
+  return `<div class="intruder-combination">
+    <table>
+      <caption>Adicionar ${themes.map(escape).join(', ')}</caption>
+      <thead><tr><th scope="col">Tema</th><th scope="col">Podem sair</th><th scope="col">Vão sobrar</th></tr></thead>
+      <tbody>${distribution.map(({ theme, min, max, leftMin, leftMax }) => `<tr>
+        <th scope="row">${escape(theme)}</th><td>${range(min, max)}</td><td>${range(leftMin, leftMax)}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+    <button class="secondary" type="button" data-timeline-extra-themes="${escape(JSON.stringify(themes))}"
+      aria-label="Adicionar ${escape(themes.join(', '))}">Adicionar ${themes.length === 1 ? 'tema' : 'temas'}</button>
+  </div>`;
+}
+
 function updateTimelineRollover() {
   const notice = byId('timeline-rollover');
   if (!notice) return;
@@ -944,9 +964,8 @@ function updateTimelineRollover() {
     const unmarked = state.timelineDeckStatus.filter(deck => !selectedThemes.has(deck.theme));
     const combinations = timelineExtraCombinations(decks, unmarked, rounds + 1);
     suggestion.innerHTML = combinations.length ? `<h3>Temas extras para manter ${timelineLapCount} ${timelineLapCount === 1 ? 'carta' : 'cartas'} por pessoa</h3>
-      <ul class="list">${combinations.map(themes => `<li><span>${themes.map(escape).join(', ')}</span>
-        <button class="secondary" type="button" data-timeline-extra-themes="${escape(JSON.stringify(themes))}"
-          aria-label="Adicionar ${escape(themes.join(', '))}">Adicionar ${themes.length === 1 ? 'tema' : 'temas'}</button></li>`).join('')}</ul>`
+      <p class="muted">As faixas variam conforme o sorteio e já incluem a carta inicial da mesa.</p>
+      <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1)).join('')}</div>`
       : '<p class="muted">Nenhum conjunto de temas extras comporta essa duração com a seleção atual.</p>';
     suggestion.hidden = false;
   }
