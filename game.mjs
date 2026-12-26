@@ -139,17 +139,36 @@ function notePartner(room, id, direction) {
   return room.players[(index + count + direction * offset) % count].id;
 }
 
+function noteQuestionKey(question) {
+  return question.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 function noteSuggestions(room, player) {
   const themes = activeThemes(room, noteCategories, 'Dia a dia');
-  const seen = new Set([room.round.theme]);
-  return Array.from({ length: 4 }, (_, offset) => themes.flatMap(theme => {
-    const deck = noteCommon[theme] ?? noteDeck[theme];
-    const index = (room.index * 4 + room.players.indexOf(player) + offset) % deck.length;
-    const question = deck[index];
-    if (seen.has(question)) return [];
-    seen.add(question);
-    return [{ theme, question }];
-  })).flat();
+  const seen = new Set([...Array.from(room.used, noteQuestionKey), ...(room.noteUsedQuestions ?? [])]);
+  const offset = room.index * 4 + room.players.indexOf(player);
+  const decks = themes.map(theme => ({
+    theme,
+    cards: [noteCommon[theme] ?? [], noteDeck[theme]].flatMap(deck => {
+      const start = offset % (deck.length || 1);
+      return [...deck.slice(start), ...deck.slice(0, start)];
+    }),
+    cursor: 0,
+  }));
+  const suggestions = [];
+  for (let pick = 0; pick < 4; pick++) {
+    for (const deck of decks) {
+      while (deck.cursor < deck.cards.length) {
+        const question = deck.cards[deck.cursor++];
+        const key = noteQuestionKey(question);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        suggestions.push({ theme: deck.theme, question });
+        break;
+      }
+    }
+  }
+  return suggestions;
 }
 export function view(room, player) {
   const state = gameView(room, player);
@@ -516,6 +535,10 @@ function gameAct(room, player, data) {
         room.round = null;
         room.phase = 'finished';
       } else {
+        if (round.questions) {
+          const usedQuestions = room.noteUsedQuestions ??= new Set();
+          for (const question of round.questions.values()) usedQuestions.add(noteQuestionKey(question));
+        }
         room.index++;
         startRound(room);
       }
@@ -526,6 +549,7 @@ function gameAct(room, player, data) {
       room.index = 0;
       room.used.clear();
       delete room.noteRounds;
+      delete room.noteUsedQuestions;
       for (const member of room.players) member.score = 0;
       break;
     default:

@@ -1920,7 +1920,7 @@ function renderGame() {
             ${round.suggestions?.length ? '<button class="secondary" type="button" data-note-suggest>Sugerir pergunta</button>' : ''}
             <button class="primary">${round.ownQuestion ? 'Atualizar pergunta' : 'Enviar pergunta'}</button>
           </div>
-          <p class="muted" id="note-suggestion-status" role="status"></p>
+          <p class="muted" id="note-suggestion-status" role="status">${round.suggestions?.length ? '' : 'As sugestões dos temas escolhidos já foram usadas. Você pode escrever sua pergunta.'}</p>
         </form><p class="muted" id="note-question-count" aria-live="polite">${noteQuestionProgress(state)}</p>`;
     } else if (phase === 'clues') {
       const submitted = round.clues.some(clue => clue.id === me);
