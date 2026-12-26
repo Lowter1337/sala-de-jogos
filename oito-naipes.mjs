@@ -23,12 +23,39 @@ function eightShuffle(cards, randomInt) {
   }
 }
 
-function eightDraw(table, randomInt) {
-  if (!table.deck.length && table.discard.length) {
-    table.deck = table.discard.splice(0);
-    eightShuffle(table.deck, randomInt);
+function eightAllowed(table, seat, id) {
+  return !table.seats[seat].suits || table.seats[seat].suits.includes(id.split('-')[0]);
+}
+
+function eightCanDraw(table, seat) {
+  return table.deck.some(id => eightAllowed(table, seat, id)) ||
+    table.discard.some(id => eightAllowed(table, seat, id));
+}
+
+function eightRefill(table, seat, randomInt) {
+  if (table.deck.some(id => eightAllowed(table, seat, id))) return;
+  const eligible = [];
+  table.discard = table.discard.filter(id => {
+    if (!eightAllowed(table, seat, id)) return true;
+    eligible.push(id);
+    return false;
+  });
+  eightShuffle(eligible, randomInt);
+  table.deck.push(...eligible);
+}
+
+function eightDraw(table, seat, randomInt) {
+  eightRefill(table, seat, randomInt);
+  const index = table.deck.findLastIndex(id => eightAllowed(table, seat, id));
+  if (index >= 0) return table.deck.splice(index, 1)[0];
+}
+
+function eightPeek(table, seat) {
+  const cards = [];
+  for (let index = table.deck.length - 1; index >= 0 && cards.length < 3; index--) {
+    if (eightAllowed(table, seat, table.deck[index])) cards.push(...table.deck.splice(index, 1));
   }
-  return table.deck.pop();
+  return cards;
 }
 
 function eightDeal(table, leader, randomInt) {
@@ -38,15 +65,16 @@ function eightDeal(table, leader, randomInt) {
     seat.slots = Array.from({ length: 6 }, () => []);
     seat.stopped = false;
   }
-  for (let i = 0; i < 2; i++) for (const seat of table.seats) {
-    const card = eightDraw(table, randomInt);
-    if (card) seat.hand.push(card);
+  for (let i = 0; i < 2; i++) for (const index of [leader, 1 - leader]) {
+    const card = eightDraw(table, index, randomInt);
+    if (card) table.seats[index].hand.push(card);
   }
   table.turn = leader;
   table.drawn = null;
   table.effect = null;
   table.result = null;
   table.lastPlayed = null;
+  delete table.exchangeBlocked;
 }
 
 function eightSlotValues(slot, opposite) {
@@ -158,38 +186,45 @@ function eightApplyEffect(room, player, data, { requireGame, randomInt }) {
     const rival = table.seats[1 - player];
     requireGame(Number.isInteger(data.target) && data.target >= 0 && data.target < rival.hand.length,
       'Escolha uma carta virada do adversário.');
-    if (eightCard(rival.hand[data.target]).skill !== 'osso') {
+    const chosen = rival.hand[data.target];
+    if (eightAllowed(table, player, chosen) && eightCard(chosen).skill !== 'osso') {
       seat.hand.push(...rival.hand.splice(data.target, 1));
       for (let i = 0; i < 2; i++) {
-        const replacement = eightDraw(table, randomInt);
+        const replacement = eightDraw(table, 1 - player, randomInt);
         if (replacement) rival.hand.push(replacement);
       }
-    }
+    } else table.exchangeBlocked = player;
   }
   eightAfterEffect(room, effect.otherBefore);
 }
 
 export function eightView(room, player) {
   const table = room.eight;
-  if (room.phase === 'lobby' || !table) return {};
+  if (room.phase === 'lobby') {
+    const selections = room.eightChoices ?? {};
+    const choices = room.players.map(member => ({ id: member.id, suits: selections[member.id] ?? [] }));
+    return { eightLobby: { options: eightSuits, choices, ready: choices.length === 2 && choices.every(choice => choice.suits.length) } };
+  }
+  if (!table) return {};
   const me = room.players.indexOf(player);
   const seat = table.seats[me];
   const effect = table.effect;
   return {
     eight: {
       me, match: room.eightMatch ?? 1, turn: table.turn, deck: table.deck.length, discard: table.discard.length,
-      canDraw: table.deck.length + table.discard.length > 0,
+      canDraw: eightCanDraw(table, me),
+      eligibleDeck: table.deck.filter(id => eightAllowed(table, me, id)).length,
       hand: seat.hand.map(eightCard), drawn: table.turn === me && table.drawn ? eightCard(table.drawn) : null,
       effect: effect && { owner: effect.owner, kind: effect.kind, cards: effect.owner !== me ? undefined
         : effect.kind === 'olho' ? effect.peek.map(eightCard) : effect.kind === 'cova' ? [...new Set(table.discard)].map(eightCard) : undefined },
       seats: table.seats.map((member, index) => ({
-        id: room.players[index].id, life: member.life, stopped: member.stopped,
+        id: room.players[index].id, life: member.life, stopped: member.stopped, suits: member.suits,
         handCount: member.hand.length, cards: member.slots.map(slot => slot.map(({ id }) => id)),
         stackable: member.slots.map(slot => slot.some(({ id }) => eightCard(id).skill === 'dente')),
         revealedHand: table.result ? member.hand.map(eightCard) : undefined,
         ...eightScore(table, index),
       })),
-      result: table.result, lastPlayed: table.lastPlayed,
+      result: table.result, lastPlayed: table.lastPlayed, exchangeBlocked: table.exchangeBlocked === me,
     },
   };
 }
@@ -197,9 +232,26 @@ export function eightView(room, player) {
 export function eightAct(room, player, data, tools) {
   const { requireGame, randomInt } = tools;
   const host = player === room.players[0];
+  if (data.action === 'eight-choose-suits') {
+    requireGame(room.phase === 'lobby' && !room.practice, 'Escolha seus naipes antes da partida.');
+    requireGame(Array.isArray(data.suits) && data.suits.length <= 2 &&
+      new Set(data.suits).size === data.suits.length && data.suits.every(suit => eightSuits.includes(suit)),
+      'Escolha até dois naipes disponíveis.');
+    room.eightChoices ??= {};
+    room.eightChoices[player.id] = [...data.suits];
+    return;
+  }
   if (data.action === 'start') {
     requireGame(host && room.phase === 'lobby' && room.players.length === 2, 'São necessárias duas pessoas para o duelo.');
-    const table = { deck: [...eightDeck], discard: [], seats: room.players.map(() => ({ life: 10, hand: [], slots: [] })) };
+    const choices = room.players.map(member => room.eightChoices?.[member.id] ?? []);
+    requireGame(room.practice || choices.every(suits => suits.length >= 1 && suits.length <= 2),
+      'Os dois jogadores precisam escolher pelo menos um naipe.');
+    const chosen = new Set(choices.flat());
+    const table = {
+      deck: eightDeck.filter(id => room.practice || chosen.has(id.split('-')[0])),
+      discard: [],
+      seats: choices.map(suits => ({ life: 10, hand: [], slots: [], suits: room.practice ? undefined : [...suits] })),
+    };
     eightShuffle(table.deck, randomInt);
     room.eight = table;
     room.eightMatch = (room.eightMatch ?? 0) + 1;
@@ -236,13 +288,15 @@ export function eightAct(room, player, data, tools) {
   const rival = table.seats[1 - index];
   if (data.action === 'eight-stop') {
     requireGame(!table.drawn, 'Baixe ou guarde a carta comprada antes de parar.');
-    requireGame(seat.slots.some(slot => slot.length), 'Jogue pelo menos uma carta na mesa antes de parar.');
+    requireGame(seat.slots.some(slot => slot.length) || (!seat.hand.length && !eightCanDraw(table, index)),
+      'Jogue pelo menos uma carta na mesa antes de parar.');
     seat.stopped = true;
     return eightFinishTurn(room);
   }
   if (data.action === 'eight-draw') {
     requireGame(!table.drawn, 'Você já comprou uma carta neste turno.');
-    table.drawn = eightDraw(table, randomInt);
+    delete table.exchangeBlocked;
+    table.drawn = eightDraw(table, index, randomInt);
     requireGame(table.drawn, 'O baralho e o descarte estão vazios.');
     return;
   }
@@ -262,7 +316,8 @@ export function eightAct(room, player, data, tools) {
   const cardId = data.card;
   const fromHand = seat.hand.indexOf(cardId);
   requireGame(cardId && (cardId === table.drawn || fromHand >= 0), 'Essa carta não está com você.');
-  requireGame(table.drawn || (!table.deck.length && !table.discard.length), 'Compre uma carta antes de jogar.');
+  requireGame(eightAllowed(table, index, cardId), 'Você só pode jogar cartas dos seus naipes.');
+  requireGame(table.drawn || !eightCanDraw(table, index), 'Compre uma carta antes de jogar.');
   const slot = seat.slots[data.slot];
   requireGame(Number.isInteger(data.slot) && slot, 'Escolha um espaço disponível.');
   const card = eightCard(cardId);
@@ -283,8 +338,8 @@ export function eightAct(room, player, data, tools) {
   const opposite = rival.slots[data.slot].at(-1);
   if (card.skill === 'faca' && opposite && eightCard(opposite.id).skill !== 'osso') opposite.cut = true;
   const effect = { kind: card.skill, owner: index, slot: data.slot, otherBefore };
-  if (card.skill === 'olho' && table.deck.length) {
-    effect.peek = table.deck.splice(-3).reverse();
+  if (card.skill === 'olho' && table.deck.some(id => eightAllowed(table, index, id))) {
+    effect.peek = eightPeek(table, index);
     table.effect = effect;
   } else if ((card.skill === 'cova' && table.discard.length) || (card.skill === 'pendulo' && rival.hand.length)) {
     table.effect = effect;
@@ -334,6 +389,7 @@ export function startEightPractice(room, step = 0) {
   table.effect = null;
   table.result = null;
   table.lastPlayed = null;
+  delete table.exchangeBlocked;
 }
 
 export function eightPracticeView(room) {

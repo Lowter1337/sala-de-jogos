@@ -1827,10 +1827,12 @@ function renderGame() {
     const themes = state.themeLobby ? (owner ? themeSettings() : '') + lobbyThemeBallot(owner) : '';
     const groupSetup = state.groupSetup;
     const requiredPlayers = cityGame ? state.city.minimum : minimumPlayers;
-    const canStart = players.length >= requiredPlayers && (!state.themeLobby || selectedThemes?.size > 0) && groupSetup.canStart;
+    const canStart = players.length >= requiredPlayers && (!state.themeLobby || selectedThemes?.size > 0) &&
+      (!eightGame || state.eightLobby.ready) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
+      ${eightGame ? eightSuitLobby(state, escape) : ''}
       ${cityGame || distortGame || gambGame || feiraGame || eightGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       ${intruder && owner ? `<p class="muted" id="intruder-rollover" role="status" hidden></p>
@@ -1850,6 +1852,7 @@ function renderGame() {
       ${owner ? `<button class="text-button" data-action="visibility">${state.publicRoom ? 'Tirar sala da lista pública' : 'Mostrar sala e meu apelido na lista pública'}</button>` : ''}
       <input id="invite-link" aria-label="Link de convite" readonly hidden>
       <p class="muted actions" id="lobby-status">${players.length < requiredPlayers ? `Aguardando pelo menos ${requiredPlayers} jogadores.`
+      : eightGame && !state.eightLobby.ready ? 'Aguardando a escolha de naipes dos dois jogadores.'
       : !groupSetup.canStart ? 'Aguardando a formação dos grupos.'
       : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
   } else if (archive) {
@@ -1926,6 +1929,7 @@ function renderGame() {
   game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar${phase === 'lobby' ? '' : ' sala-scoreboard'}">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? 'Jogadores' : scoresByGroup ? 'Placar coletivo' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
+  if (eightGame && phase === 'lobby') eightMountSuitLobby(game, state, send);
   if (intruder && phase === 'lobby' && owner) updateIntruderRoundLimit();
   if (archive) refreshArchiveCountdown(false);
   if (forbidden || listGame) refreshRoundClock();

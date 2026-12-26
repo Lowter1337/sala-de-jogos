@@ -30,7 +30,7 @@ function eightHud(snapshot, escape) {
   const canStop = mine.cards.some(slot => slot.length);
   const showSeat = (seat, index) => `<section class="eight-seat">
     <div class="eight-seat-status"><strong>${escape(players[index].name)}${index === eight.me ? ' (você)' : ''}</strong>
-      <span>${salaScoreMarkup('player-' + seat.id, seat.life, 'vidas')} · <strong>${seat.total}</strong> / 21
+      <span>${seat.suits ? seat.suits.map(suit => eightSuitNames[suit]).join(' · ') + ' · ' : ''}${salaScoreMarkup('player-' + seat.id, seat.life, 'vidas')} · <strong>${seat.total}</strong> / 21
       ${seat.total > 21 ? ' · Estourou' : seat.stopped ? ' · Parou' : ''}</span></div>
     <div class="eight-slots">${seat.cards.map((slot, i) => `<div class="eight-slot" data-extra="${i >= 4}">
       <span class="eight-slot-index">${i + 1}${i >= 4 && !slot.length ? ' · 1 vida' : ''}</span>
@@ -52,7 +52,7 @@ function eightHud(snapshot, escape) {
         <label>Quantas vão para o fundo?<select name="bottom">${Array.from({ length: effect.cards.length + 1 }, (_, i) => `<option>${i}</option>`).join('')}</select></label>
         <button class="primary">Confirmar ordem</button></form>`;
     } else if (effect.kind === 'pendulo') {
-      controls = `<form id="eight-effect"><h3>Troca justa</h3><label>Escolha uma carta virada<select name="target">
+      controls = `<form id="eight-effect"><h3>Troca justa</h3><p>A troca funciona se a carta escolhida for de um dos seus naipes e estiver desprotegida.</p><label>Escolha uma carta virada<select name="target">
         ${Array.from({ length: rival.handCount }, (_, i) => `<option value="${i}">Carta ${i + 1}</option>`).join('')}
         </select></label><button class="primary">Fazer a troca</button></form>`;
     } else {
@@ -91,14 +91,14 @@ function eightHud(snapshot, escape) {
       <span class="ambience">${mood[1]}</span></header>
     <div class="table eight-table">
       ${showSeat(rival, otherIndex)}
-      <p class="eight-stock"><span>${eight.deck} no baralho</span> · <span>${eight.discard} no descarte</span>
+      <p class="eight-stock"><span>${eight.eligibleDeck} no seu baralho de compra</span> · <span>${eight.discard} no descarte</span>
         ${active ? ' · ' + (eight.effect ? 'Habilidade ou descarte em andamento' : 'Vez de ' + escape(players[eight.turn].name)) : ''}</p>
       ${showSeat(mine, eight.me)}
     </div>
     <section class="player-panel eight-command"><div><h3>Sua mão</h3>
       <div class="hand">${eight.hand.map(card => image(card.id)).join('') || '<p>Mão vazia</p>'}</div>
       ${eight.drawn ? `<div class="eight-drawn"><strong>Comprada</strong>${image(eight.drawn.id)}</div>` : ''}</div>
-      <div class="eight-controls">${controls}<p class="error" id="word-feedback" role="status" hidden></p></div>
+      <div class="eight-controls">${eight.exchangeBlocked ? '<p role="status">A troca foi bloqueada. A carta era de outro naipe ou estava protegida.</p>' : ''}${controls}<p class="error" id="word-feedback" role="status" hidden></p></div>
     </section></div>`;
 }
 
@@ -143,4 +143,57 @@ function eightMount(container, state, send) {
       });
     };
   }
+}
+
+const eightSuitGuide = {
+  olho: ['2, 3, 6 e 7', 'Veja até três cartas que você poderia comprar. Reordene-as ou mande parte delas para o fundo.'],
+  dente: ['2, 3, 4 e 5', 'Libere o espaço para empilhar outras cartas e somar seus valores.'],
+  faca: ['2, 3, 5 e 6', 'Divida o valor da carta oposta do adversário pela metade, arredondando para cima.'],
+  cadeado: ['5, 6, 7 e 8', 'Limite o valor das cartas opostas do adversário a 7.'],
+  cova: ['2, 3, 4 e 5', 'Escolha uma carta do descarte e some seu valor.'],
+  sangue: ['4, 6, 8 e 10', 'Escolha entre o valor inteiro e a metade ao jogar.'],
+  osso: ['Todas as cartas', 'Proteja a própria carta contra habilidades adversárias. O Bobo da Corte vale 2, 3 ou 4.'],
+  pendulo: ['7, 8, 9 e 10', 'Pegue uma carta adversária compatível com seus naipes. Na troca, o adversário compra duas cartas.'],
+};
+let eightSuitDraft;
+
+function eightSuitLobby(snapshot, escape) {
+  const { options, choices } = snapshot.eightLobby;
+  const own = choices.find(choice => choice.id === snapshot.me)?.suits ?? [];
+  if (eightSuitDraft?.code !== snapshot.code || (eightSuitDraft.suits.length === own.length &&
+      own.every(suit => eightSuitDraft.suits.includes(suit)))) eightSuitDraft = undefined;
+  const selected = eightSuitDraft?.suits ?? own;
+  return `<form id="eight-suit-form" class="eight-suit-form">
+    <fieldset><legend>Escolha seus naipes</legend>
+      <p class="muted">Marque um ou dois naipes. Você só compra e joga cartas deles nesta partida.</p>
+      <ul class="eight-suit-roster">${choices.map(choice => `<li><strong>${escape(snapshot.players.find(player => player.id === choice.id).name)}</strong>
+        <span>${choice.suits.length ? choice.suits.map(suit => eightSuitNames[suit]).join(' · ') : 'Ainda escolhendo'}</span></li>`).join('')}</ul>
+      <div class="eight-suit-options">${options.map(suit => {
+        const [ranks, description] = eightSuitGuide[suit];
+        return `<label class="eight-suit-option"><input type="checkbox" name="suit" value="${suit}" ${selected.includes(suit) ? 'checked' : ''}>
+          <span><strong>${eightSuitNames[suit]} · ${eightSkillNames[suit]}</strong>
+            <small>${ranks}</small><span>${description}</span></span></label>`;
+      }).join('')}</div>
+      <p id="eight-suit-count" role="status"></p><button class="primary" type="submit">Salvar naipes</button>
+    </fieldset>
+  </form>`;
+}
+
+function eightMountSuitLobby(container, snapshot, send) {
+  const form = container.querySelector('#eight-suit-form');
+  const own = snapshot.eightLobby.choices.find(choice => choice.id === snapshot.me)?.suits ?? [];
+  const fields = [...form.querySelectorAll('input')];
+  const sync = () => {
+    const suits = fields.filter(input => input.checked).map(input => input.value);
+    for (const input of fields) input.disabled = suits.length === 2 && !input.checked;
+    form.querySelector('#eight-suit-count').textContent = suits.length + ' de 2 naipes marcados';
+    form.querySelector('button').disabled = suits.length === own.length && own.every(suit => suits.includes(suit));
+    return suits;
+  };
+  form.onchange = () => { eightSuitDraft = { code: snapshot.code, suits: sync() }; };
+  form.onsubmit = event => {
+    event.preventDefault();
+    send('eight-choose-suits', { suits: sync() });
+  };
+  sync();
 }
