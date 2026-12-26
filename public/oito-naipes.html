@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171312">
+  <title>Mesa dos Oito Naipes · Sala de Jogos</title>
+  <link rel="stylesheet" href="./oito-naipes.css">
+  <script src="./oito-naipes.js" defer></script>
+</head>
+<body data-ambience="meia-noite">
+  <header class="site-header">
+    <a href="/" class="site-brand"><span aria-hidden="true">✦</span> Sala de Jogos</a>
+    <button type="button" class="quiet" id="show-deck">Ver baralho</button>
+  </header>
+  <main>
+    <header class="intro">
+      <div>
+        <p class="eyebrow">Prévia da mesa</p>
+        <h1>Mesa dos Oito Naipes</h1>
+      </div>
+      <div class="ambience" aria-live="polite">
+        <span class="ambience-mark" aria-hidden="true">✦</span>
+        <div><p class="eyebrow">Ambiente da partida</p><strong id="ambience-name"></strong></div>
+      </div>
+    </header>
+
+    <section class="stage" aria-label="Mesa de cartas">
+      <div class="table">
+        <section class="seat opponent" aria-labelledby="opponent-title">
+          <h2 id="opponent-title">Adversário de demonstração</h2>
+          <div class="table-cards" id="opponent-cards"></div>
+        </section>
+        <div class="table-middle">
+          <button type="button" class="shoe" id="draw-card">
+            <img src="./midia/oito-naipes/verso.webp" width="422" height="632" alt="">
+            <span>Comprar carta</span>
+          </button>
+          <div class="table-emblem" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span></div>
+          <button type="button" class="reveal" id="reveal-opponent">Revelar cartas</button>
+        </div>
+        <section class="seat player" aria-labelledby="player-title">
+          <div class="table-cards" id="player-cards"></div>
+          <h2 id="player-title">Suas cartas na mesa</h2>
+        </section>
+      </div>
+    </section>
+
+    <section class="player-panel" aria-labelledby="hand-title">
+      <div class="hand-header">
+        <div><h2 id="hand-title">Sua mão</h2><p id="table-status" role="status">Escolha uma carta para jogar na mesa.</p></div>
+        <button type="button" class="primary" id="new-table">Nova partida</button>
+      </div>
+      <div id="hand" class="hand"></div>
+    </section>
+  </main>
+
+  <dialog id="deck-dialog" aria-labelledby="deck-title">
+    <div class="deck-header"><h2 id="deck-title">Baralho</h2><form method="dialog"><button class="quiet">Fechar</button></form></div>
+    <div class="suits" id="suits" aria-label="Naipes"></div>
+    <div class="deck-cards" id="deck-cards"></div>
+  </dialog>
+</body>
+</html>

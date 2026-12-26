@@ -1,3 +1,4 @@
+import { eightAct, eightView } from './oito-naipes.mjs';
 import { alibiAct, alibiView } from './alibis.mjs';
 import { feiraAct, feiraView } from './feira.mjs';
 import { gambAct, gambView } from './gambiarra.mjs';
@@ -24,7 +25,7 @@ import { themedNote } from './thematic-decks.mjs';
 
 export function roomGame(game) {
   if (game === 'cidade-dorme' || game === 'desenha-e-distorce' || game === 'noite-de-jogos' || game === 'operacao-gambiarra' || game === 'feira-da-madrugada' || game === 'arquivo-de-alibis') return game;
-  if (game === 'atlas-dos-vinculos') return game;
+  if (game === 'atlas-dos-vinculos' || game === 'mesa-dos-oito-naipes') return game;
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
     'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas', 'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo'].includes(game)
     ? game : 'nota-secreta';
@@ -35,6 +36,7 @@ function votingGame(game) {
 }
 
 export function roomCapacity(room) {
+  if (room.game === 'mesa-dos-oito-naipes') return 2;
   if (room.game === 'arquivo-de-alibis') return 8;
   if (room.game === 'noite-de-jogos') return room.night?.capacity ?? 10;
   if (['atlas-dos-vinculos', 'operacao-gambiarra', 'feira-da-madrugada'].includes(room.game)) return 6;
@@ -131,6 +133,7 @@ function scoreboardSnapshot(state) {
     members: team.members.map(name), memberIds: team.members, score: score(team, index),
   }));
   if (state.phase === 'lobby') return board([], 'pontos', false);
+  if (state.eight) return board(state.eight.seats.map(seat => ({ id: seat.id, name: name(seat.id), score: seat.life })), 'vidas');
   if (state.city) return progress('Pessoas na cidade', state.city.alive.length, 'sobreviventes',
     { cidade: 'A cidade venceu', mafia: 'A máfia venceu', jester: 'O Bobo da Corte venceu' }[state.city.winner]);
   if (state.ops) return progress('Progresso da missão', state.ops.progress, 'etapas',
@@ -180,6 +183,7 @@ function gameView(room, player) {
   if (common.game === 'feira-da-madrugada') return { ...common, ...feiraView(room, player) };
   if (common.game === 'operacao-gambiarra') return { ...common, ...gambView(room, player) };
   if (common.game === 'desenha-e-distorce') return { ...common, ...distortView(room, player) };
+  if (common.game === 'mesa-dos-oito-naipes') return { ...common, ...eightView(room, player) };
   if (common.game === 'cidade-dorme') return { ...common, ...cityView(room, player) };
   if (common.game === 'o-intruso') return { ...common, ...intruderView(room, player) };
   if (common.game === 'linha-do-tempo') return { ...common, ...timelineView(room) };
@@ -374,6 +378,7 @@ function gameAct(room, player, data) {
     room.publicRoom = data.publicRoom;
     return;
   }
+  if (room.game === 'mesa-dos-oito-naipes') return eightAct(room, player, data, { requireGame, randomInt });
   if (room.game === 'atlas-dos-vinculos') return atlasAct(room, player, data, { requireGame, randomInt });
   if (room.game === 'arquivo-de-alibis') return alibiAct(room, player, data, { requireGame, randomInt });
   if (room.game === 'feira-da-madrugada') return feiraAct(room, player, data, { requireGame, randomInt });

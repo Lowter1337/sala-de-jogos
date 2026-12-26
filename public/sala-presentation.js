@@ -141,6 +141,7 @@ function salaNarrateMatch(previous, next, scored) {
 }
 
 function salaScoreValues(state) {
+  if (state.eight) return new Map(state.eight.seats.map(seat => ['player-' + seat.id, seat.life]));
   const rows = new Map(state.players.map(player => ['player-' + player.id, player.score]));
   const teams = state.atlas?.teams?.length ? state.atlas.teams : state.archive?.teams ?? state.teams ?? state.groupScores;
   for (const [index, team] of (teams ?? []).entries()) rows.set('team-' + index, team.documents ?? team.score);
@@ -163,6 +164,7 @@ const salaScoringRules = {
   'linha-do-tempo': ['Encaixar a carta no intervalo correto vale 1 ponto.', 'O ano só aparece depois do palpite. Quem somar mais pontos vence.'],
   'o-intruso': ['Encontrar o intruso vale 1 ponto. Quem acerta pode ganhar mais 1 se identificar a regra do grupo.', 'O histórico registra a votação e o bônus como mudanças separadas.'],
   'expedicao-ao-arquivo': ['Cada documento reivindicado com um acerto entra na coleção. Em dupla, a coleção é compartilhada.', 'A vitória também exige cumprir a missão secreta. A quantidade de documentos é um indicador de progresso.'],
+  'mesa-dos-oito-naipes': ['Cada jogador começa com 10 vidas. Perder a rodada ou usar um espaço extra custa uma vida.', 'O melhor total até 21 vence. Se ambos estourarem, ambos perdem uma vida.'],
   'atlas-dos-vinculos': ['Na expedição clássica, a pontuação soma a carga registrada e os pontos de contratos. No fim, cada duas unidades de carga transportada valem mais 1 ponto.', 'Na Relíquia do Porto, entregar a relíquia no Porto-Aurora define a vitória.'],
   'cidade-dorme': ['A cidade vence ao eliminar a máfia. A máfia vence ao igualar ou superar os demais sobreviventes.', 'Se o Bobo da Corte for eliminado pela votação, ele vence. O painel acompanha pessoas vivas e o desfecho da partida.'],
   'desenha-e-distorce': ['O painel acompanha quantas frases e desenhos a sala já entregou.', 'A rodada termina com a revelação das correntes. Na Noite de Jogos, participar vale 1 ponto.'],
@@ -709,6 +711,10 @@ function salaTurnSignal(state) {
   };
   const team = state.teams?.[round.team];
   switch (phase) {
+    case 'eight-play': {
+      const actor = state.eight.effect?.owner ?? state.eight.turn;
+      return turn(state.eight.seats[actor].id, state.eight.effect ? 'Resolva a decisão da carta.' : 'Compre uma carta ou pare.');
+    }
     case 'atlas-play': return turn(state.atlas.active, 'Explore o arquipélago.');
     case 'archive-turn': return turn(state.archive.turn, 'Explore o arquivo.');
     case 'feira-active': return turn(state.feira.turn, 'Escolha sua próxima ação na feira.');

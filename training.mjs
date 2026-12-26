@@ -11,6 +11,7 @@ const practiceDo = (room, player, action, data = {}) =>
   act(room, player, { ...data, action, number: room.index + 1 });
 
 export function startPractice(room, human, options = {}) {
+  requireGame(room.game !== 'mesa-dos-oito-naipes', 'O duelo é jogado em uma sala para duas pessoas.');
   room.practice = { done: false };
   room.publicRoom = false;
   const relicFree = room.game === 'atlas-dos-vinculos' && options.atlasScenario === 'relic-free';

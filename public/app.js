@@ -7,7 +7,7 @@ const cover = document.querySelector('.game-illustration')?.getAttribute('src');
 salaSetupGuide(gameKey, cover);
 salaSetupDepth(gameKey);
 salaSetupTurnNotice(game);
-if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra', 'feira-da-madrugada', 'arquivo-de-alibis'].includes(gameKey)) salaSetupMatchNarration(gameKey);
+if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra', 'feira-da-madrugada', 'arquivo-de-alibis', 'mesa-dos-oito-naipes'].includes(gameKey)) salaSetupMatchNarration(gameKey);
 const creative = gameKey === 'respostas-sem-perguntas';
 const bluff = creative || gameKey === 'resposta-falsa';
 const identity = gameKey === 'quem-sou-eu';
@@ -17,6 +17,7 @@ const impostor = gameKey === 'impostor';
 const limite = gameKey === 'jogo-do-limite';
 const mentira = gameKey === 'quem-mente-melhor';
 const archive = gameKey === 'expedicao-ao-arquivo';
+const eightGame = gameKey === 'mesa-dos-oito-naipes';
 const atlasGame = gameKey === 'atlas-dos-vinculos';
 const alibiGame = gameKey === 'arquivo-de-alibis';
 let alibiCase = 'random';
@@ -235,7 +236,7 @@ const practiceStartButton = document.createElement('button');
 practiceStartButton.className = 'secondary practice-start';
 practiceStartButton.type = 'button';
 practiceStartButton.textContent = 'Treinar sozinho';
-if (!nightHub) byId('entry-form').after(practiceStartButton);
+if (!nightHub && !eightGame) byId('entry-form').after(practiceStartButton);
 let practiceAudioEnabled = localStorage.getItem('sala:practice-audio') !== 'off';
 let practiceAudioContext;
 let practiceAudioSource;
@@ -636,7 +637,7 @@ function update(next) {
   state = next;
   render();
   const scored = salaShowScoreChanges(game, previous, next);
-  if (!(next.openingAt > matchClockNow()) && !next.practice && !distortGame && !nightHub && !gambGame && !feiraGame && !alibiGame) salaNarrateMatch(previous, next, scored);
+  if (!(next.openingAt > matchClockNow()) && !next.practice && !distortGame && !nightHub && !gambGame && !feiraGame && !alibiGame && !eightGame) salaNarrateMatch(previous, next, scored);
   if (atlasGame) {
     atlasSyncEffects(previous, next, escape);
     atlasSyncRegion(next);
@@ -1614,7 +1615,7 @@ function renderGame() {
   }
   if (wasOpening) {
     if (cityGame) citySyncNarration(state, state);
-    else if (!distortGame && !nightHub && !gambGame && !feiraGame && !alibiGame) {
+    else if (!distortGame && !nightHub && !gambGame && !feiraGame && !alibiGame && !eightGame) {
       salaNarrateMatch({ code: state.code, phase: 'lobby' }, state, false);
     }
   }
@@ -1725,6 +1726,15 @@ function renderGame() {
     refreshCityClock();
     return;
   }
+  if (eightGame && phase !== 'lobby') {
+    home.hidden = true;
+    game.hidden = false;
+    game.className = 'game eight-active';
+    game.innerHTML = eightHud(state, escape);
+    eightMount(game, state, send);
+    return;
+  }
+  if (eightGame) game.className = 'game';
   const owner = me === host;
   const guessing = round?.guesser === me;
   const nameOf = id => escape(players.find(player => player.id === id).name);
@@ -1809,11 +1819,11 @@ function renderGame() {
     const themes = state.themeLobby ? (owner ? themeSettings() : '') + lobbyThemeBallot(owner) : '';
     const groupSetup = state.groupSetup;
     const requiredPlayers = cityGame ? state.city.minimum : minimumPlayers;
-    const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || gambGame || feiraGame || alibiGame || selectedThemes?.size > 0) && groupSetup.canStart;
+    const canStart = players.length >= requiredPlayers && (!state.themeLobby || selectedThemes?.size > 0) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
       ${settings}
-      ${cityGame || distortGame || gambGame || feiraGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
+      ${cityGame || distortGame || gambGame || feiraGame || eightGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
       ${themes}
       ${intruder && owner ? `<p class="muted" id="intruder-rollover" role="status" hidden></p>
         <div class="room-settings" id="intruder-shorter-limit-settings" hidden><div>

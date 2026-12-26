@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171312">
+  <title>Mesa dos Oito Naipes</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/sala-presentation.css">
+  <script src="/sala-presentation.js" defer></script>
+  <link rel="stylesheet" href="/oito-naipes.css"><script src="/oito-naipes-ui.js" defer></script><script src="/app.js" defer></script>
+</head>
+<body class="eight-page" data-game="mesa-dos-oito-naipes" data-ambience="meia-noite">
+  <header>
+    <a class="brand" href="/mesa-dos-oito-naipes"><span class="logo" aria-hidden="true">✦</span> Oito Naipes</a>
+    <nav class="site-nav" aria-label="Navegação">
+      <a class="text-button" href="/">Jogos</a>
+      <button class="text-button" id="rules-button" type="button">Como jogar</button>
+    </nav>
+  </header>
+  <main>
+    <section class="home" id="home">
+      <div class="intro">
+        <p class="eyebrow">Duelo online · 2 jogadores</p>
+        <h1>Mesa dos<br><em>Oito Naipes</em></h1>
+        <p class="subtitle">Chegue perto de 21 e use as habilidades dos naipes para mudar o jogo. Cada jogador começa com 10 vidas.</p><p><a class="text-button" href="/mesa-dos-oito-naipes-previa">Ver baralho</a></p>
+        <img class="game-illustration" src="/midia/oito-naipes/osso-a.webp" alt="" width="422" height="632">
+      </div>
+      <div class="panel entry">
+        <div class="tabs" aria-label="Opções de sala">
+          <button id="create-tab" type="button" aria-pressed="true">Criar sala</button>
+          <button id="join-tab" type="button" aria-pressed="false">Entrar na sala</button>
+        </div>
+        <h2 id="entry-title">Monte sua sala</h2>
+        <p id="entry-description">Crie uma sala e mande o link para seus amigos.</p>
+        <form id="entry-form">
+          <label for="name">Seu apelido</label>
+          <input id="name" maxlength="24" placeholder="Ex.: Bia" required autocomplete="nickname">
+          <div id="code-field" hidden>
+            <label for="code">Código da sala</label>
+            <input id="code" maxlength="6" placeholder="Ex.: A7C4W9" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z0-9]{6}">
+          </div>
+          <button class="primary" id="entry-submit">Criar sala</button>
+        </form>
+      </div>
+    </section>
+    <section class="game" id="game" hidden></section>
+    <p class="error" id="error" role="status" hidden></p>
+  </main>
+  <dialog id="rules">
+    <h2>Como jogar</h2>
+    <ol>
+      <li>Comece com duas cartas na mão e 10 vidas. No seu turno, compre uma carta. Baixe uma carta ou guarde a que comprou e passe a vez. Se a mão estiver cheia, descarte uma das duas que já tinha.</li>
+      <li>A mesa tem quatro espaços livres e dois extras que custam uma vida cada. O Dente com Sobrepor permite empilhar mais cartas naquele espaço, somando seus valores.</li>
+      <li>Objetivo: chegar o mais perto de 21 sem passar. Empates em 21 são decididos pela mão. Ás e 10 têm a mesma prioridade. Sem eles, vale a maior carta; se continuar empatado, ninguém perde vida.</li>
+      <li>O perdedor da rodada perde uma vida. Se os dois estourarem, ambos perdem uma. Se uma habilidade alterar suas cartas depois que você parou, sua vez volta a ficar disponível.</li>
+      <li>Quando o baralho acabar, embaralhe o descarte. Cartas que ainda estão na mão ou na mesa permanecem onde estão.</li>
+    </ol>
+    <form method="dialog"><button class="primary">Fechar</button></form>
+  </dialog>
+</body>
+</html>

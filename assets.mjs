@@ -5,7 +5,19 @@ const salaCardGames = ['nota-secreta', 'resposta-falsa', 'quem-sou-eu', 'palavra
   'duvido', 'impostor', 'jogo-do-limite', 'top-5', 'leilao-de-conhecimento', 'quem-mente-melhor', 'corrida-das-pistas',
   'linha-do-tempo', 'o-intruso', 'expedicao-ao-arquivo', 'cidade-dorme'];
 
+const oitoNaipesCards = ['pendulo', 'osso', 'sangue', 'cova', 'cadeado', 'faca', 'dente', 'olho'].flatMap(suit =>
+  ['a', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'j', 'q', 'k'].map(rank => suit + '-' + rank));
+
 export const assets = [
+  ['/mesa-dos-oito-naipes', 'oito-naipes-duelo.html', 'text/html'],
+  ['/mesa-dos-oito-naipes-previa', 'oito-naipes.html', 'text/html'],
+  ['/oito-naipes-ui.js', 'oito-naipes-ui.js', 'text/javascript'],
+  ['/oito-naipes.css', 'oito-naipes.css', 'text/css'],
+  ['/oito-naipes.js', 'oito-naipes.js', 'text/javascript'],
+  ...['verso', ...oitoNaipesCards].map(card => {
+    const file = 'midia/oito-naipes/' + card + '.webp';
+    return ['/' + file, file, 'image/webp'];
+  }),
   ['/arquivo-de-alibis', 'arquivo-de-alibis.html', 'text/html'],
   ['/alibis-ui.js', 'alibis-ui.js', 'text/javascript'],
   ['/alibis.css', 'alibis.css', 'text/css'],
