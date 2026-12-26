@@ -2,7 +2,11 @@ import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.m
 import { intruderChallenges } from './intruder-challenges.mjs';
 import { intruderHardChallenges } from './intruder-hard.mjs';
 
-const intruderThemes = Object.keys(intruderChallenges);
+const intruderNormalSources = {
+  ...intruderChallenges,
+  ...Object.fromEntries(Object.entries(intruderHardChallenges).filter(([theme]) => !Object.hasOwn(intruderChallenges, theme))),
+};
+const intruderThemes = Object.keys(intruderNormalSources);
 const intruderLengths = Array.from({ length: 17 }, (_, index) => index + 4);
 const intruderDifficulties = [
   { id: 'easy', label: 'Fácil', description: 'O tema aparece e o intruso é de um grupo bem diferente.' },
@@ -19,7 +23,7 @@ const easyIntruders = [
 ];
 
 const intruderNormalDecks = Object.fromEntries(intruderThemes.map(theme => [
-  theme, intruderChallenges[theme].map(card => ({ ...card, theme })),
+  theme, intruderNormalSources[theme].map(card => ({ ...card, theme })),
 ]));
 
 const intruderHardDecks = Object.fromEntries(intruderThemes.map(theme => {
@@ -91,7 +95,7 @@ function startIntruderRound(room, randomInt) {
     oddOne = candidates[randomInt(candidates.length)];
     room.intruderEasyUsed.push(oddOne);
   }
-  const alternatives = decoys?.length === 3 ? [] : intruderChallenges[theme]
+  const alternatives = decoys?.length === 3 ? [] : intruderNormalDecks[theme]
     .filter(candidate => candidate.rule !== rule).map(card => card.rule);
   const bonusDecoys = [...new Set([...(decoys ?? []), ...shuffleIntruder(alternatives, randomInt)])]
     .filter(candidate => candidate !== rule).slice(0, hard ? 3 : 2);
