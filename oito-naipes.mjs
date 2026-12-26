@@ -58,6 +58,17 @@ function eightPeek(table, seat) {
   return cards;
 }
 
+function eightStartWager(room, first) {
+  room.eight.wagers = [null, null];
+  room.eight.wagerFirst = first;
+  room.eight.wagerTurn = first;
+  room.phase = 'eight-wager';
+}
+
+function eightSpendable(table, index) {
+  return table.seats[index].life - (table.wagers?.[index] ?? 0);
+}
+
 function eightDeal(table, leader, randomInt) {
   for (const seat of table.seats) {
     table.discard.push(...seat.hand, ...seat.slots.flatMap(slot => slot.map(card => card.id)));
@@ -131,9 +142,8 @@ function eightFinishTurn(room, otherBefore, closeRound = false) {
   const rivalScore = scores[rival];
   const finishingLastTurn = table.finalTurn === player;
   if (finishingLastTurn) {
-    const seat = table.seats[player];
-    const canContinue = seat.hand.length || eightCanDraw(table, player);
-    if (!closeRound && totals[player] <= 21 && seat.life > 0 && canContinue) {
+    const canContinue = table.seats[player].hand.length || eightCanDraw(table, player);
+    if (!closeRound && totals[player] <= 21 && eightSpendable(table, player) >= 1 && canContinue) {
       table.extraTurnOffer = true;
       return;
     }
@@ -155,9 +165,13 @@ function eightFinishTurn(room, otherBefore, closeRound = false) {
     else if (totals[0] !== totals[1]) winner = totals[0] > totals[1] ? 0 : 1;
     else if (totals[0] === 21) winner = eightTiebreak(table.seats);
   }
-  const losses = table.seats.map((seat, index) => Number(bothBusted || (winner !== null && index !== winner)));
-  for (const [index, seat] of table.seats.entries()) seat.life = Math.max(0, seat.life - losses[index]);
-  table.result = { totals, winner, bothBusted, losses };
+  const losses = table.seats.map((seat, index) =>
+    bothBusted || (winner !== null && index !== winner) ? (table.wagers?.[index] ?? 1) : 0);
+  const reward = table.wagers && winner !== null ? losses[1 - winner] / 2 : 0;
+  for (const [index, seat] of table.seats.entries()) {
+    seat.life = Math.max(0, seat.life - losses[index]) + (winner === index ? reward : 0);
+  }
+  table.result = { totals, winner, bothBusted, losses, reward };
   room.phase = table.seats.some(seat => !seat.life) ? 'finished' : 'result';
 }
 
@@ -221,6 +235,12 @@ export function eightView(room, player) {
   if (!table) return {};
   const me = room.players.indexOf(player);
   const seat = table.seats[me];
+  if (room.phase === 'eight-wager') return {
+    eight: {
+      me, wagers: table.wagers, wagerTurn: table.wagerTurn,
+      seats: table.seats.map((member, index) => ({ id: room.players[index].id, life: member.life })),
+    },
+  };
   const effect = table.effect;
   return {
     eight: {
@@ -232,7 +252,8 @@ export function eightView(room, player) {
       effect: effect && { owner: effect.owner, kind: effect.kind, cards: effect.owner !== me ? undefined
         : effect.kind === 'olho' ? effect.peek.map(eightCard) : effect.kind === 'cova' ? [...new Set(table.discard)].map(eightCard) : undefined },
       seats: table.seats.map((member, index) => ({
-        id: room.players[index].id, life: member.life, stopped: member.stopped, suits: member.suits,
+        id: room.players[index].id, life: member.life, spendable: eightSpendable(table, index),
+        wager: table.wagers?.[index], stopped: member.stopped, suits: member.suits,
         handCount: member.hand.length, cards: member.slots.map(slot => slot.map(({ id }) => id)),
         stackable: member.slots.map(slot => slot.some(({ id }) => eightCard(id).skill === 'dente')),
         revealedHand: table.result ? member.hand.map(eightCard) : undefined,
@@ -271,9 +292,7 @@ export function eightAct(room, player, data, tools) {
     room.eightMatch = (room.eightMatch ?? 0) + 1;
     room.index = 0;
     for (const member of room.players) member.score = 0;
-    eightDeal(table, 0, randomInt);
-    room.phase = 'eight-play';
-    return;
+    return eightStartWager(room, 0);
   }
   const table = room.eight;
   if (data.action === 'reset') {
@@ -286,13 +305,27 @@ export function eightAct(room, player, data, tools) {
   requireGame(table && data.number === room.index + 1, 'Esta rodada já terminou.');
   if (data.action === 'next') {
     requireGame(host && room.phase === 'result', 'Aguarde o fim da rodada.');
+    const first = table.result.winner === null ? 1 - (table.wagerFirst ?? room.index % 2) : 1 - table.result.winner;
     room.index++;
-    eightDeal(table, room.index % 2, randomInt);
-    room.phase = 'eight-play';
+    return eightStartWager(room, first);
+  }
+  const index = room.players.indexOf(player);
+  if (room.phase === 'eight-wager') {
+    requireGame(data.action === 'eight-wager' && index === table.wagerTurn, 'Aguarde a sua vez de apostar.');
+    const amount = data.amount;
+    const life = table.seats[index].life;
+    const valid = Number.isFinite(amount) && amount > 0 && amount <= life && (Number.isInteger(amount) || amount === life);
+    requireGame(valid, 'Escolha uma quantidade válida de corações.');
+    table.wagers[index] = amount;
+    if (table.wagers.includes(null)) table.wagerTurn = 1 - index;
+    else {
+      delete table.wagerTurn;
+      eightDeal(table, room.index % 2, randomInt);
+      room.phase = 'eight-play';
+    }
     return;
   }
   requireGame(room.phase === 'eight-play', 'A rodada já terminou.');
-  const index = room.players.indexOf(player);
   if (table.effect) {
     requireGame(data.action === 'eight-resolve', 'Resolva a habilidade ou o descarte antes de continuar.');
     return eightApplyEffect(room, index, data, tools);
@@ -302,7 +335,7 @@ export function eightAct(room, player, data, tools) {
   const rival = table.seats[1 - index];
   if (table.extraTurnOffer) {
     requireGame(['eight-extra-turn', 'eight-end-round'].includes(data.action), 'Escolha se quer encerrar ou pagar por outro turno.');
-    if (data.action === 'eight-extra-turn') requireGame(seat.life > 0, 'Você não tem vidas para pagar outro turno.');
+    if (data.action === 'eight-extra-turn') requireGame(eightSpendable(table, index) >= 1, 'Você não tem uma vida livre para pagar outro turno.');
     delete table.extraTurnOffer;
     if (data.action === 'eight-end-round') return eightFinishTurn(room, undefined, true);
     seat.life--;
@@ -348,7 +381,7 @@ export function eightAct(room, player, data, tools) {
   requireGame(!slot.length || slot.some(({ id }) => eightCard(id).skill === 'dente'), 'Jogue um Dente com Sobrepor no espaço antes de empilhar outras cartas.');
   requireGame(!card.values || card.values.includes(data.value), 'Escolha um valor válido para a carta.');
   const extra = data.slot >= 4 && !slot.length;
-  requireGame(!extra || seat.life > 0, 'Você não tem mais vidas para apostar.');
+  requireGame(!extra || eightSpendable(table, index) >= 1, 'Você não tem uma vida livre para abrir esse espaço.');
   if (extra) seat.life--;
 
   const otherBefore = eightScore(table, 1 - index).slots;

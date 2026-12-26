@@ -1,6 +1,22 @@
 const eightSuitNames = { olho: 'Olho', dente: 'Dente', faca: 'Faca', cadeado: 'Cadeado', cova: 'Cova', sangue: 'Sangue', osso: 'Osso', pendulo: 'Pêndulo' };
 const eightSkillNames = { olho: 'Vigia', dente: 'Sobrepor', faca: 'Corte', cadeado: 'Trancafiado', cova: 'Reviver', sangue: 'Valor cheio ou metade', osso: 'Defesa absoluta', pendulo: 'Troca justa' };
 const eightMoods = [['meia-noite', 'Salão da Meia-Noite'], ['adega', 'Adega Rubra'], ['observatorio', 'Observatório do Pêndulo'], ['arquivo', 'Arquivo dos Oito Naipes']];
+const eightHearts = new Intl.NumberFormat('pt-BR', { maximumSignificantDigits: 12 });
+
+function eightWagerHud({ eight, code, number, players }, escape) {
+  const life = eight.seats[eight.me].life;
+  const amounts = Array.from({ length: Math.floor(life) }, (_, i) => i + 1);
+  if (!Number.isInteger(life)) amounts.push(life);
+  const myTurn = eight.wagerTurn === eight.me;
+  return `<div class="eight-duel"><header class="eight-heading"><div><p class="eyebrow">Sala ${escape(code)} · Rodada ${number}</p><h2>Aposta de corações</h2></div></header>
+    <section class="player-panel eight-wager"><p>Quem perde perde o valor que apostou. Quem ganha mantém a própria aposta e recebe metade da aposta adversária. Reserve corações fora da aposta se quiser abrir espaços ou comprar turnos extras.</p>
+    <div class="eight-wager-balances">${players.map((player, index) => `<div><strong>${escape(player.name)}</strong>
+      <p>♥ ${eightHearts.format(eight.seats[index].life)} · ${eight.wagers[index] === null ? 'Aguardando aposta' : 'Apostou ' + eightHearts.format(eight.wagers[index])}</p></div>`).join('')}</div>
+    <p role="status">${myTurn ? 'É a sua vez de apostar.' : 'Vez de ' + escape(players[eight.wagerTurn].name) + ' apostar.'}</p>
+    ${myTurn ? `<form id="eight-wager"><label>Corações para apostar <select name="amount">${amounts.map(amount => `<option value="${amount}">${eightHearts.format(amount)}${amount === life ? ' · Todos os corações' : ''}</option>`).join('')}</select></label>
+      <button class="primary">Confirmar aposta</button></form>` : ''}
+    <p class="error" id="word-feedback" role="status" hidden></p></section></div>`;
+}
 
 function eightCardName(id) {
   const [suit, rank] = id.split('-');
@@ -10,6 +26,7 @@ function eightCardName(id) {
 
 function eightHud(snapshot, escape) {
   const { eight, phase, players, number, me, host, code } = snapshot;
+  if (phase === 'eight-wager') return eightWagerHud(snapshot, escape);
   const mood = eightMoods[([...code].reduce((sum, char) => sum + char.charCodeAt(0), 0) + eight.match) % eightMoods.length];
   document.body.dataset.ambience = mood[0];
   const mine = eight.seats[eight.me];
@@ -29,6 +46,7 @@ function eightHud(snapshot, escape) {
   const showSeat = (seat, index) => `<section class="eight-seat">
     <div class="eight-seat-status"><strong>${escape(players[index].name)}${index === eight.me ? ' (você)' : ''}</strong>
       <span>${seat.suits ? seat.suits.map(suit => eightSuitNames[suit]).join(' · ') + ' · ' : ''}${salaScoreMarkup('player-' + seat.id, seat.life, 'vidas')} · <strong>${seat.total}</strong> / 21
+      ${active && seat.wager ? ' · Aposta: ' + eightHearts.format(seat.wager) + ' ♥' : ''}
       ${seat.total > 21 ? ' · Estourou' : seat.stopped ? ' · Parou' : ''}</span></div>
     <div class="eight-slots">${seat.cards.map((slot, i) => {
       const clickable = index === eight.me && canPlay;
@@ -87,8 +105,10 @@ function eightHud(snapshot, escape) {
     const winner = players[result.winner];
     const survivor = eight.seats.findIndex(seat => seat.life > 0);
     const message = phase === 'finished' ? (survivor < 0 ? 'Partida empatada.' : 'Vitória de ' + escape(players[survivor].name) + '.')
-      : result.bothBusted ? 'Os dois estouraram e perderam uma vida.' : winner ? escape(winner.name) + ' venceu a rodada.' : 'Rodada empatada. Ninguém perdeu vida no resultado.';
+      : result.bothBusted ? 'Os dois estouraram e perderam suas apostas.' : winner ? escape(winner.name) + ' venceu a rodada.' : 'Rodada empatada. As apostas foram preservadas.';
     controls = `<h3>${message}</h3>
+      ${result.losses.some(Boolean) ? `<p>${result.losses.map((loss, i) => loss ? escape(players[i].name) + ' perdeu ' + eightHearts.format(loss) + ' ♥' : '').filter(Boolean).join(' · ')}
+      ${result.reward ? ' · ' + escape(winner.name) + ' recebeu ' + eightHearts.format(result.reward) + ' ♥' : ''}</p>` : ''}
       <p>Mãos reveladas</p>
       <div class="eight-reveal">${eight.seats.map((seat, i) => `<div><strong>${escape(players[i].name)}</strong>
         <p>${seat.revealedHand.map(card => escape(eightCardName(card.id))).join(' · ') || 'Mão vazia'}</p></div>`).join('')}</div>
@@ -156,6 +176,14 @@ function eightAnimateTable(container, previous, mySeat) {
 }
 
 function eightMount(container, state, send, previous) {
+  if (state.phase === 'eight-wager') {
+    const form = container.querySelector('#eight-wager');
+    if (form) form.onsubmit = event => {
+      event.preventDefault();
+      send('eight-wager', { amount: Number(form.elements.amount.value) });
+    };
+    return;
+  }
   const { eight } = state;
   eightAnimateTable(container, previous, eight.me);
   const hand = [eight.drawn, ...eight.hand].filter(Boolean);
@@ -214,7 +242,7 @@ function eightMount(container, state, send, previous) {
       const previousSlot = slot.value;
       const slots = seat.cards.flatMap((stack, i) => {
         if (stack.length && !seat.stackable[i]) return [];
-        if (!stack.length && i >= 4 && seat.life < 1) return [];
+        if (!stack.length && i >= 4 && (seat.spendable ?? seat.life) < 1) return [];
         return [new Option('Espaço ' + (i + 1) + (stack.length ? ' · sobrepor' : i >= 4 ? ' · apostar 1 vida' : ''), i)];
       });
       slot.replaceChildren(new Option('Escolha na mesa', ''), ...slots);
