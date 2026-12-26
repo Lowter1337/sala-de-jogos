@@ -1,5 +1,5 @@
 const salaGuides = {
-  'nota-secreta': ['Nota Secreta', ['Uma pessoa adivinha. As outras veem a nota e escrevem uma pista que combine com ela.', 'O adivinhador lê as pistas e escolhe uma nota de zero a dez.', 'Quanto mais perto o palpite, mais pontos.'], 'Se o tema for comida de festa, “coxinha quentinha” é nota seis ou dez?'],
+  'nota-secreta': ['Nota Secreta', ['Cada pessoa envia uma pergunta curta para outro participante.', 'Todos respondem a duas perguntas, uma do jogo e outra do grupo. Quem conhece a nota escolhe respostas que combinem com ela.', 'O adivinhador lê as pistas e escolhe uma nota de zero a dez. Quanto mais perto, mais pontos.'], 'Se o tema for comida de festa, “coxinha quentinha” é nota seis ou dez?'],
   'resposta-falsa': ['Resposta Falsa', ['Leia a pergunta e invente uma resposta que pareça verdadeira.', 'Vote na opção que acha certa.', 'Ganhe pontos por acertar ou por fazer alguém cair no seu blefe.'], 'Uma resposta sobre o futebol de várzea pode soar convincente até para quem acompanha o campeonato.'],
   'quem-sou-eu': ['Quem Sou Eu?', ['As outras pessoas veem sua carta. Faça perguntas para descobrir sua identidade.', 'Peça dicas e tente adivinhar. O jogo aceita alguns apelidos e pequenos erros de digitação.', 'A imagem da carta aparece para você na revelação.'], '“Sou de um desenho que passava de manhã?” é uma boa primeira pergunta.'],
   'palavra-proibida': ['Palavra Proibida', ['Quem dá pistas vê a palavra secreta e cinco palavras proibidas.', 'Ajude a turma a adivinhar sem usar nenhuma das cinco. Se o jogo bloquear uma pista, tente outra.', 'A rodada termina quando houver acerto, quando o tempo acabar ou quando você passar.'], 'Tente explicar “festa junina” sem depender de bandeirinha, fogueira ou quadrilha.'],
@@ -721,8 +721,10 @@ function salaTurnSignal(state) {
     case 'timeline-place': return turn(round.turn, 'Posicione a carta na linha do tempo.');
     case 'identity':
       return round.guesser === me ? ownTurn('Sua vez de adivinhar quem você é.') : ['Nova carta. Ajude quem está adivinhando com uma dica.', true];
+    case 'note-questions': return ['Envie uma pergunta para outro jogador.', !round.ownQuestion];
     case 'clues':
       if (game === 'nota-secreta') {
+        if (round.twoQuestions) return ['Responda às duas perguntas da rodada.', !round.clues.some(clue => clue.id === me)];
         return round.guesser === me ? ['Aguarde as pistas para dar seu palpite.', false] : ['Envie uma pista para esta rodada.', !round.clues.some(clue => clue.id === me)];
       }
       return [game === 'respostas-sem-perguntas' ? 'Escreva uma pergunta para a resposta da rodada.' : 'Escreva seu blefe para esta rodada.', true];

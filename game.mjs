@@ -83,6 +83,23 @@ const noteEveryday = [
 ];
 const noteCategories = ['Misturar temas', 'Dia a dia', ...Object.keys(themedNote)];
 const noteDeck = { 'Dia a dia': noteEveryday, ...themedNote };
+const noteCommon = {
+  'Dia a dia': ['Um jogo de PS2', 'Um jogador do Vasco', 'Um objeto gamer', 'Um sabor de sorvete', 'Uma fruta', 'Um refrigerante', 'Um salgado de festa', 'Um doce de padaria', 'Um prato de churrasco', 'Uma comida de festa junina', 'Um recheio de pastel', 'Uma marca de tênis', 'Uma peça de roupa', 'Um objeto da cozinha', 'Um móvel de casa', 'Uma coisa que tem na mochila', 'Um aplicativo de celular', 'Um presente de amigo secreto', 'Um lugar para passear', 'Uma brincadeira de infância', 'Um jogo de tabuleiro', 'Um desenho animado', 'Um personagem de videogame', 'Um filme de comédia', 'Uma série para maratonar', 'Uma banda brasileira', 'Um animal de estimação', 'Um esporte', 'Um time brasileiro', 'Uma cidade brasileira', 'Um programa de TV', 'Um lanche de madrugada'],
+  'Jogos de videogame': ['Um jogo de PS2', 'Um objeto gamer', 'Um jogo de PS1', 'Um jogo de Super Nintendo', 'Um jogo de fliperama', 'Um jogo de corrida', 'Um jogo de luta', 'Um jogo de futebol', 'Um jogo pra jogar no sofá com amigos', 'Um jogo de mundo aberto', 'Um personagem de videogame', 'Um chefe de videogame', 'Um console', 'Um jogo de celular', 'Uma trilha sonora de videogame', 'Um item de Minecraft'],
+  'Futebol brasileiro': ['Um jogador do Vasco', 'Um jogador do Flamengo', 'Um jogador do Corinthians', 'Um jogador do Palmeiras', 'Um jogador do Santos', 'Um jogador do São Paulo', 'Um jogador do Grêmio', 'Um jogador do Internacional', 'Um time do Brasileirão', 'Um goleiro brasileiro', 'Um estádio brasileiro', 'Um clássico brasileiro', 'Uma camisa de time brasileiro', 'Um atacante da Seleção', 'Um técnico brasileiro', 'Um jogador que passou pelo seu time'],
+  'Futebol': ['Um craque de Copa do Mundo', 'Um time da Champions', 'Um goleiro famoso', 'Uma seleção campeã', 'Um atacante famoso', 'Um estádio de futebol', 'Um camisa 10', 'Um jogador que bate falta', 'Um time inglês', 'Um jogador que já jogou na Espanha'],
+  'Pokémon': ['Um Pokémon inicial', 'Um Pokémon de fogo', 'Um Pokémon de água', 'Um Pokémon elétrico', 'Um Pokémon lendário', 'Um Pokémon que voa', 'Uma evolução do Eevee', 'Um Pokémon da primeira geração'],
+  'Animes': ['Um protagonista de anime', 'Um vilão de anime', 'Um anime de luta', 'Um personagem de Naruto', 'Um personagem de Dragon Ball', 'Um personagem de One Piece', 'Um anime dos anos 2000', 'Um poder de anime'],
+  'Desenhos clássicos': ['Um desenho do Cartoon Network', 'Um desenho da TV Globinho', 'Um personagem de Bob Esponja', 'Um vilão de desenho', 'Uma dupla de desenho animado', 'Um desenho dos anos 2000'],
+  'Séries': ['Uma série de comédia', 'Uma série de suspense', 'Uma série de escola', 'Um personagem de sitcom', 'Uma série brasileira', 'Uma série dos anos 2000'],
+  'Filmes': ['Um filme de comédia', 'Um filme de terror', 'Um filme da Disney', 'Um filme de super-herói', 'Um filme brasileiro', 'Um filme de aventura', 'Um personagem de cinema', 'Um filme pra ver com os amigos'],
+  'Basquete': ['Um jogador da NBA', 'Um time da NBA', 'Um jogador brasileiro de basquete', 'Um armador famoso', 'Um jogador bom nas enterradas'],
+  'ARK: Survival Evolved': ['Um dinossauro do ARK', 'Uma criatura voadora', 'Um mapa do ARK', 'Um recurso de construção', 'Uma criatura boa para domesticar'],
+  'SMITE': ['Um deus de SMITE', 'Um caçador de SMITE', 'Um guardião de SMITE', 'Um assassino de SMITE', 'Um modo de jogo de SMITE'],
+  'Mitologia': ['Um deus grego', 'Um deus nórdico', 'Um deus egípcio', 'Uma criatura mitológica', 'Um herói da mitologia'],
+  'Cultura geek e quadrinhos': ['Um herói da Marvel', 'Um vilão da DC', 'Uma HQ brasileira', 'Um personagem de Star Wars', 'Um personagem para fazer cosplay'],
+  'Jogos de sobrevivência': ['Um jogo de sobrevivência', 'Um recurso para coletar', 'Uma ferramenta para construir', 'Um lugar para montar uma base', 'Um inimigo de jogo de sobrevivência'],
+};
 const noteLengths = Array.from({ length: 29 }, (_, index) => index + 2);
 
 export class GameError extends Error {}
@@ -98,8 +115,10 @@ export function addPlayer(room, name) {
 
 function startRound(room) {
   const categories = activeThemes(room, noteCategories, 'Dia a dia');
-  const available = categories.flatMap(theme => noteDeck[theme]
-    .filter(prompt => !room.used.has(prompt)).map(prompt => ({ theme, prompt })));
+  const available = categories.flatMap(theme => {
+    const common = (noteCommon[theme] ?? []).filter(prompt => !room.used.has(prompt));
+    return (common.length ? common : noteDeck[theme].filter(prompt => !room.used.has(prompt))).map(prompt => ({ theme, prompt }));
+  });
   const { prompt: theme, theme: category } = drawThemedCard(room, available, randomInt);
   room.used.add(theme);
   room.round = {
@@ -107,10 +126,18 @@ function startRound(room) {
     note: randomInt(11),
     theme, category,
     clues: new Map(),
+    questions: new Map(),
+    peerClues: new Map(),
   };
-  room.phase = 'clues';
+  room.phase = 'note-questions';
 }
 
+function notePartner(room, id, direction) {
+  const count = room.players.length;
+  const index = room.players.findIndex(member => member.id === id);
+  const offset = 1 + room.index % (count - 1);
+  return room.players[(index + count + direction * offset) % count].id;
+}
 export function view(room, player) {
   const state = gameView(room, player);
   if (room.openingAt > Date.now()) state.openingAt = room.openingAt;
@@ -198,7 +225,16 @@ function gameView(room, player) {
       guess: round.guess, points: round.points,
       clues: Array.from(round.clues, ([id, clue]) => ({
         id, clue: room.phase !== 'clues' || id === player.id ? clue : undefined,
-      })),
+        ...(round.questions && { peerClue: room.phase !== 'clues' || id === player.id ? round.peerClues.get(id) : undefined }),
+      })).filter(entry => !round.questions || revealed || entry.id !== round.guesser || entry.id === player.id),
+      ...(round.questions && {
+        twoQuestions: true, questionCount: round.questions.size, answerCount: round.clues.size,
+        ownQuestion: round.questions.get(player.id), recipient: notePartner(room, player.id, 1),
+        peerAuthor: notePartner(room, player.id, -1),
+        peerQuestion: room.phase !== 'note-questions' ? round.questions.get(notePartner(room, player.id, -1)) : undefined,
+        answerQuestions: ['guess', 'result'].includes(room.phase) ? Object.fromEntries(room.players.map(member =>
+          [member.id, round.questions.get(notePartner(room, member.id, -1))])) : undefined,
+      }),
     },
   };
 }
@@ -431,12 +467,25 @@ function gameAct(room, player, data) {
       room.noteRounds = data.noteRounds ?? room.players.length;
       startRound(room);
       break;
+    case 'note-question': {
+      requireGame(room.phase === 'note-questions' && data.number === room.index + 1 && round.questions, 'A rodada não está aceitando perguntas.');
+      const question = typeof data.question === 'string' ? data.question.trim() : '';
+      requireGame(question.length >= 3 && question.length <= 160, 'Escreva uma pergunta ou um tema de 3 a 160 caracteres.');
+      round.questions.set(player.id, question);
+      if (round.questions.size === room.players.length) room.phase = 'clues';
+      break;
+    }
     case 'clue': {
-      requireGame(room.phase === 'clues' && data.number === room.index + 1 && player.id !== round.guesser, 'A rodada não está aceitando pistas.');
+      requireGame(room.phase === 'clues' && data.number === room.index + 1 && (round.questions || player.id !== round.guesser), 'A rodada não está aceitando pistas.');
       const clue = typeof data.clue === 'string' ? data.clue.trim() : '';
       requireGame(clue.length && clue.length <= 160, 'Escreva uma pista de até 160 caracteres.');
+      if (round.questions) {
+        const peerClue = typeof data.peerClue === 'string' ? data.peerClue.trim() : '';
+        requireGame(peerClue.length && peerClue.length <= 160, 'Responda também à pergunta do outro jogador, com até 160 caracteres.');
+        round.peerClues.set(player.id, peerClue);
+      }
       round.clues.set(player.id, clue);
-      if (round.clues.size === room.players.length - 1) room.phase = 'guess';
+      if (round.clues.size === room.players.length - (round.questions ? 0 : 1)) room.phase = 'guess';
       break;
     }
     case 'guess':

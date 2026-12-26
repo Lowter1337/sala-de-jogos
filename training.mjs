@@ -49,7 +49,7 @@ export function startPractice(room, human, options = {}) {
   switch (room.game) {
     case 'nota-secreta':
       Object.assign(round, { theme: 'Uma comida de festa', note: 8 });
-      practiceDo(room, bot, 'clue', { clue: 'Coxinha quentinha' });
+      practiceDo(room, bot, 'note-question', { question: 'Um doce de aniversário' });
       break;
     case 'quem-sou-eu':
       Object.assign(round, { theme: 'Animais', secret: 'Capivara' });
@@ -166,7 +166,24 @@ function practiceBotStep(room, human) {
       const value = room.index % 2 ? sketches[bots.indexOf(player)] : room.index ? captions[bots.indexOf(player)] : state.suggestion;
       return play(player, 'distort-submit', { value });
     }
+    case 'note-questions': {
+      const author = bots.find(member => !round.questions.has(member.id));
+      return author && play(author, 'note-question', { question: 'Um doce de aniversário' });
+    }
     case 'clues': {
+      if (room.game === 'nota-secreta' && round.questions) {
+        const author = bots.find(member => !round.clues.has(member.id));
+        if (!author) return false;
+        const question = (round.questions.get(human.id) ?? '').toLowerCase();
+        const examples = [
+          [/ps2|videogame|jogo/, 'Gran Turismo 4'], [/vasco/, 'Juninho Pernambucano'],
+          [/gamer|computador/, 'Um controle sem fio'], [/doce|sobremesa/, 'Brigadeiro'],
+          [/salgado|comida/, 'Pão de queijo quentinho'], [/filme/, 'O Auto da Compadecida'],
+          [/animal/, 'Capivara'], [/anime/, 'Fullmetal Alchemist'],
+        ];
+        const peerClue = examples.find(([pattern]) => pattern.test(question))?.[1] ?? 'Uma escolha popular entre amigos';
+        return play(author, 'clue', { clue: 'Coxinha quentinha', peerClue });
+      }
       if (!['resposta-falsa', 'respostas-sem-perguntas'].includes(room.game)) return false;
       const player = bots.find(member => !round.clues.has(member.id));
       if (!player) return false;
