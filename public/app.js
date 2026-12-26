@@ -873,11 +873,39 @@ function timelineRolloverForecast(decks, draws) {
   return { definite, possible, anyDefinite, newLine };
 }
 
+function timelineExtraThemes(marked, unmarked, draws) {
+  const levels = [...new Set([draws, ...[...marked, ...unmarked]
+    .filter(deck => deck.remaining < deck.total).map(deck => deck.remaining)])].sort((a, b) => b - a);
+  let best;
+  for (const level of levels) {
+    if (!level) continue;
+    const supportsLevel = deck => deck.remaining === deck.total || deck.remaining >= level;
+    if (!marked.every(supportsLevel)) continue;
+    // A partially used deck can restart as soon as the draw reaches its next pass.
+    const capacity = deck => Math.min(deck.total, level);
+    let shortfall = draws - marked.reduce((sum, deck) => sum + capacity(deck), 0);
+    const candidates = unmarked.filter(supportsLevel).sort((a, b) =>
+      capacity(b) - capacity(a) || b.remaining - a.remaining || a.theme.localeCompare(b.theme, 'pt-BR'));
+    const extras = [];
+    for (const deck of candidates) {
+      if (shortfall <= 0 || (best && extras.length >= best.length)) break;
+      extras.push(deck.theme);
+      shortfall -= capacity(deck);
+    }
+    if (shortfall <= 0 && (!best || extras.length < best.length)) best = extras;
+  }
+  return best;
+}
+
 function updateTimelineRollover() {
   const notice = byId('timeline-rollover');
   if (!notice) return;
   const adjust = byId('timeline-safe-laps');
   if (adjust) adjust.hidden = true;
+  const suggestion = byId('timeline-extra-suggestion');
+  const addThemes = byId('timeline-add-themes');
+  if (suggestion) suggestion.hidden = true;
+  if (addThemes) addThemes.hidden = true;
   const decks = state.timelineDeckStatus?.filter(deck => selectedThemes.has(deck.theme)) ?? [];
   if (!decks.length) {
     notice.textContent = 'Marque pelo menos um tema para ver a previsão.';
@@ -901,6 +929,18 @@ function updateTimelineRollover() {
     adjust.dataset.timelineSafeLaps = String(maxSafe);
     adjust.textContent = `Ajustar para ${maxSafe} ${maxSafe === 1 ? 'carta' : 'cartas'} por pessoa sem reiniciar`;
     adjust.hidden = false;
+  }
+  if (suggestion && addThemes && (anyDefinite || possible.length)) {
+    const unmarked = state.timelineDeckStatus.filter(deck => !selectedThemes.has(deck.theme));
+    const extras = timelineExtraThemes(decks, unmarked, rounds + 1);
+    suggestion.textContent = extras?.length
+      ? 'Dá para manter as cartas por pessoa adicionando ' + extras.join(', ') + '.'
+      : 'Nenhum conjunto de temas extras comporta essa duração com a seleção atual.';
+    suggestion.hidden = false;
+    if (extras?.length) {
+      addThemes.dataset.timelineExtraThemes = JSON.stringify(extras);
+      addThemes.hidden = false;
+    }
   }
 }
 
@@ -1984,6 +2024,8 @@ function renderGame() {
       ${intruder ? intruderDeckStatus() : ''}
       ${timeline ? '<p id="timeline-rollover" class="muted" role="status"></p>' : ''}
       ${timeline && owner ? '<button class="text-button" type="button" id="timeline-safe-laps" aria-describedby="timeline-rollover" hidden></button>' : ''}
+      ${timeline && owner ? `<p class="muted" id="timeline-extra-suggestion" role="status" hidden></p>
+        <button class="secondary" type="button" id="timeline-add-themes" aria-describedby="timeline-extra-suggestion" hidden>Adicionar temas sugeridos</button>` : ''}
       ${timeline ? lobbyDeckStatus('Cartas restantes por tema', state.timelineDeckStatus, 3) : ''}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -2506,6 +2548,14 @@ game.addEventListener('click', async event => {
   if (!button) return;
   if ('timelineSafeLaps' in button.dataset) {
     setTimelineLaps(Number(button.dataset.timelineSafeLaps));
+    byId('timeline-laps').focus({ preventScroll: true });
+    return;
+  }
+  if ('timelineExtraThemes' in button.dataset) {
+    for (const theme of JSON.parse(button.dataset.timelineExtraThemes)) selectedThemes.add(theme);
+    for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectedThemes.has(input.value);
+    updateThemeSelection();
+    queueThemeSelection();
     byId('timeline-laps').focus({ preventScroll: true });
     return;
   }
