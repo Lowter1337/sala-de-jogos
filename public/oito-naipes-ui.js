@@ -2,8 +2,6 @@ const eightSuitNames = { olho: 'Olho', dente: 'Dente', faca: 'Faca', cadeado: 'C
 const eightSkillNames = { olho: 'Vigia', dente: 'Sobrepor', faca: 'Corte', cadeado: 'Trancafiado', cova: 'Reviver', sangue: 'Valor cheio ou metade', osso: 'Defesa absoluta', pendulo: 'Troca justa' };
 const eightMoods = [['meia-noite', 'Salão da Meia-Noite'], ['adega', 'Adega Rubra'], ['observatorio', 'Observatório do Pêndulo'], ['arquivo', 'Arquivo dos Oito Naipes']];
 
-let eightLastPlayed;
-
 function eightCardName(id) {
   const [suit, rank] = id.split('-');
   if (id === 'osso-a') return 'Bobo da Corte';
@@ -22,9 +20,9 @@ function eightHud(snapshot, escape) {
   const acting = active && !eight.effect && eight.turn === eight.me;
   const deciding = active && eight.effect?.owner === eight.me;
   const cards = eight.drawn ? [eight.drawn, ...(lesson ? [] : eight.hand)] : eight.hand;
-  const animation = eight.lastPlayed !== eightLastPlayed ? eight.lastPlayed : null;
-  eightLastPlayed = eight.lastPlayed;
-  const image = (id, staged = false) => `<img class="playing-card${staged && id === animation ? ' dealt' : ''}" src="/midia/oito-naipes/${id}.webp" alt="${escape(eightCardName(id))}" width="422" height="632" loading="lazy">`;
+  const canPlay = acting && !lesson?.passed && !snapshot.practice?.done && (!eight.canDraw || eight.drawn) && cards.length;
+  const image = id => `<img class="playing-card" data-eight-image="${id}" src="/midia/oito-naipes/${id}.webp" alt="${escape(eightCardName(id))}" width="422" height="632" loading="lazy">`;
+  const handCard = card => `<button type="button" class="eight-pick" data-eight-pick="${card.id}" aria-pressed="false">${image(card.id)}<span>${card.skill ? eightSkillNames[card.skill] : card.value}</span></button>`;
   const option = card => `<option value="${card.id}">${escape(eightCardName(card.id))}${card.skill ? ' · ' + eightSkillNames[card.skill] : ''}</option>`;
   const action = (label, key, enabled = true) => `<button class="secondary" type="button" data-eight-action="${key}" ${enabled ? '' : 'disabled'}>${label}</button>`;
   const canStop = mine.cards.some(slot => slot.length);
@@ -32,10 +30,14 @@ function eightHud(snapshot, escape) {
     <div class="eight-seat-status"><strong>${escape(players[index].name)}${index === eight.me ? ' (você)' : ''}</strong>
       <span>${seat.suits ? seat.suits.map(suit => eightSuitNames[suit]).join(' · ') + ' · ' : ''}${salaScoreMarkup('player-' + seat.id, seat.life, 'vidas')} · <strong>${seat.total}</strong> / 21
       ${seat.total > 21 ? ' · Estourou' : seat.stopped ? ' · Parou' : ''}</span></div>
-    <div class="eight-slots">${seat.cards.map((slot, i) => `<div class="eight-slot" data-extra="${i >= 4}">
+    <div class="eight-slots">${seat.cards.map((slot, i) => {
+      const clickable = index === eight.me && canPlay;
+      const tag = clickable ? 'button' : 'div';
+      return `<${tag} class="eight-slot" data-eight-cell="${index}-${i}" data-extra="${i >= 4}" ${clickable ? `type="button" data-eight-slot="${i}" aria-pressed="false"` : ''}>
       <span class="eight-slot-index">${i + 1}${i >= 4 && !slot.length ? ' · 1 vida' : ''}</span>
-      ${slot.length ? image(slot.at(-1), true) + `<span class="eight-slot-total">${seat.slots[i]}${slot.length > 1 ? ' · ' + slot.length + ' cartas' : ''}</span>` : ''}
-    </div>`).join('')}</div>
+      ${slot.length ? image(slot.at(-1)) + `<span class="eight-slot-total">${seat.slots[i]}${slot.length > 1 ? ' · ' + slot.length + ' cartas' : ''}</span>` : ''}
+    </${tag}>`;
+    }).join('')}</div>
   </section>`;
 
   let controls;
@@ -48,8 +50,9 @@ function eightHud(snapshot, escape) {
     if (effect.kind === 'olho') {
       controls = `<form id="eight-effect"><h3>Vigia</h3><p>Escolha a ordem a partir do topo. As últimas posições podem ir para o fundo.</p>
         <div class="eight-peek">${effect.cards.map(card => image(card.id)).join('')}</div>
-        ${effect.cards.map((card, i) => `<label>Posição ${i + 1}<select name="order">${effect.cards.map(other => option(other).replace('value="' + card.id + '"', 'value="' + card.id + '" selected')).join('')}</select></label>`).join('')}
+        ${effect.cards.map((card, i) => `<label>${i + 1}ª carta<select name="order">${effect.cards.map(other => option(other).replace('value="' + card.id + '"', 'value="' + card.id + '" selected')).join('')}</select></label>`).join('')}
         <label>Quantas vão para o fundo?<select name="bottom">${Array.from({ length: effect.cards.length + 1 }, (_, i) => `<option>${i}</option>`).join('')}</select></label>
+        <p class="eight-order-preview" aria-live="polite"></p>
         <button class="primary">Confirmar ordem</button></form>`;
     } else if (effect.kind === 'pendulo') {
       controls = `<form id="eight-effect"><h3>Troca justa</h3><p>A troca funciona se a carta escolhida for de um dos seus naipes e estiver desprotegida.</p><label>Escolha uma carta virada<select name="target">
@@ -65,9 +68,10 @@ function eightHud(snapshot, escape) {
   } else if (acting) {
     if (!eight.drawn && eight.canDraw) controls = action('Comprar carta', 'eight-draw') + (lesson ? '' : action('Parar', 'eight-stop', canStop));
     else controls = `${cards.length ? `<form id="eight-play">
+      <p id="eight-play-preview" aria-live="polite"></p>
       <label>Carta para jogar<select name="card">${cards.map(option).join('')}</select></label>
-      <label id="eight-value-label" hidden>Valor<select name="value"></select></label>
-      <label>Espaço na mesa<select name="slot"></select></label><button class="primary">Jogar carta</button></form>` : ''}
+      <label id="eight-value-label" hidden>Valor desta carta<select name="value"></select></label>
+      <label>Espaço na mesa<select name="slot"></select></label><button class="primary">Confirmar jogada</button></form>` : ''}
       ${lesson ? '' : eight.drawn ? (eight.hand.length < 2 ? action('Guardar e passar', 'eight-keep') :
         `<form id="eight-keep"><label>Descarte para guardar a carta comprada<select name="card">${eight.hand.map(option).join('')}</select></label><button class="secondary">Descartar e guardar</button></form>`)
       : action('Parar', 'eight-stop', canStop)}`;
@@ -91,48 +95,170 @@ function eightHud(snapshot, escape) {
       <span class="ambience">${mood[1]}</span></header>
     <div class="table eight-table">
       ${showSeat(rival, otherIndex)}
-      <p class="eight-stock"><span>${eight.eligibleDeck} no seu baralho de compra</span> · <span>${eight.discard} no descarte</span>
+      <p class="eight-stock"><span data-eight-deck>${eight.eligibleDeck} no seu baralho de compra</span> · <span>${eight.discard} no descarte</span>
         ${active ? ' · ' + (eight.effect ? 'Habilidade ou descarte em andamento' : 'Vez de ' + escape(players[eight.turn].name)) : ''}</p>
       ${showSeat(mine, eight.me)}
     </div>
     <section class="player-panel eight-command"><div><h3>Sua mão</h3>
-      <div class="hand">${eight.hand.map(card => image(card.id)).join('') || '<p>Mão vazia</p>'}</div>
-      ${eight.drawn ? `<div class="eight-drawn"><strong>Comprada</strong>${image(eight.drawn.id)}</div>` : ''}</div>
+      <div class="hand">${eight.hand.map(handCard).join('') || '<p>Mão vazia</p>'}</div>
+      ${eight.drawn ? `<div class="eight-drawn"><strong>Comprada</strong>${handCard(eight.drawn)}</div>` : ''}
+      <div class="eight-card-info" aria-live="polite"></div></div>
       <div class="eight-controls">${eight.exchangeBlocked ? '<p role="status">A troca foi bloqueada. A carta era de outro naipe ou estava protegida.</p>' : ''}${controls}<p class="error" id="word-feedback" role="status" hidden></p></div>
     </section></div>`;
 }
 
-function eightMount(container, state, send) {
+function eightCaptureTable(container) {
+  const deck = container.querySelector('[data-eight-deck]');
+  if (!deck) return null;
+  const cards = new Map([...container.querySelectorAll('[data-eight-pick] img')].map(img => [img.dataset.eightImage, img.getBoundingClientRect()]));
+  const cells = new Map([...container.querySelectorAll('[data-eight-cell]')].map(cell => [cell.dataset.eightCell, {
+    card: cell.querySelector('img')?.dataset.eightImage,
+    total: cell.querySelector('.eight-slot-total')?.textContent,
+  }]));
+  return { deck: deck.getBoundingClientRect(), cards, cells };
+}
+
+function eightAnimateTable(container, previous, mySeat) {
+  if (!previous || !Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fly = (img, from) => {
+    const to = img.getBoundingClientRect();
+    img.animate([
+      { transform: `translate(${from.x + from.width / 2 - to.x - to.width / 2}px, ${from.y + from.height / 2 - to.y - to.height / 2}px) rotate(-13deg) scale(.68)`, opacity: .35 },
+      { transform: 'translate(0, 0) rotate(0) scale(1)', opacity: 1 },
+    ], { duration: 440, easing: 'cubic-bezier(.22,.8,.24,1)' });
+  };
+  const drawn = container.querySelector('.eight-drawn img');
+  if (drawn && !previous.cards.has(drawn.dataset.eightImage)) fly(drawn, previous.deck);
+  for (const cell of container.querySelectorAll('[data-eight-cell]')) {
+    const before = previous.cells.get(cell.dataset.eightCell);
+    const card = cell.querySelector('img');
+    if (!before || !card) continue;
+    if (before.card !== card.dataset.eightImage) {
+      const own = cell.dataset.eightCell.startsWith(mySeat + '-');
+      fly(card, (own && previous.cards.get(card.dataset.eightImage)) || previous.deck);
+    } else if (before.total !== cell.querySelector('.eight-slot-total').textContent) {
+      cell.querySelector('.eight-slot-total').animate([
+        { transform: 'scale(.85)' }, { transform: 'scale(1.25)', backgroundColor: '#9e5424' }, { transform: 'scale(1)' },
+      ], { duration: 600 });
+    }
+  }
+}
+
+function eightMount(container, state, send, previous) {
+  const { eight } = state;
+  eightAnimateTable(container, previous, eight.me);
+  const hand = [eight.drawn, ...eight.hand].filter(Boolean);
+  const picks = [...container.querySelectorAll('[data-eight-pick]')];
+  const info = container.querySelector('.eight-card-info');
+  const points = current => current.rank === 'a' && !current.skill ? '1 ou 11' : current.value;
+  const inspect = current => {
+    if (!current) return;
+    for (const button of picks) button.setAttribute('aria-pressed', String(button.dataset.eightPick === current.id));
+    const title = document.createElement('strong');
+    title.textContent = eightCardName(current.id) + (current.skill ? ' · ' + eightSkillNames[current.skill] : ' · ' + points(current) + ' pontos');
+    const description = document.createElement('p');
+    description.textContent = current.skill ? eightSuitGuide[current.skill][1] : current.rank === 'a'
+      ? 'O Ás vale 1 ou 11. A mesa usa o valor que deixa seu total mais perto de 21 sem estourar, quando possível.'
+      : 'Some o valor da carta ao seu total.';
+    info.replaceChildren(title, description);
+  };
   for (const button of container.querySelectorAll('[data-eight-action]')) button.onclick = () => send(button.dataset.eightAction);
   const play = container.querySelector('#eight-play');
   if (play) {
     const { card, slot, value } = play.elements;
-    const picked = () => [state.eight.drawn, ...state.eight.hand].find(item => item?.id === card.value);
+    const picked = () => hand.find(item => item.id === card.value);
+    const seat = eight.seats[eight.me];
+    const rival = eight.seats[1 - eight.me];
+    const preview = () => {
+      const current = picked();
+      const index = slot.value === '' ? -1 : Number(slot.value);
+      const oppositeStack = rival.cards[index] ?? [];
+      const opposing = oppositeStack.at(-1);
+      const targetsOpponent = ['faca', 'cadeado'].includes(current.skill);
+      const cost = index >= 4 && !seat.cards[index].length;
+      const stack = index >= 0 && seat.cards[index].length;
+      for (const cell of container.querySelectorAll('[data-eight-slot]')) {
+        cell.disabled = ![...slot.options].some(option => option.value === cell.dataset.eightSlot);
+        cell.setAttribute('aria-pressed', String(cell.dataset.eightSlot === slot.value));
+      }
+      for (const cell of container.querySelectorAll('[data-eight-cell]')) {
+        cell.classList.toggle('eight-targeted', targetsOpponent && cell.dataset.eightCell === `${1 - eight.me}-${index}`);
+      }
+      const protectedCard = current.skill === 'faca' ? opposing?.startsWith('osso-') : oppositeStack.length && oppositeStack.every(id => id.startsWith('osso-'));
+      const detail = targetsOpponent && index >= 0
+        ? ' · ' + (protectedCard ? 'Alvo protegido por Osso' : opposing ? 'Alvo: espaço oposto ' + (index + 1) : 'Espaço oposto vazio')
+        : '';
+      container.querySelector('#eight-play-preview').textContent = index < 0 ? 'Escolha um espaço destacado na mesa.' :
+        `Espaço ${index + 1} · ${value.value || points(current)} pontos da carta${cost ? ' · custa 1 vida' : ''}${stack ? ' · sobreposição' : ''}${detail}`;
+      const confirm = play.querySelector('button');
+      confirm.disabled = index < 0;
+      confirm.textContent = cost ? 'Jogar e apostar 1 vida' : stack ? 'Confirmar sobreposição' : 'Confirmar jogada';
+    };
     const sync = () => {
       const current = picked();
-      const seat = state.eight.seats[state.eight.me];
+      const previousSlot = slot.value;
       const slots = seat.cards.flatMap((stack, i) => {
         if (stack.length && !seat.stackable[i]) return [];
         if (!stack.length && i >= 4 && seat.life < 1) return [];
         return [new Option('Espaço ' + (i + 1) + (stack.length ? ' · sobrepor' : i >= 4 ? ' · apostar 1 vida' : ''), i)];
       });
-      slot.replaceChildren(...slots);
+      slot.replaceChildren(new Option('Escolha na mesa', ''), ...slots);
+      if (slots.some(option => option.value === previousSlot)) slot.value = previousSlot;
       if (state.practice?.eight && slots.some(option => Number(option.value) === state.practice.eight.slot)) slot.value = String(state.practice.eight.slot);
       value.replaceChildren(...(current.values ?? []).map(number => new Option(number, number)));
       container.querySelector('#eight-value-label').hidden = !current.values;
-      play.querySelector('button').disabled = !slots.length;
+      inspect(current);
+      preview();
     };
     card.onchange = sync;
+    slot.onchange = value.onchange = preview;
+    for (const cell of container.querySelectorAll('[data-eight-slot]')) {
+      cell.onclick = () => {
+        slot.value = cell.dataset.eightSlot;
+        preview();
+      };
+    }
     sync();
     play.onsubmit = event => {
       event.preventDefault();
-      if (!slot.options.length) return;
+      if (slot.value === '') return;
       send('eight-play', { card: card.value, slot: Number(slot.value), value: value.value ? Number(value.value) : undefined });
     };
   }
+  for (const button of picks) {
+    button.onclick = () => {
+      const id = button.dataset.eightPick;
+      if (play && [...play.elements.card.options].some(option => option.value === id)) {
+        if (play.elements.card.value !== id) {
+          play.elements.card.value = id;
+          play.elements.card.onchange();
+        } else inspect(hand.find(item => item.id === id));
+      } else inspect(hand.find(item => item.id === id));
+    };
+  }
+  if (!play) inspect(hand[0]);
   for (const [selector, action] of [['#eight-keep', 'eight-keep'], ['#eight-effect', 'eight-resolve']]) {
     const form = container.querySelector(selector);
     if (!form) continue;
+    const order = [...form.querySelectorAll('[name="order"]')];
+    if (order.length) {
+      const bottom = form.elements.bottom;
+      const updateOrder = () => {
+        const ids = order.map(select => select.value);
+        const cut = ids.length - Number(bottom.value);
+        const format = cards => cards.map(eightCardName).join(' → ') || 'nenhuma';
+        form.querySelector('.eight-order-preview').textContent =
+          'Próximas compras: ' + format(ids.slice(0, cut)) + ' · Para o fundo: ' + format(ids.slice(cut));
+        for (const select of order) select.dataset.previousCard = select.value;
+      };
+      for (const select of order) select.onchange = () => {
+        const swap = order.find(other => other !== select && other.value === select.value);
+        if (swap) swap.value = select.dataset.previousCard;
+        updateOrder();
+      };
+      bottom.onchange = updateOrder;
+      updateOrder();
+    }
     form.onsubmit = event => {
       event.preventDefault();
       const fields = new FormData(form);

@@ -1738,8 +1738,9 @@ function renderGame() {
     home.hidden = true;
     game.hidden = false;
     game.className = 'game eight-active';
+    const previousTable = eightCaptureTable(game);
     game.innerHTML = eightHud(state, escape);
-    eightMount(game, state, send);
+    eightMount(game, state, send, previousTable);
     return;
   }
   if (eightGame) game.className = 'game';

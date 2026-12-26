@@ -186,3 +186,17 @@ body.eight-page[data-game] {
 .eight-suit-roster li { display: flex; flex-wrap: wrap; gap: .4rem .7rem; }
 .eight-suit-roster span { color: var(--muted); }
 #eight-suit-count { margin-bottom: .45rem; font-size: .86rem; color: var(--muted); }
+.eight-slot[data-eight-slot] { padding: 0; color: inherit; border-color: #e6d3a1; cursor: pointer; }
+.eight-slot[data-eight-slot]:disabled { opacity: .58; cursor: default; }
+.eight-slot[data-eight-slot]:enabled:hover,
+.eight-slot[data-eight-slot][aria-pressed="true"] { outline: 2px solid #ffe2a0; outline-offset: 2px; background: #f2c46544; }
+.eight-slot.eight-targeted { outline: 2px solid #f79b83; outline-offset: 2px; }
+.eight-slot .playing-card, .eight-slot-total { pointer-events: none; }
+.eight-pick { display: inline-grid; justify-items: center; align-content: start; gap: .25rem; min-width: 0; max-width: 8rem; width: auto; padding: .3rem; border: 1px solid #dfd0a26b; border-radius: .55rem; background: #171211; color: #fff1d3; cursor: pointer; }
+.eight-pick img { display: block; width: clamp(44px, 7vw, 84px); height: auto; }
+.eight-pick span { font-size: .72rem; line-height: 1.15; overflow-wrap: anywhere; }
+.eight-pick[aria-pressed="true"], .eight-pick:hover { border-color: #ffe2a0; background: #362824; }
+.eight-pick:focus-visible, .eight-slot:focus-visible { outline: 2px solid #fff4d5; outline-offset: 3px; }
+.eight-card-info:not(:empty), #eight-play-preview { padding: .55rem .75rem; border-inline-start: 2px solid #e6c278; background: #1e1513; color: #fff1d3; border-radius: .3rem; }
+.eight-card-info:not(:empty) { margin-block-start: .65rem; }
+.eight-card-info p { margin: .25rem 0 0; }
