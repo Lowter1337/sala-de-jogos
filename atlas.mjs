@@ -23,6 +23,8 @@ const atlasAllPlaces = [...atlasPlaces, ...atlasExpansionSites];
 const atlasAllLinks = [...atlasLinks, ...atlasExpansionLinks];
 const atlasEras = ['Raízes', 'Marés', 'Forjas', 'Constelações'];
 const atlasResources = ['passos','pesquisa','força','guarda'];
+const atlasOpeningDeck = [0,0,0,1,1,1,2,2,3,4];
+const atlasTurnDraw = 5;
 const atlasStarters = [
   ['Bússola', [2,0,0,0]], ['Caderno', [0,2,0,0]], ['Vigia', [0,0,2,1]], ['Provisões', [1,1,0,0]], ['Escudo de campo', [0,0,0,2]],
 ].map(([name, effect], id) => ({ id, name, effect, cost: 0, era: -1 }));
@@ -71,6 +73,9 @@ const atlasGear = atlasGearCatalog.map(([name,cost,effect,skill,text,icon], i) =
   id: atlasStarters.length + atlasCreatures.length + atlasEvolutions.length + i, era: -1, name, cost, effect, skill, text, icon,
 }));
 export const atlasCards = [...atlasStarters, ...atlasCreatures, ...atlasEvolutions, ...atlasGear];
+const atlasStarterCreatures = ['Vagalumeiro', 'Brumico', 'Flamilho']
+  .map(name => atlasCreatures.find(card => card.name === name).id);
+const atlasRecruitable = atlasCreatures.filter(card => !atlasStarterCreatures.includes(card.id));
 const atlasDurations = [
   { minutes: 40, label: 'Travessia', turns: 40 },
   { minutes: 75, label: 'Expedição', turns: 60 },
@@ -204,7 +209,7 @@ function atlasRefillWild(room, randomInt) {
     if (current && (!current.readyAt || current.readyAt > atlasRound(room))) continue;
     const era = eras[place.region];
     if (!match.wildPacks[era].length) {
-      match.wildPacks[era] = atlasShuffle(atlasCreatures.filter(card => card.era === era && card.cost <= 5).map(card => card.id), randomInt);
+      match.wildPacks[era] = atlasShuffle(atlasRecruitable.filter(card => card.era === era && card.cost <= 5).map(card => card.id), randomInt);
     }
     match.wild[place.id] = { card: match.wildPacks[era].pop() };
   }
@@ -256,7 +261,7 @@ function atlasStartTurn(room, randomInt) {
     member.hunted = [];
     atlasRefillWild(room, randomInt);
   }
-  atlasDraw(member, 5, randomInt);
+  atlasDraw(member, atlasTurnDraw, randomInt);
 }
 
 function atlasFinish(room) {
@@ -329,6 +334,16 @@ export function atlasView(room, player) {
   const finished = room.phase === 'finished';
   if (!match || room.phase === 'lobby') return { atlas: { scenarios: atlasScenarios, durations: atlasDurations.map(profile => atlasTiming(profile, room.players.length)) } };
   const mine = match.members[player.id];
+  if (room.phase === 'atlas-starter') {
+    return { atlas: {
+      scenario: match.relic ? 'relic' : 'classic', cards: atlasCards, types: atlasTypes,
+      starter: {
+        options: atlasStarterCreatures, selected: mine.lead,
+        ready: room.players.filter(({ id }) => match.members[id].lead !== undefined).map(({ id }) => id),
+        deck: atlasOpeningDeck, draw: atlasTurnDraw,
+      },
+    } };
+  }
   const members = room.players.map(({ id, name }) => {
     const { place, life, cargo, banked, seals, team, resources, deck, discard, contractPoints, lead } = match.members[id];
     return { id, name, place, life, cargo, banked, seals, team, contractPoints, lead, guard: resources[3], deck: deck.length, discard: discard.length, score: atlasScore(match.members[id], finished) };
@@ -395,17 +410,18 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
     requireGame(atlasScenarios.some(item => item.id === scenario), 'Escolha um cenário válido.');
     const teams = data.groupMembers ?? [];
     const expanded = !room.practice || room.practice.atlasFree || room.practice.atlasExpanded;
+    const chooseStarter = !room.practice || room.practice.atlasFree;
     const order = atlasShuffle(room.players.map(({ id }) => id), randomInt);
     room.atlas = {
       order, limit: timing.rounds, timing, weather: 0, expanded,
       log: scenario === 'relic' ? ['A relíquia está no Observatório. Levem-na ao Porto-Aurora.'] : ['Expedição iniciada no Porto-Aurora.'],
       relic: scenario === 'relic' ? { place: atlasRelicOrigin, carrier: null, deliveredBy: null } : undefined,
       market: Array(6).fill(null), marketEra: 0, effects: [], effectCount: 0,
-      packs: atlasEras.map((_, era) => atlasShuffle(atlasCreatures.filter(card => card.era === era).flatMap(({ id }) => [id, id]), randomInt)),
+      packs: atlasEras.map((_, era) => atlasShuffle(atlasRecruitable.filter(card => card.era === era).flatMap(({ id }) => [id, id]), randomInt)),
       teams: teams.map((members, index) => ({ members, name: 'Equipe ' + (index + 1) })),
       members: Object.fromEntries(order.map(id => [id, {
         place: 0, life: atlasLife, banked: 0, cargo: 0, seals: [], team: teams.findIndex(group => group.includes(id)),
-        deck: atlasShuffle([0,0,0,1,1,1,2,2,3,4], randomInt),
+        deck: atlasShuffle([...atlasOpeningDeck], randomInt),
         hand: [], played: [], discard: [], gathered: {}, dueled: [], rested: false, trimmed: false, resources: [0,0,0,0],
         contracts: atlasShuffle(atlasContracts.map((_, id) => id), randomInt).slice(0,2),
         claimed: [], contractPoints: 0, visits: [0], surveys: [], eras: [], banks: [], recruits: [], healed: 0, ether: [],
@@ -418,16 +434,29 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
       match.wild = {};
       match.wildPacks = atlasEras.map(() => []);
       for (const member of Object.values(match.members)) {
-        member.battleDeck = atlasShuffle(atlasEras.map((_, era) => atlasCreatures.find(card => card.era === era).id), randomInt);
+        member.battleDeck = chooseStarter ? [] : atlasShuffle(atlasEras.map((_, era) => atlasRecruitable.find(card => card.era === era).id), randomInt);
         member.battleDiscard = [];
-        atlasBattleDraw(member, randomInt);
+        if (!chooseStarter) atlasBattleDraw(member, randomInt);
       }
       atlasRefillGear(match);
     }
     room.index = 0;
-    room.phase = 'atlas-play';
     atlasRefill(room.atlas);
+    room.phase = chooseStarter ? 'atlas-starter' : 'atlas-play';
+    if (chooseStarter) return;
     atlasStartTurn(room, randomInt);
+    return;
+  }
+  if (room.phase === 'atlas-starter') {
+    const match = room.atlas;
+    const member = match.members[player.id];
+    requireGame(data.action === 'atlas-starter' && data.number === 1 && atlasStarterCreatures.includes(data.card), 'Escolha uma das três criaturas iniciais.');
+    requireGame(member.lead === undefined, 'Sua criatura inicial já foi escolhida.');
+    member.lead = data.card;
+    if (Object.values(match.members).every(candidate => candidate.lead !== undefined)) {
+      room.phase = 'atlas-play';
+      atlasStartTurn(room, randomInt);
+    }
     return;
   }
   requireGame(room.phase === 'atlas-play' && data.number === room.index + 1, 'Este turno já terminou.');

@@ -350,6 +350,15 @@ body[data-atlas-region][data-atlas-motion="on"] .atlas-atmosphere { display: blo
 .atlas-tokens [data-player="5"] { background: #d8f38b; }
 .atlas-map[data-expanded="true"] { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 738px; }
 .atlas-map[data-expanded="true"] .atlas-node { min-height: 6rem; }
+.atlas-starter { grid-column: 1 / -1; width: 100%; }
+.atlas-starter-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+}
+.atlas-starter-cards .atlas-card { display: flex; flex-direction: column; gap: .5rem; }
+.atlas-starter-cards button { margin-top: auto; }
+.atlas-starter-ready { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding-left: 1.25rem; }
 .atlas-node .atlas-wild-marker { color: #ffe1a1; }
 .atlas-tokens span.atlas-pawn {
   flex: 0 1 22px;

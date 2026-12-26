@@ -504,6 +504,7 @@ function practiceInstruction() {
   if (practice.cityCycles) return cityPracticeInstruction(state);
   if (practice.atlasFree && atlasGame) {
     const { atlas, me } = state;
+    if (atlas.starter) return ['Escolha sua criatura inicial para começar a partida livre contra os bots.', ''];
     const carrier = atlas.members.find(member => member.id === atlas.relic.carrier);
     if (practice.done) return ['Partida livre concluída. Confira o resultado e o diário de bordo.', ''];
     if (!carrier) return ['A relíquia está em ' + atlas.places[atlas.relic.place].name + '. Jogue suas cartas e escolha por onde chegar.', ''];
@@ -1987,7 +1988,13 @@ function renderGame() {
     return;
   }
   game.classList.toggle('atlas-active', atlasGame && phase !== 'lobby');
-  if (atlasGame && phase === 'lobby') atlasTimeoutTurn = undefined;
+  if (atlasGame && (phase === 'lobby' || phase === 'atlas-starter')) atlasTimeoutTurn = undefined;
+  if (atlasGame && phase === 'atlas-starter') {
+    home.hidden = true;
+    game.hidden = false;
+    game.innerHTML = atlasStarterHud(state, escape);
+    return;
+  }
   if (atlasGame && phase !== 'lobby') {
     const oldTokens = atlasRecordTokens(game);
     const openPanels = ['atlas-log', 'atlas-collection', 'atlas-types'].filter(panel => game.querySelector('.' + panel)?.open);
@@ -2760,7 +2767,7 @@ game.addEventListener('click', async event => {
     const { atlasAction, atlasValue } = button.dataset;
     const [slot, card] = atlasValue.split(':').map(Number);
     const payload = {
-      'atlas-recruit': { slot, card }, 'atlas-buy': { slot, card }, 'atlas-play': { card: slot }, 'atlas-trim': { card: slot },
+      'atlas-starter': { card: slot }, 'atlas-recruit': { slot, card }, 'atlas-buy': { slot, card }, 'atlas-play': { card: slot }, 'atlas-trim': { card: slot },
       'atlas-lead': { card: slot }, 'atlas-evolve': { card: slot }, 'atlas-ready': { ready: atlasValue === 'true' },
       'atlas-move': { to: slot }, 'atlas-duel': { target: atlasValue }, 'atlas-relic-pass': { target: atlasValue },
     };

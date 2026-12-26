@@ -68,7 +68,10 @@ export function startPractice(room, human, options = {}) {
       Object.assign(round, { spy: bot.id, theme: 'Animais', card: 'Capivara' });
       break;
     case 'atlas-dos-vinculos':
-      if (relicFree) advanceAtlasFreeBots(room, human);
+      if (relicFree) {
+        const { options: starters } = view(room, human).atlas.starter;
+        for (const [index, rival] of bots.entries()) practiceDo(room, rival, 'atlas-starter', { card: starters[index % starters.length] });
+      }
       else if (relicLesson) startAtlasRelicLesson(room, human);
       else startAtlasExpansionLesson(room, human, bot);
       break;

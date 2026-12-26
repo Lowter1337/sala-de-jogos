@@ -1,3 +1,34 @@
+function atlasStarterHud(state, escape) {
+  const { atlas, players, me } = state;
+  const { options, selected, ready, deck, draw } = atlas.starter;
+  const picked = atlas.cards[selected];
+  const counts = new Map();
+  for (const id of deck) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return `<section class="atlas-site atlas-starter" aria-labelledby="atlas-starter-title">
+    <div class="atlas-section-heading"><div><p class="atlas-kicker">Antes da expedição</p>
+      <h2 id="atlas-starter-title">Escolha sua criatura inicial</h2></div><span>${ready.length}/${players.length} prontos</span></div>
+    <p>Sua escolha será a primeira líder do seu baralho de batalha. Estas três criaturas só podem ser adquiridas nesta seleção. Cada pessoa escolhe livremente, inclusive a mesma criatura de outra pessoa.</p>
+    <div class="atlas-starter-cards">${options.map(id => {
+      const card = atlas.cards[id];
+      const type = atlas.types[card.era];
+      const advantage = atlas.types[(card.era + 1) % atlas.types.length];
+      return `<article class="atlas-card" data-era="${card.era}">
+        <img class="atlas-art" src="/midia/atlas/cartas/${id}.jpg" alt="" width="384" height="288" decoding="async">
+        <span class="atlas-era">${escape(type.name)}</span><strong>${escape(card.name)}</strong>
+        <p>Vantagem contra ${escape(advantage.name)}. Esquiva cancela a penalidade de ataque por desvantagem de tipo.</p>
+        <p>Evolui para ${escape(atlas.cards[card.evolution.id].name)}.</p>
+        <button class="secondary" type="button" data-atlas-action="atlas-starter" data-atlas-value="${id}" ${picked ? 'disabled' : ''}>
+          ${selected === id ? 'Escolhida' : 'Escolher ' + escape(card.name)}
+        </button>
+      </article>`;
+    }).join('')}</div>
+    <p role="status">${picked ? 'Você escolheu ' + escape(picked.name) + '. Aguardando os demais jogadores.' : 'Escolha uma criatura para confirmar sua participação.'}</p>
+    <ul class="atlas-starter-ready">${players.map(player => `<li>${escape(player.name)}${player.id === me ? ' (você)' : ''} · ${ready.includes(player.id) ? 'Pronto' : 'Escolhendo'}</li>`).join('')}</ul>
+    <p><strong>Baralho de ações</strong> · ${deck.length} cartas iguais para todos, embaralhadas individualmente. Compre ${draw} no início de cada turno.</p>
+    <p>${Array.from(counts, ([id, copies]) => copies + '× ' + escape(atlas.cards[id].name)).join(' · ')}</p>
+  </section>`;
+}
+
 function atlasHud(state, escape, now) {
   const { atlas, me, phase, host } = state;
   const mine = atlas.members.find(member => member.id === me);
@@ -153,9 +184,9 @@ function atlasHud(state, escape, now) {
         <section class="atlas-duels" id="atlas-battle">
           <h2>Duelos</h2>
           ${leading ? `<div class="atlas-leader">${cardArt(leading)}<p>Líder<br><strong>${escape(leading.name)}</strong> · ${escape(typeOf(leading).name)}</p></div>` : '<p>Jogue uma criatura para definir seu líder.</p>'}
-          ${atlas.battle ? `<p>${traits[leading?.trait] ?? ''}</p><p>${atlas.battle.deck} no baralho de batalha · ${atlas.battle.discard} no descarte. Após cada combate, outra criatura assume a frente.</p>
+          ${atlas.battle ? `<p>${traits[leading?.trait] ?? ''}</p><p>${atlas.battle.deck} no baralho de batalha · ${atlas.battle.discard} no descarte. ${atlas.battle.deck + atlas.battle.discard ? 'Após cada combate, outra criatura assume a frente.' : 'Recrute outra criatura no mercado para poder trocar de líder.'}</p>
             <div class="atlas-site-actions">
-              ${button('Trocar líder · 1 pesquisa', 'atlas-rotate', canUse && !atlas.battle.rotated && resources.pesquisa >= 1)}
+              ${button('Trocar líder · 1 pesquisa', 'atlas-rotate', canUse && !atlas.battle.rotated && resources.pesquisa >= 1 && atlas.battle.deck + atlas.battle.discard > 0)}
               ${leading?.evolution ? button('Evoluir · ' + leading.evolution.cost + ' pesquisa', 'atlas-evolve', canUse && canEvolveHere && !atlas.evolved && resources.pesquisa >= leading.evolution.cost, leading.id) : ''}
             </div>
             ${leading?.evolution ? `<details class="atlas-card-preview" data-atlas-preview="battle-${leading.id}"><summary>Ver evolução do líder</summary>

@@ -427,10 +427,13 @@ function scoreableAct(room, player, data) {
     room.matchGroups = nativeGroups ? undefined : setup.groups;
     if (themes && Array.isArray(room.categories)) room.lobbyThemes = [...room.categories];
     delete room.lobbyThemeVotes;
-    if (!room.practice) scheduleMatchOpening(room);
+    if (!room.practice && room.phase !== 'atlas-starter') scheduleMatchOpening(room);
     return;
   }
-  return gameAct(room, player, data);
+  const choosingAtlasStarter = room.phase === 'atlas-starter';
+  const result = gameAct(room, player, data);
+  if (choosingAtlasStarter && room.phase === 'atlas-play' && !room.practice) scheduleMatchOpening(room);
+  return result;
 }
 
 function scheduleMatchOpening(room) {
