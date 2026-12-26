@@ -3,31 +3,40 @@ import { timelineDeck } from './timeline-deck.mjs';
 
 const timelineThemes = Object.keys(timelineDeck);
 const timelineLaps = Array.from({ length: 10 }, (_, index) => index + 1);
-const timelineEvents = Object.entries(timelineDeck).flatMap(([theme, rows]) =>
-  rows.trim().split('\n').map(row => {
+const timelineEvents = Object.fromEntries(Object.entries(timelineDeck).map(([theme, rows]) => [
+  theme, rows.trim().split('\n').map(row => {
     const [year, event] = row.trim().split('|');
     return { theme, event, year: Number(year) };
-  }));
+  }),
+]));
 
 function timelineDraw(room, randomInt) {
   const selected = activeThemes(room, timelineThemes);
-  const pool = timelineEvents.filter(card => selected.includes(card.theme));
-  const onBoard = new Set(room.timelineBoard.map(card => card.event));
-  let eligible = pool.filter(card => !onBoard.has(card.event));
-  if (!eligible.length) {
-    // Preserve the last reveal as an anchor when a long match exhausts its themes.
+  const history = room.timelineSeen ??= Object.fromEntries(timelineThemes.map(theme => [
+    theme, new Set(timelineEvents[theme].filter(card => room.used.has(card.event)).map(card => card.event)),
+  ]));
+  const remainingByTheme = selected.map(theme => {
+    const deck = timelineEvents[theme];
+    const seen = history[theme] ??= new Set();
+    const remaining = deck.filter(card => !seen.has(card.event));
+    return remaining.length ? remaining : deck;
+  });
+  const availableForBoard = () => {
+    const onBoard = new Set(room.timelineBoard.map(card => card.event));
+    return remainingByTheme.flat().filter(card => !onBoard.has(card.event));
+  };
+  let available = availableForBoard();
+  if (!available.length) {
+    // Keep the last reveal as the anchor when the next cards are already on the board.
     const anchor = room.round.card;
     room.timelineBoard = [anchor];
     room.timelinePage = (room.timelinePage ?? 1) + 1;
-    eligible = pool.filter(card => card.event !== anchor.event);
-  }
-  let available = eligible.filter(card => !room.used.has(card.event));
-  if (!available.length) {
-    for (const card of eligible) room.used.delete(card.event);
-    available = eligible;
+    available = availableForBoard();
   }
   const card = drawThemedCard(room, available, randomInt);
-  room.used.add(card.event);
+  const seen = history[card.theme];
+  if (seen.has(card.event)) seen.clear();
+  seen.add(card.event);
   return card;
 }
 

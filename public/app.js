@@ -1333,7 +1333,7 @@ function timelineContent({ phase, number, total, me, round, board, timelinePage 
   const actions = playing ? `<div class="actions timeline-confirm"><button class="primary" data-action="timeline-place" ${selection === undefined ? 'disabled' : ''}>Confirmar posição</button></div>`
     : revealed && owner ? `<div class="actions"><button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima carta'}</button></div>`
       : '';
-  const page = timelinePage > 1 ? `<p class="muted">Linha ${timelinePage} · O baralho foi reaberto. A última carta da linha anterior serviu de ponto de partida.</p>` : '';
+  const page = timelinePage > 1 ? `<p class="muted">Linha ${timelinePage} · A última carta da linha anterior virou o ponto de partida.</p>` : '';
   return story + page + timelineTrack(board, playing, revealed ? round.event : undefined) + actions;
 }
 
