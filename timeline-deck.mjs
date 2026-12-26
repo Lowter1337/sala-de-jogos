@@ -69,19 +69,39 @@ export const timelineDeck = {
 2024|Uma lei federal reconhece as quadrilhas juninas como manifestação da cultura nacional
 `,
   'Música brasileira': `
+1959|João Gilberto lança seu primeiro LP, Chega de Saudade
 1968|Sai o álbum coletivo Tropicália ou Panis et Circencis
 1972|Milton Nascimento e Lô Borges lançam Clube da Esquina
+1972|Gilberto Gil lança Expresso 2222 depois de voltar do exílio em Londres
+1975|Rita Lee e Tutti Frutti lançam Fruto Proibido
+1975|Tim Maia lança Racional, volume 1
+1977|Gilberto Gil lança o álbum Refavela
 1978|Milton Nascimento lança Clube da Esquina 2
+1979|Gilberto Gil lança o álbum Realce
+1982|Gilberto Gil lança Um Banda Um
+1983|Tim Maia lança O Descobridor dos Sete Mares
 1986|A Legião Urbana lança o álbum Dois
 1986|Os Titãs lançam Cabeça Dinossauro
 1987|A Legião Urbana lança Que País É Este
 1993|Os Racionais MC’s lançam Raio X Brasil
+1994|Chico Science & Nação Zumbi estreiam em disco com Da Lama ao Caos
+1996|Chico Science & Nação Zumbi lançam Afrociberdelia
 1997|Os Racionais MC’s lançam Sobrevivendo no Inferno
+2002|Os Racionais MC’s lançam Nada Como um Dia Após o Outro Dia
+2014|Os Racionais MC’s lançam Cores & Valores
+2022|Envolver, de Anitta, chega ao primeiro lugar do ranking diário global do Spotify
 `,
   'TV brasileira': `
+1969|O Jornal Nacional estreia com Hilton Gomes e Cid Moreira
 1972|Estreia a primeira versão de A Grande Família
+1973|O Bem-Amado estreia como a primeira novela em cores da Globo
+1975|Sônia Braga protagoniza a primeira versão de Gabriela na Globo
+1981|O SBT entra no ar
 1985|Estreia a versão de Roque Santeiro exibida originalmente pela Globo
 1988|Estreia a primeira versão da novela Vale Tudo
+1990|O programa infantil Rá-Tim-Bum estreia na TV Cultura
+1991|Mundo da Lua estreia na TV Cultura com as histórias de Lucas Silva e Silva
+1994|Castelo Rá-Tim-Bum estreia na TV Cultura
 1995|Malhação estreia, ambientada numa academia
 1996|O Rei do Gado estreia na Globo
 1999|O Auto da Compadecida estreia na Globo como minissérie
@@ -89,6 +109,7 @@ export const timelineDeck = {
 2000|Jô Soares estreia o Programa do Jô na Globo
 2001|A Grande Família ganha uma segunda versão protagonizada por Lineu e Nenê
 2001|A novela O Clone estreia na Globo
+2001|O SBT estreia o reality show Casa dos Artistas
 2002|A primeira edição do Big Brother Brasil vai ao ar
 2003|Chocolate com Pimenta estreia na Globo
 2012|Avenida Brasil estreia com a história de Rita e Carminha
