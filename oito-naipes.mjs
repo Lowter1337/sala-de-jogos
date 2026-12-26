@@ -70,6 +70,7 @@ function eightDeal(table, leader, randomInt) {
     if (card) table.seats[index].hand.push(card);
   }
   table.turn = leader;
+  delete table.finalTurn;
   table.drawn = null;
   table.effect = null;
   table.result = null;
@@ -127,7 +128,12 @@ function eightFinishTurn(room, otherBefore) {
   const scores = [eightScore(table, 0), eightScore(table, 1)];
   const totals = scores.map(score => score.total);
   const rivalScore = scores[rival];
-  if (otherBefore !== undefined && otherBefore.some((value, slot) => value !== rivalScore.slots[slot])) table.seats[rival].stopped = false;
+  const finishingLastTurn = table.finalTurn === player;
+  if (finishingLastTurn) {
+    table.seats[player].stopped = true;
+  } else if (otherBefore !== undefined && otherBefore.some((value, slot) => value !== rivalScore.slots[slot])) {
+    table.seats[rival].stopped = false;
+  }
   if (totals[player] > 21) table.seats[player].stopped = true;
   if (!table.seats.every(seat => seat.stopped)) {
     if (!table.seats[rival].stopped) table.turn = rival;
@@ -211,7 +217,7 @@ export function eightView(room, player) {
   const effect = table.effect;
   return {
     eight: {
-      me, match: room.eightMatch ?? 1, turn: table.turn, deck: table.deck.length, discard: table.discard.length,
+      me, match: room.eightMatch ?? 1, turn: table.turn, finalTurn: table.finalTurn, deck: table.deck.length, discard: table.discard.length,
       canDraw: eightCanDraw(table, me),
       eligibleDeck: table.deck.filter(id => eightAllowed(table, me, id)).length,
       hand: seat.hand.map(eightCard), drawn: table.turn === me && table.drawn ? eightCard(table.drawn) : null,
@@ -291,6 +297,7 @@ export function eightAct(room, player, data, tools) {
     requireGame(seat.slots.some(slot => slot.length) || (!seat.hand.length && !eightCanDraw(table, index)),
       'Jogue pelo menos uma carta na mesa antes de parar.');
     seat.stopped = true;
+    if (!rival.stopped) table.finalTurn = 1 - index;
     return eightFinishTurn(room);
   }
   if (data.action === 'eight-draw') {
@@ -385,6 +392,7 @@ export function startEightPractice(room, step = 0) {
     ...[lesson.mine?.[0], lesson.rival?.[0]].filter(Boolean)]);
   table.deck = [...eightDeck.filter(id => !used.has(id)), ...positions];
   table.turn = 0;
+  delete table.finalTurn;
   table.drawn = null;
   table.effect = null;
   table.result = null;

@@ -96,7 +96,8 @@ function eightHud(snapshot, escape) {
     <div class="table eight-table">
       ${showSeat(rival, otherIndex)}
       <p class="eight-stock"><span data-eight-deck>${eight.eligibleDeck} no seu baralho de compra</span> · <span>${eight.discard} no descarte</span>
-        ${active ? ' · ' + (eight.effect ? 'Habilidade ou descarte em andamento' : 'Vez de ' + escape(players[eight.turn].name)) : ''}</p>
+        ${active ? ' · ' + (eight.effect ? 'Habilidade ou descarte em andamento' : 'Vez de ' + escape(players[eight.turn].name)) : ''}
+        ${active && eight.finalTurn === eight.turn ? ` · <strong>${eight.finalTurn === eight.me ? 'Seu último turno' : 'Último turno do adversário'}</strong>` : ''}</p>
       <button type="button" class="eight-trash" data-eight-trash><span aria-hidden="true">&#128465;</span> Pilha de descarte <strong>${eight.discard}</strong></button>
       ${showSeat(mine, eight.me)}
     </div>
