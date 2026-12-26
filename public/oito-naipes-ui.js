@@ -17,7 +17,7 @@ function eightHud(snapshot, escape) {
   const rival = eight.seats[otherIndex];
   const lesson = snapshot.practice?.eight;
   const active = phase === 'eight-play';
-  const acting = active && !eight.effect && eight.turn === eight.me;
+  const acting = active && !eight.effect && !eight.extraTurnOffer && eight.turn === eight.me;
   const deciding = active && eight.effect?.owner === eight.me;
   const cards = eight.drawn ? [eight.drawn, ...(lesson ? [] : eight.hand)] : eight.hand;
   const canPlay = acting && !lesson?.passed && !snapshot.practice?.done && (!eight.canDraw || eight.drawn) && cards.length;
@@ -65,6 +65,11 @@ function eightHud(snapshot, escape) {
         <select name="card">${(reviving ? effect.cards : eight.hand).map(option).join('')}</select>
       </label><button class="primary">Confirmar</button></form>`;
     }
+  } else if (active && eight.extraTurnOffer) {
+    controls = eight.turn === eight.me
+      ? '<h3>Quer jogar mais um turno?</h3><p>Cada turno extra custa 1 vida.</p>' +
+        action('Jogar mais um turno por 1 vida', 'eight-extra-turn') + action('Encerrar rodada', 'eight-end-round')
+      : '<p>O adversário está decidindo se paga 1 vida por mais um turno.</p>';
   } else if (acting) {
     if (!eight.drawn && eight.canDraw) controls = action('Comprar carta', 'eight-draw') + (lesson ? '' : action('Parar', 'eight-stop', canStop));
     else controls = `${cards.length ? `<form id="eight-play">
@@ -97,7 +102,7 @@ function eightHud(snapshot, escape) {
       ${showSeat(rival, otherIndex)}
       <p class="eight-stock"><span data-eight-deck>${eight.eligibleDeck} no seu baralho de compra</span> · <span>${eight.discard} no descarte</span>
         ${active ? ' · ' + (eight.effect ? 'Habilidade ou descarte em andamento' : 'Vez de ' + escape(players[eight.turn].name)) : ''}
-        ${active && eight.finalTurn === eight.turn ? ` · <strong>${eight.finalTurn === eight.me ? 'Seu último turno' : 'Último turno do adversário'}</strong>` : ''}</p>
+        ${active && eight.finalTurn === eight.turn && !eight.extraTurnOffer ? ` · <strong>${eight.finalTurn === eight.me ? 'Seu turno de encerramento' : 'Turno de encerramento do adversário'}</strong>` : ''}</p>
       <button type="button" class="eight-trash" data-eight-trash><span aria-hidden="true">&#128465;</span> Pilha de descarte <strong>${eight.discard}</strong></button>
       ${showSeat(mine, eight.me)}
     </div>

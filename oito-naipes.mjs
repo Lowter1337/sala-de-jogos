@@ -71,6 +71,7 @@ function eightDeal(table, leader, randomInt) {
   }
   table.turn = leader;
   delete table.finalTurn;
+  delete table.extraTurnOffer;
   table.drawn = null;
   table.effect = null;
   table.result = null;
@@ -121,7 +122,7 @@ function eightTiebreak(seats) {
   return high[0] === high[1] ? null : high[0] > high[1] ? 0 : 1;
 }
 
-function eightFinishTurn(room, otherBefore) {
+function eightFinishTurn(room, otherBefore, closeRound = false) {
   const table = room.eight;
   const player = table.turn;
   const rival = 1 - player;
@@ -130,6 +131,12 @@ function eightFinishTurn(room, otherBefore) {
   const rivalScore = scores[rival];
   const finishingLastTurn = table.finalTurn === player;
   if (finishingLastTurn) {
+    const seat = table.seats[player];
+    const canContinue = seat.hand.length || eightCanDraw(table, player);
+    if (!closeRound && totals[player] <= 21 && seat.life > 0 && canContinue) {
+      table.extraTurnOffer = true;
+      return;
+    }
     table.seats[player].stopped = true;
   } else if (otherBefore !== undefined && otherBefore.some((value, slot) => value !== rivalScore.slots[slot])) {
     table.seats[rival].stopped = false;
@@ -217,7 +224,8 @@ export function eightView(room, player) {
   const effect = table.effect;
   return {
     eight: {
-      me, match: room.eightMatch ?? 1, turn: table.turn, finalTurn: table.finalTurn, deck: table.deck.length, discard: table.discard.length,
+      me, match: room.eightMatch ?? 1, turn: table.turn, finalTurn: table.finalTurn, extraTurnOffer: Boolean(table.extraTurnOffer),
+      deck: table.deck.length, discard: table.discard.length,
       canDraw: eightCanDraw(table, me),
       eligibleDeck: table.deck.filter(id => eightAllowed(table, me, id)).length,
       hand: seat.hand.map(eightCard), drawn: table.turn === me && table.drawn ? eightCard(table.drawn) : null,
@@ -292,11 +300,20 @@ export function eightAct(room, player, data, tools) {
   requireGame(index === table.turn, 'Aguarde o seu turno.');
   const seat = table.seats[index];
   const rival = table.seats[1 - index];
+  if (table.extraTurnOffer) {
+    requireGame(['eight-extra-turn', 'eight-end-round'].includes(data.action), 'Escolha se quer encerrar ou pagar por outro turno.');
+    if (data.action === 'eight-extra-turn') requireGame(seat.life > 0, 'Você não tem vidas para pagar outro turno.');
+    delete table.extraTurnOffer;
+    if (data.action === 'eight-end-round') return eightFinishTurn(room, undefined, true);
+    seat.life--;
+    return;
+  }
   if (data.action === 'eight-stop') {
     requireGame(!table.drawn, 'Baixe ou guarde a carta comprada antes de parar.');
     requireGame(seat.slots.some(slot => slot.length) || (!seat.hand.length && !eightCanDraw(table, index)),
       'Jogue pelo menos uma carta na mesa antes de parar.');
     seat.stopped = true;
+    if (table.finalTurn === index) return eightFinishTurn(room, undefined, true);
     if (!rival.stopped) table.finalTurn = 1 - index;
     return eightFinishTurn(room);
   }
@@ -393,6 +410,7 @@ export function startEightPractice(room, step = 0) {
   table.deck = [...eightDeck.filter(id => !used.has(id)), ...positions];
   table.turn = 0;
   delete table.finalTurn;
+  delete table.extraTurnOffer;
   table.drawn = null;
   table.effect = null;
   table.result = null;
