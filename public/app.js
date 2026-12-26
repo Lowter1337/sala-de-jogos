@@ -873,28 +873,40 @@ function timelineRolloverForecast(decks, draws) {
   return { definite, possible, anyDefinite, newLine };
 }
 
-function timelineExtraThemes(marked, unmarked, draws) {
+function timelineExtraCombinations(marked, unmarked, draws) {
+  const limit = 4;
   const levels = [...new Set([draws, ...[...marked, ...unmarked]
     .filter(deck => deck.remaining < deck.total).map(deck => deck.remaining)])].sort((a, b) => b - a);
-  let best;
+  const combinations = new Map();
   for (const level of levels) {
     if (!level) continue;
     const supportsLevel = deck => deck.remaining === deck.total || deck.remaining >= level;
     if (!marked.every(supportsLevel)) continue;
     // A partially used deck can restart as soon as the draw reaches its next pass.
     const capacity = deck => Math.min(deck.total, level);
-    let shortfall = draws - marked.reduce((sum, deck) => sum + capacity(deck), 0);
+    const shortfall = draws - marked.reduce((sum, deck) => sum + capacity(deck), 0);
     const candidates = unmarked.filter(supportsLevel).sort((a, b) =>
       capacity(b) - capacity(a) || b.remaining - a.remaining || a.theme.localeCompare(b.theme, 'pt-BR'));
-    const extras = [];
-    for (const deck of candidates) {
-      if (shortfall <= 0 || (best && extras.length >= best.length)) break;
-      extras.push(deck.theme);
-      shortfall -= capacity(deck);
+    const totals = [0];
+    for (const deck of candidates) totals.push(totals.at(-1) + capacity(deck));
+    let found = 0;
+    function search(start, slots, needed, extras) {
+      if (found === limit || start + slots > candidates.length || totals[start + slots] - totals[start] < needed) return;
+      if (!slots) {
+        found++;
+        const themes = [...extras].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        combinations.set(JSON.stringify(themes), themes);
+        return;
+      }
+      for (let i = start; i <= candidates.length - slots && found < limit; i++) {
+        if (totals[i + slots] - totals[i] < needed) break;
+        const deck = candidates[i];
+        search(i + 1, slots - 1, needed - capacity(deck), [...extras, deck.theme]);
+      }
     }
-    if (shortfall <= 0 && (!best || extras.length < best.length)) best = extras;
+    for (let size = 1; size <= candidates.length && found < limit; size++) search(0, size, shortfall, []);
   }
-  return best;
+  return [...combinations.values()].sort((a, b) => a.length - b.length).slice(0, limit);
 }
 
 function updateTimelineRollover() {
@@ -903,9 +915,7 @@ function updateTimelineRollover() {
   const adjust = byId('timeline-safe-laps');
   if (adjust) adjust.hidden = true;
   const suggestion = byId('timeline-extra-suggestion');
-  const addThemes = byId('timeline-add-themes');
   if (suggestion) suggestion.hidden = true;
-  if (addThemes) addThemes.hidden = true;
   const decks = state.timelineDeckStatus?.filter(deck => selectedThemes.has(deck.theme)) ?? [];
   if (!decks.length) {
     notice.textContent = 'Marque pelo menos um tema para ver a previsão.';
@@ -930,17 +940,15 @@ function updateTimelineRollover() {
     adjust.textContent = `Ajustar para ${maxSafe} ${maxSafe === 1 ? 'carta' : 'cartas'} por pessoa sem reiniciar`;
     adjust.hidden = false;
   }
-  if (suggestion && addThemes && (anyDefinite || possible.length)) {
+  if (suggestion && (anyDefinite || possible.length)) {
     const unmarked = state.timelineDeckStatus.filter(deck => !selectedThemes.has(deck.theme));
-    const extras = timelineExtraThemes(decks, unmarked, rounds + 1);
-    suggestion.textContent = extras?.length
-      ? 'Dá para manter as cartas por pessoa adicionando ' + extras.join(', ') + '.'
-      : 'Nenhum conjunto de temas extras comporta essa duração com a seleção atual.';
+    const combinations = timelineExtraCombinations(decks, unmarked, rounds + 1);
+    suggestion.innerHTML = combinations.length ? `<h3>Temas extras para manter ${timelineLapCount} ${timelineLapCount === 1 ? 'carta' : 'cartas'} por pessoa</h3>
+      <ul class="list">${combinations.map(themes => `<li><span>${themes.map(escape).join(', ')}</span>
+        <button class="secondary" type="button" data-timeline-extra-themes="${escape(JSON.stringify(themes))}"
+          aria-label="Adicionar ${escape(themes.join(', '))}">Adicionar ${themes.length === 1 ? 'tema' : 'temas'}</button></li>`).join('')}</ul>`
+      : '<p class="muted">Nenhum conjunto de temas extras comporta essa duração com a seleção atual.</p>';
     suggestion.hidden = false;
-    if (extras?.length) {
-      addThemes.dataset.timelineExtraThemes = JSON.stringify(extras);
-      addThemes.hidden = false;
-    }
   }
 }
 
@@ -2024,8 +2032,7 @@ function renderGame() {
       ${intruder ? intruderDeckStatus() : ''}
       ${timeline ? '<p id="timeline-rollover" class="muted" role="status"></p>' : ''}
       ${timeline && owner ? '<button class="text-button" type="button" id="timeline-safe-laps" aria-describedby="timeline-rollover" hidden></button>' : ''}
-      ${timeline && owner ? `<p class="muted" id="timeline-extra-suggestion" role="status" hidden></p>
-        <button class="secondary" type="button" id="timeline-add-themes" aria-describedby="timeline-extra-suggestion" hidden>Adicionar temas sugeridos</button>` : ''}
+      ${timeline && owner ? '<section id="timeline-extra-suggestion" aria-label="Combinações de temas extras" hidden></section>' : ''}
       ${timeline ? lobbyDeckStatus('Cartas restantes por tema', state.timelineDeckStatus, 3) : ''}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
