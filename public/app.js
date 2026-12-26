@@ -943,14 +943,16 @@ function timelineCombinedPlan(marked, unmarked, lapsOptions, players, currentLap
   }
 }
 
-function timelineCombinationMarkup(themes, marked, unmarked, draws, { recommended = false, laps } = {}) {
+function timelineCombinationMarkup(themes, marked, unmarked, draws, { recommended = false, fewest = false, laps } = {}) {
   const decks = [...marked, ...unmarked.filter(deck => themes.includes(deck.theme))];
   const { distribution } = timelineRolloverForecast(decks, draws);
   const reserve = Math.min(...distribution.map(deck => deck.leftMin));
   const range = (min, max) => min === max ? min : `${min} a ${max}`;
-  return `<div class="intruder-combination${recommended ? ' intruder-combination-recommended' : ''}">
+  return `<div class="intruder-combination${recommended || fewest ? ' intruder-combination-recommended' : ''}">
     <table>
       <caption>Adicionar ${themes.map(escape).join(', ')}
+        ${laps ? `<small class="intruder-reserve">${fewest ? 'Menos temas extras · ' : ''}${themes.length}
+          ${themes.length === 1 ? 'tema extra' : 'temas extras'}</small>` : ''}
         <small class="intruder-reserve">${recommended ? 'Maior saldo garantido · ' : 'Saldo garantido · '}
           ${reserve} ${reserve === 1 ? 'carta' : 'cartas'} no baralho com menos</small></caption>
       <thead><tr><th scope="col">Tema</th><th scope="col">Podem sair</th><th scope="col">Vão sobrar</th></tr></thead>
@@ -1018,8 +1020,8 @@ function updateTimelineRollover() {
       : combined ? `<h3>Ajuste combinado</h3>
         <p>A maior duração possível com os temas marcados é de <strong>${combined.laps} ${combined.laps === 1 ? 'carta' : 'cartas'} por pessoa</strong>.
           São ${combined.draws - 1} cartas jogadas + 1 carta inicial da mesa.</p>
-        <div class="intruder-combinations">${combined.combinations.map(themes =>
-          timelineCombinationMarkup(themes, decks, unmarked, combined.draws, { laps: combined.laps })).join('')}</div>`
+        <div class="intruder-combinations">${combined.combinations.map((themes, index) =>
+          timelineCombinationMarkup(themes, decks, unmarked, combined.draws, { laps: combined.laps, fewest: index === 0 })).join('')}</div>`
       : `<p class="muted">Nenhum conjunto de temas extras comporta essa duração${timelineReserve ? ' e garante a meta' : ''} com a seleção atual.</p>`;
     suggestion.hidden = false;
   }
