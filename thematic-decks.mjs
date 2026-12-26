@@ -51,6 +51,12 @@ export const themedNote = makeThemedDeck((_, theme) => {
     'Um plano para dar certo em ' + setting,
     'Uma habilidade útil para ' + setting,
     'Algo que poderia dar errado em ' + setting,
+    'Um som que você ouviria em ' + setting,
+    'Uma frase para dizer antes de ' + setting,
+    'Uma cena que você filmaria em ' + setting,
+    'Uma reação depois de ' + setting,
+    'Uma lembrança que você traria de ' + setting,
+    'Uma pessoa que você convidaria para ' + setting,
   ]);
 });
 

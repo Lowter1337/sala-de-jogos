@@ -1,6 +1,6 @@
 # Nota Secreta
 
-Jogo de festa para 2 a 10 pessoas no navegador. Em cada rodada, todos recebem o mesmo tema. Só quem vai adivinhar fica sem ver a nota. Os demais escrevem exemplos que valem aquela nota. Cada pessoa adivinha uma vez na partida.
+Jogo de festa para 2 a 10 pessoas no navegador. Em cada rodada, todos recebem o mesmo tema. Só quem vai adivinhar fica sem ver a nota. Os demais escrevem exemplos que valem aquela nota. O anfitrião pode escolher de 2 a 30 rodadas ou manter uma vez por pessoa. A vez de adivinhar circula entre os jogadores.
 
 O catálogo também inclui **Resposta Falsa**, para 3 a 8 pessoas. Todos inventam respostas para a mesma pergunta, votam na opção que acham verdadeira e ganham pontos por acertar ou enganar os amigos. O anfitrião pode escolher entre onze temas ou misturá-los e definir partidas de 4, 6 ou 8 rodadas.
 

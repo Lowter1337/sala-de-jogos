@@ -89,6 +89,7 @@ let polling = false;
 let revision = 0;
 let serverClock;
 let matchLength = 6;
+let noteRounds;
 let intruderDifficulty = 'normal';
 let intruderReserveTarget = 1;
 let intruderShorterLimit = 2;
@@ -1736,6 +1737,13 @@ function renderGame() {
   let content;
   if (phase === 'lobby') {
     let settings = '';
+    if (owner && gameKey === 'nota-secreta') settings = `<div class="room-settings">
+      <div><label for="note-rounds">Número de rodadas</label>
+      <select id="note-rounds" aria-describedby="note-rounds-help">
+        <option value="">Uma vez por pessoa (${players.length} rodadas)</option>
+        ${state.lengths.map(length => `<option ${length === noteRounds ? 'selected' : ''}>${length}</option>`).join('')}
+      </select>
+      <p class="muted" id="note-rounds-help">A vez de adivinhar passa para a próxima pessoa a cada rodada.</p></div></div>`;
     if (owner && alibiGame) settings = `<div class="room-settings">
       <div><label for="alibi-difficulty">Dificuldade</label><select id="alibi-difficulty">
       <option value="all">Todas as dificuldades</option>${Object.entries(state.alibi.levels).map(([key, label]) =>
@@ -1860,7 +1868,7 @@ function renderGame() {
   } else if (top5) {
     content = top5Content(state, owner, nameOf);
   } else {
-    content = `<p class="eyebrow">Rodada ${number} de ${players.length}</p><h2>${escape(round.theme)}</h2>
+    content = `<p class="eyebrow">Rodada ${number} de ${state.total}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
     if (phase === 'clues') {
       const submitted = round.clues.some(clue => clue.id === me);
@@ -1882,7 +1890,7 @@ function renderGame() {
       } else {
         content += `<div class="result"><div><span class="note">${round.note}</span>Nota secreta</div>
           <div><span class="note">${round.guess}</span>Palpite</div><div><span class="note">+${round.points}</span>Pontos</div></div>
-          ${owner ? `<button class="primary" data-action="next">${number === players.length ? 'Ver resultado final' : 'Próxima rodada'}</button>` : '<p class="muted">Aguardando o anfitrião avançar.</p>'}`;
+          ${owner ? `<button class="primary" data-action="next">${number === state.total ? 'Ver resultado final' : 'Próxima rodada'}</button>` : '<p class="muted">Aguardando o anfitrião avançar.</p>'}`;
       }
     }
   }
@@ -1983,6 +1991,7 @@ game.addEventListener('change', event => {
   });
   if (event.target.id === 'timeline-laps') timelineLapCount = Number(event.target.value);
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
+  if (event.target.id === 'note-rounds') noteRounds = event.target.value ? Number(event.target.value) : undefined;
   if (event.target.id === 'match-length') {
     matchLength = Number(event.target.value);
     if (intruder) updateIntruderRollover();
@@ -2436,6 +2445,7 @@ game.addEventListener('click', async event => {
   }
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
+    noteRounds: button.dataset.action === 'start' && gameKey === 'nota-secreta' ? noteRounds : undefined,
     intruderDifficulty: intruder ? intruderDifficulty : undefined,
     categories: button.dataset.action === 'start' && state.themeLobby ? [...selectedThemes] : undefined,
     alibiCase: alibiGame ? alibiCase : undefined, alibiDifficulty: alibiGame ? alibiDifficulty : undefined,

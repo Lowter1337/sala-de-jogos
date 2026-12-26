@@ -73,9 +73,15 @@ const noteEveryday = [
   'Uma desculpa para chegar atrasado no churrasco', 'Um prato que rouba a cena na festa junina',
   'Uma reação quando a bola acerta a trave no último minuto', 'Um perrengue clássico no ônibus lotado',
   'Uma mensagem que só aparece no grupo da família', 'Uma surpresa no pote de sorvete da geladeira',
+  'Uma coisa para fazer durante uma queda de energia', 'Um pedido que você faria ao gênio da lâmpada',
+  'Uma forma de comemorar uma boa notícia', 'Uma coisa para guardar numa cápsula do tempo',
+  'Algo para levar a um amigo que ficou doente', 'Um nome para uma loja de bairro',
+  'Uma coisa para comprar numa feira de domingo', 'Uma tarefa para fazer antes que comece a chover',
+  'Um objeto que merece estar num museu do cotidiano', 'Uma coisa que dá para consertar com fita adesiva',
 ];
 const noteCategories = ['Misturar temas', 'Dia a dia', ...Object.keys(themedNote)];
 const noteDeck = { 'Dia a dia': noteEveryday, ...themedNote };
+const noteLengths = Array.from({ length: 29 }, (_, index) => index + 2);
 
 export class GameError extends Error {}
 export function requireGame(ok, message) {
@@ -95,7 +101,7 @@ function startRound(room) {
   const { prompt: theme, theme: category } = drawThemedCard(room, available, randomInt);
   room.used.add(theme);
   room.round = {
-    guesser: room.players[room.index].id,
+    guesser: room.players[room.index % room.players.length].id,
     note: randomInt(11),
     theme, category,
     clues: new Map(),
@@ -181,7 +187,7 @@ function gameView(room, player) {
   if (common.game === 'top-5') return { ...common, ...top5View(room, player) };
   return {
     ...common,
-    categories: noteCategories,
+    categories: noteCategories, lengths: noteLengths, total: room.noteRounds ?? room.players.length,
     round: round && {
       guesser: round.guesser, theme: round.theme, category: round.category,
       note: revealed || player.id !== round.guesser ? round.note : undefined,
@@ -415,7 +421,9 @@ function gameAct(room, player, data) {
   switch (data.action) {
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
+      requireGame(data.noteRounds === undefined || noteLengths.includes(data.noteRounds), 'Escolha de 2 a 30 rodadas.');
       setGameThemes(room, data, noteCategories, requireGame, 'Dia a dia');
+      room.noteRounds = data.noteRounds ?? room.players.length;
       startRound(room);
       break;
     case 'clue': {
@@ -436,7 +444,7 @@ function gameAct(room, player, data) {
       break;
     case 'next':
       requireGame(host && room.phase === 'result' && data.number === room.index + 1, 'A rodada ainda não pode avançar.');
-      if (room.index + 1 === room.players.length) {
+      if (room.index + 1 >= (room.noteRounds ?? room.players.length)) {
         room.round = null;
         room.phase = 'finished';
       } else {
@@ -449,6 +457,7 @@ function gameAct(room, player, data) {
       room.phase = 'lobby';
       room.index = 0;
       room.used.clear();
+      delete room.noteRounds;
       for (const member of room.players) member.score = 0;
       break;
     default:
