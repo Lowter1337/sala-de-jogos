@@ -17,6 +17,7 @@ export function startPractice(room, human, options = {}) {
   const relicFree = room.game === 'atlas-dos-vinculos' && options.atlasScenario === 'relic-free';
   const relicLesson = room.game === 'atlas-dos-vinculos' && (options.atlasScenario === 'relic' || relicFree);
   if (relicFree) room.practice.atlasFree = true;
+  if (room.game === 'atlas-dos-vinculos' && !relicLesson) room.practice.atlasExpanded = true;
   const seats = relicLesson ? 4 : practiceCounts[room.game] ?? 2;
   const bots = ['Bia', 'Caio', 'Duda', 'Lia', 'Rafa', 'Nina', 'Ivo', 'Júlia', 'Leo'].slice(0, seats - 1)
     .map(name => addPlayer(room, name + ' (bot)'));
@@ -69,7 +70,7 @@ export function startPractice(room, human, options = {}) {
     case 'atlas-dos-vinculos':
       if (relicFree) advanceAtlasFreeBots(room, human);
       else if (relicLesson) startAtlasRelicLesson(room, human);
-      else startAtlasLesson(room, human, bot);
+      else startAtlasExpansionLesson(room, human, bot);
       break;
     case 'expedicao-ao-arquivo':
       startArchiveLesson(room, human, bot);
@@ -291,17 +292,49 @@ function playAtlasLessonBot(room, bot) {
   practiceDo(room, bot, 'atlas-end');
 }
 
-function startAtlasLesson(room, human, bot) {
+const lessonGear = atlasCards.find(card => card.name === 'Estandarte de Desafio');
+const lessonSecondLeader = atlasCards.find(card => card.name === 'Ramalho');
+const atlasExpansionActions = [
+  ['atlas-play-all'], ['atlas-buy', { slot: 0, card: lessonGear.id }], ['atlas-rotate'], ['atlas-end'],
+  ['atlas-play', { card: lessonGear.id }], ['atlas-play-all'], ['atlas-move', { to: 20 }], ['atlas-move', { to: 21 }],
+  ['atlas-hunt'], ['atlas-move', { to: 20 }], ['atlas-duel'],
+];
+
+function startAtlasExpansionLesson(room, human, bot) {
   room.practice.step = 0;
   const match = room.atlas;
-  // Keep the real turn engine, with a stocked market and rehearsed draws in this room.
   match.limit = 3;
+  match.fixedWeather = 0;
   match.timing = { label: 'Treino guiado', seconds: 30 * 60 };
   match.until = Date.now() + match.timing.seconds * 1000;
-  match.market[0] = lessonCreature.id;
-  match.members[bot.id].deck.push(lessonRival.id);
-  playAtlasLessonBot(room, bot);
-  setLessonHand(match.members[human.id], [1, 1, 1, 0, 0]);
+  if (match.active === bot.id) practiceDo(room, bot, 'atlas-end');
+  const member = match.members[human.id];
+  const rival = match.members[bot.id];
+  const roster = [member.lead, ...member.battleDeck].filter(id => id !== lessonSecondLeader.id);
+  Object.assign(member, {
+    place: 4, visits: [0, 4], lead: roster[0],
+    battleDeck: [...roster.slice(1), lessonSecondLeader.id, lessonCreature.id],
+  });
+  rival.battleDeck = [rival.lead, ...rival.battleDeck].filter(id => atlasCards[id].era !== lessonRival.era);
+  Object.assign(rival, { place: 20, visits: [0, 20], lead: lessonRival.id });
+  match.wild[21] = { card: lessonSecondLeader.id };
+  match.gearMarket[0] = lessonGear.id;
+  setLessonHand(member, [1, 1, 1, 0, 0]);
+}
+
+function actAtlasExpansionLesson(room, human, data) {
+  const [action, details = {}] = atlasExpansionActions[room.practice.step];
+  const bot = room.players[1];
+  requireGame(data.action === action && Object.entries(details).every(([key, value]) => data[key] === value) &&
+    (action !== 'atlas-duel' || data.target === bot.id), 'Siga a ação destacada para avançar no treino.');
+  act(room, human, data);
+  if (action === 'atlas-end') {
+    practiceDo(room, bot, 'atlas-end');
+    const member = room.atlas.members[human.id];
+    setLessonHand(member, [lessonGear.id, 2, 2, 0, 0]);
+  }
+  room.practice.step++;
+  room.practice.done = room.practice.step === atlasExpansionActions.length;
 }
 
 function actAtlasLesson(room, human, data) {
@@ -817,7 +850,8 @@ export function actPractice(room, human, data) {
       advanceAtlasFreeBots(room, human);
       return;
     }
-    return room.atlas.relic ? actAtlasRelicLesson(room, human, data) : actAtlasLesson(room, human, data);
+    if (room.atlas.relic) return actAtlasRelicLesson(room, human, data);
+    return room.practice.atlasExpanded ? actAtlasExpansionLesson(room, human, data) : actAtlasLesson(room, human, data);
   }
   if (room.game === 'expedicao-ao-arquivo') return actArchiveLesson(room, human, data);
   act(room, human, data);

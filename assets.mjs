@@ -67,6 +67,7 @@ export const assets = [
   ['/atlas-ui.js', 'atlas-ui.js', 'text/javascript'],
   ['/midia/atlas/tutorial/como-jogar.mp4', 'midia/atlas/tutorial/como-jogar.mp4', 'video/mp4'],
   ['/midia/atlas/tutorial/capa.jpg', 'midia/atlas/tutorial/capa.jpg', 'image/jpeg'],
+  ['/midia/atlas/tutorial/mapa42.vtt', 'midia/atlas/tutorial/mapa42.vtt', 'text/vtt; charset=utf-8'],
   ['/midia/jogos/atlas-capa.png', 'midia/jogos/atlas-capa.png', 'image/png'],
   ...atlasCards.filter(card => !card.icon).map(({ id }) => {
     const file = 'midia/atlas/cartas/' + id + '.jpg';
@@ -101,7 +102,7 @@ export const assets = [
   ['/top-5', 'top-5.html', 'text/html'],
   ['/leilao-de-conhecimento', 'leilao-de-conhecimento.html', 'text/html'],
   ['/creditos-imagens', 'creditos-imagens.html', 'text/html'],
-  ...[...Array(36).keys()].filter(cue => cue !== 16).map(cue => ['/midia/sala/treino/' + cue + '.mp3', 'midia/sala/treino/' + cue + '.mp3', 'audio/mpeg']),
+  ...[...Array(48).keys()].filter(cue => cue !== 16).map(cue => ['/midia/sala/treino/' + cue + '.mp3', 'midia/sala/treino/' + cue + '.mp3', 'audio/mpeg']),
   ['/app.js', 'app.js', 'text/javascript'],
   ['/text-match.mjs', 'text-match.mjs', 'text/javascript'],
   ['/catalogo.js', 'catalogo.js', 'text/javascript'],

@@ -394,7 +394,7 @@ export function atlasAct(room, player, data, { requireGame, randomInt }) {
     const scenario = data.atlasScenario ?? 'classic';
     requireGame(atlasScenarios.some(item => item.id === scenario), 'Escolha um cenário válido.');
     const teams = data.groupMembers ?? [];
-    const expanded = !room.practice || room.practice.atlasFree;
+    const expanded = !room.practice || room.practice.atlasFree || room.practice.atlasExpanded;
     const order = atlasShuffle(room.players.map(({ id }) => id), randomInt);
     room.atlas = {
       order, limit: timing.rounds, timing, weather: 0, expanded,

@@ -110,13 +110,12 @@ function atlasHud(state, escape, now) {
           ${atlas.expanded ? `<p>${atlas.places.length} locais · Covis marcados com ♜</p>` : ''}</div>
           <p>${escape(atlas.weather[1])}</p></div>
         <div class="atlas-map-scroll" tabindex="0" aria-label="Mapa do arquipélago"><div class="atlas-map" data-expanded="${atlas.expanded}">
-          ${atlas.places.map(place => {
+          ${[...atlas.places].sort((a, b) => a.row - b.row || a.column - b.column).map(place => {
             const occupants = atlas.members.filter(member => member.place === place.id);
             const east = linked(place.id, atlasTileByPosition.get((place.column + 1) + ',' + place.row));
             const south = linked(place.id, atlasTileByPosition.get(place.column + ',' + (place.row + 1)));
             const available = canUse && !paused && !counting && resources.passos > 0 && linked(mine.place, place.id);
-            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}" data-atlas-place="${place.id}" data-relic-place="${Boolean(relic && relic.place === place.id)}"
-              style="grid-column:${place.column + 1};grid-row:${place.row + 1}">
+            return `<div class="atlas-tile ${east ? 'atlas-east' : ''} ${south ? 'atlas-south' : ''}" data-atlas-place="${place.id}" data-relic-place="${Boolean(relic && relic.place === place.id)}">
               <button type="button" class="atlas-node" data-region="${place.region}" data-current="${mine.place === place.id}"
                 data-atlas-action="atlas-move" data-atlas-value="${place.id}" ${available ? '' : 'disabled'}>
                 <span class="atlas-symbol" aria-hidden="true">${icons[place.kind]}</span>

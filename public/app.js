@@ -370,7 +370,7 @@ if (atlasPracticeDialog) {
     <h2 id="atlas-practice-title">Escolha o treino</h2>
     <label for="atlas-practice-scenario">Cenário do treino</label>
     <select id="atlas-practice-scenario">
-      <option value="classic">Expedição clássica · recrutar, evoluir e duelar</option>
+      <option value="classic">Expedição clássica · loja, guardião e duelo</option>
       <option value="relic">A Relíquia do Porto · treino guiado</option>
       <option value="relic-free">A Relíquia do Porto · modo livre com bots</option>
     </select>
@@ -416,6 +416,20 @@ const atlasPracticeSteps = [
   ['Clique em Jogar todas. Triscasca Serrano será seu líder e a mão vai gerar a força necessária para o duelo.', '[data-atlas-action="atlas-play-all"]', 10],
   ['Clique na Estação das Marés, ligada ao porto. Lá está o bot com uma criatura do tipo Maré.', '[data-atlas-action="atlas-move"][data-atlas-value="5"]', 11],
   ['Na seção Duelos, confira a vantagem de Raiz sobre Maré e clique em Duelar. O ataque custa 3 de força.', '[data-atlas-action="atlas-duel"]', 12],
+];
+
+const atlasExpansionPracticeSteps = [
+  ['Você começa na Coroa Verde. Clique em Jogar todas. Os Cadernos da sua mão geram a pesquisa usada na loja.', '[data-atlas-action="atlas-play-all"]', 36],
+  ['Na Loja de equipamentos, compre o Estandarte de Desafio por quatro de pesquisa. Ele passa pelo descarte antes de aparecer na sua mão.', '[data-atlas-action="atlas-buy"][data-atlas-value^="0:"]', 37],
+  ['Em Duelos, use Trocar líder. A próxima criatura do baralho de batalha assume a frente por uma pesquisa. Esse baralho é separado da sua mão.', '[data-atlas-action="atlas-rotate"]', 38],
+  ['Encerre o turno. Bia joga e, no treino, o Estandarte comprado vem na próxima mão.', '[data-atlas-action="atlas-end"]', 39],
+  ['Jogue o Estandarte de Desafio para ganhar três de força. Equipamentos só dão seus recursos e efeitos quando você os joga.', 'gear', 40],
+  ['Jogue as cartas restantes para ganhar passos, força e guarda. Você vai precisar de dois de força no covil e três no duelo.', '[data-atlas-action="atlas-play-all"]', 41],
+  ['Clique na Serra das Garças. Cada movimento usa um passo e segue uma ligação no tabuleiro.', '[data-atlas-action="atlas-move"][data-atlas-value="20"]', 42],
+  ['Entre na Mata dos Sinos. Os covis do mapa abrigam guardiões e mostram a ameaça e o poder do seu líder antes do ataque.', '[data-atlas-action="atlas-move"][data-atlas-value="21"]', 43],
+  ['Clique em Batalhar e gaste dois de força. Com poder suficiente, você ganha carga. Depois do combate, a próxima criatura vira sua líder.', '[data-atlas-action="atlas-hunt"]', 44],
+  ['Volte para a Serra das Garças, onde Bia está esperando. Para duelar, vocês precisam estar na mesma casa, fora de áreas seguras.', '[data-atlas-action="atlas-move"][data-atlas-value="20"]', 45],
+  ['Veja em Duelos a vantagem do tipo Raiz sobre Maré. Clique em Duelar para gastar três de força. A guarda da rival pode absorver parte do dano.', '[data-atlas-action="atlas-duel"]', 46],
 ];
 
 const atlasRelicPracticeSteps = [
@@ -504,6 +518,12 @@ function practiceInstruction() {
     return atlasRelicPracticeSteps[practice.step];
   }
   if (Number.isInteger(practice.step) && atlasGame) {
+    if (state.atlas.expanded) {
+      if (practice.done) return ['Treino concluído. Você comprou e usou um equipamento, trocou de líder, venceu um guardião e duelou com vantagem. Confira o diário de bordo.', '.atlas-log', 47];
+      const [tip, target, cue] = atlasExpansionPracticeSteps[practice.step];
+      const gear = state.atlas.cards.find(card => card.name === 'Estandarte de Desafio');
+      return [tip, target === 'gear' ? '[data-atlas-action="atlas-play"][data-atlas-value="' + gear.id + '"]' : target, cue];
+    }
     if (practice.done) return ['Treino concluído. Você recrutou e evoluiu Triscasca e duelou com vantagem de tipo. Veja o efeito e o registro do duelo.', '', 3];
     return atlasPracticeSteps[practice.step];
   }
@@ -580,7 +600,9 @@ function showPracticeHint() {
   const cityGuided = Boolean(state.practice.cityCycles);
   const guided = cityGuided || Number.isInteger(state.practice.step);
   const relicGuided = atlasGame && state.atlas.scenario === 'relic';
-  const steps = eightGame ? state.practice.eight.total : atlasGame ? (relicGuided ? atlasRelicPracticeSteps.length : atlasPracticeSteps.length) : archivePracticeSteps.length;
+  const steps = eightGame ? state.practice.eight.total : atlasGame
+    ? (relicGuided ? atlasRelicPracticeSteps : state.atlas.expanded ? atlasExpansionPracticeSteps : atlasPracticeSteps).length
+    : archivePracticeSteps.length;
   practicePanel.classList.toggle('practice-panel-guided', guided);
   practicePanel.querySelector('[data-practice-heading]').textContent = guided
     ? state.practice.done ? 'Treino concluído' : cityGuided ? 'Modo treino · Ciclo ' + state.city.day + ' de ' + state.practice.cityCycles : 'Modo treino · Etapa ' + (state.practice.step + 1) + ' de ' + steps
