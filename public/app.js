@@ -921,7 +921,9 @@ function timelineReserveOptions(marked, unmarked, draws, reserve, limit) {
 
 function timelineBestReserve(marked, unmarked, draws, safeChoice, target) {
   let best = safeChoice;
-  let floor = target + 1;
+  const initial = [...marked, ...unmarked.filter(deck => safeChoice.includes(deck.theme))];
+  const achieved = Math.min(...timelineRolloverForecast(initial, draws).distribution.map(deck => deck.leftMin));
+  let floor = Math.max(achieved, target) + 1;
   let ceiling = Math.min(...marked.map(deck => deck.remaining));
   while (floor <= ceiling) {
     const reserve = Math.floor((floor + ceiling) / 2);
@@ -941,6 +943,18 @@ function timelineCombinedPlan(marked, unmarked, lapsOptions, players, currentLap
     const combinations = timelineReserveOptions(marked, unmarked, draws, reserve);
     if (combinations.length) return { laps, draws, combinations };
   }
+}
+
+function timelineHighlightReserve(combinations, marked, unmarked, draws, target) {
+  if (!combinations.length) return;
+  const strongest = timelineBestReserve(marked, unmarked, draws, combinations[0], target);
+  const key = JSON.stringify(strongest);
+  if (!combinations.some(themes => JSON.stringify(themes) === key)) {
+    if (combinations.length === 4) combinations.pop();
+    combinations.push(strongest);
+    combinations.sort((a, b) => a.length - b.length);
+  }
+  return key;
 }
 
 function timelineCombinationMarkup(themes, marked, unmarked, draws, { recommended = false, fewest = false, laps } = {}) {
@@ -1005,23 +1019,20 @@ function updateTimelineRollover() {
   if (suggestion && !meetsCurrent) {
     const unmarked = state.timelineDeckStatus.filter(deck => !selectedThemes.has(deck.theme));
     const combinations = timelineReserveOptions(decks, unmarked, rounds + 1, timelineReserve);
-    const strongest = combinations.length ? timelineBestReserve(decks, unmarked, rounds + 1, combinations[0], timelineReserve) : null;
-    const sameThemes = (a, b) => a.length === b.length && a.every((theme, i) => theme === b[i]);
-    if (strongest && !combinations.some(themes => sameThemes(themes, strongest))) {
-      if (combinations.length === 4) combinations.pop();
-      combinations.push(strongest);
-      combinations.sort((a, b) => a.length - b.length);
-    }
+    const strongest = timelineHighlightReserve(combinations, decks, unmarked, rounds + 1, timelineReserve);
     const combined = combinations.length ? null
       : timelineCombinedPlan(decks, unmarked, state.laps, state.players.length, timelineLapCount, maxSafe, timelineReserve);
+    const combinedStrongest = combined && timelineHighlightReserve(combined.combinations, decks, unmarked, combined.draws, timelineReserve);
     suggestion.innerHTML = combinations.length ? `<h3>Temas extras para manter ${timelineLapCount} ${timelineLapCount === 1 ? 'carta' : 'cartas'} por pessoa</h3>
       <p class="muted">As faixas variam conforme o sorteio e já incluem a carta inicial da mesa.</p>
-      <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1, { recommended: sameThemes(themes, strongest) })).join('')}</div>`
+      <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1, { recommended: JSON.stringify(themes) === strongest })).join('')}</div>`
       : combined ? `<h3>Ajuste combinado</h3>
         <p>A maior duração possível com os temas marcados é de <strong>${combined.laps} ${combined.laps === 1 ? 'carta' : 'cartas'} por pessoa</strong>.
           São ${combined.draws - 1} cartas jogadas + 1 carta inicial da mesa.</p>
         <div class="intruder-combinations">${combined.combinations.map((themes, index) =>
-          timelineCombinationMarkup(themes, decks, unmarked, combined.draws, { laps: combined.laps, fewest: index === 0 })).join('')}</div>`
+          timelineCombinationMarkup(themes, decks, unmarked, combined.draws, {
+            laps: combined.laps, fewest: index === 0, recommended: JSON.stringify(themes) === combinedStrongest,
+          })).join('')}</div>`
       : `<p class="muted">Nenhum conjunto de temas extras comporta essa duração${timelineReserve ? ' e garante a meta' : ''} com a seleção atual.</p>`;
     suggestion.hidden = false;
   }
