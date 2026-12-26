@@ -5,7 +5,7 @@ import { distortAct, distortView } from './distorcao.mjs';
 import { configureRoomGroups, handlePairInvite, prepareRoomGroups, roomGroupsView } from './room-groups.mjs';
 import { atlasAct, atlasView } from './atlas.mjs';
 import { cityAct, cityView } from './cidade.mjs';
-import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
+import { activeThemes, applyLobbyThemeAction, drawThemedCard, lobbyThemeView, setGameThemes } from './theme-selection.mjs';
 import { bluffAct, bluffView } from './bluff.mjs';
 import { identityAct, identityView } from './identity.mjs';
 import { forbiddenAct, forbiddenView } from './forbidden.mjs';
@@ -106,6 +106,8 @@ function startRound(room) {
 export function view(room, player) {
   const state = gameView(room, player);
   if (room.openingAt > Date.now()) state.openingAt = room.openingAt;
+  const themeLobby = lobbyThemeView(room, state.categories, player);
+  if (themeLobby) state.themeLobby = themeLobby;
   Object.assign(state, roomGroupsView(room, state, player));
   state.scoreboard = {
     ...scoreboardSnapshot(state),
@@ -316,6 +318,9 @@ function committedScoreboard(room, state, player) {
 function scoreableAct(room, player, data) {
   requireGame(!(room.openingAt > Date.now()), 'Aguarde a contagem para começar a partida.');
   if (room.openingAt !== undefined) delete room.openingAt;
+  if (data.action === 'theme-select' || data.action === 'theme-vote') {
+    return applyLobbyThemeAction(room, gameView(room, player).categories, player, data, requireGame);
+  }
   if (['pair-send', 'pair-accept', 'pair-decline', 'pair-cancel', 'pair-leave'].includes(data.action)) {
     return handlePairInvite(room, player, data, requireGame);
   }
@@ -323,14 +328,19 @@ function scoreableAct(room, player, data) {
     return configureRoomGroups(room, player, data, { requireGame, randomInt });
   }
   if (data.action === 'start' && player === room.players[0] && room.phase === 'lobby') {
+    const themes = lobbyThemeView(room, gameView(room, player).categories, player);
+    const categories = data.categories !== undefined ? data.categories : data.category === undefined ? themes?.selected : undefined;
     const setup = prepareRoomGroups(room, data, { requireGame, randomInt });
     const nativeGroups = ['arquivo-de-alibis', 'top-5', 'expedicao-ao-arquivo', 'atlas-dos-vinculos'].includes(room.game);
     gameAct(room, player, {
       ...data,
+      categories,
       archiveMode: room.game === 'expedicao-ao-arquivo' && room.groupSetup ? setup.mode : data.archiveMode,
       groupMembers: nativeGroups ? setup.groups?.map(group => group.members) : undefined,
     });
     room.matchGroups = nativeGroups ? undefined : setup.groups;
+    if (themes && Array.isArray(room.categories)) room.lobbyThemes = [...room.categories];
+    delete room.lobbyThemeVotes;
     if (!room.practice) scheduleMatchOpening(room);
     return;
   }

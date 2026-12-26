@@ -128,6 +128,7 @@ const server = createServer(async (req, res) => {
         const code = randomInt(36 ** 6).toString(36).padStart(6, '0').toUpperCase();
         const room = { code, game, publicRoom: path === '/api/create' && data.publicRoom === true,
           phase: 'lobby', index: 0, players: [], used: new Set() };
+        if (path === '/api/create' && typeof data.theme === 'string' && data.theme.length <= 100) room.lobbyThemeHint = data.theme;
         const player = addPlayer(room, name);
         if (game === 'noite-de-jogos') initializeNight(room);
         if (path === '/api/practice') startPractice(room, player, data);

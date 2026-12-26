@@ -94,6 +94,9 @@ let intruderReserveTarget = 1;
 let intruderShorterLimit = 2;
 let roundTime = 60;
 let selectedThemes;
+let pendingThemeSelection;
+let themeSelectionTimer;
+let themeBallotDraft;
 let rankingMode = 'casa';
 let top5Cycles = 2;
 let top5Ballot = new Set();
@@ -204,7 +207,7 @@ byId('entry-form').onsubmit = async event => {
   byId('entry-submit').disabled = true;
   showError();
   try {
-    const data = await api(mode, { name: byId('name').value, code: byId('code').value, game: gameKey, publicRoom: publicRoom.checked });
+    const data = await api(mode, { name: byId('name').value, code: byId('code').value, game: gameKey, publicRoom: publicRoom.checked, theme: mode === 'create' ? themeFromLink : undefined });
     session = { code: data.state.code, token: data.token };
     history.replaceState(null, '', roomLink());
     update(data.state);
@@ -621,6 +624,11 @@ function update(next) {
   if (race && state?.round?.stage !== next.round?.stage) draft = undefined;
   if (impostor && state?.round?.wave !== next.round?.wave) draft = undefined;
   const previous = state;
+  if (next.phase !== 'lobby' || previous?.code !== next.code) {
+    pendingThemeSelection = undefined;
+    themeBallotDraft = undefined;
+    clearTimeout(themeSelectionTimer);
+  }
   if (archive && next.practice && (previous?.code !== next.code || previous.practice?.step !== next.practice.step || next.practice.done && !previous.practice?.done)) {
     archiveTab = next.practice.done ? 'mission' : archivePracticeSteps[next.practice.step]?.[3] ?? 'map';
   }
@@ -779,8 +787,7 @@ function intruderDeckStatus() {
 
 function themeSettings() {
   const categories = roomThemeOptions();
-  selectedThemes ??= new Set(categories.includes(themeFromLink) ? [themeFromLink] :
-    categories.filter(theme => !limite || theme !== 'Contas e medidas'));
+
   return `<fieldset class="theme-picker">
     <legend>${mentira ? 'Temas das cartas da casa' : 'Temas da partida'}</legend>
     <p class="muted" id="theme-count" aria-live="polite">${selectedThemes.size} de ${categories.length} selecionados</p>
@@ -793,6 +800,52 @@ function themeSettings() {
     }).join('')}</div>
     <button class="text-button" type="button" data-all-themes>${selectedThemes.size === categories.length ? 'Limpar seleção' : 'Selecionar todos'}</button>
   </fieldset>`;
+}
+
+function lobbyThemeBallot(owner) {
+  const { selected, counts, voters, own } = state.themeLobby;
+  const selectedNames = new Set(selected);
+  const choices = themeBallotDraft?.code === state.code ? themeBallotDraft.themes : new Set(own);
+  const highest = Math.max(...Object.values(counts));
+  const open = game.querySelector('.theme-ballot')?.open ?? !owner;
+  const edited = choices.size !== own.length || own.some(theme => !choices.has(theme));
+  return `<details class="theme-picker theme-ballot" ${open ? 'open' : ''}>
+    <summary>Votação de temas · ${voters} de ${state.players.length} votaram</summary>
+    <p class="theme-ballot-selection"><strong>Temas marcados pelo anfitrião</strong>
+      <span>${selected.length ? selected.map(escape).join(' · ') : 'Nenhum tema marcado ainda.'}</span></p>
+    <form id="theme-ballot-form">
+      <p class="muted">Marque os temas que você quer jogar e salve seus votos.</p>
+      <div class="theme-options">${roomThemeOptions().map(theme => `<label class="theme-option">
+        <input type="checkbox" data-theme-vote value="${escape(theme)}" ${choices.has(theme) ? 'checked' : ''}>
+        <span>${escape(theme)}${selectedNames.has(theme) ? '<small>Selecionado</small>' : ''}</span>
+        <strong class="theme-vote-count">${counts[theme]} ${counts[theme] === 1 ? 'voto' : 'votos'}</strong>
+      </label>`).join('')}</div>
+      <div class="actions"><button class="primary" type="submit" ${edited ? '' : 'disabled'}>Salvar votos</button>
+        ${owner && highest > 0 ? '<button class="secondary" type="button" data-theme-leaders>Usar os mais votados</button>' : ''}</div>
+    </form></details>`;
+}
+
+function queueThemeSelection() {
+  pendingThemeSelection = { code: state.code, themes: [...selectedThemes] };
+  clearTimeout(themeSelectionTimer);
+  themeSelectionTimer = setTimeout(saveThemeSelection, 150);
+}
+
+async function saveThemeSelection() {
+  const pending = pendingThemeSelection;
+  if (!pending || state?.phase !== 'lobby' || pending.code !== state.code) return;
+  if (busy || reconnecting) {
+    themeSelectionTimer = setTimeout(saveThemeSelection, 250);
+    return;
+  }
+  const saved = await send('theme-select', { themes: pending.themes });
+  if (pending !== pendingThemeSelection) return;
+  pendingThemeSelection = undefined;
+  if (!saved) {
+    const error = errorBox.textContent;
+    render();
+    if (!reconnecting) showError(error);
+  }
 }
 
 function refreshRoundClock() {
@@ -1743,7 +1796,9 @@ function renderGame() {
       <input type="checkbox" id="answer-assist" ${assist ? 'checked' : ''}>
       <span><strong>Mostrar alternativas de resposta</strong><small>${race ? 'Quatro opções a partir da terceira pista.' : 'A dupla pode escolher entre as opções e descobrir quais entram no painel.'}</small></span>
     </label>`;
-    const themes = owner && !atlasGame && !cityGame && !gambGame && !feiraGame && !alibiGame ? themeSettings() : '';
+    if (state.themeLobby) selectedThemes = new Set(pendingThemeSelection?.code === code
+      ? pendingThemeSelection.themes : state.themeLobby.selected);
+    const themes = state.themeLobby ? (owner ? themeSettings() : '') + lobbyThemeBallot(owner) : '';
     const groupSetup = state.groupSetup;
     const requiredPlayers = cityGame ? state.city.minimum : minimumPlayers;
     const canStart = players.length >= requiredPlayers && (atlasGame || cityGame || gambGame || feiraGame || alibiGame || selectedThemes?.size > 0) && groupSetup.canStart;
@@ -1869,6 +1924,7 @@ async function send(action, extra = {}) {
     if (action === 'ops-talk' && gambDraft.message === extra.text) gambDraft.message = '';
     if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
     update(next);
+    return true;
   } catch (error) {
     if (action.startsWith('group-') || action.startsWith('pair-')) render();
     if (!error.status || error.status >= 500 || [401, 404, 408, 429].includes(error.status)) {
@@ -1960,6 +2016,14 @@ game.addEventListener('change', event => {
     if (event.target.checked) selectedThemes.add(event.target.value);
     else selectedThemes.delete(event.target.value);
     updateThemeSelection();
+    queueThemeSelection();
+  }
+  if (event.target.hasAttribute('data-theme-vote')) {
+    const themes = new Set([...game.querySelectorAll('[data-theme-vote]:checked')].map(input => input.value));
+    themeBallotDraft = { code: state.code, themes };
+    const own = state.themeLobby.own;
+    event.target.form.querySelector('button[type="submit"]').disabled =
+      themes.size === own.length && own.every(theme => themes.has(theme));
   }
 });
 function updateIntruderRoundLimit() {
@@ -2196,8 +2260,15 @@ function updateThemeSelection() {
   game.querySelector('[data-action="start"]').disabled = !chosen;
   byId('lobby-status').textContent = chosen ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.';
 }
-game.addEventListener('submit', event => {
+game.addEventListener('submit', async event => {
   event.preventDefault();
+  if (event.target.id === 'theme-ballot-form') {
+    const draft = themeBallotDraft;
+    if (draft?.code === state.code && await send('theme-vote', { themes: [...draft.themes] }) && draft === themeBallotDraft) {
+      themeBallotDraft = undefined;
+    }
+    return;
+  }
   if (event.target.id === 'city-cupid-form') {
     const pair = new FormData(event.target);
     send('city-night-action', { target: pair.get('first'), other: pair.get('second') });
@@ -2226,6 +2297,16 @@ game.addEventListener('submit', event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if ('themeLeaders' in button.dataset) {
+    const { counts } = state.themeLobby;
+    const highest = Math.max(...Object.values(counts));
+    if (highest > 0) {
+      selectedThemes = new Set(roomThemeOptions().filter(theme => counts[theme] === highest));
+      queueThemeSelection();
+      render();
+    }
+    return;
+  }
   if ('intruderCombination' in button.dataset || 'intruderShorter' in button.dataset) {
     const { intruderShorter, intruderRounds, intruderCombination } = button.dataset;
     const rounds = Number(intruderShorter ?? intruderRounds ?? matchLength);
@@ -2238,6 +2319,7 @@ game.addEventListener('click', async event => {
     for (const theme of chosen) selectedThemes.add(theme);
     for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectedThemes.has(input.value);
     updateThemeSelection();
+    queueThemeSelection();
     byId('match-length').focus();
     return;
   }
@@ -2346,6 +2428,7 @@ game.addEventListener('click', async event => {
     selectedThemes = new Set(selectAll ? categories : []);
     for (const input of game.querySelectorAll('[data-theme]')) input.checked = selectAll;
     updateThemeSelection();
+    queueThemeSelection();
   }
   if (button.dataset.answer) {
     if (listGame) send('duel-vote', { answer: button.dataset.answer });
@@ -2354,7 +2437,7 @@ game.addEventListener('click', async event => {
   if (button.dataset.action) send(button.dataset.action, {
     guess: selection, target: selection, total: matchLength, roundTime,
     intruderDifficulty: intruder ? intruderDifficulty : undefined,
-    categories: button.dataset.action === 'start' && !atlasGame && !cityGame && !gambGame && !feiraGame && !alibiGame ? [...selectedThemes] : undefined,
+    categories: button.dataset.action === 'start' && state.themeLobby ? [...selectedThemes] : undefined,
     alibiCase: alibiGame ? alibiCase : undefined, alibiDifficulty: alibiGame ? alibiDifficulty : undefined,
     feiraRounds: feiraGame ? feiraLength : undefined,
     opsScene: gambGame ? gambScene : undefined, opsMinutes: gambGame ? gambMinutes : undefined,
