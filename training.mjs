@@ -1,3 +1,4 @@
+import { actEightPractice, eightPracticeView, startEightPractice } from './oito-naipes.mjs';
 import { advanceAtlasFreeBots } from './atlas-bots.mjs';
 import { atlasCards } from './atlas.mjs';
 import { act, addPlayer, view, requireGame } from './game.mjs';
@@ -11,7 +12,6 @@ const practiceDo = (room, player, action, data = {}) =>
   act(room, player, { ...data, action, number: room.index + 1 });
 
 export function startPractice(room, human, options = {}) {
-  requireGame(room.game !== 'mesa-dos-oito-naipes', 'O duelo é jogado em uma sala para duas pessoas.');
   room.practice = { done: false };
   room.publicRoom = false;
   const relicFree = room.game === 'atlas-dos-vinculos' && options.atlasScenario === 'relic-free';
@@ -44,6 +44,7 @@ export function startPractice(room, human, options = {}) {
     category: 'Misturar temas', total: 6, roundTime: 60, goal: 15, laps: 1,
     rankingMode: 'casa', cycles: 2, assist: true, atlasDuration: 40, atlasScenario: relicLesson ? 'relic' : undefined, feiraRounds: 4, alibiDifficulty: room.game === 'arquivo-de-alibis' ? trainingLevel : undefined,
   });
+  if (room.game === 'mesa-dos-oito-naipes') return startEightPractice(room);
   const round = room.round;
   switch (room.game) {
     case 'nota-secreta':
@@ -783,6 +784,7 @@ function alibiBotBoard(room, teammate, snapshot, clue) {
 export function actPractice(room, human, data) {
   const state = view(room, human);
   requireGame(!room.practice.done && !practiceFinished(room, state), 'Este treino terminou. Inicie outro para jogar de novo.');
+  if (room.game === 'mesa-dos-oito-naipes') return actEightPractice(room, human, data, act, requireGame);
   requireGame(data.action !== 'next' && data.action !== 'reset', 'Inicie outro treino para jogar de novo.');
   if (room.game === 'arquivo-de-alibis' && data.action === 'alibi-hint') {
     const text = alibiPracticeHints[room.practice.alibiHints];
@@ -822,5 +824,6 @@ function practiceFinished(room, state) {
 export function viewPractice(room, human) {
   const state = view(room, human);
   return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step, cityCycles: room.practice.cityCycles, atlasFree: room.practice.atlasFree,
+    eight: room.game === 'mesa-dos-oito-naipes' ? eightPracticeView(room) : undefined,
     alibiHintsLeft: room.practice.alibiHints === undefined ? undefined : alibiPracticeHints.length - room.practice.alibiHints } };
 }

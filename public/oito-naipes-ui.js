@@ -17,10 +17,11 @@ function eightHud(snapshot, escape) {
   const mine = eight.seats[eight.me];
   const otherIndex = 1 - eight.me;
   const rival = eight.seats[otherIndex];
+  const lesson = snapshot.practice?.eight;
   const active = phase === 'eight-play';
   const acting = active && !eight.effect && eight.turn === eight.me;
   const deciding = active && eight.effect?.owner === eight.me;
-  const cards = eight.drawn ? [eight.drawn, ...eight.hand] : eight.hand;
+  const cards = eight.drawn ? [eight.drawn, ...(lesson ? [] : eight.hand)] : eight.hand;
   const animation = eight.lastPlayed !== eightLastPlayed ? eight.lastPlayed : null;
   eightLastPlayed = eight.lastPlayed;
   const image = (id, staged = false) => `<img class="playing-card${staged && id === animation ? ' dealt' : ''}" src="/midia/oito-naipes/${id}.webp" alt="${escape(eightCardName(id))}" width="422" height="632" loading="lazy">`;
@@ -38,7 +39,11 @@ function eightHud(snapshot, escape) {
   </section>`;
 
   let controls;
-  if (deciding) {
+  if (snapshot.practice?.done) {
+    controls = '<h3>Treino concluído</h3><p>Você praticou os oito naipes e o uso de um espaço extra.</p>';
+  } else if (lesson?.passed) {
+    controls = `<h3>${escape(lesson.name)}</h3>` + action(snapshot.practice.step + 1 === lesson.total ? 'Concluir treino' : 'Próxima etapa', 'eight-lesson-next');
+  } else if (deciding) {
     const effect = eight.effect;
     if (effect.kind === 'olho') {
       controls = `<form id="eight-effect"><h3>Vigia</h3><p>Escolha a ordem a partir do topo. As últimas posições podem ir para o fundo.</p>
@@ -58,12 +63,12 @@ function eightHud(snapshot, escape) {
       </label><button class="primary">Confirmar</button></form>`;
     }
   } else if (acting) {
-    if (!eight.drawn && eight.canDraw) controls = action('Comprar carta', 'eight-draw') + action('Parar', 'eight-stop', canStop);
+    if (!eight.drawn && eight.canDraw) controls = action('Comprar carta', 'eight-draw') + (lesson ? '' : action('Parar', 'eight-stop', canStop));
     else controls = `${cards.length ? `<form id="eight-play">
       <label>Carta para jogar<select name="card">${cards.map(option).join('')}</select></label>
       <label id="eight-value-label" hidden>Valor<select name="value"></select></label>
       <label>Espaço na mesa<select name="slot"></select></label><button class="primary">Jogar carta</button></form>` : ''}
-      ${eight.drawn ? (eight.hand.length < 2 ? action('Guardar e passar', 'eight-keep') :
+      ${lesson ? '' : eight.drawn ? (eight.hand.length < 2 ? action('Guardar e passar', 'eight-keep') :
         `<form id="eight-keep"><label>Descarte para guardar a carta comprada<select name="card">${eight.hand.map(option).join('')}</select></label><button class="secondary">Descartar e guardar</button></form>`)
       : action('Parar', 'eight-stop', canStop)}`;
   } else if (active) {
@@ -112,6 +117,7 @@ function eightMount(container, state, send) {
         return [new Option('Espaço ' + (i + 1) + (stack.length ? ' · sobrepor' : i >= 4 ? ' · apostar 1 vida' : ''), i)];
       });
       slot.replaceChildren(...slots);
+      if (state.practice?.eight && slots.some(option => Number(option.value) === state.practice.eight.slot)) slot.value = String(state.practice.eight.slot);
       value.replaceChildren(...(current.values ?? []).map(number => new Option(number, number)));
       container.querySelector('#eight-value-label').hidden = !current.values;
       play.querySelector('button').disabled = !slots.length;

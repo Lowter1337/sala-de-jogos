@@ -290,3 +290,92 @@ export function eightAct(room, player, data, tools) {
     table.effect = effect;
   } else eightAfterEffect(room, otherBefore);
 }
+
+const eightLessons = [
+  { name: 'Olho · Vigia', draw: 'olho-2', slot: 0, tip: 'Jogue o Olho no espaço 1. Depois, organize as três cartas do topo e escolha quantas vão para o fundo.', result: 'Você definiu a ordem das próximas cartas do baralho.' },
+  { name: 'Dente · Sobrepor', draw: 'cova-7', slot: 0, mine: ['dente-2', 2], tip: 'Já há um Dente no espaço 1. Empilhe a carta comprada nesse espaço para somar os valores.', result: 'O espaço 1 agora vale 9. O Dente permite continuar empilhando ali.' },
+  { name: 'Faca · Corte', draw: 'faca-2', slot: 0, rival: ['cova-9', 9], tip: 'Jogue a Faca no espaço 1, de frente para o 9 do bot. Compare o valor antes e depois.', result: 'O 9 do bot virou 5. O corte divide por dois e arredonda para cima.' },
+  { name: 'Cadeado · Trancafiado', draw: 'cadeado-5', slot: 0, rival: ['cova-10', 10], tip: 'Jogue o Cadeado no espaço 1 para limitar a carta oposta do bot a 7.', result: 'O espaço oposto, que valia 10, ficou limitado a 7.' },
+  { name: 'Cova · Reviver', draw: 'cova-2', slot: 0, discard: 'olho-6', tip: 'Jogue a Cova no espaço 1 e escolha uma carta do descarte para somar seu valor.', result: 'A carta da Cova somou o valor escolhido, sem retirar a carta do descarte.' },
+  { name: 'Sangue · Escolha de valor', draw: 'sangue-8', slot: 1, mine: ['cova-k', 10], tip: 'Jogue o 8 de Sangue no espaço 2 e escolha 4 ou 8. Confira a diferença no seu total.', result: 'Você escolheu entre o valor cheio e a metade. A mesa mostra o total efetivo.' },
+  { name: 'Osso · Defesa Absoluta', draw: 'osso-a', slot: 0, tip: 'Jogue o Bobo da Corte no espaço 1, com valor 2, 3 ou 4. O bot vai tentar cortá-lo com uma Faca.', result: 'A Faca do bot foi bloqueada. O Bobo preservou seu valor e não conta como ás.' },
+  { name: 'Pêndulo · Troca Justa', draw: 'pendulo-7', slot: 0, tip: 'Jogue o Pêndulo no espaço 1, escolha uma carta virada da mão do bot e resolva o descarte se ficar com três cartas.', result: 'Você pegou uma carta, o bot comprou duas e as duas mãos voltaram ao limite.' },
+  { name: 'Espaço extra · Uma vida', draw: 'cova-8', slot: 4, tip: 'Jogue a carta comprada no espaço 5, marcado com 1 vida. Compare seu saldo antes e depois.', result: 'Você abriu o quinto espaço e ficou com 9 vidas.' },
+];
+
+export function startEightPractice(room, step = 0) {
+  const lesson = eightLessons[step];
+  const table = room.eight;
+  const mine = table.seats[0];
+  const bot = table.seats[1];
+  const peek = lesson.draw === 'olho-2' ? ['olho-8', 'cova-j', 'faca-4'] : [];
+  const reply = lesson.draw === 'osso-a' ? ['faca-2'] : [];
+  const positions = [...peek, ...reply, lesson.draw];
+  room.practice.step = step;
+  room.practice.eightPassed = false;
+  room.index = step;
+  room.phase = 'eight-play';
+  mine.hand = ['faca-k', 'olho-j'];
+  bot.hand = ['cova-3', 'cadeado-3'];
+  for (const seat of table.seats) {
+    seat.life = 10;
+    seat.stopped = false;
+    seat.slots = Array.from({ length: 6 }, () => []);
+  }
+  table.discard = lesson.discard ? [lesson.discard] : [];
+  for (const [seat, preset] of [[mine, lesson.mine], [bot, lesson.rival]]) {
+    if (preset) seat.slots[0].push({ id: preset[0], value: preset[1] });
+  }
+  const used = new Set([...mine.hand, ...bot.hand, ...table.discard, ...positions,
+    ...[lesson.mine?.[0], lesson.rival?.[0]].filter(Boolean)]);
+  table.deck = [...eightDeck.filter(id => !used.has(id)), ...positions];
+  table.turn = 0;
+  table.drawn = null;
+  table.effect = null;
+  table.result = null;
+  table.lastPlayed = null;
+}
+
+export function eightPracticeView(room) {
+  const lesson = eightLessons[room.practice.step];
+  return { name: lesson.name, tip: room.practice.eightPassed ? lesson.result : lesson.tip,
+    slot: lesson.slot, passed: room.practice.eightPassed, total: eightLessons.length };
+}
+
+export function actEightPractice(room, human, data, act, requireGame) {
+  const { step, eightPassed } = room.practice;
+  requireGame(data.number === room.index + 1, 'Esta etapa já terminou.');
+  if (eightPassed) {
+    requireGame(data.action === 'eight-lesson-next', 'Avance para a próxima etapa.');
+    if (step + 1 === eightLessons.length) room.practice.done = true;
+    else startEightPractice(room, step + 1);
+    return;
+  }
+
+  const table = room.eight;
+  const lesson = eightLessons[step];
+  const bot = room.players[1];
+  const botAction = (action, extra = {}) => act(room, bot, { action, number: data.number, ...extra });
+  if (!table.effect) {
+    if (!table.drawn) {
+      requireGame(data.action === 'eight-draw', 'Compre a carta preparada para esta etapa.');
+      act(room, human, data);
+      return;
+    }
+    requireGame(data.action === 'eight-play' && data.card === table.drawn && data.slot === lesson.slot,
+      'Jogue a carta comprada no espaço ' + (lesson.slot + 1) + '.');
+  }
+  act(room, human, data);
+
+  while (table.effect?.owner === 1 && table.effect.kind === 'trim') {
+    botAction('eight-resolve', { card: table.seats[1].hand[0] });
+  }
+  if (table.effect) return;
+
+  if (table.turn === 1) {
+    botAction('eight-draw');
+    if (lesson.draw === 'osso-a') botAction('eight-play', { card: table.drawn, slot: 0 });
+    else botAction('eight-keep', { card: table.seats[1].hand[0] });
+  }
+  room.practice.eightPassed = true;
+}

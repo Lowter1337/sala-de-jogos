@@ -236,7 +236,7 @@ const practiceStartButton = document.createElement('button');
 practiceStartButton.className = 'secondary practice-start';
 practiceStartButton.type = 'button';
 practiceStartButton.textContent = 'Treinar sozinho';
-if (!nightHub && !eightGame) byId('entry-form').after(practiceStartButton);
+if (!nightHub) byId('entry-form').after(practiceStartButton);
 let practiceAudioEnabled = localStorage.getItem('sala:practice-audio') !== 'off';
 let practiceAudioContext;
 let practiceAudioSource;
@@ -468,6 +468,14 @@ function cityPracticeInstruction({ city, phase, me, practice }) {
 
 function practiceInstruction() {
   const { phase, practice, round } = state;
+  if (eightGame) {
+    const lesson = practice.eight;
+    if (practice.done) return ['Você praticou os oito naipes e o uso de uma vida no espaço extra.', ''];
+    if (lesson.passed) return [lesson.tip, '[data-eight-action="eight-lesson-next"]'];
+    if (state.eight.effect?.kind === 'trim') return ['Sua mão ficou com três cartas. Escolha uma para voltar ao limite de duas.', '#eight-effect button'];
+    if (state.eight.effect) return [lesson.tip, '#eight-effect select, #eight-effect button'];
+    return [lesson.tip, state.eight.drawn ? '#eight-play [name="slot"], #eight-play button' : '[data-eight-action="eight-draw"]'];
+  }
   if (practice.cityCycles) return cityPracticeInstruction(state);
   if (practice.atlasFree && atlasGame) {
     const { atlas, me } = state;
@@ -560,14 +568,14 @@ function showPracticeHint() {
   const cityGuided = Boolean(state.practice.cityCycles);
   const guided = cityGuided || Number.isInteger(state.practice.step);
   const relicGuided = atlasGame && state.atlas.scenario === 'relic';
-  const steps = atlasGame ? (relicGuided ? atlasRelicPracticeSteps.length : atlasPracticeSteps.length) : archivePracticeSteps.length;
+  const steps = eightGame ? state.practice.eight.total : atlasGame ? (relicGuided ? atlasRelicPracticeSteps.length : atlasPracticeSteps.length) : archivePracticeSteps.length;
   practicePanel.classList.toggle('practice-panel-guided', guided);
   practicePanel.querySelector('[data-practice-heading]').textContent = guided
     ? state.practice.done ? 'Treino concluído' : cityGuided ? 'Modo treino · Ciclo ' + state.city.day + ' de ' + state.practice.cityCycles : 'Modo treino · Etapa ' + (state.practice.step + 1) + ' de ' + steps
     : state.practice.atlasFree ? 'Modo livre com bots' : 'Modo treino';
   practicePanel.querySelector('[data-practice-jump]').hidden = !guided || !target;
   const audioToggle = practicePanel.querySelector('[data-practice-audio]');
-  audioToggle.hidden = relicGuided;
+  audioToggle.hidden = relicGuided || eightGame;
   audioToggle.textContent = practiceAudioEnabled ? 'Narração ligada' : 'Narração desligada';
   audioToggle.setAttribute('aria-pressed', practiceAudioEnabled);
   practicePanel.querySelector('p').textContent = tip;
