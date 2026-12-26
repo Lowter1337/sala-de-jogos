@@ -97,14 +97,19 @@ function eightHud(snapshot, escape) {
       ${showSeat(rival, otherIndex)}
       <p class="eight-stock"><span data-eight-deck>${eight.eligibleDeck} no seu baralho de compra</span> · <span>${eight.discard} no descarte</span>
         ${active ? ' · ' + (eight.effect ? 'Habilidade ou descarte em andamento' : 'Vez de ' + escape(players[eight.turn].name)) : ''}</p>
+      <button type="button" class="eight-trash" data-eight-trash><span aria-hidden="true">&#128465;</span> Pilha de descarte <strong>${eight.discard}</strong></button>
       ${showSeat(mine, eight.me)}
     </div>
     <section class="player-panel eight-command"><div><h3>Sua mão</h3>
       <div class="hand">${eight.hand.map(handCard).join('') || '<p>Mão vazia</p>'}</div>
       ${eight.drawn ? `<div class="eight-drawn"><strong>Comprada</strong>${handCard(eight.drawn)}</div>` : ''}
-      <div class="eight-card-info" aria-live="polite"></div></div>
-      <div class="eight-controls">${eight.exchangeBlocked ? '<p role="status">A troca foi bloqueada. A carta era de outro naipe ou estava protegida.</p>' : ''}${controls}<p class="error" id="word-feedback" role="status" hidden></p></div>
-    </section></div>`;
+      <div class="eight-card-info" aria-live="polite"></div>
+      <button type="button" class="secondary" data-eight-open-skill hidden>Habilidade da carta</button></div>
+      <div class="eight-controls">${eight.exchangeBlocked ? '<p role="status">A troca foi bloqueada. A carta era de outro naipe ou estava protegida.</p>' : ''}<p class="eight-gesture-feedback" role="status" hidden></p>${controls}<p class="error" id="word-feedback" role="status" hidden></p></div>
+    </section><dialog class="eight-skill-dialog" aria-labelledby="eight-skill-title">
+      <h3 id="eight-skill-title"></h3><div data-eight-skill-content></div>
+      <form method="dialog"><button class="secondary">Fechar</button></form>
+    </dialog></div>`;
 }
 
 function eightCaptureTable(container) {
@@ -150,9 +155,13 @@ function eightMount(container, state, send, previous) {
   const hand = [eight.drawn, ...eight.hand].filter(Boolean);
   const picks = [...container.querySelectorAll('[data-eight-pick]')];
   const info = container.querySelector('.eight-card-info');
+  const openSkill = container.querySelector('[data-eight-open-skill]');
+  let inspected;
   const points = current => current.rank === 'a' && !current.skill ? '1 ou 11' : current.value;
   const inspect = current => {
     if (!current) return;
+    inspected = current;
+    openSkill.hidden = false;
     for (const button of picks) button.setAttribute('aria-pressed', String(button.dataset.eightPick === current.id));
     const title = document.createElement('strong');
     title.textContent = eightCardName(current.id) + (current.skill ? ' · ' + eightSkillNames[current.skill] : ' · ' + points(current) + ' pontos');
@@ -188,7 +197,7 @@ function eightMount(container, state, send, previous) {
       const detail = targetsOpponent && index >= 0
         ? ' · ' + (protectedCard ? 'Alvo protegido por Osso' : opposing ? 'Alvo: espaço oposto ' + (index + 1) : 'Espaço oposto vazio')
         : '';
-      container.querySelector('#eight-play-preview').textContent = index < 0 ? 'Escolha um espaço destacado na mesa.' :
+      container.querySelector('#eight-play-preview').textContent = index < 0 ? 'Arraste uma carta para um espaço destacado ou escolha o espaço com um clique.' :
         `Espaço ${index + 1} · ${value.value || points(current)} pontos da carta${cost ? ' · custa 1 vida' : ''}${stack ? ' · sobreposição' : ''}${detail}`;
       const confirm = play.querySelector('button');
       confirm.disabled = index < 0;
@@ -267,6 +276,170 @@ function eightMount(container, state, send, previous) {
         target: fields.has('target') ? Number(fields.get('target')) : undefined,
         bottom: fields.has('bottom') ? Number(fields.get('bottom')) : undefined,
       });
+    };
+  }
+  eightMountGestures(container, state, { hand, play, inspect, openSkill, inspected: () => inspected });
+}
+
+function eightMountGestures(container, state, { hand, play, inspect, openSkill, inspected }) {
+  const { eight } = state;
+  const dialog = container.querySelector('.eight-skill-dialog');
+  const trash = container.querySelector('[data-eight-trash]');
+  const trim = eight.effect?.owner === eight.me && eight.effect.kind === 'trim';
+  const hasPendingSkill = eight.effect?.owner === eight.me && ['olho', 'cova', 'pendulo'].includes(eight.effect.kind);
+  const discardForm = container.querySelector(trim ? '#eight-effect' : '#eight-keep');
+  const effectForm = container.querySelector('#eight-effect');
+  const effectHome = effectForm?.parentElement;
+  const error = container.querySelector('#word-feedback');
+  dialog.onclose = () => {
+    if (effectForm && dialog.contains(effectForm)) {
+      effectHome.append(effectForm, error);
+    }
+  };
+  const discardable = id => [...(discardForm?.elements.card?.options ?? [])].some(option => option.value === id);
+  const playable = id => [...(play?.elements.card.options ?? [])].some(option => option.value === id);
+  const notify = message => {
+    const feedback = container.querySelector('.eight-gesture-feedback');
+    feedback.textContent = message;
+    feedback.hidden = false;
+  };
+  trash.title = discardForm ? 'Arraste uma carta da mão para cá' : 'O descarte abre quando você precisa liberar espaço na mão';
+  trash.classList.toggle('eight-trash-ready', Boolean(discardForm));
+  trash.onclick = () => {
+    if (discardForm) discardForm.elements.card.focus();
+    else notify(trash.title);
+  };
+
+  const select = card => {
+    if (playable(card.id) && play.elements.card.value !== card.id) {
+      play.elements.card.value = card.id;
+      play.elements.card.onchange();
+    } else inspect(card);
+  };
+  const skillMenu = (card, pending = false) => {
+    if (!card) return;
+    const content = dialog.querySelector('[data-eight-skill-content]');
+    dialog.querySelector('h3').textContent = eightCardName(card.id) + (card.skill ? ' · ' + eightSkillNames[card.skill] : '');
+    const description = document.createElement('p');
+    description.textContent = card.skill ? eightSuitGuide[card.skill][1] : 'Esta carta soma seu valor ao total da mesa.';
+    const action = (label, callback) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'primary';
+      button.textContent = label;
+      button.onclick = () => { dialog.close(); callback(); };
+      content.append(button);
+    };
+    content.replaceChildren(description);
+    if (pending) {
+      content.append(effectForm, error);
+    } else if (playable(card.id)) {
+      if (card.values) {
+        for (const value of card.values) action('Usar valor ' + value, () => {
+          select(card);
+          play.elements.value.value = String(value);
+          play.elements.value.onchange();
+          play.elements.slot.focus();
+        });
+      } else action(card.skill ? 'Preparar jogada com a habilidade' : 'Selecionar carta', () => {
+        select(card);
+        play.elements.slot.focus();
+      });
+    }
+    if (!dialog.open) dialog.showModal();
+  };
+  openSkill.onclick = () => skillMenu(inspected());
+  for (const cell of container.querySelectorAll(`[data-eight-cell^="${eight.me}-"]`)) {
+    const img = cell.querySelector('img');
+    if (!img) continue;
+    cell.oncontextmenu = event => {
+      event.preventDefault();
+      const id = img.dataset.eightImage;
+      const kind = eight.effect?.kind;
+      const pending = hasPendingSkill && eight.lastPlayed === id;
+      const [suit, rank] = id.split('-');
+      const skill = suit === 'osso' || eightSuitGuide[suit][0].match(/\d+/g)?.includes(rank) ? suit : undefined;
+      skillMenu({ id, skill: pending ? kind : skill }, pending);
+    };
+  }
+  if (hasPendingSkill) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.dataset.eightPendingMenu = '';
+    button.textContent = 'Menu da habilidade';
+    button.onclick = () => skillMenu({ id: eight.lastPlayed, skill: eight.effect.kind }, true);
+    container.querySelector('#eight-effect').append(button);
+  }
+
+  for (const source of container.querySelectorAll('[data-eight-pick]')) {
+    const card = hand.find(item => item.id === source.dataset.eightPick);
+    source.oncontextmenu = event => {
+      event.preventDefault();
+      skillMenu(card);
+    };
+    source.ondragstart = event => event.preventDefault();
+    if (!playable(card.id) && !discardable(card.id)) continue;
+    source.classList.add('eight-draggable');
+    let drag;
+    let preventClick = false;
+    source.addEventListener('click', event => {
+      if (preventClick) event.stopImmediatePropagation();
+    }, true);
+    const targetAt = event => document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-eight-slot]:enabled, [data-eight-trash]');
+    const finish = event => {
+      if (event.pointerId !== drag?.pointer) return;
+      const moved = Boolean(drag.ghost);
+      const target = moved && event.type === 'pointerup' ? targetAt(event) : null;
+      drag.ghost?.remove();
+      drag.target?.classList.remove('eight-drop-hover');
+      source.classList.remove('eight-drag-source');
+      drag = null;
+      container.onpointermove = container.onpointerup = container.onpointercancel = null;
+      if (!moved) return;
+      preventClick = true;
+      setTimeout(() => { preventClick = false; }, 0);
+      if (target === trash) {
+        if (!discardable(card.id)) return notify('Arraste uma carta elegível da mão para descartar.');
+        discardForm.elements.card.value = card.id;
+        discardForm.requestSubmit();
+      } else if (target && playable(card.id)) {
+        select(card);
+        target.click();
+        const needsConfirmation = Number(target.dataset.eightSlot) >= 4 && !target.querySelector('img');
+        if (needsConfirmation || card.values) {
+          play.elements[card.values ? 'value' : 'slot'].focus();
+          notify(needsConfirmation ? 'Confirme a aposta de 1 vida abaixo.' : 'Escolha o valor e confirme a jogada abaixo.');
+        } else play.requestSubmit();
+      }
+    };
+    const move = event => {
+      if (event.pointerId !== drag?.pointer) return;
+      if (!source.isConnected) {
+        finish(event);
+        return;
+      }
+      if (!drag.ghost) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 8) return;
+        drag.ghost = source.querySelector('img').cloneNode();
+        drag.ghost.className = 'eight-drag-ghost';
+        drag.ghost.style.width = source.querySelector('img').getBoundingClientRect().width + 'px';
+        container.append(drag.ghost);
+        source.classList.add('eight-drag-source');
+      }
+      drag.ghost.style.left = event.clientX + 'px';
+      drag.ghost.style.top = event.clientY + 'px';
+      drag.target?.classList.remove('eight-drop-hover');
+      const target = targetAt(event);
+      drag.target = (target === trash ? discardable(card.id) : playable(card.id)) ? target : null;
+      drag.target?.classList.add('eight-drop-hover');
+    };
+    source.onpointerdown = event => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+      container.onpointermove = move;
+      container.onpointerup = container.onpointercancel = finish;
+      source.setPointerCapture(event.pointerId);
     };
   }
 }

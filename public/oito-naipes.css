@@ -200,3 +200,17 @@ body.eight-page[data-game] {
 .eight-card-info:not(:empty), #eight-play-preview { padding: .55rem .75rem; border-inline-start: 2px solid #e6c278; background: #1e1513; color: #fff1d3; border-radius: .3rem; }
 .eight-card-info:not(:empty) { margin-block-start: .65rem; }
 .eight-card-info p { margin: .25rem 0 0; }
+
+.eight-trash { justify-self: center; width: fit-content; padding: .3rem .65rem; border: 1px dashed #dfd0a283; border-radius: .5rem; color: #fce7bd; background: #140f0e; font-size: .78rem; }
+.eight-trash-ready { border-color: #ffae86; color: #ffe7d7; }
+.eight-slot.eight-drop-hover, .eight-trash.eight-drop-hover { outline: 2px solid #ffebad; outline-offset: 2px; background: #594127; }
+.eight-draggable { cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.eight-draggable img { pointer-events: none; }
+.eight-drag-source { opacity: .4; cursor: grabbing; }
+.eight-drag-ghost { position: fixed; z-index: 100; height: auto; transform: translate(-50%, -45%) rotate(-7deg); pointer-events: none; border-radius: .35rem; box-shadow: 0 8px 18px #0008; }
+.eight-skill-dialog { max-width: min(30rem, calc(100vw - 2rem)); padding: 1.1rem; border: 1px solid #a98455; border-radius: .85rem; color: #fff1d3; background: #221916; }
+.eight-skill-dialog::backdrop { background: #090706b8; }
+.eight-skill-dialog button { margin: .3rem .3rem .3rem 0; }
+.eight-gesture-feedback { padding: .55rem; color: #fff1d3; }
+.eight-skill-dialog [data-eight-pending-menu], .eight-skill-dialog #eight-effect h3 { display: none; }
+.eight-skill-dialog #eight-effect, .eight-skill-dialog #eight-effect label { display: grid; gap: .45rem; }
