@@ -115,6 +115,8 @@ let truthIndex = '';
 let truthQuestion;
 let archiveTab = 'map';
 let timelineLapCount = 2;
+let pendingTimelineLaps;
+let timelineLapsTimer;
 let raceGoal = 15;
 let assist = true;
 let atlasDuration = 75;
@@ -654,8 +656,10 @@ function update(next) {
   const previous = state;
   if (next.phase !== 'lobby' || previous?.code !== next.code) {
     pendingThemeSelection = undefined;
+    pendingTimelineLaps = undefined;
     themeBallotDraft = undefined;
     clearTimeout(themeSelectionTimer);
+    clearTimeout(timelineLapsTimer);
   }
   if (archive && next.practice && (previous?.code !== next.code || previous.practice?.step !== next.practice.step || next.practice.done && !previous.practice?.done)) {
     archiveTab = next.practice.done ? 'mission' : archivePracticeSteps[next.practice.step]?.[3] ?? 'map';
@@ -840,6 +844,69 @@ function intruderDeckStatus() {
   return lobbyDeckStatus('Cartas restantes no Difícil', roomThemeOptions().map(theme => ({
     theme, remaining: hardRemaining[theme], total: cardCounts[theme].hard,
   })));
+}
+
+function timelineRolloverForecast(decks, draws) {
+  const minimum = decks.map(() => 0);
+  let unassigned = draws;
+  let partial = [];
+  // Each pass gives one draw to every deck that still has space in the first line.
+  while (unassigned) {
+    const eligible = decks.map((_, i) => i).filter(i => minimum[i] < decks[i].total);
+    if (!eligible.length) break;
+    if (unassigned < eligible.length) {
+      partial = eligible;
+      break;
+    }
+    for (const index of eligible) minimum[index]++;
+    unassigned -= eligible.length;
+  }
+  const newLine = unassigned > 0 && !partial.length;
+  const definite = [];
+  const possible = [];
+  decks.forEach((deck, i) => {
+    if (minimum[i] > deck.remaining || (newLine && decks.length === 1)) definite.push(deck.theme);
+    else if (partial.includes(i) && minimum[i] === deck.remaining) possible.push(deck.theme);
+  });
+  const anyDefinite = Boolean(definite.length || newLine ||
+    (partial.length && unassigned > partial.length - possible.length));
+  return { definite, possible, anyDefinite, newLine };
+}
+
+function updateTimelineRollover() {
+  const notice = byId('timeline-rollover');
+  if (!notice) return;
+  const decks = state.timelineDeckStatus?.filter(deck => selectedThemes.has(deck.theme)) ?? [];
+  if (!decks.length) {
+    notice.textContent = 'Marque pelo menos um tema para ver a previsão.';
+    return;
+  }
+  const rounds = state.players.length * timelineLapCount;
+  const { definite, possible, anyDefinite, newLine } = timelineRolloverForecast(decks, rounds + 1);
+  const summary = anyDefinite ? 'Pelo menos um baralho vai reiniciar.' : possible.length
+    ? 'Pode haver reinício, dependendo do sorteio.' : 'Dá para jogar sem reiniciar os baralhos.';
+  notice.innerHTML = `<strong>${summary}</strong><br>
+    ${rounds} ${rounds === 1 ? 'carta jogada' : 'cartas jogadas'} + 1 carta inicial da mesa.
+    ${definite.length ? '<br>Reinício certo · ' + definite.map(escape).join(', ') : ''}
+    ${possible.length ? '<br>Podem reiniciar · ' + possible.map(escape).join(', ') : ''}
+    ${newLine ? '<br>A partida passa da capacidade da primeira linha.' : ''}`;
+}
+
+async function saveTimelineLaps() {
+  const pending = pendingTimelineLaps;
+  if (!pending || state?.phase !== 'lobby' || pending.code !== state.code) return;
+  if (busy || reconnecting) {
+    timelineLapsTimer = setTimeout(saveTimelineLaps, 250);
+    return;
+  }
+  const saved = await send('timeline-laps-setting', { laps: pending.laps });
+  if (pending !== pendingTimelineLaps) return;
+  pendingTimelineLaps = undefined;
+  if (!saved) {
+    const error = errorBox.textContent;
+    render();
+    if (!reconnecting) showError(error);
+  }
 }
 
 function themeSettings() {
@@ -1839,6 +1906,7 @@ function renderGame() {
       <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
     </div>`;
+    if (timeline) timelineLapCount = pendingTimelineLaps?.code === code ? pendingTimelineLaps.laps : state.timelineLobbyLaps ?? 2;
     if (owner && timeline) settings = `<div class="room-settings">
       <div><label for="timeline-laps">Cartas por pessoa</label><select id="timeline-laps">${state.laps.map(laps =>
         `<option value="${laps}" ${laps === timelineLapCount ? 'selected' : ''}>${laps}</option>`).join('')}</select>
@@ -1893,6 +1961,7 @@ function renderGame() {
         <div class="intruder-combinations" id="intruder-theme-combinations" role="group" aria-label="Combinações de temas extras" hidden></div>
         <button class="text-button" type="button" id="intruder-safe-rounds" aria-describedby="intruder-rollover" hidden></button>` : ''}
       ${intruder ? intruderDeckStatus() : ''}
+      ${timeline ? '<p id="timeline-rollover" class="muted" role="status"></p>' : ''}
       ${timeline ? lobbyDeckStatus('Cartas restantes por tema', state.timelineDeckStatus, 3) : ''}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -2004,6 +2073,7 @@ function renderGame() {
     <h2>${phase === 'lobby' ? 'Jogadores' : scoresByGroup ? 'Placar coletivo' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
   if (eightGame && phase === 'lobby') eightMountSuitLobby(game, state, send);
   if (intruder && phase === 'lobby' && owner) updateIntruderRoundLimit();
+  if (timeline && phase === 'lobby') updateTimelineRollover();
   if (archive) refreshArchiveCountdown(false);
   if (forbidden || listGame) refreshRoundClock();
   const activeField = focusedClue && byId(focusedClue.id);
@@ -2091,7 +2161,13 @@ game.addEventListener('change', event => {
     member: event.target.dataset.groupMember,
     group: event.target.value === '' ? null : Number(event.target.value),
   });
-  if (event.target.id === 'timeline-laps') timelineLapCount = Number(event.target.value);
+  if (event.target.id === 'timeline-laps') {
+    timelineLapCount = Number(event.target.value);
+    pendingTimelineLaps = { code: state.code, laps: timelineLapCount };
+    updateTimelineRollover();
+    clearTimeout(timelineLapsTimer);
+    timelineLapsTimer = setTimeout(saveTimelineLaps, 150);
+  }
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'note-rounds') noteRounds = event.target.value ? Number(event.target.value) : undefined;
   if (event.target.id === 'match-length') {
@@ -2366,6 +2442,7 @@ function updateThemeSelection() {
     ? 'Limpar seleção' : 'Selecionar todos';
   byId('theme-count').textContent = selectedThemes.size + ' de ' + total + ' selecionados';
   if (intruder) updateIntruderRoundLimit();
+  if (timeline) updateTimelineRollover();
   if (state.players.length < minimumPlayers || !state.groupSetup.canStart) return;
   const chosen = selectedThemes.size > 0;
   game.querySelector('[data-action="start"]').disabled = !chosen;

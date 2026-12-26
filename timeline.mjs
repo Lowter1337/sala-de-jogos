@@ -58,6 +58,7 @@ export function timelineView(room) {
     timelineDeckStatus: phase === 'lobby' ? timelineThemes.map(theme => ({
       theme, total: timelineEvents[theme].length, remaining: timelineRemaining(room, theme).length,
     })) : undefined,
+    timelineLobbyLaps: room.timelineLobbyLaps ?? 2,
     laps: timelineLaps,
     total: room.total,
     board: room.timelineBoard,
@@ -77,10 +78,15 @@ export function timelineAct(room, player, data, { requireGame, randomInt }) {
   const current = data.number === room.index + 1;
   const { round } = room;
   switch (data.action) {
+    case 'timeline-laps-setting':
+      requireGame(host && room.phase === 'lobby' && timelineLaps.includes(data.laps), 'Escolha uma quantidade de cartas na sala de espera.');
+      room.timelineLobbyLaps = data.laps;
+      break;
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
       requireGame(timelineLaps.includes(data.laps), 'Escolha quantas cartas cada pessoa joga.');
       setGameThemes(room, data, timelineThemes, requireGame);
+      room.timelineLobbyLaps = data.laps;
       room.total = data.laps * room.players.length;
       room.timelineBoard = [];
       room.timelinePage = 1;
