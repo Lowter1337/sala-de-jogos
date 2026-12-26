@@ -822,20 +822,24 @@ function roomThemeOptions() {
   return state.categories.filter(theme => theme !== 'Misturar temas');
 }
 
+function lobbyDeckStatus(title, decks, lowThreshold = 0) {
+  if (!decks?.length) return '';
+  const sorted = [...decks].sort((a, b) => a.remaining - b.remaining || a.theme.localeCompare(b.theme, 'pt-BR'));
+  return `<fieldset class="theme-picker">
+    <legend>${title}</legend>
+    <dl class="intruder-deck-list">${sorted.map(({ theme, total, remaining }) => `<div><dt>${escape(theme)}</dt>
+      <dd>${remaining} de ${total} por sair
+      ${remaining === 0 ? '<strong>Reinicia ao sortear este tema</strong>' :
+        remaining <= lowThreshold ? '<strong>Perto de reiniciar</strong>' : ''}</dd></div>`).join('')}</dl>
+  </fieldset>`;
+}
+
 function intruderDeckStatus() {
   const { cardCounts, hardRemaining } = state;
   if (!hardRemaining) return '';
-  const themes = roomThemeOptions().sort((a, b) =>
-    hardRemaining[a] - hardRemaining[b] || a.localeCompare(b, 'pt-BR'));
-  return `<fieldset class="theme-picker">
-    <legend>Cartas restantes no Difícil</legend>
-    <dl class="intruder-deck-list">${themes.map(theme => {
-      const left = hardRemaining[theme];
-      return `<div><dt>${escape(theme)}</dt>
-        <dd>${left} de ${cardCounts[theme].hard} por sair
-        ${left === 0 ? '<strong>Reinicia ao sortear este tema</strong>' : ''}</dd></div>`;
-    }).join('')}</dl>
-  </fieldset>`;
+  return lobbyDeckStatus('Cartas restantes no Difícil', roomThemeOptions().map(theme => ({
+    theme, remaining: hardRemaining[theme], total: cardCounts[theme].hard,
+  })));
 }
 
 function themeSettings() {
@@ -1838,7 +1842,7 @@ function renderGame() {
     if (owner && timeline) settings = `<div class="room-settings">
       <div><label for="timeline-laps">Cartas por pessoa</label><select id="timeline-laps">${state.laps.map(laps =>
         `<option value="${laps}" ${laps === timelineLapCount ? 'selected' : ''}>${laps}</option>`).join('')}</select>
-      <p class="muted">Se o baralho dos temas escolhidos acabar, uma nova linha começa e o placar segue.</p></div></div>`;
+      <p class="muted">A carta inicial da mesa também entra na contagem do baralho.</p></div></div>`;
     if (owner && race) settings = `<div class="room-settings">
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
@@ -1889,6 +1893,7 @@ function renderGame() {
         <div class="intruder-combinations" id="intruder-theme-combinations" role="group" aria-label="Combinações de temas extras" hidden></div>
         <button class="text-button" type="button" id="intruder-safe-rounds" aria-describedby="intruder-rollover" hidden></button>` : ''}
       ${intruder ? intruderDeckStatus() : ''}
+      ${timeline ? lobbyDeckStatus('Cartas restantes por tema', state.timelineDeckStatus, 3) : ''}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
         ${owner ? `<button class="primary" data-action="start" ${canStart ? '' : 'disabled'}>Começar partida</button>` : ''}

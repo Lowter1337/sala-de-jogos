@@ -10,6 +10,11 @@ const timelineEvents = Object.fromEntries(Object.entries(timelineDeck).map(([the
   }),
 ]));
 
+function timelineRemaining(room, theme) {
+  const seen = room.timelineSeen ? room.timelineSeen[theme] : room.used;
+  return timelineEvents[theme].filter(card => !seen?.has(card.event));
+}
+
 function timelineDraw(room, randomInt) {
   const selected = activeThemes(room, timelineThemes);
   const history = room.timelineSeen ??= Object.fromEntries(timelineThemes.map(theme => [
@@ -17,8 +22,8 @@ function timelineDraw(room, randomInt) {
   ]));
   const remainingByTheme = selected.map(theme => {
     const deck = timelineEvents[theme];
-    const seen = history[theme] ??= new Set();
-    const remaining = deck.filter(card => !seen.has(card.event));
+    history[theme] ??= new Set();
+    const remaining = timelineRemaining(room, theme);
     return remaining.length ? remaining : deck;
   });
   const availableForBoard = () => {
@@ -50,6 +55,9 @@ export function timelineView(room) {
   const reveal = phase === 'result';
   return {
     categories: timelineThemes,
+    timelineDeckStatus: phase === 'lobby' ? timelineThemes.map(theme => ({
+      theme, total: timelineEvents[theme].length, remaining: timelineRemaining(room, theme).length,
+    })) : undefined,
     laps: timelineLaps,
     total: room.total,
     board: room.timelineBoard,
