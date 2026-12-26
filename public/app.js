@@ -876,6 +876,8 @@ function timelineRolloverForecast(decks, draws) {
 function updateTimelineRollover() {
   const notice = byId('timeline-rollover');
   if (!notice) return;
+  const adjust = byId('timeline-safe-laps');
+  if (adjust) adjust.hidden = true;
   const decks = state.timelineDeckStatus?.filter(deck => selectedThemes.has(deck.theme)) ?? [];
   if (!decks.length) {
     notice.textContent = 'Marque pelo menos um tema para ver a previsão.';
@@ -883,13 +885,32 @@ function updateTimelineRollover() {
   }
   const rounds = state.players.length * timelineLapCount;
   const { definite, possible, anyDefinite, newLine } = timelineRolloverForecast(decks, rounds + 1);
+  const maxSafe = state.laps.filter(laps => {
+    const forecast = timelineRolloverForecast(decks, state.players.length * laps + 1);
+    return !forecast.anyDefinite && !forecast.possible.length;
+  }).at(-1);
   const summary = anyDefinite ? 'Pelo menos um baralho vai reiniciar.' : possible.length
     ? 'Pode haver reinício, dependendo do sorteio.' : 'Dá para jogar sem reiniciar os baralhos.';
   notice.innerHTML = `<strong>${summary}</strong><br>
     ${rounds} ${rounds === 1 ? 'carta jogada' : 'cartas jogadas'} + 1 carta inicial da mesa.
     ${definite.length ? '<br>Reinício certo · ' + definite.map(escape).join(', ') : ''}
     ${possible.length ? '<br>Podem reiniciar · ' + possible.map(escape).join(', ') : ''}
-    ${newLine ? '<br>A partida passa da capacidade da primeira linha.' : ''}`;
+    ${newLine ? '<br>A partida passa da capacidade da primeira linha.' : ''}
+    ${maxSafe === undefined ? '<br>Com esses temas, até uma carta por pessoa pode reiniciar um baralho.' : ''}`;
+  if (adjust && maxSafe !== undefined && maxSafe !== timelineLapCount) {
+    adjust.dataset.timelineSafeLaps = String(maxSafe);
+    adjust.textContent = `Ajustar para ${maxSafe} ${maxSafe === 1 ? 'carta' : 'cartas'} por pessoa sem reiniciar`;
+    adjust.hidden = false;
+  }
+}
+
+function setTimelineLaps(laps) {
+  timelineLapCount = laps;
+  pendingTimelineLaps = { code: state.code, laps };
+  byId('timeline-laps').value = String(laps);
+  updateTimelineRollover();
+  clearTimeout(timelineLapsTimer);
+  timelineLapsTimer = setTimeout(saveTimelineLaps, 150);
 }
 
 async function saveTimelineLaps() {
@@ -1962,6 +1983,7 @@ function renderGame() {
         <button class="text-button" type="button" id="intruder-safe-rounds" aria-describedby="intruder-rollover" hidden></button>` : ''}
       ${intruder ? intruderDeckStatus() : ''}
       ${timeline ? '<p id="timeline-rollover" class="muted" role="status"></p>' : ''}
+      ${timeline && owner ? '<button class="text-button" type="button" id="timeline-safe-laps" aria-describedby="timeline-rollover" hidden></button>' : ''}
       ${timeline ? lobbyDeckStatus('Cartas restantes por tema', state.timelineDeckStatus, 3) : ''}
       <div class="actions">
         <button class="secondary" data-copy>Copiar convite</button>
@@ -2162,11 +2184,7 @@ game.addEventListener('change', event => {
     group: event.target.value === '' ? null : Number(event.target.value),
   });
   if (event.target.id === 'timeline-laps') {
-    timelineLapCount = Number(event.target.value);
-    pendingTimelineLaps = { code: state.code, laps: timelineLapCount };
-    updateTimelineRollover();
-    clearTimeout(timelineLapsTimer);
-    timelineLapsTimer = setTimeout(saveTimelineLaps, 150);
+    setTimelineLaps(Number(event.target.value));
   }
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'note-rounds') noteRounds = event.target.value ? Number(event.target.value) : undefined;
@@ -2486,6 +2504,11 @@ game.addEventListener('submit', async event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if ('timelineSafeLaps' in button.dataset) {
+    setTimelineLaps(Number(button.dataset.timelineSafeLaps));
+    byId('timeline-laps').focus({ preventScroll: true });
+    return;
+  }
   if ('noteSuggest' in button.dataset) {
     const suggestions = state.round.suggestions;
     const field = byId('note-question');
