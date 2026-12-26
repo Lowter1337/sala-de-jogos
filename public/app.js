@@ -938,8 +938,8 @@ function timelineCombinedPlan(marked, unmarked, lapsOptions, players, currentLap
   for (const laps of [...lapsOptions].reverse()) {
     if (laps >= currentLaps || laps <= (maxSafe ?? 0)) continue;
     const draws = laps * players + 1;
-    const [themes] = timelineReserveOptions(marked, unmarked, draws, reserve, 1);
-    if (themes?.length) return { laps, draws, themes };
+    const combinations = timelineReserveOptions(marked, unmarked, draws, reserve);
+    if (combinations.length) return { laps, draws, combinations };
   }
 }
 
@@ -1016,9 +1016,10 @@ function updateTimelineRollover() {
       <p class="muted">As faixas variam conforme o sorteio e já incluem a carta inicial da mesa.</p>
       <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1, { recommended: sameThemes(themes, strongest) })).join('')}</div>`
       : combined ? `<h3>Ajuste combinado</h3>
-        <p>A maior duração possível com os temas marcados é de <strong>${combined.laps} ${combined.laps === 1 ? 'carta' : 'cartas'} por pessoa</strong>, com os temas extras abaixo.
+        <p>A maior duração possível com os temas marcados é de <strong>${combined.laps} ${combined.laps === 1 ? 'carta' : 'cartas'} por pessoa</strong>.
           São ${combined.draws - 1} cartas jogadas + 1 carta inicial da mesa.</p>
-        ${timelineCombinationMarkup(combined.themes, decks, unmarked, combined.draws, { laps: combined.laps })}`
+        <div class="intruder-combinations">${combined.combinations.map(themes =>
+          timelineCombinationMarkup(themes, decks, unmarked, combined.draws, { laps: combined.laps })).join('')}</div>`
       : `<p class="muted">Nenhum conjunto de temas extras comporta essa duração${timelineReserve ? ' e garante a meta' : ''} com a seleção atual.</p>`;
     suggestion.hidden = false;
   }
