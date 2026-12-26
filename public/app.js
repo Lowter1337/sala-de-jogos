@@ -502,6 +502,9 @@ function practiceInstruction() {
     return [lesson.tip, state.eight.drawn ? '#eight-play [name="slot"], #eight-play button' : '[data-eight-action="eight-draw"]'];
   }
   if (practice.cityCycles) return cityPracticeInstruction(state);
+  if (practice.atlasStarterLesson && state.atlas.starter) {
+    return ['Escolha qualquer uma das três criaturas iniciais. Ela vai liderar a primeira batalha contra um guardião de tipo favorável.', '', 48];
+  }
   if (practice.atlasFree && atlasGame) {
     const { atlas, me } = state;
     if (atlas.starter) return ['Escolha sua criatura inicial para começar a partida livre contra os bots.', ''];
@@ -521,6 +524,12 @@ function practiceInstruction() {
   if (Number.isInteger(practice.step) && atlasGame) {
     if (state.atlas.expanded) {
       if (practice.done) return ['Treino concluído. Você comprou e usou um equipamento, trocou de líder, venceu um guardião e duelou com vantagem. Confira o diário de bordo.', '.atlas-log', 47];
+      if (practice.atlasStarterLesson && practice.step === 2) {
+        return ['No mercado de criaturas, recrute Ramalho por três de pesquisa. Ele entra no baralho de batalha e sua criatura inicial continua na liderança até o primeiro combate.', '[data-atlas-action="atlas-recruit"][data-atlas-value^="0:"]', 49];
+      }
+      if (practice.atlasStarterLesson && practice.step === 8) {
+        return ['Compare o ataque base de três com a defesa quatro do guardião. A vantagem de tipo soma um ao ataque e faz a diferença entre falhar e vencer. Clique em Batalhar para testar.', '[data-atlas-action="atlas-hunt"]', 50];
+      }
       const [tip, target, cue] = atlasExpansionPracticeSteps[practice.step];
       const gear = state.atlas.cards.find(card => card.name === 'Estandarte de Desafio');
       return [tip, target === 'gear' ? '[data-atlas-action="atlas-play"][data-atlas-value="' + gear.id + '"]' : target, cue];

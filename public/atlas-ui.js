@@ -172,6 +172,7 @@ function atlasHud(state, escape, now) {
             ${cardArt(atlas.cards[encounter.card])}<div><strong>${escape(atlas.cards[encounter.card].name)}</strong>
             ${encounter.readyAt ? `<p>O covil volta na rodada ${encounter.readyAt}.</p>` :
               `<p>Seu ataque ${encounter.power} · Defesa ${encounter.threat}</p>
+               ${state.practice?.atlasStarterLesson && !encounter.tried && encounter.modifier > 0 ? `<p><strong>${escape(typeOf(leading).name)} tem vantagem sobre ${escape(typeOf(atlas.cards[encounter.card]).name)}.</strong> Sem vantagem, ${encounter.power - encounter.modifier} de ataque não vence a defesa ${encounter.threat}. Com vantagem, ${encounter.power - encounter.modifier} + ${encounter.modifier} = ${encounter.power} e você vence.</p>` : ''}
                <p>${encounter.power >= encounter.threat ? '+' + encounter.reward + ' de carga se atacar.' : encounter.damage + ' de dano se atacar.'} A criatura avança no baralho após o confronto.</p>
                ${button('Batalhar · 2 força', 'atlas-hunt', canUse && !encounter.tried && resources.força >= 2)}`}
             </div></div>` : ''}

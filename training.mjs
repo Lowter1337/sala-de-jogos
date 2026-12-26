@@ -17,7 +17,10 @@ export function startPractice(room, human, options = {}) {
   const relicFree = room.game === 'atlas-dos-vinculos' && options.atlasScenario === 'relic-free';
   const relicLesson = room.game === 'atlas-dos-vinculos' && (options.atlasScenario === 'relic' || relicFree);
   if (relicFree) room.practice.atlasFree = true;
-  if (room.game === 'atlas-dos-vinculos' && !relicLesson) room.practice.atlasExpanded = true;
+  if (room.game === 'atlas-dos-vinculos' && !relicLesson) {
+    room.practice.atlasExpanded = true;
+    room.practice.atlasStarterLesson = true;
+  }
   const seats = relicLesson ? 4 : practiceCounts[room.game] ?? 2;
   const bots = ['Bia', 'Caio', 'Duda', 'Lia', 'Rafa', 'Nina', 'Ivo', 'Júlia', 'Leo'].slice(0, seats - 1)
     .map(name => addPlayer(room, name + ' (bot)'));
@@ -73,7 +76,10 @@ export function startPractice(room, human, options = {}) {
         for (const [index, rival] of bots.entries()) practiceDo(room, rival, 'atlas-starter', { card: starters[index % starters.length] });
       }
       else if (relicLesson) startAtlasRelicLesson(room, human);
-      else startAtlasExpansionLesson(room, human, bot);
+      else {
+        const { options: starters } = view(room, human).atlas.starter;
+        practiceDo(room, bot, 'atlas-starter', { card: starters[1] });
+      }
       break;
     case 'expedicao-ao-arquivo':
       startArchiveLesson(room, human, bot);
@@ -297,6 +303,8 @@ function playAtlasLessonBot(room, bot) {
 
 const lessonGear = atlasCards.find(card => card.name === 'Estandarte de Desafio');
 const lessonSecondLeader = atlasCards.find(card => card.name === 'Ramalho');
+const lessonGuardians = ['Lumináutilo', 'Ferravento', 'Nebulince']
+  .map(name => atlasCards.find(card => card.name === name).id);
 const atlasExpansionActions = [
   ['atlas-play-all'], ['atlas-buy', { slot: 0, card: lessonGear.id }], ['atlas-rotate'], ['atlas-end'],
   ['atlas-play', { card: lessonGear.id }], ['atlas-play-all'], ['atlas-move', { to: 20 }], ['atlas-move', { to: 21 }],
@@ -313,21 +321,24 @@ function startAtlasExpansionLesson(room, human, bot) {
   if (match.active === bot.id) practiceDo(room, bot, 'atlas-end');
   const member = match.members[human.id];
   const rival = match.members[bot.id];
-  const roster = [member.lead, ...member.battleDeck].filter(id => id !== lessonSecondLeader.id);
-  Object.assign(member, {
-    place: 4, visits: [0, 4], lead: roster[0],
-    battleDeck: [...roster.slice(1), lessonSecondLeader.id, lessonCreature.id],
-  });
-  rival.battleDeck = [rival.lead, ...rival.battleDeck].filter(id => atlasCards[id].era !== lessonRival.era);
+  Object.assign(member, { place: 4, visits: [0, 4] });
   Object.assign(rival, { place: 20, visits: [0, 20], lead: lessonRival.id });
-  match.wild[21] = { card: lessonSecondLeader.id };
+  match.wild[21] = { card: lessonGuardians[atlasCards[member.lead].era] };
   match.gearMarket[0] = lessonGear.id;
-  setLessonHand(member, [1, 1, 1, 0, 0]);
+  match.market[0] = lessonSecondLeader.id;
+  setLessonHand(member, [1, 1, 1, 3, 0]);
 }
 
 function actAtlasExpansionLesson(room, human, data) {
-  const [action, details = {}] = atlasExpansionActions[room.practice.step];
   const bot = room.players[1];
+  if (room.phase === 'atlas-starter') {
+    act(room, human, data);
+    startAtlasExpansionLesson(room, human, bot);
+    return;
+  }
+  const [action, details = {}] = room.practice.atlasStarterLesson && room.practice.step === 2
+    ? ['atlas-recruit', { slot: 0, card: lessonSecondLeader.id }]
+    : atlasExpansionActions[room.practice.step];
   requireGame(data.action === action && Object.entries(details).every(([key, value]) => data[key] === value) &&
     (action !== 'atlas-duel' || data.target === bot.id), 'Siga a ação destacada para avançar no treino.');
   act(room, human, data);
@@ -878,6 +889,7 @@ function practiceFinished(room, state) {
 export function viewPractice(room, human) {
   const state = view(room, human);
   return { ...state, practice: { done: Boolean(practiceFinished(room, state)), step: room.practice.step, cityCycles: room.practice.cityCycles, atlasFree: room.practice.atlasFree,
+    atlasStarterLesson: room.practice.atlasStarterLesson,
     eight: room.game === 'mesa-dos-oito-naipes' ? eightPracticeView(room) : undefined,
     alibiHintsLeft: room.practice.alibiHints === undefined ? undefined : alibiPracticeHints.length - room.practice.alibiHints } };
 }

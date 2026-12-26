@@ -102,7 +102,7 @@ export const assets = [
   ['/top-5', 'top-5.html', 'text/html'],
   ['/leilao-de-conhecimento', 'leilao-de-conhecimento.html', 'text/html'],
   ['/creditos-imagens', 'creditos-imagens.html', 'text/html'],
-  ...[...Array(48).keys()].filter(cue => cue !== 16).map(cue => ['/midia/sala/treino/' + cue + '.mp3', 'midia/sala/treino/' + cue + '.mp3', 'audio/mpeg']),
+  ...[...Array(51).keys()].filter(cue => cue !== 16).map(cue => ['/midia/sala/treino/' + cue + '.mp3', 'midia/sala/treino/' + cue + '.mp3', 'audio/mpeg']),
   ['/app.js', 'app.js', 'text/javascript'],
   ['/text-match.mjs', 'text-match.mjs', 'text/javascript'],
   ['/catalogo.js', 'catalogo.js', 'text/javascript'],
