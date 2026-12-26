@@ -115,8 +115,9 @@ let truthIndex = '';
 let truthQuestion;
 let archiveTab = 'map';
 let timelineLapCount = 2;
-let pendingTimelineLaps;
-let timelineLapsTimer;
+let timelineReserve = 0;
+let pendingTimelineSettings;
+let timelineSettingsTimer;
 let raceGoal = 15;
 let assist = true;
 let atlasDuration = 75;
@@ -656,10 +657,10 @@ function update(next) {
   const previous = state;
   if (next.phase !== 'lobby' || previous?.code !== next.code) {
     pendingThemeSelection = undefined;
-    pendingTimelineLaps = undefined;
+    pendingTimelineSettings = undefined;
     themeBallotDraft = undefined;
     clearTimeout(themeSelectionTimer);
-    clearTimeout(timelineLapsTimer);
+    clearTimeout(timelineSettingsTimer);
   }
   if (archive && next.practice && (previous?.code !== next.code || previous.practice?.step !== next.practice.step || next.practice.done && !previous.practice?.done)) {
     archiveTab = next.practice.done ? 'mission' : archivePracticeSteps[next.practice.step]?.[3] ?? 'map';
@@ -911,15 +912,20 @@ function timelineExtraCombinations(marked, unmarked, draws, limit = 4) {
   return [...combinations.values()].sort((a, b) => a.length - b.length).slice(0, limit);
 }
 
-function timelineBestReserve(marked, unmarked, draws, safeChoice) {
+function timelineReserveOptions(marked, unmarked, draws, reserve, limit) {
+  if (marked.some(deck => deck.remaining < reserve)) return [];
+  const holdBack = deck => ({ ...deck, remaining: deck.remaining - reserve });
+  return timelineExtraCombinations(marked.map(holdBack),
+    unmarked.filter(deck => deck.remaining >= reserve).map(holdBack), draws, limit);
+}
+
+function timelineBestReserve(marked, unmarked, draws, safeChoice, target) {
   let best = safeChoice;
-  let floor = 1;
+  let floor = target + 1;
   let ceiling = Math.min(...marked.map(deck => deck.remaining));
   while (floor <= ceiling) {
     const reserve = Math.floor((floor + ceiling) / 2);
-    const holdBack = deck => ({ ...deck, remaining: deck.remaining - reserve });
-    const [choice] = timelineExtraCombinations(marked.map(holdBack),
-      unmarked.filter(deck => deck.remaining >= reserve).map(holdBack), draws, 1);
+    const [choice] = timelineReserveOptions(marked, unmarked, draws, reserve, 1);
     if (choice) {
       best = choice;
       floor = reserve + 1;
@@ -961,11 +967,13 @@ function updateTimelineRollover() {
     return;
   }
   const rounds = state.players.length * timelineLapCount;
-  const { definite, possible, anyDefinite, newLine } = timelineRolloverForecast(decks, rounds + 1);
-  const maxSafe = state.laps.filter(laps => {
-    const forecast = timelineRolloverForecast(decks, state.players.length * laps + 1);
-    return !forecast.anyDefinite && !forecast.possible.length;
-  }).at(-1);
+  const forecast = timelineRolloverForecast(decks, rounds + 1);
+  const { definite, possible, anyDefinite, newLine } = forecast;
+  const meetsTarget = plan => !plan.anyDefinite && !plan.possible.length &&
+    plan.distribution.every(deck => deck.leftMin >= timelineReserve);
+  const meetsCurrent = meetsTarget(forecast);
+  const maxSafe = state.laps.filter(laps => meetsTarget(timelineRolloverForecast(decks, state.players.length * laps + 1))).at(-1);
+  const targetLabel = `${timelineReserve} ${timelineReserve === 1 ? 'carta restante' : 'cartas restantes'} por tema`;
   const summary = anyDefinite ? 'Pelo menos um baralho vai reiniciar.' : possible.length
     ? 'Pode haver reinício, dependendo do sorteio.' : 'Dá para jogar sem reiniciar os baralhos.';
   notice.innerHTML = `<strong>${summary}</strong><br>
@@ -973,16 +981,19 @@ function updateTimelineRollover() {
     ${definite.length ? '<br>Reinício certo · ' + definite.map(escape).join(', ') : ''}
     ${possible.length ? '<br>Podem reiniciar · ' + possible.map(escape).join(', ') : ''}
     ${newLine ? '<br>A partida passa da capacidade da primeira linha.' : ''}
-    ${maxSafe === undefined ? '<br>Com esses temas, até uma carta por pessoa pode reiniciar um baralho.' : ''}`;
+    ${timelineReserve ? `<br>${meetsCurrent ? 'Meta garantida' : 'Meta em risco'} · ${targetLabel}.` : ''}
+    ${maxSafe === undefined ? (timelineReserve
+      ? '<br>Com esses temas, a meta fica em risco até com uma carta por pessoa.'
+      : '<br>Com esses temas, até uma carta por pessoa pode reiniciar um baralho.') : ''}`;
   if (adjust && maxSafe !== undefined && maxSafe !== timelineLapCount) {
     adjust.dataset.timelineSafeLaps = String(maxSafe);
-    adjust.textContent = `Ajustar para ${maxSafe} ${maxSafe === 1 ? 'carta' : 'cartas'} por pessoa sem reiniciar`;
+    adjust.textContent = `Ajustar para ${maxSafe} ${maxSafe === 1 ? 'carta' : 'cartas'} por pessoa ${timelineReserve ? 'com a meta garantida' : 'sem reiniciar'}`;
     adjust.hidden = false;
   }
-  if (suggestion && (anyDefinite || possible.length)) {
+  if (suggestion && !meetsCurrent) {
     const unmarked = state.timelineDeckStatus.filter(deck => !selectedThemes.has(deck.theme));
-    const combinations = timelineExtraCombinations(decks, unmarked, rounds + 1);
-    const strongest = combinations.length ? timelineBestReserve(decks, unmarked, rounds + 1, combinations[0]) : null;
+    const combinations = timelineReserveOptions(decks, unmarked, rounds + 1, timelineReserve);
+    const strongest = combinations.length ? timelineBestReserve(decks, unmarked, rounds + 1, combinations[0], timelineReserve) : null;
     const sameThemes = (a, b) => a.length === b.length && a.every((theme, i) => theme === b[i]);
     if (strongest && !combinations.some(themes => sameThemes(themes, strongest))) {
       if (combinations.length === 4) combinations.pop();
@@ -992,30 +1003,31 @@ function updateTimelineRollover() {
     suggestion.innerHTML = combinations.length ? `<h3>Temas extras para manter ${timelineLapCount} ${timelineLapCount === 1 ? 'carta' : 'cartas'} por pessoa</h3>
       <p class="muted">As faixas variam conforme o sorteio e já incluem a carta inicial da mesa.</p>
       <div class="intruder-combinations">${combinations.map(themes => timelineCombinationMarkup(themes, decks, unmarked, rounds + 1, sameThemes(themes, strongest))).join('')}</div>`
-      : '<p class="muted">Nenhum conjunto de temas extras comporta essa duração com a seleção atual.</p>';
+      : `<p class="muted">Nenhum conjunto de temas extras comporta essa duração${timelineReserve ? ' e garante a meta' : ''} com a seleção atual.</p>`;
     suggestion.hidden = false;
   }
 }
 
-function setTimelineLaps(laps) {
+function setTimelineSettings(laps, reserve = timelineReserve) {
   timelineLapCount = laps;
-  pendingTimelineLaps = { code: state.code, laps };
+  timelineReserve = reserve;
+  pendingTimelineSettings = { code: state.code, laps, reserve };
   byId('timeline-laps').value = String(laps);
   updateTimelineRollover();
-  clearTimeout(timelineLapsTimer);
-  timelineLapsTimer = setTimeout(saveTimelineLaps, 150);
+  clearTimeout(timelineSettingsTimer);
+  timelineSettingsTimer = setTimeout(saveTimelineSettings, 150);
 }
 
-async function saveTimelineLaps() {
-  const pending = pendingTimelineLaps;
+async function saveTimelineSettings() {
+  const pending = pendingTimelineSettings;
   if (!pending || state?.phase !== 'lobby' || pending.code !== state.code) return;
   if (busy || reconnecting) {
-    timelineLapsTimer = setTimeout(saveTimelineLaps, 250);
+    timelineSettingsTimer = setTimeout(saveTimelineSettings, 250);
     return;
   }
-  const saved = await send('timeline-laps-setting', { laps: pending.laps });
-  if (pending !== pendingTimelineLaps) return;
-  pendingTimelineLaps = undefined;
+  const saved = await send('timeline-laps-setting', { laps: pending.laps, reserve: pending.reserve });
+  if (pending !== pendingTimelineSettings) return;
+  pendingTimelineSettings = undefined;
   if (!saved) {
     const error = errorBox.textContent;
     render();
@@ -2020,11 +2032,20 @@ function renderGame() {
       <div><label for="top5-cycles">Rodadas por dupla</label><select id="top5-cycles">${state.cycles.map(count =>
         `<option ${count === top5Cycles ? 'selected' : ''}>${count}</option>`).join('')}</select></div>
     </div>`;
-    if (timeline) timelineLapCount = pendingTimelineLaps?.code === code ? pendingTimelineLaps.laps : state.timelineLobbyLaps ?? 2;
+    if (timeline) {
+      const pending = pendingTimelineSettings?.code === code ? pendingTimelineSettings : null;
+      timelineLapCount = pending?.laps ?? state.timelineLobbyLaps ?? 2;
+      timelineReserve = pending?.reserve ?? state.timelineLobbyReserve ?? 0;
+    }
     if (owner && timeline) settings = `<div class="room-settings">
       <div><label for="timeline-laps">Cartas por pessoa</label><select id="timeline-laps">${state.laps.map(laps =>
         `<option value="${laps}" ${laps === timelineLapCount ? 'selected' : ''}>${laps}</option>`).join('')}</select>
-      <p class="muted">A carta inicial da mesa também entra na contagem do baralho.</p></div></div>`;
+      <p class="muted">A carta inicial da mesa também entra na contagem do baralho.</p></div>
+      <div><label for="timeline-reserve">Mínimo de cartas restantes por tema</label>
+        <select id="timeline-reserve" aria-describedby="timeline-rollover">${Array.from({
+          length: 1 + Math.max(0, ...(state.timelineDeckStatus ?? []).map(deck => deck.total)),
+        }, (_, n) => `<option value="${n}" ${n === timelineReserve ? 'selected' : ''}>${n || '0 · Só evitar reinício'}</option>`).join('')}</select>
+      </div></div>`;
     if (owner && race) settings = `<div class="room-settings">
       <div><label for="race-goal">Distância</label><select id="race-goal">${state.goals.map(goal =>
         `<option value="${goal}" ${goal === raceGoal ? 'selected' : ''}>${goal} casas</option>`).join('')}</select></div></div>`;
@@ -2278,8 +2299,9 @@ game.addEventListener('change', event => {
     group: event.target.value === '' ? null : Number(event.target.value),
   });
   if (event.target.id === 'timeline-laps') {
-    setTimelineLaps(Number(event.target.value));
+    setTimelineSettings(Number(event.target.value));
   }
+  if (event.target.id === 'timeline-reserve') setTimelineSettings(timelineLapCount, Number(event.target.value));
   if (event.target.id === 'race-goal') raceGoal = Number(event.target.value);
   if (event.target.id === 'note-rounds') noteRounds = event.target.value ? Number(event.target.value) : undefined;
   if (event.target.id === 'match-length') {
@@ -2599,7 +2621,7 @@ game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   if ('timelineSafeLaps' in button.dataset) {
-    setTimelineLaps(Number(button.dataset.timelineSafeLaps));
+    setTimelineSettings(Number(button.dataset.timelineSafeLaps));
     byId('timeline-laps').focus({ preventScroll: true });
     return;
   }
@@ -2774,7 +2796,8 @@ game.addEventListener('click', async event => {
     cityTalkTime: cityGame ? cityTalkTime : undefined,
     atlasDuration: atlasGame ? atlasDuration : undefined, atlasScenario: atlasGame ? atlasScenario : undefined,
     publicRoom: !state.publicRoom, rankingMode, cycles: top5Cycles,
-    goal: raceGoal, assist, laps: timelineLapCount, slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
+    goal: raceGoal, assist, laps: timelineLapCount, reserve: timeline && button.dataset.action === 'start' ? timelineReserve : undefined,
+    slot: timeline ? selection : undefined, stage: race ? state.round?.stage : undefined,
   });
 });
 

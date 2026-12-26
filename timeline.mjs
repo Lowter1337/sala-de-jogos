@@ -9,6 +9,7 @@ const timelineEvents = Object.fromEntries(Object.entries(timelineDeck).map(([the
     return { theme, event, year: Number(year) };
   }),
 ]));
+const timelineMaxReserve = Math.max(...Object.values(timelineEvents).map(deck => deck.length));
 
 function timelineRemaining(room, theme) {
   const seen = room.timelineSeen ? room.timelineSeen[theme] : room.used;
@@ -59,6 +60,7 @@ export function timelineView(room) {
       theme, total: timelineEvents[theme].length, remaining: timelineRemaining(room, theme).length,
     })) : undefined,
     timelineLobbyLaps: room.timelineLobbyLaps ?? 2,
+    timelineLobbyReserve: room.timelineLobbyReserve ?? 0,
     laps: timelineLaps,
     total: room.total,
     board: room.timelineBoard,
@@ -77,16 +79,22 @@ export function timelineAct(room, player, data, { requireGame, randomInt }) {
   const host = player === room.players[0];
   const current = data.number === room.index + 1;
   const { round } = room;
+  const validReserve = data.reserve === undefined ||
+    Number.isInteger(data.reserve) && data.reserve >= 0 && data.reserve <= timelineMaxReserve;
   switch (data.action) {
     case 'timeline-laps-setting':
       requireGame(host && room.phase === 'lobby' && timelineLaps.includes(data.laps), 'Escolha uma quantidade de cartas na sala de espera.');
+      requireGame(validReserve, 'Escolha uma meta de cartas restantes válida.');
       room.timelineLobbyLaps = data.laps;
+      if (data.reserve !== undefined) room.timelineLobbyReserve = data.reserve;
       break;
     case 'start':
       requireGame(host && room.phase === 'lobby' && room.players.length >= 2, 'A sala precisa de pelo menos 2 jogadores.');
       requireGame(timelineLaps.includes(data.laps), 'Escolha quantas cartas cada pessoa joga.');
+      requireGame(validReserve, 'Escolha uma meta de cartas restantes válida.');
       setGameThemes(room, data, timelineThemes, requireGame);
       room.timelineLobbyLaps = data.laps;
+      if (data.reserve !== undefined) room.timelineLobbyReserve = data.reserve;
       room.total = data.laps * room.players.length;
       room.timelineBoard = [];
       room.timelinePage = 1;
