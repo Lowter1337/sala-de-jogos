@@ -138,6 +138,19 @@ function notePartner(room, id, direction) {
   const offset = 1 + room.index % (count - 1);
   return room.players[(index + count + direction * offset) % count].id;
 }
+
+function noteSuggestions(room, player) {
+  const themes = activeThemes(room, noteCategories, 'Dia a dia');
+  const seen = new Set([room.round.theme]);
+  return Array.from({ length: 4 }, (_, offset) => themes.flatMap(theme => {
+    const deck = noteCommon[theme] ?? noteDeck[theme];
+    const index = (room.index * 4 + room.players.indexOf(player) + offset) % deck.length;
+    const question = deck[index];
+    if (seen.has(question)) return [];
+    seen.add(question);
+    return [{ theme, question }];
+  })).flat();
+}
 export function view(room, player) {
   const state = gameView(room, player);
   if (room.openingAt > Date.now()) state.openingAt = room.openingAt;
@@ -230,6 +243,7 @@ function gameView(room, player) {
       ...(round.questions && {
         twoQuestions: true, questionCount: round.questions.size, answerCount: round.clues.size,
         ownQuestion: round.questions.get(player.id), recipient: notePartner(room, player.id, 1),
+        suggestions: room.phase === 'note-questions' ? noteSuggestions(room, player) : undefined,
         peerAuthor: notePartner(room, player.id, -1),
         peerQuestion: room.phase !== 'note-questions' ? round.questions.get(notePartner(room, player.id, -1)) : undefined,
         answerQuestions: ['guess', 'result'].includes(room.phase) ? Object.fromEntries(room.players.map(member =>

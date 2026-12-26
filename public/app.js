@@ -635,6 +635,7 @@ function update(next) {
     draft = undefined;
     notePeerDraft = undefined;
     noteQuestionDraft = undefined;
+    noteSuggestionIndex = 0;
     top5Ballot = new Set();
     truthStatements = ['', '', ''];
     truthIndex = '';
@@ -670,6 +671,7 @@ function update(next) {
 
 let notePeerDraft;
 let noteQuestionDraft;
+let noteSuggestionIndex = 0;
 
 function noteQuestionProgress({ round, players }) {
   return `${round.questionCount} de ${players.length} perguntas enviadas`;
@@ -1914,7 +1916,11 @@ function renderGame() {
         <form id="note-question-form">
           <label for="note-question">Sua pergunta</label>
           <input id="note-question" minlength="3" maxlength="160" placeholder="Ex.: Um jogo de PS2" value="${escape(noteQuestionDraft ?? round.ownQuestion ?? '')}" required>
-          <button class="primary">${round.ownQuestion ? 'Atualizar pergunta' : 'Enviar pergunta'}</button>
+          <div class="actions">
+            ${round.suggestions?.length ? '<button class="secondary" type="button" data-note-suggest>Sugerir pergunta</button>' : ''}
+            <button class="primary">${round.ownQuestion ? 'Atualizar pergunta' : 'Enviar pergunta'}</button>
+          </div>
+          <p class="muted" id="note-suggestion-status" role="status"></p>
         </form><p class="muted" id="note-question-count" aria-live="polite">${noteQuestionProgress(state)}</p>`;
     } else if (phase === 'clues') {
       const submitted = round.clues.some(clue => clue.id === me);
@@ -2369,6 +2375,20 @@ game.addEventListener('submit', async event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if ('noteSuggest' in button.dataset) {
+    const suggestions = state.round.suggestions;
+    const field = byId('note-question');
+    let suggestion = suggestions[noteSuggestionIndex++ % suggestions.length];
+    if (suggestions.length > 1 && suggestion.question === field.value) {
+      suggestion = suggestions[noteSuggestionIndex++ % suggestions.length];
+    }
+    field.value = noteQuestionDraft = suggestion.question;
+    byId('note-suggestion-status').textContent = 'Tema: ' + suggestion.theme + '. Você pode editar antes de enviar.';
+    button.textContent = 'Sugerir outra pergunta';
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+    return;
+  }
   if ('themeLeaders' in button.dataset) {
     const { counts } = state.themeLobby;
     const highest = Math.max(...Object.values(counts));
