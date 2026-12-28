@@ -109,7 +109,7 @@ function startForbiddenRound(room, randomInt) {
   room.used.add(card.word);
   room.matchWords.push(card.word);
   room.round = {
-    ...card, giver: room.players[room.index % room.players.length].id, deadline: Date.now() + room.roundTime * 1000, hints: [], guesses: [],
+    ...card, giver: room.players[room.index % room.players.length].id, deadline: Date.now() + room.roundTime * 1000, hints: [], guesses: [], winners: [],
   };
   room.phase = 'word-live';
 }
@@ -121,7 +121,9 @@ export function forbiddenView(room, player) {
   return {
     phase, categories: forbiddenCategories, times: forbiddenTimes, lengths: forbiddenLengths, total: room.total ?? room.players.length,
     round: round && {
-      theme: round.theme, giver: round.giver, deadline: round.deadline, hints: round.hints, guesses: round.guesses,
+      theme: round.theme, giver: round.giver, deadline: round.deadline, hints: round.hints,
+      guesses: round.guesses.filter(guess => guess.player === player.id),
+      individual: !room.matchGroups, winners: round.winners ?? (round.winner ? [round.winner] : []),
       word: phase === 'result' || round.giver === player.id ? round.word : undefined,
       forbidden: phase === 'result' || round.giver === player.id ? round.forbidden : undefined,
       outcome: expired ? 'timeout' : round.outcome, winner: round.winner,
@@ -167,6 +169,7 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
     }
     case 'word-guess': {
       requireGame(active && player.id !== round.giver, 'A rodada não está aceitando seus palpites.');
+      requireGame(!round.winners?.includes(player.id), 'Você já acertou nesta rodada.');
       requireGame(round.hints.length, 'Aguarde pelo menos uma pista para palpitar.');
       const text = forbiddenText(data, requireGame);
       const key = wordKey(text);
@@ -175,15 +178,22 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
       const answer = matchSpelledAnswer(forbiddenNames.get(round.theme), key, knownAnswerKeys(round.theme));
       if (answer === round.word) {
         player.score += 2;
-        room.players.find(member => member.id === round.giver).score += 1;
-        round.winner = player.id;
-        round.outcome = 'solved';
-        room.phase = 'result';
+        round.winners ??= [];
+        round.winners.push(player.id);
+        if (round.winners.length === 1) {
+          room.players.find(member => member.id === round.giver).score += 1;
+          round.winner = player.id;
+        }
+        if (room.matchGroups || round.winners.length === room.players.length - 1) {
+          round.outcome = 'solved';
+          room.phase = 'result';
+        }
       }
       break;
     }
     case 'word-skip':
       requireGame(active && player.id === round.giver, 'Só quem dá pistas pode passar.');
+      requireGame(!round.winners?.length, 'Depois do primeiro acerto, deixe os demais tentarem até o fim do tempo.');
       round.outcome = 'skip';
       room.phase = 'result';
       break;

@@ -1171,11 +1171,13 @@ function refreshRoundClock() {
   clock.classList.toggle('clock-ending', seconds <= 10);
 }
 
-function forbiddenContent({ phase, me, number, round, total }, owner, nameOf) {
+function forbiddenContent({ phase, me, number, round, total, players }, owner, nameOf) {
   const giving = me === round.giver;
+  const winners = round.winners ?? (round.winner ? [round.winner] : []);
+  const solved = winners.includes(me);
   const revealed = phase === 'result';
   const heading = revealed ? 'A palavra era ' + escape(round.word)
-    : giving ? 'Dê pistas à turma' : 'Descubra a palavra';
+    : giving ? 'Dê pistas à turma' : solved ? 'Você acertou! +2 pontos' : 'Descubra a palavra';
   let content = `<div class="word-heading"><div>
     <p class="eyebrow">Rodada ${number} de ${total} · ${escape(round.theme)}</p>
     <h2>${heading}</h2></div>
@@ -1188,10 +1190,15 @@ function forbiddenContent({ phase, me, number, round, total }, owner, nameOf) {
     </div>`;
   }
   if (revealed) {
-    const outcome = round.outcome === 'solved'
-      ? nameOf(round.winner) + ' acertou e ganhou 2 pontos. ' + nameOf(round.giver) + ' ganhou 1 ponto pela pista.'
-      : round.outcome === 'timeout' ? 'O tempo acabou.' : 'Quem dava pistas passou a vez.';
-    content += `<p>${outcome}</p>`;
+    if (round.outcome === 'timeout') content += '<p>O tempo acabou.</p>';
+    if (round.outcome === 'skip') content += '<p>Quem dava pistas passou a vez.</p>';
+    content += winners.length
+      ? `<ul class="list">${winners.map(id => `<li>${nameOf(id)} · +2 pontos pelo acerto</li>`).join('')}<li>${nameOf(round.giver)} · +1 ponto pelas pistas</li></ul>`
+      : '<p>Ninguém pontuou nesta rodada.</p>';
+  } else if (round.individual) {
+    content += `<p role="status"><strong>${winners.length} de ${players.length - 1} acertaram</strong> · ${giving
+      ? (winners.length ? 'Você ganhou 1 ponto! Continue dando pistas.' : 'Você ganha 1 ponto no primeiro acerto.')
+      : solved ? 'Aguarde os demais sem revelar a resposta.' : `Pistas de ${nameOf(round.giver)}. Cada pessoa que acertar ganha 2 pontos.`}</p>`;
   } else if (!giving) {
     content += `<p class="muted">${nameOf(round.giver)} dá as pistas nesta rodada.</p>`;
   }
@@ -1204,6 +1211,7 @@ function forbiddenContent({ phase, me, number, round, total }, owner, nameOf) {
       ? `<button class="primary" data-action="next">${number === total ? 'Ver placar final' : 'Próxima rodada'}</button>`
       : '<p class="muted">Aguardando o anfitrião avançar.</p>'}</div>`;
   }
+  if (solved) return content;
   const latest = round.guesses.filter(guess => guess.player === me).at(-1);
   if (latest) content += `<p class="muted actions" role="status">Último palpite: ${escape(latest.text)}. Tente outro.</p>`;
   if (!giving && !round.hints.length) return content + '<p>Aguarde a primeira pista para palpitar.</p>';
@@ -1212,7 +1220,7 @@ function forbiddenContent({ phase, me, number, round, total }, owner, nameOf) {
     <input id="clue" maxlength="160" enterkeyhint="send" value="${escape(draft ?? '')}" required>
     <p class="error" id="word-feedback" role="status" hidden></p>
     <button class="primary">${giving ? 'Mandar pista' : 'Enviar palpite'}</button>
-  </form>${giving ? '<button class="text-button" data-action="word-skip">Passar a vez</button>' : ''}`;
+  </form>${giving && !winners.length ? '<button class="text-button" data-action="word-skip">Passar a vez</button>' : ''}`;
 }
 
 function duvidoContent({ phase, me, number, total, round, players, maxBid, points }, owner, nameOf) {
