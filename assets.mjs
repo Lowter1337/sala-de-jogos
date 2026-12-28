@@ -11,7 +11,7 @@ const oitoNaipesCards = ['pendulo', 'osso', 'sangue', 'cova', 'cadeado', 'faca',
 
 export const assets = [
   ['/sete-encantos','sete/index.html','text/html'],
-  ...[...seteFiles,'jogo.js','mesa.js','estilo.css'].map(f=>['/sete/'+f,'sete/'+f,f.endsWith('.webp')?'image/webp':f.endsWith('.css')?'text/css':f.endsWith('.txt')?'text/plain':'text/javascript']),
+  ...[...seteFiles,'jogo.js','mesa.js','mata.js','estilo.css'].map(f=>['/sete/'+f,'sete/'+f,f.endsWith('.webp')?'image/webp':f.endsWith('.css')?'text/css':f.endsWith('.txt')?'text/plain':'text/javascript']),
   ['/mesa-dos-oito-naipes', 'oito-naipes-duelo.html', 'text/html'],
   ['/mesa-dos-oito-naipes-previa', 'oito-naipes.html', 'text/html'],
   ['/oito-naipes-ui.js', 'oito-naipes-ui.js', 'text/javascript'],

@@ -1,6 +1,8 @@
 import * as T from './three.js';
 import { seteData as D } from './dados.mjs';
 
+import { forest,bank } from './mata.js';
+
 const color=['#fd5142','#4fd9ff','#9ceb6b','#ffac36'];
 const pathColor={'rota-normal':'#f8d794','rota-mata-fechada':'#80d568','rota-agua':'#54dafa','rota-escuridao':'#ca9afa'};
 const H=Object.fromEntries(D.houses.map(h=>[h.id,h]));
@@ -71,7 +73,7 @@ export async function mountMap(box,pick){
   const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,5000);
   const models=[],texture=new T.CanvasTexture(board);
   texture.colorSpace=T.SRGBColorSpace;
-  let renderer,flat,state,sel,zoom=1,dx=630,dy=425,tilt=.79,w,h,scale,down,dirty=true,stamp='',moving=0;
+  let nature,last=0,disposed=false,visible=true,elapsed=0,renderer,flat,state,sel,zoom=1,dx=630,dy=425,tilt=.79,w,h,scale,down,dirty=true,stamp='',moving=0;
   const quiet=()=>document.body.classList.contains('still');
   if(gl){
     renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:true});
@@ -81,9 +83,8 @@ export async function mountMap(box,pick){
     const land=new T.PlaneGeometry(1340,920,186,126);
     const vertices=land.attributes.position;
     const segments=D.links.map(({a,b})=>[H[a],H[b]]);
-    for(let i=0;i<vertices.count;i++){
-      const x=vertices.getX(i)+630,y=425-vertices.getY(i);
-      let distance=48;
+    function ground(x,y){
+      let distance=150;
       for(const [a,b] of segments){
         const u=b.x-a.x,v=b.y-a.y;
         const t=clamp(((x-a.x)*u+(y-a.y)*v)/(u*u+v*v),0,1);
@@ -92,7 +93,10 @@ export async function mountMap(box,pick){
       }
       const level=clamp((distance-29)/19,0,1);
       const edge=clamp(Math.min(x+40,y+35,1300-x,885-y)/24,0,1);
-      vertices.setZ(i,level*edge*(10+5*Math.sin(x/15)*Math.cos(y/19)+5*Math.sin((x+y)/13)));
+      return {distance,height:level*edge*clamp((bank(x,y)-27)/14,0,1)*(10+5*Math.sin(x/15)*Math.cos(y/19)+5*Math.sin((x+y)/13))};
+    }
+    for(let i=0;i<vertices.count;i++){
+      vertices.setZ(i,ground(vertices.getX(i)+630,425-vertices.getY(i)).height);
     }
     land.computeVertexNormals();
     const floor=new T.Mesh(land,new T.MeshLambertMaterial({map:texture,color:0xbdbdbd}));
@@ -110,14 +114,7 @@ export async function mountMap(box,pick){
         landmark.position.set(h.x,12,h.y-4);landmark.scale.set(size,size,1);scene.add(landmark);
       }
     }
-    const foliage=new T.InstancedMesh(new T.ConeGeometry(8,30,7),new T.MeshStandardMaterial({color:0x318460}),108);
-    const dummy=new T.Object3D();
-    for(let j=0;j<108;j++){
-      const n=j%27,side=Math.floor(j/27);
-      dummy.position.set(side<2?-20+n*50:side===2?-27:1287,8,side<2?side===0?-18:868:-5+33*n);
-      dummy.scale.setScalar(.65+Math.sin(j*47)*.3);dummy.updateMatrix();foliage.setMatrixAt(j,dummy.matrix);
-    }
-    scene.add(foliage);
+    nature=forest(scene,H,D.links,ground);
   }else flat=canvas.getContext('2d');
   box.replaceChildren(canvas);
   const disk=(x,y,r,fill,stroke,l=3)=>{
@@ -160,8 +157,9 @@ export async function mountMap(box,pick){
         const m=models[q.pawn],to=new T.Vector3(x+offset,2,y+5);
         if(!m.visible)m.position.copy(to);
         if(!m.userData.to?.equals(to)){
-          m.userData={from:m.position.clone(),to,start:performance.now()};
-          moving=m.userData.start+730;
+          const duration=m.visible&&m.userData.house!==q.pos?1050:210;
+          m.userData={house:q.pos,from:m.position.clone(),to,start:performance.now(),duration};
+          moving=Math.max(moving,m.userData.start+duration);
         }
         m.visible=true;
       }
@@ -184,18 +182,24 @@ export async function mountMap(box,pick){
     dirty=true;
   }
   function draw(now){
-    if(!box.isConnected)return;
+    if(disposed||!box.isConnected)return;
     requestAnimationFrame(draw);
-    if(!state||!w||!h||(!dirty&&now>moving))return;
+    if(!state||!w||!h||!visible||document.hidden)return;
+    const still=quiet();
+    if(!dirty&&(flat||(!moving&&(still||now-last<(w<760?62:40)))))return;
+    if(!still)elapsed+=Math.min(100,now-last)/1000;
+    last=now;
     dirty=false;
     if(flat){
       flat.setTransform(2,0,0,2,0,0);flat.clearRect(0,0,w,h);flat.translate(w/2,h/2);flat.scale(scale,scale);flat.drawImage(board,-40-dx,-35-dy,1340,920);return;
     }
-    for(const m of models)if(m.visible){
-      const {from,to,start}=m.userData;const f=quiet()?1:clamp((now-start)/610,0,1);
-      m.position.lerpVectors(from,to,f*f*(3-2*f));m.position.y+=Math.sin(f*Math.PI)*38;
-      m.rotation.z=Math.sin(f*TAU)*.18;m.rotation.y=-.25+Math.sin(f*TAU)*.26;
+    if(still||now>=moving)moving=0;
+    nature.wildlife(elapsed);
+    for(const [id,m] of models.entries())if(m.visible){
+      if(still)m.userData.start=-2000;
+      nature.animate(m,id,now,still);
     }
+    nature.finish();
     renderer.render(scene,cam);
   }
   const position=e=>{const rect=canvas.getBoundingClientRect();return [dx+(e.clientX-rect.left-w/2)/scale,dy+(e.clientY-rect.top-h/2)/scale/(renderer?tilt:1)];};
@@ -221,9 +225,22 @@ export async function mountMap(box,pick){
     frame();
   }
   canvas.onwheel=e=>{e.preventDefault();control(e.deltaY<0?'+':'-');};
+  const motion=new MutationObserver(()=>{dirty=true});
+  motion.observe(document.body,{attributes:true,attributeFilter:['class']});
+  const view=new IntersectionObserver(([e])=>{visible=e.isIntersecting;dirty=true});
+  view.observe(box);
   const obs=new ResizeObserver(resize);obs.observe(box);resize();requestAnimationFrame(draw);
   return {control,flat:!!flat,update(s,i){
     state=s;sel=i;
     const k=JSON.stringify([s.turn,s.serial,i]);if(k===stamp)return;stamp=k;paint();
-  },dispose(){obs.disconnect();renderer?.dispose();}};
+  },dispose(){
+    disposed=true;obs.disconnect();view.disconnect();motion.disconnect();
+    const resources=new Set([texture]);
+    scene.traverse(m=>{
+      if(m.isInstancedMesh)resources.add(m);
+      if(m.material){resources.add(m.material);resources.add(m.geometry);resources.add(m.material.map)}
+    });
+    for(const r of resources)r?.dispose();
+    renderer?.dispose();
+  }};
 }
