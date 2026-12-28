@@ -267,7 +267,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
       !trip?(r?.locked?'Tranca · '+r.gate:'Sem rota aberta'):
       fly&&p.mv>=2&&p.mv<segment.needed?'Voo · 2 passos':
       (valid?'':'Faltam passos · ')+segment.cost+(segment.cost===1?' passo':' passos')+
-      (stop?(stop.action?' até a interação':stop.fight?' até a batalha':' até a decisão'):cable?' · desconto disponível':'')+
+      (stop?(stop.action==='challenge'?' até o rival':stop.action?' até a interação':stop.fight?' até a batalha':' até a decisão'):cable?' · desconto disponível':'')+
       (stop&&stop.to!==n.id&&!stop.action?' · parada obrigatória':'');
   }
   const tip=document.createElement('aside'),trail=document.createElement('canvas');

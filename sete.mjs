@@ -100,8 +100,15 @@ const sete = (() => {
     if((icon===camp||icon===jar)&&g.loot[to]?.length&&!p.visited?.includes(to))return 'open';
     if(g.goals[to]!=null&&p.item==null)return 'take';
   }
+  function canChallenge(p,q,to){
+    return !!q&&q.id!==p.id&&q.pos===to&&at[to].icon!=='santuario'&&!q.restoring&&
+      !p.effects?.truce&&!p.duels?.includes(q.id);
+  }
+  function stopAction(g,p,to){
+    return interaction(g,p,to)||(g.seats.some(q=>canChallenge(p,q,to))?'challenge':undefined);
+  }
   function optionalStop(g,p,to,count,cost,needed){
-    const action=interaction(g,p,to);
+    const action=stopAction(g,p,to);
     if(action)return {to,count,cost,needed,action};
   }
   function projectLeg({unit:u,cost,route,needed,refund,stop},r){
@@ -287,7 +294,11 @@ const sete = (() => {
     const f=g.fight,me=g.seats.find(p=>p.id===id);
     const options=!me.waypoint&&!g.losses?.length&&!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label})=>({key,label})):[];
     const returnChoice=g.lost?.[0];
-    const waypoint=me.waypoint&&{to:me.waypoint.at(-1),action:me.shop?undefined:interaction(g,me,me.pos),plan:remainingTrip(g,me,me.waypoint)};
+    const waypoint=me.waypoint&&!g.losses?.length&&!returnChoice?{
+      to:me.waypoint.at(-1),action:me.shop?undefined:interaction(g,me,me.pos),
+      rivals:g.seats.filter(q=>canChallenge(me,q,me.pos)).map(q=>q.id),
+      plan:remainingTrip(g,me,me.waypoint)
+    }:undefined;
     return {...state,options,waypoint,lossChoice:g.losses?.[0],decision:menu(me),resume:me.decision?.kind==='resume'?me.decision.info:undefined,returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
       turn:g.turn,serial:g.serial,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
@@ -390,7 +401,7 @@ const sete = (() => {
           if(at[p.pos].icon===battle)startFight();
           if(m.tail){
             if(g.fight)g.fight.tail=m.tail;
-            else if(interaction(g,p,p.pos))p.waypoint=m.tail;
+            else if(stopAction(g,p,p.pos))p.waypoint=m.tail;
             else suggestRoute(m.tail,false);
           }
           break;
@@ -604,7 +615,15 @@ const sete = (() => {
       delete g.fight;
       for(const k of [f.a,f.b])if(k&&seat(k).restoring)recover(seat(k));
       if(current.restoring)finish();
-      else if(f.defeated&&f.tail)suggestRoute(f.tail,true);
+      else if(f.tail){
+        if(f.b){
+          if(current.pos===f.routeOrigin)current.waypoint=f.tail;
+          else log(g,'O duelo mudou sua posição. Escolha uma nova rota.');
+        }else if(f.defeated){
+          if(stopAction(g,current,current.pos))current.waypoint=f.tail;
+          else suggestRoute(f.tail,true);
+        }
+      }
     }
     function resultFight(f){
       const other=seat(f.b);
@@ -781,7 +800,7 @@ const sete = (() => {
     if(p.peek)ok(d.action==='peek','Decida o destino da carta do topo.');
     if(p.waypoint&&!p.pendingPact){
       const allowed=interaction(g,p,p.pos);
-      ok(d.action==='route-stop'||d.action==='route-next'||(p.shop?d.action==='trade':
+      ok(d.action==='route-stop'||d.action==='route-next'||d.action==='challenge'||(p.shop?d.action==='trade':
         d.action===allowed&&!!allowed&&(allowed!=='open'||d.to===p.pos)),'Escolha como seguir a rota.');
     }
     function suggestRoute(route,victory){
@@ -797,13 +816,13 @@ const sete = (() => {
       for(const to of route){
         walk(to);
         journey.legs.push({to,mv:p.mv});
-        if(at[to].icon===battle||g.fight||p.decision||p.pendingPact||p.peek||p.restoring||interaction(g,p,to))break;
+        if(at[to].icon===battle||g.fight||p.decision||p.pendingPact||p.peek||p.restoring||stopAction(g,p,to))break;
       }
       const tail=route.slice(journey.legs.length);
       if(tail.length){
         if(g.fight)g.fight.tail=tail;
         else if(p.decision?.kind==='shell')p.decision.tail=tail;
-        else if(interaction(g,p,p.pos))p.waypoint=tail;
+        else if(stopAction(g,p,p.pos))p.waypoint=tail;
       }
       g.journey=journey;
     }
@@ -881,8 +900,12 @@ const sete = (() => {
       }
       case 'challenge':{
         const q=seat(d.target);
-        ok(!p.effects.truce&&q&&q!==p&&q.pos===p.pos&&icon!=='santuario'&&!q.restoring&&!p.duels.includes(q.id),'Desafio indisponível.');
-        spend(1);p.duels.push(q.id);startFight(q);break;
+        ok(canChallenge(p,q,p.pos),'Desafio indisponível.');
+        spend(1);p.duels.push(q.id);startFight(q);
+        if(p.waypoint){
+          g.fight.tail=p.waypoint;g.fight.routeOrigin=p.pos;delete p.waypoint;
+        }
+        break;
       }
       case 'rest':
         ready();ok(icon==='descanso','Procure um descanso.');spend(1);

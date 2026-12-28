@@ -322,7 +322,7 @@ function houseInfo(i,highlighted=false){
   if(r&&!r.locked)lines.push(terrains[r.type]+' · travessia direta de '+steps(r.cost)+'.');
   if(route.length>1)lines.push(route.length+' travessias'+(highlighted?' pela rota destacada':'')+', com os efeitos atuais.');
   const needed=(trip?.stop??trip)?.needed??cost;
-  if(trip?.stop&&trip.stop.to!==i)lines.push('Parada após '+steps(trip.stop.cost)+(trip.stop.action?' · '+place(trip.stop.to):trip.stop.fight?' para batalha.':' para escolher uma habilidade.'));
+  if(trip?.stop&&trip.stop.to!==i)lines.push('Parada após '+steps(trip.stop.cost)+(trip.stop.action==='challenge'?' para decidir se deseja desafiar outro viajante.':trip.stop.action?' · '+place(trip.stop.to):trip.stop.fight?' para batalha.':' para escolher uma habilidade.'));
   if(needed<(trip?.stop??trip)?.cost)lines.push('Com o bônus de Água, bastam '+steps(needed)+' para começar.');
   if(r?.cable&&!r.locked)lines.push('Linha de Terra · '+steps(r.cost-1)+' e 1 de Compra.');
   if(p.flight.includes(i))lines.push('Voo direto disponível por 2 passos.');
@@ -418,7 +418,7 @@ function locationPanel(){
   if(s.pact)out+='<p>Decida o pacto no mapa.</p>';
   if(s.drops[i]?.length)out+=action('recover','Recolher poção',1);
   if(icon!=='santuario'){
-    for(const q of s.seats)if(!p.effects.truce&&q!==p&&q.pos===i&&!q.restoring)out+=action('challenge','Desafiar '+esc(q.name),1,{target:q.id});
+    for(const q of s.seats)if(!p.effects.truce&&q!==p&&q.pos===i&&!q.restoring&&!p.duels?.includes(q.id))out+=action('challenge','Desafiar '+esc(q.name),1,{target:q.id});
     if(p.team[0].id===26&&!p.used)out+=action('call','Chamar selvagem',0);
   }
   if(p.team[0].id===68&&!p.used)out+=action('open-path','Abrir caminhos',0);
@@ -534,18 +534,21 @@ function openBook(index,tab){
 }
 function waypointPanel(s,p){
   const {action,plan,to}=s.waypoint,h=house(p.pos),jar=h.icon==='altar-garrafa-do-saci';
+  const rivals=(s.waypoint.rivals||[]).map(id=>seat(id));
+  const challenges=rivals.map(q=>act('challenge','Desafiar '+esc(q.name)+' · 1 de Compra',{target:q.id},p.pc<1)).join('');
   const cost=action==='take'?3:jar?2:1;
   const title=action==='take'?'Encanto escondido':place(p.pos);
   const label=action==='take'?'Recolher encanto':action==='shop'?'Visitar comerciante':jar?'Abrir jarro':'Abrir baú';
   const disabled=!plan||p.mv<plan.needed;
   const next=plan?.stop&&plan.stop.to!==to?'até '+place(plan.stop.to):'até o destino';
   const info=plan?plan.cost+' passo(s) '+esc(next)+' · Saldo de '+p.mv+' passo(s)':'A próxima passagem está bloqueada.';
-  const notice=action?(action==='open'?s.piles[p.pos]+' recompensa(s) disponíveis. ':'')+'Você tem '+p.pc+' de Compra.':
+  const notice=action||rivals.length&&!p.shop?(action==='open'?s.piles[p.pos]+' recompensa(s) disponíveis. ':'')+'Você tem '+p.pc+' de Compra.':
     p.shop?'Sua banca · '+p.gold+' de ouro':esc(s.log[0]||'');
   const stocks=p.shop?'<div class="cards">'+(p.shop.map(k=>card(k,'shop')).join('')||'<p>Banca esgotada.</p>')+'</div>':'';
   return '<section class="arena resumePanel waypoint"><small>Rota para '+esc(place(to))+'</small>'+
     '<div class="spot">'+image(h.icon)+'<div><h3>'+esc(title)+'</h3><p>'+notice+'</p></div></div>'+stocks+
     (action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'')+
+    (challenges?'<div class="row rivals">'+challenges+'</div>'+(p.pc<1?'<p class="warn">Falta 1 de Compra para desafiar.</p>':''):'')+
     '<p class="'+(disabled?'warn':'')+'">'+info+'</p><div class="row">'+act('route-next','Continuar rota',{},disabled,action?'':'gold')+act('route-stop','Parar aqui')+'</div></section>';
 }
 function resumePanel(s,p){

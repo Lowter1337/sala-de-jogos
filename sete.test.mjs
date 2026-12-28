@@ -612,3 +612,61 @@ test('Encanto no caminho · pegar recalcula o trecho e parar conserva os passos'
   assert.equal(state().waypoint.plan.cost,state().paths.find(r=>r.to===23).cost);
   play('route-stop');assert.equal(p.pos,24);assert.equal(p.mv,mv);assert.equal(p.waypoint,undefined);
 });
+
+test('Rota com rivais · escolhe o alvo, resolve o duelo e pode retomar o caminho',()=>{
+  const {current,play,state,g}=start(4),p=current(),[a,b,c]=g.seats.filter(v=>v!==p);
+  p.pos=4;p.pc=2;p.mv=10;p.team=[{id:7,hp:4}];a.pos=b.pos=3;c.pos=5;
+  b.team=[{id:7,hp:1},{id:4,hp:4}];
+  const t=state().travel[2];assert.equal(t.stop.action,'challenge');
+  play('travel',{to:2});assert.equal(p.pos,3);
+  assert.deepEqual(state().waypoint.rivals,[a.id,b.id]);assert.equal(state(a).waypoint,undefined);
+  assert.throws(()=>play('challenge',{target:c.id}));
+  assert.throws(()=>play('challenge',{target:p.id}));
+  play('challenge',{target:b.id});assert.equal(p.pc,1);assert.equal(g.fight.b,b.id);
+  assert.equal(state().waypoint,undefined);
+  g.fight.tape=[12,1,1,4];
+  play('fight',{choice:'hit'});play('fight',{choice:'hit'},b);
+  play('fight',{choice:'stop'},b);
+  assert.deepEqual(state().waypoint.rivals,[a.id]);
+  assert.throws(()=>play('challenge',{target:b.id}));
+  play('route-next');assert.equal(p.pos,2);assert.equal(p.pc,1);
+});
+test('Rota com rivais · ignora santuários, trégua, recuperação e desafios já feitos',()=>{
+  for(const reason of ['santuario','truce','restoring','repeat','skip']){
+    const {current,play,state,g}=start(),p=current(),q=g.seats.find(v=>v!==p);
+    p.pos=reason==='santuario'?84:4;p.mv=50;p.pc=0;
+    q.pos=reason==='santuario'?1:3;
+    if(reason==='truce')p.effects.truce=true;
+    if(reason==='restoring')q.restoring=true;
+    if(reason==='repeat')p.duels.push(q.id);
+    if(reason==='santuario'){
+      p.pc=5;p.waypoint=[1,77];play('route-next');
+      assert.equal(p.pos,77);assert.ok(!state().waypoint);
+      p.pos=1;assert.throws(()=>play('challenge',{target:q.id}));assert.equal(p.pc,5);
+      continue;
+    }
+    play('travel',{to:2});
+    if(reason==='skip'){
+      assert.equal(p.pos,3);assert.throws(()=>play('challenge',{target:q.id}));
+      play('route-next');
+    }
+    assert.equal(p.pos,2);assert.equal(p.pc,0);assert.equal(p.mv,48);
+  }
+});
+test('Rival e baú na mesma casa · pode abrir e desafiar, recusa do Gorro preserva a rota',()=>{
+  const {g,play,state,p}=crossing(7,26,11,(g,p)=>{
+    g.loot[11]=[0];const q=g.seats.find(v=>v!==p);q.pos=11;q.item=1;
+  });
+  const q=g.seats.find(v=>v!==p);
+  assert.equal(state().waypoint.action,'open');assert.deepEqual(state().waypoint.rivals,[q.id]);
+  play('open',{to:11});play('challenge',{target:q.id});
+  play('fight',{choice:'no'},q);
+  assert.deepEqual(state().waypoint.rivals,[]);play('route-next');
+  assert.equal(p.pos,26);assert.equal(p.pc,8);
+});
+test('Rival em batalha obrigatória · o desafio aparece depois da vitória selvagem',()=>{
+  const {p,trip,win,play,state,g}=interruptedTrip(),q=g.seats.find(v=>v!==p);
+  q.pos=p.pos;win();play('fight',{choice:'stop'});
+  assert.deepEqual(state().waypoint.rivals,[q.id]);
+  play('route-next');assert.equal(p.pos,trip.route.at(-1));
+});
