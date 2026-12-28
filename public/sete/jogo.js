@@ -535,7 +535,15 @@ function openBook(index,tab){
 function waypointPanel(s,p){
   const {action,plan,to}=s.waypoint,h=house(p.pos),jar=h.icon==='altar-garrafa-do-saci';
   const rivals=(s.waypoint.rivals||[]).map(id=>seat(id));
-  const challenges=rivals.map(q=>act('challenge','Desafiar '+esc(q.name)+' · 1 de Compra',{target:q.id},p.pc<1)).join('');
+  const challenges=rivals.map(q=>{
+    const lead=q.team[0],c=C[lead.id];
+    const cargo=q.item==null?'<span>Sem item de objetivo</span>':
+      '<span class="carrying">'+image('item'+q.item)+'Objetivo · '+esc(items[q.item][0])+'</span>';
+    return '<div class="routeRival"><button class="rivalProfile" data-seat="'+s.seats.indexOf(q)+'" title="Ver equipe e inventário">'+
+      image('c'+lead.id,'rivalPortrait')+'<span class="rivalDetails"><strong>'+esc(q.name)+' '+hearts(q.hp)+' '+q.hp+'/3</strong>'+
+      '<span>Líder · '+esc(c.name)+' ('+esc(c.el)+')</span>'+cargo+'</span></button>'+
+      act('challenge','Desafiar '+esc(q.name)+' · 1 de Compra',{target:q.id},p.pc<1)+'</div>';
+  }).join('');
   const cost=action==='take'?3:jar?2:1;
   const title=action==='take'?'Encanto escondido':place(p.pos);
   const label=action==='take'?'Recolher encanto':action==='shop'?'Visitar comerciante':jar?'Abrir jarro':'Abrir baú';
@@ -548,7 +556,7 @@ function waypointPanel(s,p){
   return '<section class="arena resumePanel waypoint"><small>Rota para '+esc(place(to))+'</small>'+
     '<div class="spot">'+image(h.icon)+'<div><h3>'+esc(title)+'</h3><p>'+notice+'</p></div></div>'+stocks+
     (action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'')+
-    (challenges?'<div class="row rivals">'+challenges+'</div>'+(p.pc<1?'<p class="warn">Falta 1 de Compra para desafiar.</p>':''):'')+
+    (challenges?'<div class="rivals">'+challenges+'</div>'+(p.pc<1?'<p class="warn">Falta 1 de Compra para desafiar.</p>':''):'')+
     '<p class="'+(disabled?'warn':'')+'">'+info+'</p><div class="row">'+act('route-next','Continuar rota',{},disabled,action?'':'gold')+act('route-stop','Parar aqui')+'</div></section>';
 }
 function resumePanel(s,p){
