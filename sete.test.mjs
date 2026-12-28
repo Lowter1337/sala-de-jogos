@@ -515,3 +515,53 @@ test('Arraste longo pausa na primeira reação de travessia',()=>{
   assert.equal(p.pos,trip.stop.to);assert.equal(p.mv,50-trip.stop.cost);
   assert.equal(p.decision.kind,'shell');
 });
+
+function interruptedTrip(battles=1){
+  const t=start(),{play,current,state,g}=t,p=current();
+  p.pos=3;p.team=[{id:7,hp:4}];p.mv=60;
+  const fight=i=>D.houses.find(h=>h.id===i).icon==='batalha-obrigatoria';
+  const trip=Object.values(state().travel).find(x=>x.route.filter(fight).length===battles&&!fight(x.route.at(-1)));
+  assert.ok(trip);
+  play('travel',{to:trip.route.at(-1)});
+  const win=()=>{
+    g.fight.wild={id:24,hp:1};g.fight.tape=[12,1,1,3,3];
+    play('fight',{choice:'hit'});assert.equal(g.fight.step,'capture');
+  };
+  return {...t,p,trip,win};
+}
+test('Vitória · só o dono decide e a rota original continua depois da captura',()=>{
+  const {p,trip,win,play,state,g}=interruptedTrip();
+  const q=g.seats.find(v=>v!==p);
+  win();assert.equal(state().resume,undefined);
+  p.capture=12;play('fight',{choice:'yes'});
+  assert.equal(p.team.length,2);assert.equal(state(q).resume,undefined);
+  assert.throws(()=>play('decide',{choice:0},q));
+  const info=state().resume,mv=p.mv;
+  assert.equal(info.to,trip.route.at(-1));
+  p.decision=deserialize(serialize(p.decision));
+  play('decide',{choice:0,to:42});
+  assert.deepEqual(g.journey.legs.map(l=>l.to),trip.route.slice(trip.stop.count));
+  assert.equal(p.pos,info.to);assert.equal(p.mv,mv-info.cost);
+  assert.equal(state().resume,undefined);
+});
+test('Vitória · parar não gasta passos e permite seguir outro caminho',()=>{
+  const {p,win,play,state}=interruptedTrip();
+  win();play('fight',{choice:'stop'});
+  const {pos,mv}=p;
+  assert.ok(state().resume);play('decide',{choice:1});
+  assert.equal(p.pos,pos);assert.equal(p.mv,mv);assert.equal(state().resume,undefined);
+  const other=state().paths.find(r=>r.to===p.previous);
+  play('walk',{to:other.to});assert.equal(p.pos,other.to);
+});
+test('Vitória · sem saldo encerra a caminhada, com saldo para na batalha seguinte',()=>{
+  for(const enough of [false,true]){
+    const {p,trip,win,play,state,g}=interruptedTrip(2);
+    win();if(!enough)p.mv=0;
+    play('fight',{choice:'stop'});
+    if(!enough){assert.equal(state().resume,undefined);assert.equal(p.pos,trip.stop.to);continue}
+    assert.ok(state().resume.stop.fight);
+    play('decide',{choice:0});assert.ok(g.fight);assert.notEqual(p.pos,trip.route.at(-1));
+    win();play('fight',{choice:'stop'});assert.ok(state().resume);
+    play('decide',{choice:0});assert.equal(p.pos,trip.route.at(-1));
+  }
+});

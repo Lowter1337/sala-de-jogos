@@ -408,3 +408,9 @@ dialog:has(.book){width:min(840px,96vw);padding:24px;max-height:94dvh}
 .selectedInfo,.houseSummary{overflow-wrap:anywhere}
 .selectedInfo,dialog>.houseSummary{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .selectedInfo .spot img,dialog>.houseSummary .spot img,.selectedInfo h3,dialog>.houseSummary h3{display:none}
+
+#center:has(.resumePanel){align-items:end;background:linear-gradient(transparent,#0319149c)}
+.resumePanel{max-width:430px;padding:16px}
+.resumePanel h3{margin:6px 0}
+.resumePanel p{margin:6px 0 12px}
+.resumePanel .row button{margin:0;min-height:40px}
