@@ -317,3 +317,84 @@ test('Ataque Duplo, Muralha e defesa da reserva são limitados',()=>{
   play('fight',{choice:'hit'});play('fight',{choice:'hit'},b);
   assert.equal(g.exchange.damage,1);assert.equal(a.skills[23],true);assert.equal(a.team[0].b.wall,undefined);
 });
+
+import {existsSync} from 'node:fs';
+const offers15=Object.keys(D.cards).filter(k=>k.startsWith('OF-'));
+test('Oferta 1.5 · 240 exemplares, quantidades e artes das 96 ações',()=>{
+  const {g,state}=start(4),all=g.stock.concat(g.offer);
+  assert.equal(offers15.length,96);assert.equal(state().stock,235);
+  assert.equal(all.length,240);
+  assert.equal(offers15.filter(k=>D.cards[k][3]===3).length,48);
+  for(const k of offers15){
+    assert.equal(all.filter(v=>v===k).length,D.cards[k][3],k);
+    assert.ok(existsSync(new URL('./public/sete/'+k+'.webp',import.meta.url)),k);
+  }
+});
+test('Oferta 1.5 · resolver as 96 ações e caminhos de escolha com estado serializável',()=>{
+  for(const k of offers15)for(const route of [0,1,2,3]){
+    const {current,play,state,g}=start(),p=current();
+    p.pos=D.houses.find(h=>h.icon==='comerciante').id;p.pc=5;play('shop');
+    p.gold=5;p.mv=4;p.prep=2;p.item=0;p.team=[{id:7,hp:3},{id:4,hp:1}];
+    p.hand=[k,'IN-07','IN-08','OF-11'];p.discard=['IN-01','OF-01'];
+    p.deck=['IN-03','OF-02','IN-01'];p.played=['IN-02','IN-04','IN-05'];p.steps=1;
+    play('card',{card:k});
+    for(let i=0;p.decision;i++){
+      assert.ok(i<15,k);
+      assert.equal(state(g.seats.find(a=>a!==p)).decision,undefined);
+      const options=state().decision[1];
+      assert.ok(options.length,k);
+      p.decision=deserialize(serialize(p.decision));
+      play('decide',{choice:Math.min(route,options.length-1)});
+    }
+    assert.ok(!p.queue,k);
+    for(const v of [p.pc,p.mv,p.pe,p.prep,p.gold])assert.ok(Number.isFinite(v)&&v>=0,k);
+  }
+});
+test('Descarte de penalidades, decisões exclusivas, Correio e Pote de Ouro',()=>{
+  const {current,play,g}=start(),p=current();
+  p.hand=['OF-80','IN-07','IN-08','OF-78','OF-60'];p.deck=['IN-01','IN-02'];p.pc=50;
+  play('card',{card:'OF-80'});assert.throws(()=>play('decide',{choice:99}));
+  assert.throws(()=>play('buy',{slot:0}));
+  for(let i=0;i<3;i++)play('decide',{choice:0});
+  assert.equal(p.trail+p.tax,0);assert.equal(p.gold,3);assert.equal(p.pe,2);
+  assert.deepEqual(p.discard,['IN-07','IN-08']);
+  play('card',{card:'OF-78'});const top=g.offer[0];play('buy',{slot:0,mail:true});
+  assert.equal(p.deck.at(-1),top);assert.equal(p.gold,2);
+  play('card',{card:'OF-60'});assert.throws(()=>play('buy',{slot:0}));
+});
+
+
+test('Pulso de Brasa repete só o dado baixo e o escudo expira após o primeiro golpe',()=>{
+  const {current,g,play,state}=start(),p=current(),b=g.seats.find(q=>q!==p);
+  p.pos=b.pos=3;p.pc=4;p.hand=['OF-38','OF-45'];
+  p.team=[{id:7,hp:10}];b.team=[{id:7,hp:10}];
+  play('card',{card:'OF-38'});play('card',{card:'OF-45'});play('challenge',{target:b.id});
+  g.fight.tape=[12,1,1,1,4];
+  play('fight',{choice:'hit'});play('fight',{choice:'hit'},b);
+  assert.match(state().fight.question.title,/Pulso/);assert.equal(state(b).fight.question,undefined);
+  play('fight',{choice:0});
+  assert.equal(p.prep,0);assert.equal(b.team[0].hp,6);
+  assert.ok(state().exchange.rolls.some(r=>r[0]==='Pulso'&&r[2]===4));
+  for(const hp of [8,4]){
+    g.fight.tape=[1,12,1,4];play('fight',{choice:'hit'});play('fight',{choice:'hit'},b);
+    assert.equal(p.team[0].hp,hp);
+  }
+});
+test('Rastreamento, Fôlego, prêmio e isca aguardam a vitória e a captura',()=>{
+  const {current,g,play}=start(),p=current();
+  p.hand=['OF-62','OF-64','OF-92','OF-66'];p.prep=3;p.mv=10;
+  p.team=[{id:7,hp:5}];g.wild[0].push(24);
+  play('card',{card:'OF-62'});play('decide',{choice:0});
+  play('card',{card:'OF-64'});play('card',{card:'OF-92'});play('decide',{choice:1});
+  play('card',{card:'OF-66'});
+  const to=D.houses.find(h=>h.icon==='batalha-obrigatoria').id;
+  const l=D.links.find(l=>[l.a,l.b].includes(to)&&l.gate==='sem-bloqueio');
+  p.pos=l.a===to?l.b:l.a;play('walk',{to});
+  assert.equal(g.fight.wild.id,24);g.fight.wild.hp=1;g.fight.tape=[12,1,1,3,3];
+  play('fight',{choice:'hit'});assert.equal(g.fight.step,'hunt');
+  const pe=p.pe,gold=p.gold;play('fight',{choice:1});
+  assert.throws(()=>play('fight',{choice:'yes',bait:2}));
+  p.capture+=12;play('fight',{choice:'yes',bait:1});
+  assert.equal(p.prep,1);assert.equal(p.team.length,2);
+  assert.equal(p.pe,pe+3);assert.equal(p.gold,gold+2);
+});

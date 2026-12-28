@@ -2966,12 +2966,33 @@ export const seteData = {
    2,
    "Ganhe 3 Movimentos."
   ],
+  "OF-07": [
+   "Caminho de Ida e Volta",
+   7,
+   2,
+   2,
+   "Ganhe 2 Movimentos. Uma vez neste turno, ao voltar pela rota que acabou de atravessar, reduza o custo dessa travessia em 1 (mínimo 1). Se a rota for de Água ou Mata Fechada, ganhe 1 de Preparo após chegar."
+  ],
+  "OF-08": [
+   "Travessia da Enchente",
+   9,
+   2,
+   2,
+   "Ganhe 3 Movimentos. Reduza em 1 o custo de terreno da próxima rota de Água neste turno (mínimo 1). Você pode descartar outra carta da mão para aplicar a mesma redução a uma segunda rota de Água neste turno."
+  ],
   "OF-09": [
    "Vereda do Santuário",
    10,
    3,
    2,
    "Ganhe 2 Movimentos. Se estiver carregando um item de objetivo, ganhe mais 2 Movimentos."
+  ],
+  "OF-10": [
+   "Atalho da Madrugada",
+   5,
+   0,
+   2,
+   "Para jogar, descarte outra carta da mão. Ganhe 4 Movimentos. Se atravessar pelo menos duas rotas depois de jogar esta carta, ganhe 1 moeda ao concluir a segunda travessia."
   ],
   "OF-11": [
    "Bilhete da Porteira",
@@ -2980,12 +3001,26 @@ export const seteData = {
    3,
    "Compre 1 carta."
   ],
+  "OF-12": [
+   "Cesto de Recados",
+   4,
+   1,
+   3,
+   "Compre 1 carta. Você pode olhar a próxima carta do topo e deixá-la ali ou colocá-la no fundo."
+  ],
   "OF-13": [
    "Fio de Contas",
    5,
    2,
    3,
    "Compre 1 carta. Se já tiver descartado outra carta como custo de um efeito neste turno, compre 2 em vez de 1."
+  ],
+  "OF-14": [
+   "Vento na Janela",
+   5,
+   1,
+   3,
+   "Olhe até 2 cartas do topo. Coloque 1 na mão e a outra no fundo."
   ],
   "OF-15": [
    "Carta do Ribeirinho",
@@ -2994,6 +3029,20 @@ export const seteData = {
    3,
    "Compre 1 carta. Se tiver atravessado uma rota de Água neste turno, ganhe 1 Movimento."
   ],
+  "OF-16": [
+   "Páginas ao Vento",
+   7,
+   2,
+   2,
+   "Compre 2 cartas. Depois, descarte 1 carta de ação da mão, se houver."
+  ],
+  "OF-17": [
+   "Caderno da Benzedeira",
+   8,
+   2,
+   2,
+   "Compre 1 carta. Se estiver num local de descanso, compre mais 1 e cure 1 de dano de uma criatura sua."
+  ],
   "OF-18": [
    "Rede de Bilhetes",
    9,
@@ -3001,12 +3050,19 @@ export const seteData = {
    2,
    "Compre 2 cartas. Se já tiver colocado alguma carta no fundo do seu baralho pessoal neste turno, ganhe 1 Movimento."
   ],
+  "OF-19": [
+   "Histórias na Varanda",
+   12,
+   3,
+   2,
+   "Para jogar, descarte outra carta de ação da mão. Compre 3 cartas. Depois, coloque 1 carta da mão no topo do baralho, se houver."
+  ],
   "OF-20": [
    "Malote da Madrugada",
    10,
    0,
    2,
-   "Compre 3 cartas. Depois, perca 1 moeda, se tiver. Ganhe 1 Movimento se pelo menos uma penalidade vier nessa compra."
+   "Compre 3 cartas. Depois, perca 1 moeda, se tiver. Ganhe 1 Movimento se vier uma penalidade nessa compra. Mantenha a carta na mão."
   ],
   "OF-21": [
    "Folha que Cai",
@@ -3022,6 +3078,62 @@ export const seteData = {
    3,
    "Você pode colocar outra carta da mão no fundo do baralho para comprar 1 carta."
   ],
+  "OF-23": [
+   "Fuxico de Retalhos",
+   5,
+   2,
+   3,
+   "Você pode descartar outra carta da mão para ganhar 1 moeda e olhar a carta do topo do seu baralho. Se a carta descartada tiver custo impresso de 6 ou mais, compre também 1 carta."
+  ],
+  "OF-24": [
+   "Carta sob a Pedra",
+   5,
+   1,
+   3,
+   "Escolha 1 carta de ação do seu descarte e coloque-a no fundo do seu baralho. Se ela tiver custo impresso de 4 ou mais, ganhe 1 Movimento."
+  ],
+  "OF-25": [
+   "Rumor na Feira",
+   6,
+   2,
+   3,
+   "Você pode pôr uma carta da mão no topo do seu baralho. Se fizer isso, troque 1 carta da oferta de ações por outra do topo da pilha de oferta. Coloque a carta retirada no fundo dessa pilha."
+  ],
+  "OF-26": [
+   "Papel de Embrulho",
+   7,
+   2,
+   2,
+   "Você pode descartar até 2 outras cartas da mão. Compre 1 carta para cada carta descartada assim. Se descartou 2, ganhe 1 moeda."
+  ],
+  "OF-27": [
+   "Fio de Memória",
+   8,
+   2,
+   2,
+   "Você pode descartar outra carta da mão e escolher uma carta diferente do seu descarte que custe até 4 de Poder de Compra. Coloque-a na mão. Não escolha uma carta que já tenha sido jogada ou recuperada do descarte neste turno."
+  ],
+  "OF-28": [
+   "Devolução à Trilha",
+   9,
+   3,
+   2,
+   "Você pode colocar até 2 cartas de ação do seu descarte no topo do seu baralho na ordem que quiser. Se colocar 2, pague 1 moeda antes de movê-las."
+  ],
+  "OF-29": [
+   "Retalho Escolhido",
+   12,
+   3,
+   2,
+   "Para o efeito adicional, remova da partida 1 carta de ação da sua mão. Compre 1 carta. Se a carta removida tiver custo impresso de 5 ou mais, ganhe também 1 Ponto de Evolução."
+  ],
+  "OF-30": [
+   "Saco de Retalhos",
+   6,
+   0,
+   2,
+   "Como custo, descarte outra carta da mão. Então, olhe até 3 cartas do topo. Coloque 1 na mão, 1 no descarte e a restante no fundo. Se houver menos de 3, resolva nessa ordem."
+  ],
   "OF-31": [
    "Folha Fresca",
    3,
@@ -3035,6 +3147,62 @@ export const seteData = {
    1,
    3,
    "Cure 2 de dano da sua criatura principal, se estiver de pé."
+  ],
+  "OF-33": [
+   "Pano Limpo",
+   4,
+   1,
+   3,
+   "Remova 1 efeito negativo em andamento de uma criatura sua. Se remover um efeito, cure 1 de dano dela e ganhe 1 de Preparo."
+  ],
+  "OF-34": [
+   "Rede ao Sombreiro",
+   5,
+   2,
+   3,
+   "Cure 1 de dano de até duas criaturas suas que estejam de pé. Se curar duas, ganhe 1 de Preparo."
+  ],
+  "OF-35": [
+   "Infusão da Mata",
+   6,
+   2,
+   3,
+   "Cure 2 de dano de uma criatura sua que esteja de pé. Se estiver num local de descanso, cure 1 de dano adicional nela."
+  ],
+  "OF-36": [
+   "Reparo de Campo",
+   7,
+   2,
+   2,
+   "Distribua até 3 pontos de cura entre suas criaturas que estejam de pé. Você pode gastar 1 de Preparo para distribuir mais 2 pontos de cura."
+  ],
+  "OF-37": [
+   "Frasco de Murta",
+   8,
+   2,
+   2,
+   "Pague 1 moeda para remover 1 efeito negativo de uma criatura sua. Até o fim do turno, ignore o próximo efeito negativo em andamento imposto por um adversário a essa criatura."
+  ],
+  "OF-38": [
+   "Escudo de Cipó",
+   8,
+   3,
+   2,
+   "Você pode gastar 1 de Preparo. No próximo combate deste turno, reduza em 2 o dano do primeiro golpe que acertar sua criatura principal (mínimo 1). Se gastou o Preparo, reduza em 3 em vez de 2."
+  ],
+  "OF-39": [
+   "Descanso da Tropilha",
+   10,
+   3,
+   2,
+   "Para o efeito adicional, gaste 1 Movimento. Cure 2 de dano de cada criatura sua que esteja de pé. Cada criatura curada precisa ter sofrido dano."
+  ],
+  "OF-40": [
+   "Trégua da Clareira",
+   13,
+   0,
+   2,
+   "Para jogar, pague 2 moedas. Escolha uma criatura sua de pé. Cure até 5 de dano e remova até 1 efeito negativo dela. Você não pode iniciar duelos pelo restante deste turno."
   ],
   "OF-41": [
    "Ritmo do Tambor",
@@ -3050,6 +3218,62 @@ export const seteData = {
    3,
    "Ganhe 1 de Preparo. Na próxima vez que sua criatura principal escolher Defender neste turno, ela recebe +1 de Esquiva nessa troca além do bônus normal."
   ],
+  "OF-43": [
+   "Sinal da Clareira",
+   5,
+   2,
+   3,
+   "Ganhe 1 de Preparo. Na próxima tentativa de fuga que você fizer neste turno, você pode gastar 1 de Preparo antes da rolagem para ganhar +2 de chance no D12."
+  ],
+  "OF-44": [
+   "Óleo da Lamparina",
+   5,
+   1,
+   3,
+   "No próximo golpe que sua criatura principal acertar neste turno, você pode gastar 1 de Preparo para causar +2 de dano. Se o combate for em Escuridão, você pode gastar 2 de Preparo para causar +3 em vez de +2."
+  ],
+  "OF-45": [
+   "Pulso de Brasa",
+   6,
+   2,
+   3,
+   "Ganhe 1 de Preparo. No próximo golpe que sua criatura principal acertar neste turno, você pode gastar 1 de Preparo para repetir 1 dado de dano que tenha mostrado 1 ou 2. Use o novo valor."
+  ],
+  "OF-46": [
+   "Escudo de Casca Grossa",
+   7,
+   2,
+   2,
+   "Para o efeito adicional, descarte outra carta da mão. Ganhe 2 de Preparo. Sua criatura principal sofre 1 de dano após a primeira troca do próximo combate deste turno, se ainda estiver de pé, até o mínimo de 1 de Resistência."
+  ],
+  "OF-47": [
+   "Faísca de Alerta",
+   8,
+   2,
+   2,
+   "No próximo combate deste turno, depois de esquivar, você pode gastar 1 de Preparo para deixar o atacante Atordoado: −2 de Poder na próxima disputa do D12 do combate. Remova após a disputa. Não acumula. Use uma vez."
+  ],
+  "OF-48": [
+   "Guardião de Palha",
+   9,
+   3,
+   2,
+   "Na primeira troca do próximo duelo deste turno, se escolher Defender, você pode gastar até 2 de Preparo antes do D12. Ganhe +2 de Poder por ponto gasto, além dos bônus normais de Defender."
+  ],
+  "OF-49": [
+   "Coro da Tempestade",
+   12,
+   3,
+   2,
+   "Na primeira disputa de Poder que perder neste turno, antes da Esquiva, você pode gastar 2 de Preparo e perder 1 de Resistência atual da sua criatura principal (ela deve ficar de pé) para repetir seu D12. Use o novo resultado."
+  ],
+  "OF-50": [
+   "Trovão Engarrafado",
+   15,
+   0,
+   2,
+   "No próximo golpe que sua criatura principal acertar neste turno, você pode gastar 2 de Preparo e perder 2 de Resistência atual dela (ela deve ficar de pé) para causar +4 de dano no golpe."
+  ],
   "OF-51": [
    "Moeda no Pó",
    3,
@@ -3064,12 +3288,33 @@ export const seteData = {
    3,
    "Ganhe 1 moeda. Se estiver num comerciante, ganhe mais 1 moeda."
   ],
+  "OF-53": [
+   "Balde do Garimpo",
+   5,
+   2,
+   3,
+   "Ganhe 1 moeda. Você pode gastar 1 Movimento para ganhar mais 1 moeda. Se já tiver atravessado uma rota neste turno, ganhe também 1 de Poder de Compra."
+  ],
   "OF-54": [
    "Troco da Banca",
    5,
    1,
    3,
    "Ganhe 2 moedas."
+  ],
+  "OF-55": [
+   "Freguês do Interior",
+   6,
+   2,
+   3,
+   "Ganhe 1 moeda. Se já tiver gastado uma moeda neste turno, seu próximo item do comerciante neste turno custa 2 moedas a menos (mínimo 1)."
+  ],
+  "OF-56": [
+   "Acerto de Feira",
+   7,
+   2,
+   2,
+   "Ganhe 2 moedas. Você pode gastar até 2 moedas para ganhar a mesma quantidade de Poder de Compra. Só converta depois de receber as moedas."
   ],
   "OF-57": [
    "Fundo da Algibeira",
@@ -3078,12 +3323,40 @@ export const seteData = {
    2,
    "Ganhe 3 moedas."
   ],
+  "OF-58": [
+   "Vale do Mercador",
+   8,
+   3,
+   2,
+   "Pague 1 moeda se estiver num comerciante. Revele até 2 itens do topo do estoque dele. Pode trocar 1 item exposto por 1 dos revelados. Coloque os demais e o retirado no fundo do estoque."
+  ],
+  "OF-59": [
+   "Poupança da Estrada",
+   10,
+   3,
+   2,
+   "Se você já tiver gastado pelo menos 2 moedas neste turno, ganhe 4 moedas. Caso contrário, ganhe 2 moedas."
+  ],
+  "OF-60": [
+   "Pote de Ouro",
+   10,
+   0,
+   2,
+   "Ganhe 5 moedas. Você não pode gastar Poder de Compra para adquirir cartas de ação pelo restante do turno."
+  ],
   "OF-61": [
    "Laço de Algodão",
    2,
    1,
    3,
    "Na próxima tentativa de capturar uma selvagem neste turno, ganhe +1 de captura."
+  ],
+  "OF-62": [
+   "Caderno de Pegadas",
+   4,
+   1,
+   3,
+   "Olhe a carta do topo do baralho comum de selvagens e devolva-a ao topo. Se você derrotar essa mesma selvagem neste turno, ganhe 1 Ponto de Evolução depois de resolver o encontro."
   ],
   "OF-63": [
    "Pó de Casca",
@@ -3092,12 +3365,236 @@ export const seteData = {
    3,
    "Ganhe 1 Ponto de Evolução."
   ],
+  "OF-64": [
+   "Fôlego da Caçada",
+   5,
+   1,
+   3,
+   "Ganhe 1 Movimento. Na primeira derrota de uma selvagem neste turno depois de jogar esta carta, ganhe 1 Ponto de Evolução. Se ainda tiver Preparo, pode gastar 1 para ganhar mais 1 Ponto de Evolução."
+  ],
+  "OF-65": [
+   "Pista em Duas Trilhas",
+   6,
+   2,
+   3,
+   "Olhe até 2 cartas do topo do baralho comum de selvagens. Devolva-as na ordem que quiser. Se a ordem mudar, descarte outra carta da mão como custo dessa troca. Se não puder descartar, mantenha a ordem."
+  ],
   "OF-66": [
    "Chamariz da Mata",
    7,
    2,
    2,
    "Na próxima tentativa de capturar uma selvagem neste turno, ganhe +1 de captura. Você pode gastar 1 de Preparo antes de rolar para ganhar mais +1. Resultados naturais obrigatórios mantêm a regra da própria criatura."
+  ],
+  "OF-67": [
+   "Fogueira de Aprendizado",
+   7,
+   2,
+   2,
+   "Ganhe 2 Pontos de Evolução. Se já tiver derrotado uma selvagem neste turno, ganhe 1 Ponto de Evolução adicional."
+  ],
+  "OF-68": [
+   "Ronda do Rastreador",
+   8,
+   2,
+   2,
+   "Na primeira tentativa de captura deste turno, você pode pagar 2 moedas para repetir o D12. Use o novo resultado. A criatura precisa permitir repetição de captura."
+  ],
+  "OF-69": [
+   "Saber da Serra",
+   10,
+   3,
+   2,
+   "Ganhe 3 Pontos de Evolução. Se evoluir uma criatura neste turno depois de jogar esta carta, você pode gastar 1 de Preparo após essa evolução para curar 2 de dano dela."
+  ],
+  "OF-70": [
+   "Oferenda do Santuário",
+   9,
+   0,
+   2,
+   "Para jogar, perca 2 de Resistência atual de uma criatura sua de pé, que precisa ficar com pelo menos 1. Ganhe 3 Pontos de Evolução. Se estiver num santuário, compre 1 carta."
+  ],
+  "OF-71": [
+   "Dois Caminhos",
+   4,
+   1,
+   3,
+   "Escolha: ganhe 1 Movimento ou 1 Ponto de Evolução."
+  ],
+  "OF-72": [
+   "Rumo ao Comércio",
+   5,
+   2,
+   3,
+   "Ganhe 1 Movimento. Se estiver num comerciante, ganhe 1 moeda."
+  ],
+  "OF-73": [
+   "Sinal do Descanso",
+   6,
+   1,
+   3,
+   "Ganhe 1 Movimento. Se já tiver curado pelo menos 2 de dano de suas criaturas neste turno, ganhe 1 de Preparo."
+  ],
+  "OF-74": [
+   "Banca do Redemoinho",
+   6,
+   2,
+   3,
+   "Você pode colocar 1 carta visível da oferta no fundo da pilha de oferta e revelar outra na vaga. Se já tiver adquirido uma carta de ação neste turno, pode fazer isso com até 2 cartas."
+  ],
+  "OF-75": [
+   "Marcas na Porteira",
+   6,
+   2,
+   3,
+   "Se já jogou duas outras cartas de ação com nomes diferentes neste turno, ganhe 1 Movimento e escolha ganhar 1 moeda ou 1 de Preparo."
+  ],
+  "OF-76": [
+   "Lembrança do Jarro",
+   8,
+   2,
+   2,
+   "Se já tiver aberto um Jarro do Saci neste turno, compre 2 cartas. Caso contrário, compre 1."
+  ],
+  "OF-77": [
+   "Trato com a Mata",
+   8,
+   3,
+   2,
+   "Escolha: ganhe 2 Movimentos ou 2 Pontos de Evolução. Você pode gastar 1 de Preparo para ganhar também 1 unidade do recurso que não escolheu."
+  ],
+  "OF-78": [
+   "Correio da Caipora",
+   10,
+   3,
+   2,
+   "Na próxima vez que adquirir uma carta de ação neste turno, você pode pagar 1 moeda para colocá-la no topo do baralho em vez do descarte. Se já tiver adquirido outra carta de ação neste turno, dispense esse pagamento. Use apenas um efeito que altere o destino da carta."
+  ],
+  "OF-79": [
+   "Mutirão dos Encantados",
+   14,
+   4,
+   2,
+   "Se já jogou três outras cartas de ação de nomes diferentes neste turno, ganhe 2 Movimentos, cure 2 de dano de uma criatura sua de pé e ganhe 1 moeda. Você pode gastar 1 de Preparo para ganhar também 1 Ponto de Evolução."
+  ],
+  "OF-80": [
+   "Virada do Fogo-Fátuo",
+   16,
+   0,
+   2,
+   "Para jogar, descarte outras 2 cartas de ação da mão. Ganhe 3 Movimentos, 3 moedas e 2 Pontos de Evolução. Compre 2 cartas."
+  ],
+  "OF-81": [
+   "Encruzilhada de Pedra",
+   4,
+   1,
+   3,
+   "Escolha 1: ganhe 2 Movimentos; ou ganhe 1 Movimento e 1 de Preparo."
+  ],
+  "OF-82": [
+   "Recado da Parteira",
+   4,
+   1,
+   3,
+   "Escolha 1: cure 2 de dano de uma criatura sua de pé; ou compre 1 carta e ganhe 1 de Preparo."
+  ],
+  "OF-83": [
+   "Talo de Erva-Cidreira",
+   5,
+   2,
+   3,
+   "Escolha 1: remova 1 efeito negativo de uma criatura sua; ou ganhe 2 Movimentos; ou cure 1 de dano da sua criatura principal de pé e ganhe 1 Movimento."
+  ],
+  "OF-84": [
+   "Banca das Três Cestas",
+   5,
+   2,
+   3,
+   "Escolha 1: ganhe 2 moedas; ou troque 1 carta da oferta de ações (ponha a retirada no fundo da pilha e revele outra); ou olhe a carta do topo do seu baralho pessoal e deixe-a ali ou coloque-a no fundo."
+  ],
+  "OF-85": [
+   "Toque de Vigia",
+   5,
+   2,
+   3,
+   "Escolha 1: ganhe 2 de Preparo; ou faça sua criatura principal ganhar +2 de Esquiva na primeira troca do próximo combate deste turno."
+  ],
+  "OF-86": [
+   "Apito de Folha",
+   6,
+   2,
+   3,
+   "Escolha 1: ganhe +2 na próxima tentativa de captura deste turno, respeitando regras de resultados naturais; ou ganhe 1 de Preparo e +2 de Poder na primeira disputa do próximo combate contra uma selvagem neste turno."
+  ],
+  "OF-87": [
+   "Bolsa de Encomendas",
+   6,
+   2,
+   3,
+   "Escolha 1: descarte 1 outra carta da mão para comprar 2; ou coloque 1 carta de ação do seu descarte no topo do baralho e ganhe 1 moeda."
+  ],
+  "OF-88": [
+   "Bênção de Encruzilhada",
+   7,
+   2,
+   3,
+   "Escolha 1: ganhe 2 Pontos de Evolução; ou distribua até 3 pontos de cura entre criaturas suas que estejam de pé; ou ganhe 1 Ponto de Evolução e 1 de Preparo."
+  ],
+  "OF-89": [
+   "Ponte de Palha",
+   7,
+   2,
+   2,
+   "Escolha 1: ganhe 3 Movimentos; ou, se carregar um item de objetivo, ganhe 2 Movimentos e ignore o custo extra de terreno das próximas 2 rotas que atravessar neste turno. Trancas continuam valendo."
+  ],
+  "OF-90": [
+   "Acordo na Porteira",
+   8,
+   3,
+   2,
+   "Escolha 1: pague 2 moedas para ganhar 3 Pontos de Evolução; ou ganhe 3 moedas e, se estiver num comerciante, reduza em 1 moeda o preço do seu próximo item comprado neste turno (mínimo 1)."
+  ],
+  "OF-91": [
+   "Ferro de Dois Gumes",
+   9,
+   3,
+   2,
+   "Escolha 1: no próximo golpe que sua criatura principal acertar neste turno, você pode gastar 1 de Preparo e perder 1 de Resistência atual dela (ela deve ficar de pé) para causar +3 de dano; ou ganhe 1 de Preparo e reduza em 2 o dano do primeiro golpe que acertar sua criatura principal no próximo combate deste turno (mínimo 1)."
+  ],
+  "OF-92": [
+   "Ronda da Capivara",
+   9,
+   2,
+   2,
+   "Escolha 1: olhe até 3 cartas do topo do baralho comum de selvagens, devolva-as ao topo na ordem que quiser e ganhe 1 Movimento; ou, na primeira vez que derrotar uma selvagem neste turno, ganhe 2 moedas e 1 Ponto de Evolução após resolver o encontro."
+  ],
+  "OF-93": [
+   "Páginas da Trovoada",
+   10,
+   2,
+   2,
+   "Escolha 1: descarte 1 outra carta da mão para comprar 3 e depois pôr 1 carta da mão no fundo do baralho, se houver; ou recupere 1 carta de ação do descarte que custe até 6 de Poder de Compra e compre 1 carta. Não recupere cartas jogadas ou recuperadas do descarte neste turno."
+  ],
+  "OF-94": [
+   "Último Clarão",
+   12,
+   3,
+   2,
+   "Escolha 1: no próximo golpe que sua criatura principal acertar neste turno, você pode gastar 2 de Preparo para causar +3 de dano e deixar o alvo Atordoado (−2 de Poder na próxima disputa do combate, sem acumular); ou, no próximo combate deste turno, você pode gastar 2 de Preparo após um golpe acertar sua criatura principal para reduzir o dano desse golpe a 1. Use esse efeito uma vez."
+  ],
+  "OF-95": [
+   "Encruzilhada das Quatro Luas",
+   13,
+   0,
+   2,
+   "Escolha 1: ganhe 4 Movimentos; ou ganhe 4 moedas; ou ganhe 3 Pontos de Evolução; ou compre 3 cartas e depois descarte 1 da mão, se houver."
+  ],
+  "OF-96": [
+   "Pacto do Campo Alagado",
+   14,
+   0,
+   2,
+   "Escolha 1: pague 2 moedas para curar até 3 de dano de cada criatura sua de pé; ou descarte 2 outras cartas da mão para ganhar 3 de Preparo e +3 de Poder na primeira disputa do próximo combate deste turno."
   ],
   "P-01": [
    "Seiva de Copaíba",

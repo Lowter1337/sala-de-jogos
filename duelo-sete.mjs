@@ -13,6 +13,7 @@ export function battle(original,left,right,terrain,serial,random){
   const water=terrain==='agua',forest=terrain==='mata-fechada',dark=terrain==='sombra';
   const leader=q=>q.team[0],id=q=>leader(q).id,state=q=>leader(q).b,other=q=>q===a?b:a;
   const index=q=>q===a?0:1,has=(q,k)=>q.relics.includes(k),own=q=>q===a;
+  const e=a.effects??={}, buffs=f.offers??={};
   const pending=Symbol(),tape=(original.tape??=[]),answers=original.answers??[];
   let di=0,ai=0;
   function roll(n){
@@ -41,6 +42,7 @@ export function battle(original,left,right,terrain,serial,random){
     if(['track','flare'].includes(move(q)))f.moves[q.id]='hit';
   }
   function inflict(q,k,value=true){
+    if(leader(q).ward){delete leader(q).ward;notes.push('Frasco de Murta bloqueou '+conditions[k]);return false}
     const seven=reserve(q,15);
     if(seven&&!seven.b.saved){seven.b.saved=true;notes.push('Vigília bloqueou '+conditions[k]);return false}
     state(q)[k]=value;notes.push(names(q)+' · '+conditions[k]);return true;
@@ -73,6 +75,7 @@ export function battle(original,left,right,terrain,serial,random){
     if([84,85].includes(l)&&margin>=1&&margin<=2)ev++;
     if(guard(lost)&&(w===30||w===86&&contested))ev--;
     if(contested&&s.cable)ev+=2;
+    if(lost===a&&round===1)ev+=buffs.watch||0;
     if(s.blind){ev-=2;delete s.blind}
     ev=Math.max(0,ev);
     let n=die(lost,'Esquiva',20);
@@ -83,6 +86,9 @@ export function battle(original,left,right,terrain,serial,random){
     }
     if(n+ev<=20)return false;
     event.dodge=true;notes.push(names(lost)+' esquivou!');
+    if(lost===a&&buffs.spark&&a.prep&&yes(a,'Faísca de Alerta · gastar 1 Preparo para atordoar?')){
+      a.prep--;buffs.spark--;inflict(win,'daze');
+    }
     if([73,87].includes(l)&&!s.tile){s.tile=true;inflict(win,'weak',l)}
     if(!active(lost))return true;
     if(l===43&&forest&&guard(lost)&&!s.vine){s.vine=true;inflict(win,'root')}
@@ -119,6 +125,16 @@ export function battle(original,left,right,terrain,serial,random){
     const dice=[roll(4)];if(adv)dice.push(roll(4));
     if(has(win,'RJ-02')&&!nightmare)dice.push(roll(4));
     event.rolls.push(['Dano',4,...dice]);event.adv=adv;
+    if(win===a){
+      for(let i=0;i<e.pulse&&a.prep;i++){
+        const low=dice.map((v,j)=>v<=2?j:-1).filter(j=>j>=0);
+        if(!low.length)break;
+        const j=low[ask(a,'Pulso de Brasa · '+dice.join(' e ')+' · 1 Preparo',[...low.map(j=>'Repetir dado '+(j+1)+' ('+dice[j]+')'),'Manter'])];
+        if(j==null)break;
+        a.prep--;dice[j]=roll(4);event.rolls.push(['Pulso',4,dice[j]]);
+      }
+      delete e.pulse;
+    }
     if(special&&w===50&&!s.furnace){
       const low=dice.map((v,i)=>v<=2?i:-1).filter(i=>i>=0);
       if(low.length){
@@ -154,6 +170,24 @@ export function battle(original,left,right,terrain,serial,random){
         if(choice<s.charge){s.charge-=choice+1;mark(win,w);if(inflict(lost,'daze')&&choice)inflict(lost,'mute',round+1)}
       }
     }
+    if(win===a){
+      for(let i=0;i<e.oil&&a.prep;i++){
+        const opts=['1 Preparo · +2 dano'];
+        if(dark&&a.prep>=2)opts.push('2 Preparo · +3 dano');
+        const j=ask(a,'Óleo da Lamparina',[...opts,'Manter']);
+        if(j===opts.length)break;
+        a.prep-=j+1;hit+=j+2;notes.push('Óleo +'+(j+2));
+      }
+      delete e.oil;
+      for(const [key,title,prep,hp,damage] of [['iron','Ferro de Dois Gumes',1,1,3],['thunder','Trovão Engarrafado',2,2,4],['lastHit','Último Clarão',2,0,3]]){
+        for(let i=0;i<e[key]&&a.prep>=prep&&leader(a).hp>hp;i++){
+          if(!yes(a,title+' · pagar '+prep+' Preparo'+(hp?' e '+hp+' ♥':'')+' por +'+damage+' de dano'+(hp?'?':' e Atordoar?')))break;
+          a.prep-=prep;leader(a).hp-=hp;hit+=damage;notes.push(title+' +'+damage);
+          if(!hp)inflict(lost,'daze');
+        }
+        delete e[key];
+      }
+    }
     if(s.weak){
       if(s.weak===73&&l===73&&active(lost)&&!t.weight&&hit>=3&&yes(lost,'Peso no Peito · reduzir '+hit+' para 2?')){hit=2;t.weight=true}
       else hit=Math.max(1,hit-1);
@@ -161,6 +195,10 @@ export function battle(original,left,right,terrain,serial,random){
     }
     hit=Math.max(1,hit-Number(def));
     const reduce=n=>{hit=Math.max(1,hit-n)};
+    if(lost===a&&buffs.shield){reduce(buffs.shield);notes.push('Escudo −'+buffs.shield);delete buffs.shield}
+    if(lost===a&&buffs.lastGuard&&hit>1&&a.prep>=2&&yes(a,'Último Clarão · 2 Preparo para reduzir '+hit+' de dano a 1?')){
+      a.prep-=2;hit=1;buffs.lastGuard--;
+    }
     if(wild&&lost===a)for(const k of [11,29]){
       const r=reserve(lost,k);if(r&&!r.b.mist){r.b.mist=true;reduce(k===11?2:1)}
     }
@@ -206,8 +244,12 @@ export function battle(original,left,right,terrain,serial,random){
     for(const q of players)if(move(q)==='run'){
       const s=state(q),horse=q.team.find(u=>u.id===27&&u.hp&&!u.b.flee&&!u.b.mute);
       let chance=round-Number(!!s.root);delete s.root;
+      if(q===a&&e.flee){
+        for(let j=0;j<e.flee&&a.prep&&yes(a,'Sinal da Clareira · 1 Preparo por +2 de fuga?');j++){chance+=2;a.prep--}
+        delete e.flee;
+      }
       if(horse&&q.gold&&yes(q,'Retirada da Tropilha · pagar 1 ouro por +2 na fuga?')){
-        horse.b.flee=true;q.gold--;chance+=2;
+        horse.b.flee=true;q.gold--;q.spentGold=(q.spentGold||0)+1;chance+=2;
       }
       const n=die(q,'Fuga');f.flees[q.id]=(f.flees[q.id]||0)+1;
       if(n+chance>12){
@@ -245,6 +287,14 @@ export function battle(original,left,right,terrain,serial,random){
           v++;
           if(k===61&&attack(q)&&active(q)&&!s.gallop&&yes(q,'Ativar Galope de Faíscas?'))s.gallop=round;
         }
+        if(q===a&&!f.disputed)v+=(buffs.power||0)+(buffs.wildPower||0);
+        if(q===a&&round===1&&guard(q)&&buffs.straw&&!f.second){
+          const limit=Math.min(2,a.prep);
+          if(limit){
+            const used=ask(a,'Guardião de Palha · reforçar a Defesa?',['Manter','1 Preparo · +2 Poder',...(limit===2?['2 Preparo · +4 Poder']:[])]);
+            a.prep-=used;v+=2*used;
+          }
+        }
         s.cable=false;
         for(const n of [23,37])if(reserve(q,n)&&ready(q,n)&&(!f.disputed)&&(n===23||wild)){
           v++;mark(q,n);if(n===23)s.cable=true;
@@ -274,6 +324,19 @@ export function battle(original,left,right,terrain,serial,random){
           event.rolls.push(['Nova disputa',12,...dice]);total=dice.map((n,j)=>n+power[j]);
         }
       }
+      const breakTie=()=>{
+        for(let j=0;j<30&&total[0]===total[1];j++){
+          fixed=[false,false];dice=[roll(12),roll(12)];record('Desempate');
+        }
+      };
+      breakTie();
+      if(total[0]<total[1]&&e.chorus){
+        delete e.chorus;
+        if(a.prep>=2&&leader(a).hp>1&&yes(a,'Coro da Tempestade · '+total.join(' × ')+' · gastar 2 Preparo e 1 ♥ para repetir o D12?')){
+          a.prep-=2;leader(a).hp--;fixed[0]=false;
+          dice[0]=die(a,'Coro');charge(a,dice[0]);total[0]=dice[0]+power[0];breakTie();
+        }
+      }
       notes.push('D12 + Poder · '+total.join(' × '));
       margin=Math.abs(total[0]-total[1]);
       if(!margin){notes.push('Empate');return}
@@ -288,6 +351,10 @@ export function battle(original,left,right,terrain,serial,random){
   try{
     const bleeding=players.flatMap(q=>q.team.filter(u=>u.b.bleed===round).map(u=>[q,u]));
     resolve();
+    if(guard(a))a.def=0;
+    if(buffs.recoil&&round===1&&leader(a).hp>0&&event.escape==null){
+      leader(a).hp=Math.max(1,leader(a).hp-buffs.recoil);notes.push('Recuo · Casca Grossa');delete buffs.recoil;
+    }
     if(event.escape!=null)notes.push(players[event.escape].name+' escapou!');
     else{
       for(const [q,u] of bleeding)if(u.b.bleed===round&&u.hp){hurt(q,u,1,false);delete u.b.bleed;notes.push('Sangramento −1')}

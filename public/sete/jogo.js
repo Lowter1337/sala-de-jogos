@@ -149,20 +149,31 @@ function creatureCard(u){
     ${c.next!=null?`<p>Próxima forma · ${C[c.next].name} por ${C[c.next].up[1]} de Evolução e 1 de Compra no santuário.</p>`:''}`;
 }
 const itemInfo=i=>`${image('item'+i,'item')}<small>ENCANTO · ${items[i][1]} PONTOS</small><h2>${items[i][0]}</h2><p>${items[i][2]}</p><p class="warn">${items[i][3]}</p>`;
+function activeOffers(p){
+  const labels={river:'Água −1',forest:'Mata −1',waterTerrain:'Terreno de Água −1',capture:'Bônus de captura',def:'Defender · Esquiva +1',bridge:'Terreno livre',back:'Retorno',shortcuts:'Atalho',truce:'Sem duelos',noBuy:'Compras de ações bloqueadas',mail:'Correio',discount:'Desconto em ouro',tracks:'Rastreamento',capybara:'Prêmio selvagem',hunt:'Fôlego da Caçada',bait:'Preparo na captura',tracker:'Nova rolagem de captura',learn:'Cura ao evoluir',power:'Poder',wildPower:'Poder contra selvagens',watch:'Esquiva',shield:'Escudo',spark:'Atordoar ao esquivar',recoil:'Recuo',straw:'Defesa reforçada',lastGuard:'Reduzir dano a 1',oil:'Óleo',pulse:'Repetir dano',iron:'Ferro',lastHit:'Atordoar ao acertar',thunder:'Trovão',chorus:'Repetir disputa',flee:'Bônus de fuga'};
+  const values={...p.effects,river:p.river,forest:p.forest,capture:p.capture,def:p.def};
+  const tags=Object.entries(labels).flatMap(([key,label])=>{
+    const n=Array.isArray(values[key])?values[key].length:values[key];
+    return n?[label+(n>1?' ×'+n:'')]:[];
+  });
+  return tags.length?'<small>Em vigor · '+tags.join(' · ')+'</small>':'';
+}
 function card(k,kind,index=0){
   const [name,cost,pc,,rule]=cards[k];
-  return `<button class="card" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?cost+' ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':'Ação'}</span><b>${name}</b></button>`;
+  return `<button class="card" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':'Ação'}</span><b>${name}</b></button>`;
 }
 function detail(k,kind,index){
   const p=mine(),[name,cost,pc,,rule]=cards[k],no=!myTurn();
   let html=`<div class="detail">${image(k)}<div><small>${kind==='offer'?'OFERTA':kind==='shop'?'COMÉRCIO':'SUA CARTA'}</small><h2>${name}</h2>
     ${pc?`<b>+${pc} de Compra ao jogar</b>`:''}<p>${rule}</p></div></div>`;
   if(kind==='offer'){
+    if(p.effects.noBuy)return show(html+'<p>O Pote de Ouro impede compras de ações neste turno.</p>');
     const price=cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0);
     html+=act('buy','Adquirir · '+price+' de Compra',{slot:index},no||p.pc<price,'gold');
+    if(p.effects.mail)html+=act('buy','Correio · enviar ao topo'+(p.bought?' sem custo extra':' por +1 ouro'),{slot:index,mail:true},no||p.pc<price||(!p.bought&&!p.gold));
     if(p.team[0].id===74&&!p.skills.first)html+=act('buy','Primeira da Fila · comprar e enviar ao topo por +1 ouro',{slot:index,top:true},no||p.pc<price||!p.gold);
   }else if(kind==='shop'){
-    const price=Math.max(1,cost-Number(p.team[0].id===22));
+    const price=Math.max(1,cost-Number(p.team[0].id===22)-(p.effects.discount||0));
     html+=act('trade','Comprar · '+price+' ouro',{card:k},no||p.gold<price,'gold');
     if(p.team[0].id===89&&!p.skills.discount)html+=act('trade','Faro de Carvoaria · '+Math.max(1,price-2)+' ouro',{card:k,discount:true},no||p.gold<Math.max(1,price-2));
   }
@@ -175,8 +186,8 @@ function detail(k,kind,index){
     else{
       html+=play(['IN-07','IN-08'].includes(k)?'Aplicar penalidade':'Jogar carta');
       if(k==='IN-02'&&state.offer.length)html+='<p>Ou jogue e troque uma oferta</p>'+state.offer.map((x,i)=>play(cards[x][0],{swap:i})).join('');
-      if(['IN-05','OF-21','OF-22'].includes(k)&&p.hand.length>1)html+='<p>Ou use a seguinte carta para ativar o efeito</p>'+p.hand.map((x,i)=>i===index?'':play(cards[x][0],{other:x})).join('');
-      if(k==='OF-66'&&p.prep)html+=play('Jogar com Preparo',{choice:'prep'});
+      if(k==='IN-05'&&p.hand.length>1)html+='<p>Ou use a seguinte carta para ativar o efeito</p>'+p.hand.map((x,i)=>i===index?'':play(cards[x][0],{other:x})).join('');
+      if(k==='OF-58'&&!p.shop)html+='<p>Para renovar o estoque, abra a banca antes de jogar.</p>';
     }
   }
   show(html);
@@ -195,7 +206,7 @@ function locationPanel(){
       if(icon==='batalha-obrigatoria'&&p.team[0].id===69&&!p.skills.avoid)out+=action('walk','Evitar batalha · '+(r.cost+1)+' passos',0,{to:i,avoid:true},p.mv<=r.cost);
       if(p.team[0].id===5&&!p.grab&&house(p.pos).icon!=='santuario'&&icon!=='santuario'){
         if(icon==='batalha-obrigatoria')out+=action('remote','Encontro à distância',0,{to:i});
-        for(const q of s.seats)if(q.pos===i&&!q.restoring)out+=action('remote','Desafiar '+esc(q.name)+' à distância',1,{to:i,target:q.id});
+        for(const q of s.seats)if(!p.effects.truce&&q.pos===i&&!q.restoring)out+=action('remote','Desafiar '+esc(q.name)+' à distância',1,{to:i,target:q.id});
       }
     }
     const reach=s.reach.find(t=>t.to===i);
@@ -224,7 +235,7 @@ function locationPanel(){
   if(s.pact)out+='<p>Decida o pacto no mapa.</p>';
   if(s.drops[i]?.length)out+=action('recover','Recolher poção',1);
   if(icon!=='santuario'){
-    for(const q of s.seats)if(q!==p&&q.pos===i&&!q.restoring)out+=action('challenge','Desafiar '+esc(q.name),1,{target:q.id});
+    for(const q of s.seats)if(!p.effects.truce&&q!==p&&q.pos===i&&!q.restoring)out+=action('challenge','Desafiar '+esc(q.name),1,{target:q.id});
     if(p.team[0].id===26&&!p.used)out+=action('call','Chamar selvagem',0);
   }
   if(p.team[0].id===68&&!p.used)out+=action('open-path','Abrir caminhos',0);
@@ -268,8 +279,16 @@ function combat(){
   else if(f.step==='double')controls=choose('roll','Rolar Ataque Duplo');
   else if(f.step==='wall')controls='<p>Muralha da Sumaúma · escolha quem inicia com proteção.</p>'+p.team.map((t,i)=>t.hp?choose(i,C[t.id].name):'').join('')+choose('stop','Passar');
   else if(f.step==='push')controls=f.push.map(t=>choose(t,'Empurrar para a clareira '+t)).join('')+choose('stop','Passar');
-  else if(f.step==='capture')controls='<p>Vitória! Tentar captura · '+([15,18,26,34,70].includes(v.id)?'11 ou 12 naturais':'9 ou mais no D12')+'</p>'+
-    (p.team.length<3?choose('yes','Rolar D12'):p.team.map((t,i)=>choose(i,'Se capturar, liberar '+C[t.id].name)).join(''))+choose('stop','Seguir viagem');
+  else if(f.step==='hunt')controls='<p>Fôlego da Caçada · converta Preparo em Evolução</p>'+Array.from({length:f.hunt+1},(_,i)=>choose(i,i?'Converter '+i:'Guardar Preparo')).join('');
+  else if(f.step==='tracker')controls='<p>Captura falhou · D12 '+f.attempt.n+' + '+f.attempt.bonus+'</p>'+choose('reroll','Rolar de novo · 2 moedas')+choose('keep','Seguir viagem');
+  else if(f.step==='capture'){
+    const rare=[15,18,26,34,70].includes(v.id);
+    controls='<p>Vitória! Tentar captura · '+(rare?'11 ou 12 naturais':'9 ou mais no D12')+'</p>'+
+      Array.from({length:1+(rare?0:Math.min(p.prep,p.effects.bait||0))},(_,bait)=>{
+        const extra=bait?' · gastar '+bait+' Preparo (+'+bait+')':'';
+        return p.team.length<3?act('fight','Rolar D12'+extra,{choice:'yes',bait}):p.team.map((t,i)=>act('fight','Se capturar, liberar '+C[t.id].name+extra,{choice:i,bait})).join('');
+      }).join('')+choose('stop','Seguir viagem');
+  }
   else if(f.step==='refuse')controls=choose('no','Evitar com o Gorro')+choose('yes','Enfrentar');
   else if(f.step==='tier')controls='<p>Você escolhe a forma da selvagem.</p>'+[1,2,3].slice(0,state.evolutions>=4?3:2).map(i=>choose(i,'Forma '+i)).join('');
   else if(f.step==='continue')controls=p.team.map((t,i)=>t.hp?choose(i,'Continuar com '+C[t.id].name):'').join('')+choose('stop','Encerrar luta');
@@ -310,7 +329,7 @@ function game(){
     ${p.item!=null?`<button data-item="${p.item}">${items[p.item][0]} ${p.item===1?'· '+Math.min(8,p.expiry)+' turnos':'· '+items[p.item][1]+' pts'}</button>`:''}
     ${turn&&s.options.length?'<button data-powers class="gold">Habilidades da equipe · '+s.options.length+'</button>':''}
     ${turn&&p.remaining===1&&[32,88].includes(p.team[0].id)?act('hold','Guardar '+cards[p.hand[0]][0]+' e encerrar'):''}
-    <div id="location">${locationPanel()}</div>
+    ${turn?activeOffers(p):''}<div id="location">${locationPanel()}</div>
     <div class="routes">${s.paths.map(r=>`<button data-spot="${r.to}" aria-pressed="${r.to===focused}">${image(house(r.to).icon)}<div>${place(r.to)}<span>${terrains[r.type]}${r.gate?' · '+r.gate:''}</span></div><strong>${r.locked?'🔒':r.cost+' ➤'}</strong></button>`).join('')}</div>
     ${turn&&p.team[0].id===67&&!p.remaining&&p.mv&&[house(p.pos).terrain,house(p.pos).icon].includes('sombra')?act('end','Encerrar sem guardar passo',{leave:true}):''}
     ${turn?act('end',p.remaining?'Use a mão · '+p.remaining:'Encerrar turno',{},!!p.remaining,'gold'):''}`;
@@ -321,7 +340,7 @@ function game(){
   if(tab==='bag')body=`${p.shop?'<h3>Na banca · pague em ouro</h3><div class="cards">'+p.shop.map(k=>card(k,'shop')).join('')+'</div>':''}
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
-  $('#tray').innerHTML=`<div class="tabs">${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas',team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${n}</button>`).join('')}<span>Baralho ${p.deck} · Descarte ${p.discard}</span></div>
+  $('#tray').innerHTML=`<div class="tabs">${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${n}</button>`).join('')}<span>Baralho ${p.deck} · Descarte ${p.discard}</span></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
 }
 document.addEventListener('click',async e=>{

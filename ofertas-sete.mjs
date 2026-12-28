@@ -1,0 +1,339 @@
+import {seteData as D} from './public/sete/dados.mjs';
+import {status,conditions} from './duelo-sete.mjs';
+const {cards,creatures:C}=D;
+const title=k=>cards[k][0],cost=k=>cards[k][1];
+const byIndex=(arr,fn)=>arr.flatMap((v,i)=>fn(v,i)??[]);
+const permutations=a=>a.length<2?[a]:a.flatMap((v,i)=>permutations(a.filter((_,j)=>j!==i)).map(rest=>[v,...rest]));
+const branches={
+  71:['1 Movimento','1 Evolução'],
+  75:['1 moeda','1 Preparo'],
+  77:['2 Movimentos','2 Evolução'],
+  81:['2 Movimentos','1 Movimento e 1 Preparo'],
+  82:['Curar 2','Comprar 1 carta e ganhar 1 Preparo'],
+  83:['Remover 1 condição','2 Movimentos','Curar 1 do líder e ganhar 1 Movimento'],
+  84:['2 moedas','Trocar 1 oferta','Consultar o topo pessoal'],
+  85:['2 Preparo','+2 Esquiva na primeira troca'],
+  86:['+2 na captura','1 Preparo e +2 Poder contra selvagem'],
+  87:['Descartar 1 e comprar 2','Devolver 1 do descarte ao topo e ganhar 1 moeda'],
+  88:['2 Evolução','Distribuir até 3 de cura','1 Evolução e 1 Preparo'],
+  89:['3 Movimentos','2 Movimentos e duas travessias sem adicional de terreno'],
+  90:['Pagar 2 moedas por 3 Evolução','3 moedas e desconto no comerciante'],
+  91:['Preparar golpe de +3 de dano','1 Preparo e escudo de 2'],
+  92:['Ordenar até 3 selvagens e ganhar 1 Movimento','Receber prêmio na primeira vitória selvagem'],
+  93:['Descartar 1, comprar 3 e enviar 1 ao fundo','Recuperar do descarte até custo 6 e comprar 1'],
+  94:['Preparar golpe de +3 e Atordoar','Preparar defesa para reduzir o dano a 1'],
+  95:['4 Movimentos','4 moedas','3 Evolução','Comprar 3 e descartar 1'],
+  96:['Pagar 2 moedas para curar 3 de cada criatura','Descartar 2 por 3 Preparo e +3 Poder']
+};
+export function takeDiscard(p,i,hand=false){
+  const k=p.discard.splice(i,1)[0];
+  p.recent=(p.recent||[]).filter(j=>j!==i).map(j=>j>i?j-1:j);
+  if(hand)(p.recovered??=[]).push(k);
+  return k;
+}
+export function spendGold(p,n){p.gold-=n;p.spentGold=(p.spentGold||0)+n}
+export function price(p,k,discount=false){
+  return Math.max(1,cost(k)-Number(p.team[0].id===22)-(discount?2:0)-(p.effects?.discount||0));
+}
+
+// Queue entries are plain data. A pending choice survives a room snapshot.
+// Only labels leave the server, and only the acting player sees them.
+export function offers(g,p,ops,choice){
+  const {move,draw,coins,drop,heal,maxHP,shuffle,ok,where,log}=ops;
+  const u=p.team[0],e=p.effects??={},q=p.queue;
+  const inn=where==='descanso',shop=where==='comerciante';
+  const opt=(label,...steps)=>({label,steps});
+  const add=(...steps)=>q.unshift(...steps);
+  const ask=(question,opts,skip=false)=>{
+    if(!opts.length)return;
+    if(skip)opts.push(opt('Passar'));
+    p.decision={kind:'offer',question,opts};
+  };
+  const use=(key,n=1)=>e[key]=(e[key]||0)+n;
+  const hand=(text,fn,skip=false)=>ask(text,p.hand.map((k,i)=>fn(k,i)),skip);
+  const prep=n=>p.prep=Math.min(3,p.prep+n);
+  const money=n=>{
+    coins(p,n);
+    if(n>=2&&p.relics.includes('R-37')&&!p.tapped.includes('OF')){coins(p,1);p.tapped.push('OF')}
+  };
+  const walk=n=>{
+    if(!n)return;
+    p.mv+=n+Number(!p.galloped&&p.team.some(t=>t.hp&&t.id===68));p.galloped=true;
+  };
+  const recoverable=(k,n)=>cost(k)<=n&&!p.played.includes(k)&&!p.recovered?.includes(k);
+  const wounded=t=>t.hp>0&&t.hp<maxHP(p,t);
+  const ready=(n,i)=>{
+    if(n===83&&i===0)return p.team.some(t=>status(t).length);
+    if(n===84&&i===1)return g.stock.length&&g.offer.length;
+    if(n===87)return i?p.discard.length:p.hand.length;
+    if(n===89&&i===1)return p.item!=null;
+    if((n===90||n===96)&&i===0)return p.gold>=2;
+    if(n===96&&i===1)return p.hand.length>=2;
+    if(n===93)return i?p.discard.some(k=>recoverable(k,6)):p.hand.length;
+    return true;
+  };
+  if(choice!=null){
+    const m=p.decision;
+    ok(Number.isInteger(choice)&&m.opts[choice],'Escolha expirada.');
+    delete p.decision;add(...m.opts[choice].steps);
+  }
+  while(q.length&&!p.decision){
+    const [op,x,y,z]=q.shift();
+    switch(op){
+      case 'draw':draw(x);break;
+      case 'coin':money(x);break;
+      case 'step':walk(x);break;
+      case 'pay':spendGold(p,x);break;
+      case 'prep':prep(x);break;
+      case 'pe':p.pe+=x;break;
+      case 'use':use(x,y);break;
+      case 'start':{
+        const n=Number(x.slice(3));
+        p.galloped=false;
+        if([10,19,30,80,40,70].includes(n)){
+          const count=n===80?2:1;
+          const can=n===40?p.gold>=2:n===70?p.team.some(t=>t.hp>2):p.hand.length>=count;
+          if(can){
+            const payment=n===40?['pay',2]:n===70?['blood']:['discard',count,true];
+            ask('Pagar o custo de '+title(x)+'?',[opt('Pagar e resolver',payment,['resolve',n]),opt('Descartar sem ganho',['fail'])]);
+          }else add(['fail']);
+        }else add(['resolve',n]);
+        break;
+      }
+      case 'fail':{
+        const k=p.played.pop();drop(k);log(title(k)+' descartada sem benefício.');break;
+      }
+      case 'remove':{
+        const k=p.hand.splice(x,1)[0];
+        if(y==='discard'||y==='cost'){drop(k);if(y==='cost')p.paid=true}
+        if(y==='top')p.deck.push(k);
+        if(y==='bottom'){p.deck.unshift(k);p.bottom=true}
+        break;
+      }
+      case 'discard':
+        hand('Descarte '+x+' carta(s)',(k,i)=>opt(title(k),['remove',i,y?'cost':'discard'],...(x>1?[['discard',x-1,y]]:[])));
+        break;
+      case 'put':hand(x==='top'?'Devolver ao topo':'Colocar no fundo',(k,i)=>opt(title(k),['remove',i,x]));break;
+      case 'blood':
+        ask('Perca 2 de Resistência',byIndex(p.team,(t,i)=>t.hp>2?opt(C[t.id].name+' · '+t.hp+' ♥',['lose',i]):[]));break;
+      case 'lose':p.team[x].hp-=2;break;
+      case 'inspect':{
+        if(!p.deck.length){p.deck=shuffle(p.discard.splice(0));p.recent=[]}
+        const seen=p.deck.splice(-x).reverse();
+        ask('Coloque uma carta na mão',seen.map((k,i)=>opt(title(k),['pick',seen,i])));break;
+      }
+      case 'pick':{
+        p.hand.push(x.splice(y,1)[0]);
+        if(x.length===2)ask('Qual vai para o descarte?',x.map((k,i)=>opt(title(k),['bury',x,i])));
+        else if(x.length===1){if(p.played.at(-1)==='OF-30')drop(x[0]);else{p.deck.unshift(x[0]);p.bottom=true}}
+        break;
+      }
+      case 'bury':drop(x[y]);p.deck.unshift(x[1-y]);p.bottom=true;break;
+      case 'peek':{
+        if(!p.deck.length){p.deck=shuffle(p.discard.splice(0));p.recent=[]}
+        const k=p.deck.at(-1);
+        if(k)ask('Topo · '+title(k),[opt('Manter'),...(x?[]:[opt('Mandar ao fundo',['sink'])])]);
+        break;
+      }
+      case 'sink':p.deck.unshift(p.deck.pop());p.bottom=true;break;
+      case 'retrieve':{
+        const k=takeDiscard(p,x,y==='hand');
+        if(y==='hand')p.hand.push(k);else if(y==='bottom'){p.deck.unshift(k);p.bottom=true}else p.deck.push(k);
+        break;
+      }
+      case 'return':
+        ask(x?'Devolver ao topo · 1 moeda (será comprada primeiro)':'Devolver uma carta ao topo',
+          p.discard.map((k,i)=>opt(title(k),...(x?[['pay',1]]:[]),['retrieve',i],...(!x&&p.gold?[['return',true]]:[]))),true);
+        break;
+      case 'swap':
+        if(g.stock.length)ask('Trocar uma oferta',byIndex(g.offer,(k,i)=>i!==y?opt(title(k),['exchange',i],...(x>1?[['swap',1,i,true]]:[])):[]),z);
+        break;
+      case 'exchange':g.stock.unshift(g.offer[x]);g.offer[x]=g.stock.pop();break;
+      case 'clean':
+        ask('Remover uma condição',byIndex(p.team,(t,i)=>t.hp?status(t).map(key=>opt(C[t.id].name+' · '+conditions[key],['cleanse',i,key,x])):[]),x===37);
+        break;
+      case 'cleanse':{
+        const t=p.team[x];delete t.b[y];
+        if(z===33){heal(p,t,1);prep(1)}
+        if(z===37){spendGold(p,1);t.ward=true}
+        break;
+      }
+      case 'heal':
+        ask('Curar '+x+' · escolha a criatura',byIndex(p.team,(t,i)=>t.hp?opt(C[t.id].name+' · '+t.hp+'/'+maxHP(p,t),['restore',i,x,y]):[]));
+        break;
+      case 'restore':{
+        const t=p.team[x];heal(p,t,y);
+        if(z===40)ask('Remover também uma condição?',status(t).map(k=>opt(conditions[k],['cleanse',x,k])),true);
+        break;
+      }
+      case 'share':
+        ask('Distribuir cura · '+x+' restante(s)',byIndex(p.team,(t,i)=>wounded(t)&&i!==y?opt(C[t.id].name+' · '+t.hp+'/'+maxHP(p,t),
+          ['restore',i,1],...(x>1?[['share',x-1,z?i:null,z]]:z?[['prep',1]]:[])):[]),true);
+        break;
+      case 'spendPrep':p.prep-=x;break;
+      case 'channel':if(p.prep)ask('Gastar 1 de Preparo?',[opt(x,['spendPrep',1],...y)],true);break;
+      case 'wild':{
+        const tiers=g.evolutions>=4?3:g.evolutions?2:1;
+        const piles=byIndex(g.wild,(pile,i)=>i<tiers&&(pile.length||g.spent[i].length)?opt('Forma '+(i+1),['scout',i,x]):[]);
+        if(piles.length===1)add(...piles[0].steps);else ask('Escolha o baralho selvagem',piles);
+        break;
+      }
+      case 'scout':{
+        if(!g.wild[x].length)g.wild[x]=shuffle(g.spent[x].splice(0));
+        const top=g.wild[x].slice(-(y===62?1:y===65?2:3)).reverse();
+        const names=a=>a.map(id=>C[id].name).join(' → ');
+        if(y===62){(e.tracks??=[]).push(top[0]);ask('Pegadas · '+names(top),[opt('Continuar')])}
+        if(y===65)ask(names(top),[opt('Manter'),...(top.length===2?p.hand.map((k,i)=>opt('Inverter · descartar '+title(k),['remove',i,'cost'],['sort',x,[...top].reverse()])):[])]);
+        if(y===92)ask('Escolha a ordem a partir do topo',permutations(top).map(a=>opt(names(a),['sort',x,a])));
+        break;
+      }
+      case 'sort':g.wild[x].splice(-y.length,y.length,...y.reverse());break;
+      case 'supply':{
+        spendGold(p,1);
+        const shown=[];
+        while(shown.length<2){
+          if(!g[x].length)g[x]=shuffle(g[x+'Used'].splice(0));
+          if(!g[x].length)break;
+          shown.push(g[x].pop());
+        }
+        const choices=shown.flatMap((k,i)=>byIndex(p.shop,(v,j)=>v[0]===k[0]?opt(title(v)+' → '+title(k),['replace',x,shown,[i,j]]):[]));
+        ask('Vale · '+shown.map(title).join(' e '),[...choices,opt('Manter vitrine',['replace',x,shown])]);break;
+      }
+      case 'replace':if(z)[y[z[0]],p.shop[z[1]]]=[p.shop[z[1]],y[z[0]]];g[x].unshift(...y.reverse());break;
+      case 'choose':{
+        const opts=byIndex(branches[x],(label,i)=>ready(x,i)&&i!==y?opt(label,['branch',x,i],...(y==null&&u.id===32&&!p.skills.double?[['choose',x,i]]:[])):[]);
+        if(y!=null)for(const o of opts)o.steps.unshift(['double']);
+        ask(y==null?'Escolha um efeito':'Trança de Dois Fios · escolher outro efeito?',opts,y!=null);
+        break;
+      }
+      case 'double':p.skills.double=true;break;
+      case 'branch':{
+        switch(x){
+          case 71:if(y)p.pe++;else walk(1);break;
+          case 75:if(y)prep(1);else money(1);break;
+          case 77:if(y)p.pe+=2;else walk(2);add(['channel',y?'+1 Movimento':'+1 Evolução',[[y?'step':'pe',1]]]);break;
+          case 81:walk(y?1:2);if(y)prep(1);break;
+          case 82:if(y){add(['draw',1]);prep(1)}else add(['heal',2]);break;
+          case 83:if(!y)add(['clean']);else{walk(y===1?2:1);if(y===2)heal(p,u,1)}break;
+          case 84:if(!y)money(2);else add([y===1?'swap':'peek']);break;
+          case 85:if(y)use('watch',2);else prep(2);break;
+          case 86:if(y){prep(1);use('wildPower',2)}else p.capture+=2;break;
+          case 87:if(!y)add(['discard',1,true],['draw',2]);
+            else ask('Recuperar no topo',p.discard.map((k,i)=>opt(title(k),['retrieve',i],['coin',1])));break;
+          case 88:if(y===1)add(['share',3]);else{p.pe+=y?1:2;if(y)prep(1)}break;
+          case 89:walk(y?2:3);if(y)use('bridge',2);break;
+          case 90:if(!y){spendGold(p,2);p.pe+=3}else{money(3);if(shop)use('discount')}break;
+          case 91:if(y){prep(1);use('shield',2)}else use('iron');break;
+          case 92:if(!y){add(['wild',92]);walk(1)}else if(!p.wildWins)use('capybara');break;
+          case 93:if(!y)add(['discard',1,true],['draw',3],['put','bottom']);
+            else ask('Recuperar do descarte',byIndex(p.discard,(k,i)=>recoverable(k,6)?opt(title(k),['retrieve',i,'hand'],['draw',1]):[]));break;
+          case 94:use(y?'lastGuard':'lastHit');break;
+          case 95:if(!y)walk(4);if(y===1)money(4);if(y===2)p.pe+=3;if(y===3)add(['draw',3],['discard',1]);break;
+          case 96:if(!y){spendGold(p,2);p.team.forEach(t=>heal(p,t,3))}
+            else add(['discard',2,true],['prep',3],['use','power',3]);break;
+        }
+        break;
+      }
+      case 'resolve':{
+        const distinct=new Set(p.played.slice(0,-1)).size;
+        p.pc+=cards[p.played.at(-1)][2];
+        if(branches[x]&&x!==75){add(['choose',x]);break}
+        switch(x){
+          case 1:walk(p.steps?2:1);break;
+          case 2:walk(2);break;
+          case 3:walk(1);p.river++;break;
+          case 4:walk(1);if(p.steps)p.forest++;break;
+          case 5:walk(ops.terrain==='sombra'?2:1);break;
+          case 6:walk(3);break;
+          case 7:walk(2);use('back');break;
+          case 8:walk(3);use('waterTerrain');hand('Reduzir também a segunda rota de Água?',(k,i)=>opt('Descartar '+title(k),['remove',i,'cost'],['river']),true);break;
+          case 9:walk(p.item!=null?4:2);break;
+          case 10:walk(4);(e.shortcuts??=[]).push(p.steps+2);break;
+          case 11:add(['draw',1]);break;
+          case 12:add(['draw',1],['peek']);break;
+          case 13:add(['draw',p.paid?2:1]);break;
+          case 14:add(['inspect',2]);break;
+          case 15:add(['draw',1]);if(p.wet)walk(1);break;
+          case 16:add(['draw',2],['discard',1]);break;
+          case 17:if(inn)add(['draw',2],['heal',1]);else add(['draw',1]);break;
+          case 18:add(['draw',2],['afterDraw']);break;
+          case 19:add(['draw',3],['put','top']);break;
+          case 20:draw(3,true);if(p.gold)p.gold--;break;
+          case 21:case 22:
+            if(ops.other){add(['remove',p.hand.indexOf(ops.other),x===21?'cost':'bottom'],[x===21?'step':'draw',1])}
+            else hand(x===21?'Descartar por 1 Movimento?':'Enviar ao fundo para comprar 1?',(k,i)=>opt(title(k),['remove',i,x===21?'cost':'bottom'],[x===21?'step':'draw',1]),true);
+            break;
+          case 23:hand('Descartar por 1 moeda e consultar o topo?',(k,i)=>opt(title(k),['remove',i,'cost'],['coin',1],['peek',true],...(cost(k)>=6?[['draw',1]]:[])),true);break;
+          case 24:ask('Enviar do descarte ao fundo',p.discard.map((k,i)=>opt(title(k),['retrieve',i,'bottom'],['step',Number(cost(k)>=4)])));break;
+          case 25:if(g.stock.length&&g.offer.length)hand('Devolver ao topo e trocar oferta?',(k,i)=>opt(title(k),['remove',i,'top'],['swap']),true);break;
+          case 26:ask('Quantas cartas descartar e recomprar?',[1,2].filter(n=>p.hand.length>=n).map(n=>opt(n+' carta(s)',['discard',n,true],['draw',n],...(n===2?[['coin',1]]:[]))),true);break;
+          case 27:{
+            const opts=byIndex(p.discard,(k,i)=>recoverable(k,4)?opt(title(k),['retrieve',i,'hand']):[]);
+            if(opts.length)hand('Descartar e recuperar uma carta de até 4?',(k,i)=>opt('Descartar '+title(k),['remove',i,'cost'],['memory',opts]),true);
+            break;
+          }
+          case 28:add(['return',false]);break;
+          case 29:hand('Remover da partida para comprar 1?',(k,i)=>opt('Remover '+title(k),['remove',i,'banish'],['draw',1],['pe',Number(cost(k)>=5)]),true);break;
+          case 30:add(['inspect',3]);break;
+          case 31:if(ops.target!=null)heal(p,p.team[ops.target],1);else add(['heal',1]);break;
+          case 32:heal(p,u,2);break;
+          case 33:add(['clean',33]);break;
+          case 34:add(['share',2,null,true]);break;
+          case 35:add(['heal',inn?3:2]);break;
+          case 36:if(p.prep)ask('Reparo de Campo',[opt('Distribuir 3',['share',3]),opt('Gastar 1 Preparo e distribuir 5',['spendPrep',1],['share',5])]);else add(['share',3]);break;
+          case 37:if(p.gold)add(['clean',37]);break;
+          case 38:use('shield',2);add(['channel','Aumentar escudo para 3',[['use','shield']]]);break;
+          case 39:if(p.mv&&p.team.some(wounded))ask('Pagar 1 Movimento para curar a equipe?',[opt('Curar',['camp'])],true);break;
+          case 40:e.truce=true;add(['heal',5,40]);break;
+          case 41:prep(1);break;
+          case 42:prep(1);p.def++;break;
+          case 43:prep(1);use('flee');break;
+          case 44:use('oil');break;
+          case 45:prep(1);use('pulse');break;
+          case 46:hand('Descartar por 2 de Preparo e sofrer o recuo?',(k,i)=>opt(title(k),['remove',i,'cost'],['prep',2],['use','recoil']),true);break;
+          case 47:use('spark');break;
+          case 48:use('straw');break;
+          case 49:use('chorus');break;
+          case 50:use('thunder');break;
+          case 51:money(1);break;
+          case 52:money(shop?2:1);break;
+          case 53:money(1);if(p.steps)p.pc++;if(p.mv)ask('Trocar 1 Movimento por outra moeda?',[opt('Trocar',['mine'])],true);break;
+          case 54:money(2);break;
+          case 55:money(1);if(p.spentGold)use('discount',2);break;
+          case 56:money(2);ask('Converter ouro em Compra?', [1,2].filter(n=>p.gold>=n).map(n=>opt(n+' moeda(s)',['pay',n],['buying',n])),true);break;
+          case 57:money(3);break;
+          case 58:if(shop&&p.gold&&p.shop)ask('Revelar até 2 itens por 1 moeda',byIndex(['pot','rel'],pile=>p.shop.some(k=>k[0]===(pile==='pot'?'P':'R'))&&(g[pile].length||g[pile+'Used'].length)?opt(pile==='pot'?'Poções':'Relíquias',['supply',pile]):[]),true);break;
+          case 59:money(p.spentGold>=2?4:2);break;
+          case 60:money(5);e.noBuy=true;break;
+          case 61:p.capture++;break;
+          case 62:case 65:add(['wild',x]);break;
+          case 63:p.pe++;break;
+          case 64:walk(1);use('hunt');break;
+          case 66:p.capture++;use('bait');break;
+          case 67:p.pe+=p.wildWins?3:2;break;
+          case 68:if(!p.attempts)use('tracker');break;
+          case 69:p.pe+=3;use('learn');break;
+          case 70:p.pe+=3;if(where==='santuario')add(['draw',1]);break;
+          case 72:walk(1);if(shop)money(1);break;
+          case 73:walk(1);if(p.healed>=2)prep(1);break;
+          case 74:add(['swap',p.bought?2:1,null,true]);break;
+          case 75:if(distinct>=2){walk(1);add(['choose',75])}break;
+          case 76:add(['draw',p.jarOpened?2:1]);break;
+          case 78:e.mail=true;break;
+          case 79:if(distinct>=3){walk(2);money(1);add(['heal',2],['channel','Ganhar 1 Evolução',[['pe',1]]])}break;
+          case 80:walk(3);money(3);p.pe+=2;add(['draw',2]);break;
+          default:throw Error('Oferta sem efeito '+x);
+        }
+        break;
+      }
+      case 'river':use('waterTerrain');break;
+      case 'memory':ask('Escolha no descarte',x);break;
+      case 'afterDraw':if(p.bottom)walk(1);break;
+      case 'camp':move(1);p.team.filter(wounded).forEach(t=>heal(p,t,2));break;
+      case 'mine':move(1);money(1);break;
+      case 'buying':p.pc+=x;break;
+      default:throw Error('Etapa de oferta inválida');
+    }
+  }
+  if(!q.length&&!p.decision)delete p.queue;
+}
