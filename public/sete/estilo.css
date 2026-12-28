@@ -129,3 +129,46 @@ dialog button[data-spot]{margin-top:8px;display:block}
 @media(max-width:690px){#mix section{position:fixed;right:4vw;top:51px}#mix span{display:none}header nav{gap:4px}#mix summary{padding:6px 9px}}
 @media(max-width:390px){header{font-size:.72rem;padding:0 2vw}header button{font-size:.68rem;padding:7px 5px}}
 .combat .duelHeads button[data-profile]{padding:0;border:0;background:none;border-radius:50%;flex:none}.duelHeads button img{display:block}
+
+/* Manual, leitura das cartas e área de jogo */
+.guide nav{display:flex;gap:5px;flex-wrap:wrap;position:sticky;top:-30px;background:#0b2925;z-index:1;padding:10px 0}
+.guide nav button{font-size:.84rem;padding:8px 12px}
+.guide nav button[aria-pressed=true]{background:var(--gold);color:#142b24}
+.guide p b,.gloss b,.affinity b,#cardPreview small{color:var(--gold)}
+.cycle>div{display:grid;grid-template-columns:1fr 20px 1fr 1fr;align-items:center;gap:5px;text-align:center;padding:5px;border-radius:10px}
+.cycle .lit,.leadNote{background:#fbd77e10;outline:1px solid #fbd77e75}
+.leadNote{padding:10px 14px;border-radius:12px}
+.el{border-radius:7px;background:color-mix(in srgb,currentColor 11%,#081d1c);padding:9px 0;font-size:.89rem;font-weight:bold}
+.el0{color:#ff9870}.el1{color:#b4e487}.el2{color:#ffda70}.el3{color:#83d5fc}.el4{color:#ddd1ff}
+.gloss{font-size:.87rem;color:#d2decd;line-height:1.4;padding:.42em 0;border-top:1px solid #eed09336}
+#cardPreview,#carried{position:fixed;pointer-events:none;z-index:1000}
+#cardPreview{width:min(580px,93vw);max-height:95dvh;overflow:hidden;background:linear-gradient(135deg,#123d34,#061c1a 78%);border:1px solid #e3bd73;border-radius:17px;box-shadow:0 15px 50px #000b;padding:16px;color:var(--pale);font-size:1rem}
+#cardPreview .detail{grid-template-columns:43% 1fr;margin:0 0 10px;gap:15px}
+#cardPreview .detail img{max-height:52vh;object-fit:contain}
+#cardPreview h2{font-size:1.42rem;line-height:1.1;margin:9px 0}
+#cardPreview p{line-height:1.38;margin:7px 0}
+#cardPreview img:is(.land,.item){float:left;width:39%;max-height:42vh;object-fit:contain;margin:0 15px 9px 0;border-radius:10px}
+#playZone{position:relative;z-index:2;border:1px dashed #cfaf64ac;color:#ffe4a8;letter-spacing:.025em;text-align:center;line-height:32px;font-size:.87rem;border-radius:10px;background:linear-gradient(90deg,#96723110,#a27c3445,#96723110);margin-bottom:4px}
+#playZone.aim:before{content:"";position:absolute;inset:-65px -1px -1px;border:2px dashed #f9cd75;border-radius:11px;background:#143c30f5;z-index:-1}
+#playZone.aim{border-color:transparent;color:#ffe8ad}
+#playZone.aim span{display:block;transform:translateY(-30px)}
+#playZone.ready:before{background:#346448;border-style:solid;box-shadow:0 0 20px #efc26455}
+#playZone.ready span{font-weight:bold;color:white}
+.tray:has(#playZone.aim){overflow:visible}
+#carried{left:0;top:0;opacity:.8;filter:drop-shadow(0 6px 8px #0009)}
+#carried img{width:74px;border-radius:7px}
+#playZone+.cards .card{cursor:grab;touch-action:pan-x pinch-zoom;user-select:none;-webkit-touch-callout:none}
+.card img{pointer-events:none;-webkit-user-drag:none}
+.card.carrying{opacity:.35}
+@media(max-width:560px){
+  .guide nav{top:-21px;gap:3px}
+  .guide nav button{font-size:.74rem;padding:7px}
+  .cycle>div{grid-template-columns:1fr 12px 1fr 1fr;gap:3px;padding:4px 1px}
+  .el{font-size:.73rem}
+  #playZone{font-size:.78rem}
+}
+#cardPreview.compact{font-size:.89rem;padding:10px}
+#cardPreview.compact h2{font-size:1.15rem}
+#cardPreview.compact p,#cardPreview.compact .gloss{line-height:1.23;font-size:.81rem}
+#cardPreview.compact .detail{grid-template-columns:31% 1fr}
+#cardPreview.compact .detail img{max-height:40vh}
