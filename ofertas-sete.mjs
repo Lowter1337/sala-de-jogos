@@ -81,6 +81,11 @@ export function offers(g,p,ops,choice){
     const [op,x,y,z]=q.shift();
     switch(op){
       case 'draw':draw(x);break;
+      case 'tea':hand('Chá de Página Virada · enviar ao fundo?',(k,i)=>opt(title(k),['remove',i,'bottom']),true);break;
+      case 'ink':ask('Tinta de Jenipapo · recuperar',byIndex(p.discard,(k,i)=>recoverable(k,Infinity)?opt(title(k),['retrieve',i,'hand']):[]));break;
+      case 'refresh':
+        hand('Remédio de Cabeça Fresca · descarte até 2',(k,i)=>opt(title(k),['remove',i,'discard'],...(x||p.hand.length===1?[['draw',x+1]]:[['refresh',1]])));
+        if(x)p.decision.opts.push(opt('Parar e comprar 1',['draw',1]));break;
       case 'coin':money(x);break;
       case 'step':walk(x);break;
       case 'pay':spendGold(p,x);break;

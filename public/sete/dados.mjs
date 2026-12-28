@@ -3665,6 +3665,195 @@ export const seteData = {
    0,
    1,
    "Primeiro baú pequeno que abrir no turno. Ganhe 1 moeda após resolver o conteúdo."
+  ],
+  "P-02": [
+   "Orvalho da Várzea",
+   4,
+   0,
+   1,
+   "Fora de combate. Escolha 1: cure 2 de dano de uma criatura sua de pé ou remova 1 efeito negativo em andamento dela."
+  ],
+  "P-03": [
+   "Infusão de Folha-Fria",
+   5,
+   0,
+   1,
+   "Antes de aplicar um efeito negativo. Ignore o efeito negativo em andamento que um adversário está prestes a aplicar à sua criatura principal. Se veio de um golpe, aplique o dano normalmente."
+  ],
+  "P-04": [
+   "Bálsamo da Rede",
+   5,
+   0,
+   1,
+   "Ao terminar o turno num local de descanso. Depois da cura normal do local, distribua até 3 pontos de cura adicionais entre suas criaturas de pé."
+  ],
+  "P-05": [
+   "Garrafa de Respiro",
+   6,
+   0,
+   1,
+   "Após receber dano sem ser derrotado. Cure 2 de dano da sua criatura principal. Use logo depois de aplicar o dano."
+  ],
+  "P-07": [
+   "Vapor de Lamparina",
+   3,
+   0,
+   1,
+   "Antes de cruzar uma rota de Escuridão. Ignore o custo extra de terreno dessa travessia. Se ainda estiver carregando um item de objetivo ao chegar, ganhe 1 Movimento."
+  ],
+  "P-08": [
+   "Ampola do Igapó",
+   4,
+   0,
+   1,
+   "Antes de cruzar uma rota de Água. Ignore o custo extra de terreno desta travessia e da próxima rota de Água que cruzar neste turno. Trancas e outros custos continuam valendo."
+  ],
+  "P-09": [
+   "Sumo de Raiz Lisa",
+   4,
+   0,
+   1,
+   "Antes de cruzar uma rota de Mata Fechada. Pague 1 a menos de Movimento nesta travessia (mínimo 1). Ao chegar, se a casa for neutra, ganhe 1 Movimento."
+  ],
+  "P-10": [
+   "Garrafa da Volta",
+   5,
+   0,
+   1,
+   "Fora de combate, no seu turno. Volte pela última rota livre que atravessou neste turno sem gastar Movimento. Resolva os efeitos da chegada normalmente."
+  ],
+  "P-11": [
+   "Tônico de Casca",
+   3,
+   0,
+   1,
+   "Após perder a disputa de Poder. Antes de rolar a Esquiva, ganhe +2 de Esquiva contra o golpe dessa troca."
+  ],
+  "P-12": [
+   "Pimenta de Embornal",
+   4,
+   0,
+   1,
+   "Após acertar um golpe. Some +2 ao dano total. Depois do golpe, sua criatura principal perde 1 de Resistência atual, até o mínimo de 1."
+  ],
+  "P-13": [
+   "Fumaça de Caminho",
+   4,
+   0,
+   1,
+   "Antes de rolar sua fuga. Nesta fuga, ganhe +3 de chance ou apenas +1 se carregar um objetivo. Na falha, dispute normalmente."
+  ],
+  "P-14": [
+   "Gota do Trovão",
+   5,
+   0,
+   1,
+   "Depois de rolar seu D12 de Poder. Antes de determinar o vencedor da disputa, repita seu D12. Use o novo resultado."
+  ],
+  "P-15": [
+   "Frasco de Tremor",
+   6,
+   0,
+   1,
+   "Após acertar um golpe. Deixe o alvo Atordoado. Ele sofre −2 de Poder na próxima disputa do D12 deste combate. Remova após a disputa. Não acumula."
+  ],
+  "P-16": [
+   "Chá de Página Virada",
+   3,
+   0,
+   1,
+   "Fora de combate, no seu turno. Compre 1 carta de ação. Depois, você pode colocar 1 carta da mão no fundo do seu baralho."
+  ],
+  "P-17": [
+   "Tinta de Jenipapo",
+   4,
+   0,
+   1,
+   "Fora de combate, no seu turno. Escolha 1 carta de ação do seu descarte que não tenha sido jogada nem recuperada neste turno. Coloque-a na mão."
+  ],
+  "P-18": [
+   "Remédio de Cabeça Fresca",
+   4,
+   0,
+   1,
+   "Fora de combate, no seu turno. Descarte até 2 cartas de ação da mão. Compre o mesmo número de cartas. Se não tiver nenhuma carta para descartar, não pode usar."
+  ],
+  "P-19": [
+   "Espuma do Redemoinho",
+   4,
+   0,
+   1,
+   "Fora de combate, no seu turno. Troque até 2 cartas visíveis da oferta de ações por cartas novas. Ponha as retiradas no fundo da pilha da oferta."
+  ],
+  "P-21": [
+   "Essência de Pegadas",
+   3,
+   0,
+   1,
+   "Antes de iniciar um encontro selvagem. Olhe até 2 cartas do topo da pilha comum de selvagens e devolva-as ao topo na ordem que quiser."
+  ],
+  "P-22": [
+   "Aroma do Laço",
+   4,
+   0,
+   1,
+   "Antes da sua rolagem de captura. Ganhe +2 de captura nesta tentativa. Só use em uma captura que aceite bônus."
+  ],
+  "P-23": [
+   "Gota de Segunda Chance",
+   6,
+   0,
+   1,
+   "Após falhar numa captura. Repita seu D12 de captura uma vez e use o novo resultado. Só use em uma captura que permita repetição."
+  ],
+  "P-24": [
+   "Chá da Primeira Brasa",
+   5,
+   0,
+   1,
+   "Fora de combate, no seu turno. Ganhe 2 Pontos de Evolução. Se estiver num santuário, pode evoluir uma criatura agora pagando seu custo normal."
+  ],
+  "P-25": [
+   "Soro da Troca Serena",
+   5,
+   0,
+   1,
+   "Entre duas trocas de golpes, com sua criatura principal de pé. Faça uma troca voluntária adicional com uma criatura sua de pé. Restrições que impeçam a troca continuam valendo."
+  ],
+  "P-26": [
+   "Gole do Troco",
+   3,
+   0,
+   1,
+   "Antes de comprar um item no comerciante. Pague 2 moedas a menos por esse item (mínimo 1)."
+  ],
+  "P-27": [
+   "Óleo da Dobradiça",
+   4,
+   0,
+   1,
+   "Antes de interagir com um baú pequeno. Abra 1 baú pequeno fechado em casa adjacente ligada por uma rota livre. Seu peão fica onde está. Cumpra os requisitos do baú."
+  ],
+  "P-28": [
+   "Luz da Garrafa",
+   4,
+   0,
+   1,
+   "Fora de combate, no seu turno. Veja em segredo o conteúdo de um Jarro do Saci fechado por uma rota livre a até duas casas. O jarro permanece fechado."
+  ],
+  "P-29": [
+   "Gole do Carregador",
+   5,
+   0,
+   1,
+   "Fora de combate, no seu turno, carregando um item de objetivo. Ganhe 2 Movimentos. A próxima travessia que fizer neste turno custa 1 Movimento a menos (mínimo 1). Os efeitos e prazos do item continuam valendo."
+  ],
+  "P-30": [
+   "Essência de Vela Acesa",
+   6,
+   0,
+   1,
+   "Antes do D12 de retorno de um item de objetivo. Role 2D12 em vez de 1 e escolha um dos dois pontos sorteados para o item reaparecer. Resolva normalmente a recolha no mapa."
   ]
  },
  "items": [

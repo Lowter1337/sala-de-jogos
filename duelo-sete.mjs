@@ -41,10 +41,17 @@ export function battle(original,left,right,terrain,serial,random){
     for(const u of q.team)u.b??={};
     if(['track','flare'].includes(move(q)))f.moves[q.id]='hit';
   }
+  const used=[];
+  function sip(q,key,effect){
+    if(!human(q)||!q.potions?.includes(key)||!yes(q,D.cards[key][0]+' · '+effect))return false;
+    used.push(q.potions.splice(q.potions.indexOf(key),1)[0]);
+    notes.push(q.name+' usou '+D.cards[key][0]);return true;
+  }
   function inflict(q,k,value=true){
     if(leader(q).ward){delete leader(q).ward;notes.push('Frasco de Murta bloqueou '+conditions[k]);return false}
     const seven=reserve(q,15);
     if(seven&&!seven.b.saved){seven.b.saved=true;notes.push('Vigília bloqueou '+conditions[k]);return false}
+    if(sip(q,'P-03','ignorar '+conditions[k]+'?'))return false;
     state(q)[k]=value;notes.push(names(q)+' · '+conditions[k]);return true;
   }
   function charge(q,n){
@@ -59,6 +66,10 @@ export function battle(original,left,right,terrain,serial,random){
     }
     if(q===a)f.hurt=true;
     if(u!==leader(q))return;
+    if(u.hp&&sip(q,'P-05','curar 2 após sofrer '+n+' de dano?')){
+      const before=u.hp;u.hp=Math.min(C[u.id].stats[1]+(q.item===0?2:0),u.hp+2);
+      q.healed=(q.healed||0)+u.hp-before;delete u.b.bleed;
+    }
     u.b.hurt=round;
     if(u.id===18&&u.hp>0&&u.hp<=6&&!u.b.horns)u.b.horns=round+1;
     if(q===a&&wild){
@@ -78,6 +89,7 @@ export function battle(original,left,right,terrain,serial,random){
     if(lost===a&&round===1)ev+=buffs.watch||0;
     if(s.blind){ev-=2;delete s.blind}
     ev=Math.max(0,ev);
+    if(contested&&!has(lost,'RJ-03')&&!(has(lost,'RJ-07')&&attack(lost))&&sip(lost,'P-11','+2 de Esquiva neste golpe?'))ev+=2;
     let n=die(lost,'Esquiva',20);
     if(w===34&&forest&&round===1&&contested)n=Math.min(n,die(lost,'Pesadelo',20));
     if(has(lost,'RJ-03')||has(lost,'RJ-07')&&attack(lost))return false;
@@ -188,6 +200,9 @@ export function battle(original,left,right,terrain,serial,random){
         delete e[key];
       }
     }
+    const pepper=!nightmare&&sip(win,'P-12','+2 de dano e perder 1 de Resistência (mínimo 1)?');
+    if(pepper)hit+=2;
+    if(!nightmare&&!t.daze&&sip(win,'P-15','atordoar o alvo na próxima disputa?'))inflict(lost,'daze');
     if(s.weak){
       if(s.weak===73&&l===73&&active(lost)&&!t.weight&&hit>=3&&yes(lost,'Peso no Peito · reduzir '+hit+' para 2?')){hit=2;t.weight=true}
       else hit=Math.max(1,hit-1);
@@ -215,6 +230,7 @@ export function battle(original,left,right,terrain,serial,random){
       r.b.intercept=true;target=r;event.reserve=true;
     }
     event.damage=hit;hurt(lost,target,hit);
+    if(pepper)leader(win).hp=Math.max(1,leader(win).hp-1);
     if(event.reserve&& !target.hp)lost.hp=Math.max(0,lost.hp-1);
     if(l===54&&target===leader(lost)&&target.hp&&hit&&def&&!t.thorn){t.thorn=true;hurt(win,leader(win),1,false);notes.push('Espinho −1')}
     if(has(win,'RJ-02')&&!nightmare)hurt(win,leader(win),2,false);
@@ -251,6 +267,8 @@ export function battle(original,left,right,terrain,serial,random){
       if(horse&&q.gold&&yes(q,'Retirada da Tropilha · pagar 1 ouro por +2 na fuga?')){
         horse.b.flee=true;q.gold--;q.spentGold=(q.spentGold||0)+1;chance+=2;
       }
+      const smoke=q.item==null?3:1;
+      if(sip(q,'P-13','+'+smoke+' na fuga?'))chance+=smoke;
       const n=die(q,'Fuga');f.flees[q.id]=(f.flees[q.id]||0)+1;
       if(n+chance>12){
         event.escape=index(q);
@@ -262,6 +280,7 @@ export function battle(original,left,right,terrain,serial,random){
       if(die(q,'Canto')>=(id(q)===8?10:water?8:9)){
         const r=other(q);
         if(!reserve(r,15)||reserve(r,15).b.saved){
+          if(sip(r,'P-03','ignorar o encantamento?'))return;
           f.stun=r.id;event.charm=index(q);notes.push('Enfeitiçou!');
         }else{reserve(r,15).b.saved=true;notes.push('Vigília impediu o encanto')}
         return;
@@ -310,7 +329,11 @@ export function battle(original,left,right,terrain,serial,random){
       };
       for(let j=0;j<30;j++){
         fixed=players.map(q=>!j&&f.fixed[q.id]===round);
-        dice=fixed.map(x=>x?12:roll(12));record('Poder');
+        dice=fixed.map(x=>x?12:roll(12));
+        for(const [i,q] of players.entries())if(!fixed[i]&&sip(q,'P-14','D12 de Poder '+dice[i]+' · rolar novamente?')){
+          event.rolls.push(['D12 anterior',12,dice[i],i]);dice[i]=roll(12);
+        }
+        record('Poder');
         if(total[0]!==total[1])break;
       }
       if(id(a)===39&&active(a)&&ready(a,39)&&yes(a,'Rajada Imprevista · '+total.join(' × ')+' · rolar seu D12 outra vez?')){
@@ -367,6 +390,6 @@ export function battle(original,left,right,terrain,serial,random){
     if(!extra)f.moves={};
     delete f.answers;delete f.tape;delete f.question;
     event.after=players.map((q,i)=>q.team.find(u=>u.id===event.units[i].id)?.hp??0);
-    return {a,b,f,event};
+    return {a,b,f,event,used};
   }catch(err){if(err!==pending)throw err}
 }

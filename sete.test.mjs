@@ -92,7 +92,7 @@ test('escolhas simultâneas ficam privadas e o desafiante pode roubar',()=>{
 test('batalhas, captura, baús, jarros, descanso e comerciante',()=>{
   const t=start(),{g,play,current}=t,p=current();useAll(t);p.pc=100;p.gold=50;
   const locate=icon=>D.houses.find(h=>h.icon===icon).id;
-  p.pos=locate('comerciante');play('shop');assert.equal(p.shop.length,6);
+  p.pos=locate('comerciante');g.pot=['P-01','P-06','P-20'];g.potUsed=[];play('shop');assert.equal(p.shop.length,6);
   play('trade',{card:'P-06'});play('drink',{card:'P-06'});
   for(const icon of ['acampamento-abandonado','altar-garrafa-do-saci']){
     p.pos=locate(icon);play('open',{to:p.pos});assert.equal(g.loot[p.pos].length,2);
@@ -724,6 +724,7 @@ test('Banca do Redemoinho · a segunda escolha conserva as vagas originais e per
 test('Vale do Mercador · pares privados, troca na vaga certa e opção de manter',()=>{
   for(const [kind,pile] of [[0,'pot'],[1,'rel']]){
     const {current,g,state,play}=start(),p=current(),other=g.seats.find(q=>q!==p);
+    g.pot=['P-01','P-06','P-20'];g.potUsed=[];
     p.pos=D.houses.find(h=>h.icon==='comerciante').id;p.pc=5;p.gold=3;play('shop');
     if(!kind){
       p.gold=50;play('trade',{card:'P-06'});play('drink',{card:'P-06'});p.gold=3;
@@ -736,4 +737,116 @@ test('Vale do Mercador · pares privados, troca na vaga certa e opção de mante
     if(kind)before[4]=stock[1];
     assert.deepEqual(p.shop,before);assert.equal(p.gold,2);
   }
+});
+
+test('30 poções · oferta completa, compra, cura, limpeza, recursos e uso único',()=>{
+  const {current,g,play}=start(),p=current();
+  assert.deepEqual([...g.pot,...g.potUsed].sort(),Array.from({length:30},(_,i)=>'P-'+String(i+1).padStart(2,'0')));
+  p.team=[{id:7,hp:1,b:{weak:1}}];p.potions=['P-01','P-02','P-26'];
+  play('drink',{card:'P-01',target:0});assert.equal(p.team[0].hp,3);
+  play('drink',{card:'P-02',target:0,effect:'weak'});assert.ok(!p.team[0].b.weak);
+  p.shop=['P-06'];p.gold=1;play('trade',{card:'P-06',tonic:true});assert.equal(p.gold,0);
+  p.potions.push('P-20','P-24');for(const card of [...p.potions])play('drink',{card});
+  assert.deepEqual([p.mv,p.pc,p.pe],[2,3,2]);assert.throws(()=>play('drink',{card:'P-06'}));
+});
+test('Bálsamo da Rede · distribui três pontos sem reanimar derrotadas',()=>{
+  const {current,play}=start(),p=current();p.pos=21;p.hand=[];p.potions=['P-04'];
+  p.team=[{id:7,hp:1},{id:4,hp:1},{id:2,hp:0}];
+  play('end',{balm:true});for(const choice of [0,1,1])play('decide',{choice});
+  assert.deepEqual(p.team.map(u=>u.hp),[2,3,0]);assert.notEqual(p,current());
+});
+test('Veredas · terrenos, retorno gratuito, descontos de objetivo e chegada',()=>{
+  for(const [card,type] of [['P-07','rota-escuridao'],['P-08','rota-agua'],['P-09','rota-mata-fechada']]){
+    const {current,play,state}=start(),p=current();p.team=[form(type==='rota-agua'?2:7)];
+    const r=D.links.find(l=>l.type===type&&l.gate==='sem-bloqueio'&&![l.a,l.b].some(i=>D.houses.find(h=>h.id===i).icon==='batalha-obrigatoria'));
+    p.pos=r.a;p.mv=1;p.potions=[card,'P-10'];if(card==='P-07')p.item=4;
+    play('drink',{card,to:r.b});assert.equal(p.pos,r.b);
+    if(card==='P-07')assert.equal(p.mv,1);
+    if(card==='P-08')assert.equal(state().paths.find(t=>t.to===r.a).cost,1);
+    p.mv=0;play('drink',{card:'P-10'});assert.equal(p.pos,r.a);assert.equal(p.mv,0);
+  }
+  const {current,play,state}=start(),p=current();p.potions=['P-29'];p.pos=1;p.team=[form(7)];
+  assert.throws(()=>play('drink',{card:'P-29'}));p.item=4;play('drink',{card:'P-29'});
+  assert.equal(p.mv,2);assert.equal(state().paths.find(r=>r.to===77).cost,1);
+  play('walk',{to:77});assert.ok(!p.effects.carrier);
+});
+test('Poções de baralho · fundo opcional, descarte elegível, troca de mão e duas ofertas',()=>{
+  const {current,play,state,g}=start(),p=current();
+  p.hand=['IN-07','IN-08'];p.deck=['IN-01','IN-02','IN-03'];p.potions=['P-16','P-17','P-18'];
+  play('drink',{card:'P-16'});assert.equal(p.hand.at(-1),'IN-03');play('decide',{choice:0});assert.equal(p.deck[0],'IN-07');
+  p.discard=['OF-12','IN-10','OF-30'];p.played=['OF-12'];p.recovered=['IN-10'];
+  play('drink',{card:'P-17'});assert.deepEqual(state().reveal.choices,[{discard:['OF-30']}]);play('decide',{choice:0});
+  play('drink',{card:'P-18'});play('decide',{choice:0});play('decide',{choice:0});assert.deepEqual(p.hand,['OF-30','IN-02','IN-01']);
+  p.potions=['P-19'];const before=g.offer.slice();play('drink',{card:'P-19'});play('decide',{choice:0});play('decide',{choice:0});
+  assert.deepEqual(g.stock.slice(0,2),before.slice(0,2).reverse());
+});
+test('Poções de mapa · baú adjacente, espiada privada e retorno por dois dados',()=>{
+  const {current,play,g,state}=start(),p=current(),q=g.seats.find(v=>v!==p);
+  p.potions=['P-27','P-28','P-30'];p.pc=1;
+  for(const key of ['chests','jars']){
+    const site=D.houses.find(h=>{p.pos=h.id;return state().seats.find(v=>v.id===p.id).sites[key].length});
+    const to=state().seats.find(v=>v.id===p.id).sites[key][0],n=g.loot[to].length;
+    if(key==='chests'){g.loot[to][n-1]=0;play('open',{to,oil:true});assert.equal(g.loot[to].length,n-1);assert.equal(p.pc,0)}
+    else{play('drink',{card:'P-28',to});assert.equal(g.loot[to].length,n);assert.ok(!state(q).decision);play('decide',{choice:0})}
+    assert.equal(p.pos,site.id);
+  }
+  p.item=1;p.expiry=0;p.hand=[];play('end');assert.ok(state(p).returnChoice.candle);
+  play('return-item',{choice:'use'},p);const sites=state(p).returnChoice.sites;assert.equal(sites.length,2);
+  play('return-item',{to:sites[1]},p);assert.equal(g.goals[sites[1]],1);
+});
+
+test('Poções reativas · dados preservados, cura, atordoamento, esquiva, bloqueio e fuga',()=>{
+  function duel(left,right,tape,run=false){
+    const {play,g,current}=start(),a=current(),b=g.seats.find(q=>q!==a);
+    a.team=[form(7)];b.team=[form(7)];a.potions=left.slice();b.potions=right.slice();a.pos=b.pos=3;a.pc=1;
+    play('challenge',{target:b.id});g.fight.tape=tape;
+    play('fight',{choice:run?'run':'hit'});play('fight',{choice:'hit'},b);
+    for(let j=0;g.fight?.step==='reaction'&&j<12;j++){
+      const q=g.seats.find(q=>q.id===g.fight.who);
+      play('fight',{choice:0},q);
+    }
+    assert.notEqual(g.fight?.step,'reaction');
+    return {a,b,g};
+  }
+  const one=duel(['P-12','P-14','P-15'],['P-03','P-05','P-11'],[1,6,12,1,1]);
+  assert.equal(one.a.team[0].hp,3);assert.equal(one.b.team[0].hp,3);
+  assert.equal(one.a.potions.length+one.b.potions.length,0);
+  assert.ok(!one.b.team[0].b.daze);
+  const two=duel(['P-15'],[],[12,1,1,1]);assert.ok(two.b.team[0].b.daze);
+  const three=duel(['P-13'],[],[10],true);assert.ok(!three.g.fight);assert.equal(three.a.potions.length,0);
+});
+test('Essência de Pegadas · consulta privada e escolha da segunda criatura',()=>{
+  const {current,play,g,state}=start(),p=current(),other=g.seats.find(q=>q!==p);
+  p.pos=3;p.mv=40;p.potions=['P-21'];
+  const next=g.wild[0].at(-2);play('travel',{to:10});assert.equal(g.fight.step,'scout');
+  play('fight',{choice:'peek'});assert.equal(state().fight.scout[1],next);assert.equal(state(other).fight.scout,undefined);
+  play('fight',{choice:'invert'});assert.equal(g.fight.wild.id,next);
+});
+test('Captura · bônus de Aroma, repetição única e proteção das míticas',()=>{
+  const {p,g,play,win}=interruptedTrip();win();p.potions=['P-22','P-23'];
+  g.fight.wild.id=15;assert.throws(()=>play('fight',{choice:'yes',aroma:true}));
+  assert.equal(p.potions.length,2);g.fight.wild.id=24;
+  p.capture=10;play('fight',{choice:'yes',aroma:true});assert.deepEqual(p.potions,['P-23']);
+  const t=interruptedTrip();t.win();t.p.potions=['P-23'];t.p.capture=-20;
+  t.play('fight',{choice:'yes'});assert.equal(t.g.fight.step,'tracker');
+  t.play('fight',{choice:'potion'});assert.equal(t.p.potions.length,0);assert.ok(!t.g.fight);
+});
+test('Soro · troca extra entre disputas e respeito ao bloqueio',()=>{
+  const {p,g,play}=interruptedTrip();p.potions=['P-25'];p.team.push(form(4));p.changed=true;
+  assert.throws(()=>play('fight',{choice:'serum',target:1}));
+  g.fight.n=2;p.team[0].b={bound:2};assert.throws(()=>play('fight',{choice:'serum',target:1}));
+  delete p.team[0].b;play('fight',{choice:'serum',target:1});assert.equal(p.team[0].id,4);assert.ok(p.changed);
+});
+
+test('Sala salva · migra só as 27 poções novas sem duplicar a banca ou o inventário',()=>{
+  const {g,play,current}=start(),p=current();
+  delete g.potionEdition;g.potUsed=['P-01'];g.pot=[];p.potions=['P-06'];p.shop=['P-20'];p.hand=['IN-03','IN-09'];
+  for(const card of [...p.hand])play('card',{card});
+  const all=[...g.pot,...g.potUsed,...p.potions,...p.shop];
+  assert.equal(all.length,30);assert.equal(new Set(all).size,30);assert.deepEqual(p.shop,['P-20']);
+});
+test('Garrafa de Respiro · reage à Brasa antes de passar o turno',()=>{
+  const {current,play}=start(),p=current();p.hand=[];p.item=2;p.team=[form(7)];p.potions=['P-05'];
+  play('end');assert.equal(p.decision.kind,'breath');assert.equal(p.team[0].hp,2);
+  play('decide',{choice:0});assert.equal(p.team[0].hp,4);assert.notEqual(p,current());
 });

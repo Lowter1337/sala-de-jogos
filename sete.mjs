@@ -35,11 +35,18 @@ const sete = (() => {
       const gate=elements[gates.indexOf(l.gate.slice(9))];
       const locked=gate && !p.unlocked && !p.team.some(u=>u.hp && (C[u.id].el===gate || (u.id===68 && ['Elétrico','Vento'].includes(gate))));
       const water=l.type==='rota-agua', forest=l.type==='rota-mata-fechada', id=leader(p).id;
-      const free=p.effects?.bridge>0||p.item===2 || p.free || id===26 || (water ? [6,7,8].includes(id)||p.effects?.waterTerrain : [3,5].includes(id)||[0,1,2].includes(id)&&l.type==='rota-escuridao');
+      const free=p.effects?.bridge>0||p.item===2 || p.free || id===26 || (water ? [6,7,8].includes(id)||p.effects?.waterTerrain||p.effects?.igapo : [3,5].includes(id)||[0,1,2].includes(id)&&l.type==='rota-escuridao'||p.effects?.lamp&&l.type==='rota-escuridao');
       const base=(l.type==='rota-normal'||free?1:2)+p.trail+Number(p.item===0&&!water)+(!p.steps&&has(p,'RJ-09')?2:0)+Number(has(p,'RJ-04'));
       const cost=Math.max(1,base-Number(!!(water&&p.river||forest&&p.forest)));
       return {to:l.a===from?l.b:l.a,type:l.type,gate,locked:!!locked,cost,water,forest};
     });
+  }
+  function potionSites(g,p){
+    const near=adj(p).filter(r=>!r.locked).map(r=>r.to);
+    const far=near.flatMap(i=>adj(p,i).filter(r=>!r.locked).map(r=>r.to));
+    const valid=i=>i!==p.pos&&g.loot[i]?.length&&!p.visited?.includes(i);
+    return {chests:near.filter(i=>valid(i)&&at[i].icon===camp),
+      jars:[...new Set([...near,...far])].filter(i=>valid(i)&&at[i].icon===jar)};
   }
   function reach(p){
     if(p.grab||![3,4,5].includes(leader(p).id))return [];
@@ -60,11 +67,14 @@ const sete = (() => {
   }
   function paths(g,p,distances=chaseDistances(g,p)) {
     return adj(p).map(r=>{
-      const bonus=Number(!p.chased&&distances[r.to]<distances[p.pos]);
+      const bonus=Number(!p.effects?.returning&&!p.chased&&distances[r.to]<distances[p.pos]);
       const k=leader(p).id,dark=r.type==='rota-escuridao',wet=r.water||dark;
       const discount=[];
       const reduce=key=>{if(r.cost>1){r.cost--;discount.push(key)}};
       if(p.unlocked)r.cost=1;
+      if(p.effects?.carrier)reduce('carrier');
+      if(p.effects?.rootJuice&&r.forest)reduce('rootJuice');
+      if(p.effects?.returning===r.to)r.cost=0;
       if(r.to===p.previous&&p.effects?.back){r.cost=Math.max(1,r.cost-1);discount.push('returnTrip')}
       if(r.to===p.shortcut)reduce('shortcut');
       if(wet&&p.gallery)reduce('gallery');
@@ -78,7 +88,13 @@ const sete = (() => {
   const living=(q,k)=>q.team.some(u=>u.hp&&u.id===k);
   const title=k=>cards[k][0];
   const lootLabel=n=>['2 ouro','1 evolução','2 passos','1 compra','2 cura','1 carta','6 ouro','3 evolução','4 passos e trilha livre','5 compra','3 cura','2 cartas'][n];
+  function potionRefund(p,r){
+    return Number(!!(p.effects?.lamp&&r.type==='rota-escuridao'&&p.item!=null))+
+      Number(!!(p.effects?.rootJuice&&r.forest&&at[r.to].icon==='casa-neutra'));
+  }
   function useTravelBonuses(p,r){
+    if(r.water&&p.effects.igapo)p.effects.igapo--;
+    delete p.effects.returning;delete p.effects.carrier;delete p.effects.rootJuice;delete p.effects.lamp;
     if(p.effects.bridge)p.effects.bridge--;
     for(const tag of r.discount)if(tag==='returnTrip'){
       p.effects.back--;if(r.water||r.forest)p.prep=Math.min(3,p.prep+1);
@@ -120,7 +136,7 @@ const sete = (() => {
     const fight=at[r.to].icon===battle;
     const shell=r.water&&leader(u).id===59&&!u.skills?.shell;
     const pause=stop||((fight||shell)?{to:r.to,count:route.length+1,cost:total,needed:required,fight}:undefined);
-    return {unit,cost:total,route:[...route,r.to],needed:required,refund:refund+waterReward,stop:pause};
+    return {unit,cost:total,route:[...route,r.to],needed:required,refund:refund+waterReward+potionRefund(u,r),stop:pause};
   }
   // Reprice only the original path up to its next interruption. A capture
   // may change the leader, terrain discounts or access to an elemental gate.
@@ -147,7 +163,7 @@ const sete = (() => {
       queue.sort((a,b)=>b.cost-a.cost||b.route.length-a.route.length);
       const {unit:u,cost,route,needed,refund,stop}=queue.pop();
       const key=[u.pos,u.steps>0,!!u.chased,u.waterBonus,u.river,u.forest,u.gallery,u.skills?.pass,
-        u.effects?.bridge,u.effects?.waterTerrain,route.length?null:u.previous].join('/');
+        u.effects?.carrier,u.effects?.igapo,u.effects?.bridge,u.effects?.waterTerrain,route.length?null:u.previous].join('/');
       if(seen.has(key))continue;
       seen.add(key);
       result[u.pos]??={cost,route,needed,stop};
@@ -273,7 +289,7 @@ const sete = (() => {
   }
   function menu(q){
     const m=q.decision;if(!m)return;
-    if(m.kind==='offer')return [(cards[q.played.at(-1)]?.[0]||'Oferta')+' · '+m.question,m.opts.map(o=>o.label)];
+    if(m.kind==='offer')return [(cards[q.potionSource||q.played.at(-1)]?.[0]||'Oferta')+' · '+m.question,m.opts.map(o=>o.label)];
     if(m.kind==='resume')return ['Continuar a rota?',['Continuar rota','Parar aqui']];
     if(m.kind==='learn')return ['Saber da Serra · gastar 1 Preparo para curar 2?',['Curar','Manter']];
     const opts=m.choices?.map(title);
@@ -286,6 +302,8 @@ const sete = (() => {
       case 'bottom':return ['No fundo · '+opts[0],['Manter',...q.hand.map(k=>'Trocar por '+title(k))]];
       case 'swap':return [m.unit===94?'Sussurro · gastar 1 passo?':'Conselho ao Vento · olhar o topo?',['Usar','Passar']];
       case 'top':return ['Qual volta ao topo?',opts];
+      case 'breath':return ['Garrafa de Respiro · recuperar 2 de Resistência após o dano da Brasa?',['Usar','Passar']];
+      case 'balm':return ['Bálsamo da Rede · '+m.points+' de cura restante(s)',[...m.targets.map(i=>'Curar '+C[q.team[i].id].name+' · '+q.team[i].hp+'/'+maxHP(q,q.team[i])),'Concluir turno']];
       case 'heal':return ['Distribua a cura · '+m.points+' restante(s)',m.targets.map(i=>C[q.team[i].id].name)];
       default:return ['Escolha a carta para sua mão',opts];
     }
@@ -325,18 +343,18 @@ const sete = (() => {
       rivals:g.seats.filter(q=>canChallenge(me,q,me.pos)).map(q=>q.id),
       plan:remainingTrip(g,me,me.waypoint)
     }:undefined;
-    return {...state,options,waypoint,lossChoice:g.losses?.[0],decision:menu(me),reveal:revealed(me),resume:me.decision?.kind==='resume'?me.decision.info:undefined,returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
+    return {...state,options,waypoint,lossChoice:g.losses?.[0],decision:menu(me),reveal:revealed(me),resume:me.decision?.kind==='resume'?me.decision.info:undefined,returnChoice:returnChoice&&{who:returnChoice.who,candle:returnChoice.candle,sites:returnChoice.who===id?returnChoice.sites:undefined},
       turn:g.turn,serial:g.serial,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
-      fight:f && {hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
+      fight:f && {scout:f.step==='arrange'&&f.who===id?g.wild[f.pile].slice(-2).reverse():undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
         team:p.team,item:p.item,expiry:p.expiry,pc:p.pc,mv:p.mv,prep:p.prep,credit:p.credit,relics:p.relics,
         collection:collection(p),potions:p.potions,deck:p.deck.length,discard:p.discard.length,remaining:p.hand.length,restoring:p.restoring,
         ...(id===p.id&&{hand:p.hand,wet:p.wet,duels:p.duels??[],drawCounts:counts(p.deck),discardCounts:counts(p.discard),effects:p.effects||{},river:p.river,forest:p.forest,capture:p.capture,def:p.def,bought:p.bought||0,skills:p.skills||{},flight:leader(p).id===18&&!p.skills?.fly?flight(p):[],evolved:!!p.evolved,shop:p.shop,changed:p.changed,used:p.used,tax:p.tax,trail:p.trail,peek:p.peek,
-          top:p.peek?p.deck.at(-1):undefined,grab:p.grab,waterBonus:p.waterBonus,lock:p.lock})
+          sites:potionSites(g,p),previous:p.steps?p.previous:null,top:p.peek?p.deck.at(-1):undefined,grab:p.grab,waterBonus:p.waterBonus,lock:p.lock})
       }))};
   }
 
@@ -364,7 +382,7 @@ const sete = (() => {
         discard:[],hand:[],played:[],delivered:[],item:null,pc:0,mv:0,prep:0,trail:0,tax:0,steps:0,waterBonus:0,potions:[],relics:[],lock:0})),
         goals:{},loot:{},pactAt:{},drops:{},turn:0,serial:0,log:[],stock,offer:stock.splice(0,5),evolutions:0,encounters:0,
         wild:[1,2,3].map(n=>shuffle(wildIds.filter(i=>tier(i)===n))),spent:[[],[],[]],
-        pot:[],rel:[],potUsed:['P-01','P-06','P-20'],relUsed:Object.keys(cards).filter(k=>k.startsWith('R-'))};
+        potionEdition:15,pot:[],rel:[],potUsed:Object.keys(cards).filter(k=>k.startsWith('P-')),relUsed:Object.keys(cards).filter(k=>k.startsWith('R-'))};
       const sites=shuffle([...returns]);
       for(let i=0;i<7;i++)g.goals[sites.pop()]=i;
       const jars=shuffle(pacts.map(x=>x[0]));
@@ -381,7 +399,16 @@ const sete = (() => {
       g.index=tied[0];room.phase='expedition';begin();return;
     }
     ok(g&&room.phase==='expedition'&&d.turn===g.turn,'Aguarde a atualização da mesa.');
+    if(!g.potionEdition){
+      // Old rooms contained exactly three potion IDs. Leave their locations untouched.
+      const added=Object.keys(cards).filter(k=>k.startsWith('P-')&&!['P-01','P-06','P-20'].includes(k));
+      g.pot=shuffle([...g.pot,...added]);g.potionEdition=15;
+    }
     const current=g.seats[g.index],seat=k=>g.seats.find(q=>q.id===k),p=seat(id);
+    function consume(q,k){
+      const i=q.potions.indexOf(k);ok(i>=0,'Poção indisponível.');
+      g.potUsed.push(q.potions.splice(i,1)[0]);
+    }
     function coins(q,n){if(!has(q,'RJ-06'))q.gold+=n;}
     function draw(q,n){
       for(let j=0;j<n;j++){
@@ -406,6 +433,7 @@ const sete = (() => {
     }
     function runOffers(choice){
       offers(g,p,{move,draw:actionDraw,coins,drop,heal,maxHP,shuffle,ok,where:at[p.pos].icon,terrain:terrain(at[p.pos]),log:text=>log(g,text),other:d.other,target:d.target},choice);
+      if(!p.queue)delete p.potionSource;
     }
     function decide(i){
       const m=p.decision;
@@ -421,6 +449,12 @@ const sete = (() => {
       }
       delete p.decision;
       switch(m.kind){
+        case 'breath':
+          if(!i){consume(p,'P-05');heal(p,leader(p),2)}
+          nextTurn();break;
+        case 'balm':
+          if(i===m.targets.length)finish();
+          else{heal(p,p.team[m.targets[i]],1);balm(m.points-1)}break;
         case 'learn':if(!i){p.prep--;heal(p,p.team[m.target],2)}break;
         case 'shell':
           if(!i){(leader(p).b??={}).shell=true;p.skills.shell=true}
@@ -497,6 +531,12 @@ const sete = (() => {
     function returnItem(q){
       const free=returns.filter(v=>g.goals[v]==null&&!g.lost?.some(x=>x.sites.includes(v)));
       const owner=g.seats.find(t=>living(t,63)&&!t.skills?.candle);
+      if(!owner&&q.potions.includes('P-30')){
+        const death=!q.hp;
+        if(death)q.potions.splice(q.potions.indexOf('P-30'),1);
+        (g.lost??=[]).push({who:q.id,item:q.item,sites:[],candle:true,drop:death?q.pos:null});
+        setItem(q,null);return;
+      }
       const v=free[rnd(free.length)];
       if(owner){
         (owner.skills??={}).candle=true;
@@ -509,6 +549,11 @@ const sete = (() => {
     function closeShop(q){
       for(const k of q.shop??[])g[k.startsWith('P')?'potUsed':'relUsed'].push(k);
       q.shop=null;
+    }
+    function balm(points){
+      const targets=p.team.flatMap((u,i)=>u.hp&&u.hp<maxHP(p,u)?[i]:[]);
+      if(points&&targets.length)p.decision={kind:'balm',points,targets};
+      else finish();
     }
     function finish(save=true){
       closeShop(current);
@@ -530,6 +575,7 @@ const sete = (() => {
       if(current.item===2&&!current.restoring){
         leader(current).hp=Math.max(0,leader(current).hp-2);
         if(!leader(current).hp){lose(current);recover(current);}
+        else if(current.potions.includes('P-05')){current.decision={kind:'breath'};return}
       }
       if(g.losses?.length){g.advanceAfterLoss=true;return}
       nextTurn();
@@ -616,6 +662,7 @@ const sete = (() => {
       for(const k of order){
         if(!g.wild[k].length)g.wild[k]=shuffle(g.spent[k].splice(0));
         if(!g.wild[k].length)continue;
+        if(!f.scouted&&current.potions.includes('P-21')){f.step='scout';f.pile=k;return}
         f.wild=creature(g.wild[k].pop());bindOffers(f);f.step='fight';
         log(g,'Encontro · '+C[f.wild.id].name+' · forma '+(k+1));return;
       }
@@ -666,6 +713,7 @@ const sete = (() => {
       const a=seat(f.a),other=seat(f.b),where=at[f.target??a.pos];
       const result=battleRound(f,a,other??{id:'wild',name:C[f.wild.id].name,team:[f.wild],relics:[]},terrain(where),g.serial,roll);
       if(!result)return;
+      g.potUsed.push(...result.used);
       Object.assign(a,result.a);
       if(other)Object.assign(other,result.b);
       g.fight=f=result.f;if(!other)f.wild=result.b.team[0];
@@ -719,6 +767,20 @@ const sete = (() => {
           promote(p,choice);(leader(p).b??={}).wall=true;(p.skills??={}).wall=true;
         }
         prepare(f);
+      }else if(f.step==='breath'){
+        ok(['use','pass'].includes(choice),'Escolha se quer curar.');
+        if(choice==='use'){consume(p,'P-05');heal(p,leader(p),2)}
+        endFight(f);
+      }else if(f.step==='scout'){
+        ok(choice==='peek'||choice==='skip','Escolha como seguir.');
+        f.scouted=true;
+        if(choice==='peek'){consume(p,'P-21');f.step='arrange'}
+        else wildDraw(f,f.pile+1);
+      }else if(f.step==='arrange'){
+        const pile=g.wild[f.pile];
+        ok(choice==='keep'||choice==='invert'&&pile.length>1,'Ordem inválida.');
+        if(choice==='invert')pile.push(...pile.splice(-2).reverse());
+        wildDraw(f,f.pile+1);
       }else if(f.step==='tier'){
         ok([1,2,3].includes(choice)&&(choice<3||g.evolutions>=4),'Forma indisponível.');wildDraw(f,choice);
       }else if(f.step==='refuse'){
@@ -738,30 +800,33 @@ const sete = (() => {
         ok(Number.isInteger(choice)&&choice>=0&&choice<=f.hunt,'Preparo indisponível.');
         p.prep-=choice;p.pe+=choice;f.step='capture';
       }else if(f.step==='capture'||f.step==='tracker'){
-        if(f.step==='tracker'||choice!=='stop'){
+        if(f.step==='tracker'||choice!=='stop'){ // One reroll at most.
           const rare=mythical.includes(f.wild.id);
           let n,bonus,release;
           if(f.step==='tracker'){
-            ok(['keep','reroll'].includes(choice),'Escolha o resultado da captura.');
+            ok(['keep','potion'].includes(choice)||choice==='reroll'&&f.attempt.tracker!==false,'Escolha o resultado da captura.');
             ({n,bonus,release}=f.attempt);
+            if(choice==='potion'){consume(p,'P-23');n=roll(12)}
             if(choice==='reroll'){ok(p.gold>=2,'Faltam moedas.');spendGold(p,2);n=roll(12)}
           }else{
             release=choice;
             ok(p.team.length<3?choice==='yes':Number.isInteger(choice)&&p.team[choice],'Escolha quem liberar.');
             const bait=d.bait??0;
             ok(Number.isInteger(bait)&&bait>=0&&bait<=Math.min(p.prep,p.effects.bait||0)&&(!rare||!bait),'Preparo inválido.');
+            if(d.aroma){ok(!rare,'A captura mítica não aceita bônus.');consume(p,'P-22')}
             p.prep-=bait;delete p.effects.bait;
             n=roll(12);
-            bonus=bait+p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
+            bonus=(d.aroma?2:0)+bait+p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
             p.capture=0;if(!f.hurt)p.tapped.push('clean');
             p.attempts=(p.attempts||0)+1;
-            if(p.effects.tracker&&p.attempts===1&&!rare&&p.gold>=2&&n+bonus<9){
-              f.attempt={n,bonus,release};f.step='tracker';return;
+            const tracker=!!p.effects.tracker&&p.attempts===1&&p.gold>=2;
+            if((tracker||p.potions.includes('P-23'))&&!rare&&n+bonus<9){
+              f.attempt={n,bonus,release,tracker};f.step='tracker';return;
             }
           }
           f.caught=rare?n>=11:n+bonus>=9;
           const e=exchange(f,p,{name:C[f.wild.id].name,team:[f.wild]});
-          e.capture=f.caught;if(f.attempt&&choice==='reroll')e.rolls.push(['Primeira tentativa',12,f.attempt.n,0]);e.rolls.push(['Captura',12,n,0]);
+          e.capture=f.caught;if(f.attempt&&choice!=='keep')e.rolls.push(['Primeira tentativa',12,f.attempt.n,0]);e.rolls.push(['Captura',12,n,0]);
           if(f.caught){
             if(p.team.length===3){
               const old=p.team.splice(release,1)[0];if(C[old.id].reward)g.spent[tier(old.id)-1].push(old.id);
@@ -772,6 +837,7 @@ const sete = (() => {
           log(g,'Captura · D12 '+n+(rare?'':' + '+bonus)+' · '+(f.caught?'sucesso!':'escapou.'));
           if(!f.caught&&has(p,'RJ-08')){
             leader(p).hp=Math.max(0,leader(p).hp-2);if(!leader(p).hp)lose(p);
+            else if(p.potions.includes('P-05')){f.step='breath';return}
           }
         }
         endFight(f);
@@ -779,6 +845,10 @@ const sete = (() => {
         if(f.sleep){
           ok(id===f.sleep&&(choice==='nightmare'||choice==='mist'&&(p.item==null||leader(p).hp<=6)),'Decisão da Cuca.');
           f.moves[id]=choice;resolve(f);return;
+        }
+        if(choice==='serum'){
+          ok(f.n>1&&!f.moves[id]&&!f.stun&&leader(p).hp&&!leader(p).b?.bound&&!(p.item===3&&p.lock)&&Number.isInteger(d.target)&&d.target>0&&p.team[d.target]?.hp,'Troca indisponível.');
+          consume(p,'P-25');promote(p,d.target);if(p.item===3)p.lock=2;return;
         }
         if(choice==='clean'){
           const u=leader(p);
@@ -811,7 +881,20 @@ const sete = (() => {
       g.serial++;return;
     }
     if(g.lost?.length){
-      const q=g.lost[0];ok(q.who===id&&d.action==='return-item'&&q.sites.includes(d.to)&&d.serial===g.serial,'Aguarde a Vela dos Perdidos.');
+      const q=g.lost[0];
+      if(q.candle){
+        ok(q.who===id&&d.action==='return-item'&&d.serial===g.serial&&['use','pass'].includes(d.choice),'Aguarde a Essência de Vela Acesa.');
+        const free=returns.filter(v=>g.goals[v]==null&&!g.lost.some(x=>x.sites.includes(v)));
+        if(d.choice==='use'){
+          if(q.drop!=null)g.potUsed.push('P-30');else consume(p,'P-30');
+          q.sites=[free[rnd(free.length)],free[rnd(free.length)]];delete q.candle;
+        }else{
+          if(q.drop!=null)(g.drops[q.drop]??=[]).push('P-30');
+          g.goals[free[rnd(free.length)]]=q.item;g.lost.shift();
+        }
+        g.serial++;return;
+      }
+      ok(q.who===id&&d.action==='return-item'&&q.sites.includes(d.to)&&d.serial===g.serial,'Aguarde a Vela dos Perdidos.');
       const v=g.goals[d.to]==null?d.to:returns.find(i=>g.goals[i]==null);
       g.goals[v]=q.item;g.lost.shift();log(g,'Vela dos Perdidos · '+items[q.item][0]+' voltou ao ponto '+(returns.indexOf(v)+1));g.serial++;return;
     }
@@ -861,7 +944,7 @@ const sete = (() => {
         ok(p.mv>=cost,'Faltam passos.');
         if(cable){spend(1);p.skills.ground=true}
         if(avoid)p.skills.avoid=true;
-        closeShop(p);move(cost);useTravelBonuses(p,r);
+        closeShop(p);move(cost);p.mv+=potionRefund(p,r);useTravelBonuses(p,r);
         if(r.water&&leader(p).id===59&&!p.skills.shell)p.decision={kind:'shell'};
         if(p.effects.shortcuts)p.effects.shortcuts=p.effects.shortcuts.filter(due=>{if(due===p.steps)coins(p,1);return due>p.steps});
         if(r.water){
@@ -881,7 +964,11 @@ const sete = (() => {
         p.saved=p.hand.pop();finish();break;
       case 'card':use(d.card);break;
       case 'peek':ok(p.peek&&p.deck.length,'Não há carta revelada.');if(d.choice==='bottom'){p.deck.unshift(p.deck.pop());p.bottom=true;}p.peek=false;break;
-      case 'end':ready();finish(!d.leave);break;
+      case 'end':ready();
+        if(d.balm){
+          ok(icon==='descanso'&&p.team.some(u=>u.hp&&u.hp<maxHP(p,u)),'Precisa de um local de descanso e uma criatura ferida.');
+          consume(p,'P-04');balm(3);
+        }else finish(!d.leave);break;
       case 'buy':{
         const k=g.offer[d.slot];ok(Number.isInteger(d.slot)&&k,'Oferta indisponível.');
         const price=cards[k][1]+p.tax,credit=cards[k][1]>=7?Math.min(price,p.credit):0;
@@ -967,8 +1054,11 @@ const sete = (() => {
       case 'open':{
         const pos=d.to,h=at[pos],remote=p.pos!==pos;
         ok(Number.isInteger(pos)&&g.loot[pos]?.length&&!p.visited.includes(pos),'Tesouro vazio ou já visitado.');
-        if(remote){const path=reach(p).find(r=>r.to===pos);ok(path&&path.cost<=p.mv,'Fora do alcance.');ok(p.pc>=1,'Falta Compra.');move(path.cost);}
-        spend(h.icon===camp?1:2);p.visited.push(pos);if(remote)p.grab=true;
+        if(d.oil){
+          ok(remote&&potionSites(g,p).chests.includes(pos)&&p.pc>=1,'Escolha um baú adjacente e reserve 1 de Compra.');
+          consume(p,'P-27');
+        }else if(remote){const path=reach(p).find(r=>r.to===pos);ok(path&&path.cost<=p.mv,'Fora do alcance.');ok(p.pc>=1,'Falta Compra.');move(path.cost);}
+        spend(h.icon===camp?1:2);p.visited.push(pos);if(remote&&!d.oil)p.grab=true;
         if(h.icon===jar)p.jarOpened=true;
         if(h.icon===camp&&has(p,'R-49')&&!p.tapped.includes('chest')){coins(p,1);p.tapped.push('chest');}
         const k=leader(p).id;
@@ -1011,16 +1101,47 @@ const sete = (() => {
         const k=d.card,potion=k?.[0]==='P';
         ok(p.shop?.includes(k),'Mercadoria indisponível.');
         if(d.discount)ok(leader(p).id===89&&!p.skills.discount,'Desconto indisponível.');
-        const price=marketPrice(p,k,d.discount);
-        ok(p.gold>=price&&(!potion||p.potions.length<3),'Confira ouro e espaço na mochila.');
+        if(d.tonic)ok(p.potions.includes('P-26'),'Falta Gole do Troco.');
+        const price=Math.max(1,marketPrice(p,k,d.discount)-(d.tonic?2:0));
+        ok(p.gold>=price&&(!potion||d.tonic||p.potions.length<3),'Confira ouro e espaço na mochila.');
+        if(d.tonic)consume(p,'P-26');
         if(d.discount)p.skills.discount=true;spendGold(p,price);delete p.effects.discount;p.shop.splice(p.shop.indexOf(k),1);p[potion?'potions':'relics'].push(k);break;
       }
-      case 'drink':
-        ok(p.potions.includes(d.card),'Poção indisponível.');
-        if(d.card==='P-01'){ok(p.team[d.target]?.hp,'Escolha uma criatura de pé.');heal(p,p.team[d.target],2);}
-        if(d.card==='P-06')p.mv+=2;
-        if(d.card==='P-20')p.pc+=3;
-        g.potUsed.push(...p.potions.splice(p.potions.indexOf(d.card),1));break;
+      case 'drink':{
+        const k=d.card;
+        ok(p.potions.includes(k),'Poção indisponível.');
+        if(['P-07','P-08','P-09','P-10'].includes(k)){
+          const to=k==='P-10'?p.previous:d.to;
+          const effect={'P-07':'lamp','P-08':'igapo','P-09':'rootJuice','P-10':'returning'}[k];
+          const required={'P-07':'rota-escuridao','P-08':'rota-agua','P-09':'rota-mata-fechada'}[k];
+          const trial={...p,effects:{...p.effects,[effect]:k==='P-10'?to:k==='P-08'?2:1}};
+          const route=paths(g,trial,chaseDistances(g,p)).find(r=>r.to===to);
+          ok(route&&!route.locked&&(required?route.type===required:p.steps>0)&&route.cost<=p.mv,'Confira o terreno, a rota e os passos.');
+          p.effects=trial.effects;consume(p,k);walk(to);break;
+        }
+        if(k==='P-01'||k==='P-02'){
+          const u=p.team[d.target];ok(Number.isInteger(d.target)&&u?.hp,'Escolha uma criatura de pé.');
+          if(d.effect){ok(k==='P-02'&&status(u).includes(d.effect),'Efeito indisponível.');delete u.b[d.effect]}
+          else{ok(u.hp<maxHP(p,u)||u.b?.bleed,'A criatura já está curada.');heal(p,u,2)}
+        }else if(k==='P-06')p.mv+=2;
+        else if(k==='P-20')p.pc+=3;
+        else if(k==='P-24')p.pe+=2;
+        else if(k==='P-29'){ok(p.item!=null,'Você precisa carregar um objetivo.');p.mv+=2;p.effects.carrier=true}
+        else if(k==='P-28'){
+          ok(potionSites(g,p).jars.includes(d.to),'Escolha um jarro a até duas casas.');
+          const pact=pacts.find(v=>v[0]===g.pactAt[d.to]);
+          p.decision={kind:'info',text:'Luz da Garrafa · '+g.loot[d.to].slice().reverse().map(lootLabel).join(' → ')+(pact?' · '+pact.slice(2).join(' · '):'')};
+        }else{
+          const jobs={'P-16':[['draw',1],['tea']],'P-17':[['ink']],'P-18':[['refresh',0]],'P-19':[['swap',2,null,true]]};
+          ok(jobs[k],'Aguarde o momento indicado na poção.');
+          if(k==='P-16')ok(p.deck.length||p.discard.length,'Sem cartas para comprar.');
+          if(k==='P-17')ok(p.discard.some(v=>!p.played.includes(v)&&!p.recovered?.includes(v)),'Nenhuma carta elegível no descarte.');
+          if(k==='P-18')ok(p.hand.length,'A mão está vazia.');
+          if(k==='P-19')ok(g.offer.length&&g.stock.length,'Oferta sem reposição.');
+          p.queue=jobs[k];p.potionSource=k;runOffers();
+        }
+        consume(p,k);break;
+      }
       case 'recover':
         ok(g.drops[p.pos]?.length&&p.potions.length<3,'Não há poções disponíveis ou a mochila está cheia.');spend(1);
         p.potions.push(g.drops[p.pos].pop());break;

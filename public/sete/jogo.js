@@ -260,7 +260,7 @@ function shopPrice(cost,p){
 function cardFace(k,kind,caption){
   const [name,cost,pc,,rule]=cards[k],p=mine();
   const price=kind==='offer'?offerPrice(cost,p):shopPrice(cost,p);
-  const role=kind==='offer'?'OFERTA · '+price+' ◈':kind==='shop'?'COMÉRCIO · '+price+' OURO':kind==='hand'?'NA MÃO':'MOCHILA';
+  const role=kind==='bag'&&k.startsWith('P-')?'POÇÃO · '+cost+' OURO':kind==='offer'?'OFERTA · '+price+' ◈':kind==='shop'?'COMÉRCIO · '+price+' OURO':kind==='hand'?'NA MÃO':'MOCHILA';
   return '<div class="detail">'+image(k)+'<div><small>'+(caption||role)+'</small><h2>'+esc(name)+'</h2>'+(pc?'<b>+'+pc+' de Compra ao jogar</b>':'')+'<p>'+esc(rule)+'</p></div></div>'+gloss(rule);
 }
 
@@ -276,7 +276,7 @@ function creatureCard(u){
 }
 const itemInfo=i=>`${image('item'+i,'item')}<small>ENCANTO · ${items[i][1]} PONTOS</small><h2>${items[i][0]}</h2><p>${items[i][2]}</p><p class="warn">${items[i][3]}</p>`;
 function activeOffers(p){
-  const labels={river:'Água −1',forest:'Mata −1',waterTerrain:'Terreno de Água −1',capture:'Bônus de captura',def:'Defender · Esquiva +1',bridge:'Terreno livre',back:'Retorno',shortcuts:'Atalho',truce:'Sem duelos',noBuy:'Compras de ações bloqueadas',mail:'Correio',discount:'Desconto em ouro',tracks:'Rastreamento',capybara:'Prêmio selvagem',hunt:'Fôlego da Caçada',bait:'Preparo na captura',tracker:'Nova rolagem de captura',learn:'Cura ao evoluir',power:'Poder',wildPower:'Poder contra selvagens',watch:'Esquiva',shield:'Escudo',spark:'Atordoar ao esquivar',recoil:'Recuo',straw:'Defesa reforçada',lastGuard:'Reduzir dano a 1',oil:'Óleo',pulse:'Repetir dano',iron:'Ferro',lastHit:'Atordoar ao acertar',thunder:'Trovão',chorus:'Repetir disputa',flee:'Bônus de fuga'};
+  const labels={igapo:'Próxima Água sem adicional',carrier:'Próxima travessia −1',river:'Água −1',forest:'Mata −1',waterTerrain:'Terreno de Água −1',capture:'Bônus de captura',def:'Defender · Esquiva +1',bridge:'Terreno livre',back:'Retorno',shortcuts:'Atalho',truce:'Sem duelos',noBuy:'Compras de ações bloqueadas',mail:'Correio',discount:'Desconto em ouro',tracks:'Rastreamento',capybara:'Prêmio selvagem',hunt:'Fôlego da Caçada',bait:'Preparo na captura',tracker:'Nova rolagem de captura',learn:'Cura ao evoluir',power:'Poder',wildPower:'Poder contra selvagens',watch:'Esquiva',shield:'Escudo',spark:'Atordoar ao esquivar',recoil:'Recuo',straw:'Defesa reforçada',lastGuard:'Reduzir dano a 1',oil:'Óleo',pulse:'Repetir dano',iron:'Ferro',lastHit:'Atordoar ao acertar',thunder:'Trovão',chorus:'Repetir disputa',flee:'Bônus de fuga'};
   const values={...p.effects,river:p.river,forest:p.forest,capture:p.capture,def:p.def};
   const tags=Object.entries(labels).flatMap(([key,label])=>{
     const n=Array.isArray(values[key])?values[key].length:values[key];
@@ -303,6 +303,27 @@ function cardChoice(faces,control){
   if(faces.shopSlot!=null)return '<div class="revealPanel choiceFace"><article>'+shopFace(mine().shop[faces.shopSlot],'Na banca')+control+'</article></div>';
   return '<div class="revealPanel choiceFace"><article>'+group(faces.hand,'Na mão')+group(faces.discard,'No descarte')+control+'</article></div>';
 }
+function potionActions(k,p,no){
+  const drink=(label,data={},disabled=false)=>act('drink',label,{card:k,...data},no||disabled,'gold');
+  const absent='<p>Nenhum alvo disponível aqui.</p>';
+  if(k==='P-01'||k==='P-02')return p.team.map((u,target)=>{
+    if(!u.hp)return '';
+    const name=esc(C[u.id].name);
+    return drink('Curar '+name+' · '+u.hp+' ♥',{target},u.hp>=C[u.id].stats[1]+(target===0&&p.item===0?2:0)&&!u.b?.bleed)+
+      (k==='P-02'?Object.keys(effectsNames).filter(e=>!['charge','wall','shell','ember'].includes(e)&&u.b?.[e]).map(effect=>drink(name+' · remover '+effectsNames[effect],{target,effect})).join(''):'');
+  }).join('');
+  if(k==='P-04')return act('end','Distribuir cura e encerrar turno',{balm:true},no||house(p.pos).icon!=='descanso'||!!p.remaining,'gold');
+  if(['P-07','P-08','P-09','P-10'].includes(k)){
+    const route={'P-07':'rota-escuridao','P-08':'rota-agua','P-09':'rota-mata-fechada'}[k];
+    return state.paths.filter(r=>!r.locked&&(route?r.type===route:r.to===p.previous)).map(r=>drink((route?'Atravessar para ':'Voltar para ')+place(r.to)+' · casa '+r.to,{to:r.to})).join('')||absent;
+  }
+  if(k==='P-27')return p.sites.chests.map(to=>act('open','Abrir baú · casa '+to+' · 1 de Compra',{to,oil:true},no||!p.pc)).join('')||absent;
+  if(k==='P-28')return p.sites.jars.map(to=>drink('Espiar jarro · casa '+to,{to})).join('')||absent;
+  if(k==='P-26')return '<p>Escolha o item na banca e use o botão de compra com desconto.</p>';
+  if(['P-06','P-16','P-17','P-18','P-19','P-20','P-24','P-29'].includes(k))
+    return drink('Beber poção',{},k==='P-29'&&p.item==null||k==='P-18'&&!p.remaining);
+  return '<p>O jogo oferecerá esta poção quando chegar o momento de usá-la.</p>';
+}
 function detail(k,kind,index){
   const p=mine(),cost=cards[k][1],no=!myTurn()&&!(kind==='shop'&&state.waypoint&&p.shop);
   let html=cardFace(k,kind);
@@ -315,10 +336,15 @@ function detail(k,kind,index){
   }else if(kind==='shop'){
     const price=shopPrice(cost,p);
     html+=act('trade','Comprar · '+price+' ouro',{card:k},no||p.gold<price,'gold');
+    if(p.potions.includes('P-26')&&price>1){
+      const reduced=Math.max(1,price-2);
+      html+=act('trade','Gole do Troco · comprar por '+reduced+' ouro',{card:k,tonic:true},no||p.gold<reduced);
+      if(p.team[0].id===89&&!p.skills.discount&&reduced>1)html+=act('trade','Combinar os descontos · '+Math.max(1,price-4)+' ouro',{card:k,discount:true,tonic:true},no||p.gold<Math.max(1,price-4));
+    }
     if(p.team[0].id===89&&!p.skills.discount)html+=act('trade','Faro de Carvoaria · '+Math.max(1,price-2)+' ouro',{card:k,discount:true},no||p.gold<Math.max(1,price-2));
   }
   else if(kind==='bag'&&k.startsWith('P')){
-    html+=k==='P-01'?p.team.map((u,i)=>act('drink','Curar '+C[u.id].name,{card:k,target:i},no||!u.hp)).join(''):act('drink','Beber poção',{card:k},no,'gold');
+    html+=potionActions(k,p,no);
   }else if(kind==='hand'){
     function play(label,extra={}){return act('card',label,{card:k,...extra},no,'gold');}
     if(k==='IN-10')html+=play('+1 passo',{choice:'mv'})+play('+1 de Compra',{choice:'pc'})+(p.team[0].id===32&&!p.skills.double?play('Trança de Dois Fios · ganhar ambos',{choice:'both'}):'');
@@ -484,24 +510,32 @@ function combat(){
     else{
       controls=choose('hit','Atacar · +1 Poder')+choose('guard','Defender · +2 Esquiva',p.relics.includes('RJ-05'))+
         choose('run','Fugir · '+Math.min(12,f.n)+'/12',!f.canFlee||p.relics.includes('RJ-05'));
+      if(f.n>1&&!f.enchanted&&p.potions.includes('P-25')&&!p.team[0].b?.bound&&!(p.item===3&&p.lock))
+        controls+=p.team.map((t,target)=>target&&t.hp?act('fight','Soro · trocar por '+esc(C[t.id].name),{choice:'serum',target}):'').join('');
       if(p.team[0].id===76&&!p.skills.clean&&!f.blocked&&p.hand.length&&f.clean.length)controls+='<button data-clean>Descartar carta para remover efeito</button>';
       if(!f.blocked&&!f.enchanted&&[6,8].includes(p.team[0].id))controls+=choose('charm','Enfeitiçar');
       if(p.prep)controls+=choose('burst','Golpe preparado (1 Preparo, +2 dano)');
       if(!f.fixed&&p.relics.includes('RJ-05'))controls+=choose('fixed','Fivela · atacar com 12');
     }
   }else if(f.who!==p.id)controls='Aguardando '+who(f.who)+'…';
+  else if(f.step==='breath')controls=choose('use','Garrafa de Respiro · curar 2')+choose('pass','Passar');
+  else if(f.step==='scout')controls=choose('peek','Essência de Pegadas · olhar o topo')+choose('skip','Iniciar sem usar');
+  else if(f.step==='arrange')return '<section class="arena revealPanel"><h3>Essência de Pegadas</h3>'+f.scout.map((id,i)=>'<article><small>'+(i?'Segunda carta':'Topo')+'</small>'+creatureCard({id,hp:C[id].stats[1]})+'</article>').join('')+choose('keep','Manter ordem')+(f.scout.length>1?choose('invert','Inverter ordem'):'')+'</section>';
   else if(f.step==='reaction')controls='<p>'+esc(f.question.title)+'</p>'+f.question.options.map((t,i)=>choose(i,esc(t))).join('');
   else if(f.step==='double')controls=choose('roll','Rolar Ataque Duplo');
   else if(f.step==='wall')controls='<p>Muralha da Sumaúma · escolha quem inicia com proteção.</p>'+p.team.map((t,i)=>t.hp?choose(i,C[t.id].name):'').join('')+choose('stop','Passar');
   else if(f.step==='push')controls=f.push.map(t=>choose(t,'Empurrar para a clareira '+t)).join('')+choose('stop','Passar');
   else if(f.step==='hunt')controls='<p>Fôlego da Caçada · converta Preparo em Evolução</p>'+Array.from({length:f.hunt+1},(_,i)=>choose(i,i?'Converter '+i:'Guardar Preparo')).join('');
-  else if(f.step==='tracker')controls='<p>Captura falhou · D12 '+f.attempt.n+' + '+f.attempt.bonus+'</p>'+choose('reroll','Rolar de novo · 2 moedas')+choose('keep','Seguir viagem');
+  else if(f.step==='tracker')controls='<p>Captura falhou · D12 '+f.attempt.n+' + '+f.attempt.bonus+'</p>'+(f.attempt.tracker!==false?choose('reroll','Rolar de novo · 2 moedas'):'')+(p.potions.includes('P-23')?choose('potion','Gota de Segunda Chance · repetir D12'):'')+choose('keep','Seguir viagem');
   else if(f.step==='capture'){
     const rare=[15,18,26,34,70].includes(v.id);
     controls='<p>Vitória! Tentar captura · '+(rare?'11 ou 12 naturais':'9 ou mais no D12')+'</p>'+
       Array.from({length:1+(rare?0:Math.min(p.prep,p.effects.bait||0))},(_,bait)=>{
         const extra=bait?' · gastar '+bait+' Preparo (+'+bait+')':'';
-        return p.team.length<3?act('fight','Rolar D12'+extra,{choice:'yes',bait}):p.team.map((t,i)=>act('fight','Se capturar, liberar '+C[t.id].name+extra,{choice:i,bait})).join('');
+        return (!rare&&p.potions.includes('P-22')?[false,true]:[false]).map(aroma=>{
+          const label=extra+(aroma?' · Aroma do Laço +2':'');
+          return p.team.length<3?act('fight','Rolar D12'+label,{choice:'yes',bait,aroma}):p.team.map((t,i)=>act('fight','Se capturar, liberar '+C[t.id].name+label,{choice:i,bait,aroma})).join('');
+        }).join('');
       }).join('')+choose('stop','Seguir viagem');
   }
   else if(f.step==='refuse')controls=choose('no','Evitar com o Gorro')+choose('yes','Enfrentar');
@@ -681,7 +715,7 @@ function game(){
   board?.update(s,focused);
   $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
     <div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
-  const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
+  const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
   $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
   const market=$('#center .marketPanel');if(market)updateExchange(market);
   const ring=$('.ring3d'),event=playback;
@@ -699,6 +733,7 @@ function game(){
     ${turn?activeOffers(p):''}<div id="location">${locationPanel()}</div>
     <small class="railTitle">${iconOf("route")} Rotas próximas</small><div class="routes">${s.paths.map(r=>`<button data-spot="${r.to}" aria-pressed="${r.to===focused}">${image(house(r.to).icon)}<div>${place(r.to)}<span>${terrains[r.type]}${r.gate?' · '+r.gate:''}</span></div><strong>${r.locked?'🔒':r.cost+' ➤'}</strong></button>`).join('')}</div>
     ${turn&&p.team[0].id===67&&!p.remaining&&p.mv&&[house(p.pos).terrain,house(p.pos).icon].includes('sombra')?act('end','Encerrar sem guardar passo',{leave:true}):''}
+    ${turn&&p.potions.includes('P-04')&&house(p.pos).icon==='descanso'&&!p.remaining?act('end','Bálsamo · curar e encerrar',{balm:true}):''}
     ${turn?act('end',p.remaining?'Cartas restantes · '+p.remaining:'Encerrar turno',{},!!p.remaining,'gold'):''}`;
   $('.leaderStrip').style.setProperty('--portrait','url(/sete/c'+p.team[0].id+'.webp)');
   let body='';
