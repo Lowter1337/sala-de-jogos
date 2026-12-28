@@ -334,3 +334,18 @@ body:has(.intro){background:linear-gradient(0deg,#011515fa,transparent 50%),line
 .lossList b{display:block;margin:6px 2px;overflow-wrap:anywhere}
 .lossList span{font-size:.73rem}
 @media(max-width:550px){.lossList{gap:4px}.lossList b{font-size:.75rem}.lossPanel{padding:10px}.lossPanel p{font-size:.82rem}}
+
+.ring3d .battleTarget,.ring3d .battleTarget:hover:not(:disabled),.ring3d .battleTarget:active:not(:disabled){
+ position:absolute;width:28%;height:59%;transform:translate(-50%,-50%);padding:0;margin:0;
+ border:0;background:transparent;box-shadow:none;cursor:help
+}
+.ring3d .battleTarget:hover:not(:disabled),.ring3d .battleTarget:focus-visible{outline:1px solid #ffe7a78c;box-shadow:0 0 15px #ffd2774a}
+.flatDuel img[data-battle]{cursor:help}
+.rollread{pointer-events:none}
+.battleSheet{display:flow-root;text-align:left}
+.battleSheet p{clear:both}
+.battleSheet p b,.battleStats b{color:var(--gold)}
+.battleStats{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:9px}
+.battleStats b{background:#04181988;border:1px solid var(--line);border-radius:7px;font-size:.83rem;padding:5px 8px}
+#cardPreview .battleSheet img.land{height:auto}
+#cardPreview.compact .battleSheet img.land{width:29%}

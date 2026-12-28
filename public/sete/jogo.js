@@ -336,8 +336,19 @@ function jarDecision(k){
   const [,,n,a,z]=pact(k);
   return '<section class="arena"><small>PRIMEIRA VISITA · RELÍQUIA DO JARRO</small><h2>'+n+'</h2><p>'+a+'</p><p class="warn">'+z+'</p>'+act('pact','Aceitar o pacto',{},false,'gold')+act('decline','Recusar e manter a recompensa')+'</section>';
 }
+function battleCard(index){
+  const f=state.fight;
+  const u=playback?.units[index]??(index===0?seat(f.a).team[0]:f.b?seat(f.b).team[0]:f.wild);
+  const c=C[u.id],panel=document.querySelectorAll('.duelHeads>div')[index];
+  const hp=panel?.querySelector('meter')?.value??u.hp;
+  const effects=badges(u);
+  return '<div class="battleSheet">'+image('c'+u.id,'land')+'<small>'+esc(c.el)+' · EM BATALHA</small><h2>'+esc(c.name)+'</h2>'+
+    '<div class="battleStats"><b>Poder '+c.stats[0]+'</b><b>Resistência '+hp+'</b><b>Esquiva '+c.stats[2]+'</b></div>'+
+    (effects?'<p class="warn">'+esc(effects)+'</p>':'')+
+    '<p><b>Passiva</b> · '+esc(c.p)+'</p><p><b>Ativa</b> · '+esc(c.a)+'</p><p class="affinity">'+affinity(c.el)+'</p></div>';
+}
 function arenaPanel(units,title,controls,desc){
-  const side=t=>`<div><button data-profile="${t.id}" aria-label="Habilidades de ${C[t.id].name}">${image('c'+t.id)}</button><div><small>${esc(t.name)}</small><h3>${C[t.id].name}</h3>${stats(t).replace('♥ '+t.hp,'♥ <span class="health">'+t.hp+'</span>')}<meter min="0" max="${Math.max(t.hp,C[t.id].stats[1])}" value="${t.hp}"></meter>${badges(t)}</div></div>`;
+  const side=t=>`<div><button data-battle="${units.indexOf(t)}" data-profile="${t.id}" aria-label="Habilidades de ${C[t.id].name}">${image('c'+t.id)}</button><div><small>${esc(t.name)}</small><h3>${C[t.id].name}</h3>${stats(t).replace('♥ '+t.hp,'♥ <span class="health">'+t.hp+'</span>')}<meter min="0" max="${Math.max(t.hp,C[t.id].stats[1])}" value="${t.hp}"></meter>${badges(t)}</div></div>`;
   return `<section class="arena combat"><small>${title}</small>
     ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
     <div class="duelHeads">${side(units[0])}${side(units[1])}</div>
@@ -454,7 +465,7 @@ function game(){
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
 }
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('button');if(!b)return;
+  const b=e.target.closest('button,.flatDuel img[data-battle]');if(!b)return;
 
   if(b.hasAttribute('data-battle-audio')){
     arenaSound=!arenaSound;localStorage.setItem('sete-arena-sound',arenaSound?'on':'off');
@@ -485,9 +496,7 @@ document.addEventListener('click',async e=>{
   if(d.card)detail(d.card,d.kind,+d.index);
   if(d.item)show(itemInfo(+d.item));
   if(d.pact){const [,,n,a,z]=pact(d.pact);show(`<h2>${n}</h2><p>${a}</p><p class="warn">${z}</p>${state.pact===d.pact?act('pact','Aceitar para sempre',{},!myTurn(),'gold'):''}`);}
-  if(d.profile!=null){
-    const c=C[Number(d.profile)];show(image('c'+d.profile,'land')+'<h2>'+esc(c.name)+'</h2><p><b>Passiva</b> · '+esc(c.p)+'</p><p><b>Ativa</b> · '+esc(c.a)+'</p><p>'+affinity(c.el)+'</p>'+gloss(c.a+' '+c.p));
-  }
+  if(d.battle!=null)show(battleCard(Number(d.battle)));
   if(d.unit){const u=mine().team[+d.unit];show(creatureCard(u)+(myTurn()&&state.options.length?'<button data-powers>Habilidades da equipe</button>':'')+(+d.unit?act('swap','Assumir liderança',{target:+d.unit},!myTurn()||mine().changed||!u.hp,'gold'):''));}
   if(d.seat){const p=state.seats[+d.seat];show(`<h2>${esc(p.name)}</h2><p>${place(p.pos)} · ${p.gold} ouro · ${p.pe} PE</p>${p.item!=null?itemInfo(p.item):''}<h3>Entregas</h3>${p.delivered.map(i=>items[i][0]).join(' · ')||'Nenhuma'}${p.team.map(creatureCard).join('')}`);}
 });
@@ -506,7 +515,8 @@ function inspectCard(b){
   hoverTimer=setTimeout(()=>{
     if(!b.isConnected||modal.open||drag)return;
     const d=b.dataset;
-    if(d.card)preview.innerHTML=cardFace(d.card,d.kind);
+    if(d.battle!=null)preview.innerHTML=battleCard(Number(d.battle));
+    else if(d.card)preview.innerHTML=cardFace(d.card,d.kind);
     else if(d.unit!=null)preview.innerHTML=creatureCard(mine().team[+d.unit]);
     else if(d.item!=null)preview.innerHTML=itemInfo(+d.item);
     else if(d.pact){const [,,name,good,bad]=pact(d.pact);preview.innerHTML='<h2>'+esc(name)+'</h2><p>'+esc(good)+'</p><p class="warn">'+esc(bad)+'</p>'+gloss(good+' '+bad)}
@@ -524,7 +534,7 @@ function inspectCard(b){
     preview.style.left=x+'px';preview.style.top=y+'px';
   },160);
 }
-const previewSelector='#tray [data-card],#table [data-unit],#tray [data-pact],#rail [data-item]';
+const previewSelector='.combat [data-battle],#tray [data-card],#table [data-unit],#tray [data-pact],#rail [data-item]';
 document.addEventListener('pointerover',e=>{
   const b=e.target.closest(previewSelector);
   if(e.pointerType==='mouse'&&b&&hovered!==b)inspectCard(b);

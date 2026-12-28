@@ -257,7 +257,7 @@ export function arena(box,units,e,done,getAudio){
     const cv=document.createElement('canvas'),context=cv.getContext('webgl2',{antialias:true});
     if(!context){
       box.classList.add('flatDuel');
-      for(const u of units){const img=new Image();img.src='/sete/c'+u.id+'.webp';img.alt=C[u.id].name;box.append(img)}
+      for(const [i,u] of units.entries()){const img=new Image();img.dataset.battle=i;img.src='/sete/c'+u.id+'.webp';img.alt=C[u.id].name;box.append(img)}
       if(e){
         box.parentElement.querySelector('.blow').textContent=e.rolls.map(r=>rollText(r,e)).join(' · ')+' · '+outcome(e);
         setTimeout(done,1700);
@@ -275,7 +275,15 @@ export function arena(box,units,e,done,getAudio){
   const attacker=e?.attacker??e?.charm,element=C[units[attacker??0].id].el;
   const fx=spell(magic,element);
   const text=document.createElement('span');text.className='rollread';
-  attach=node=>{box=node;box.replaceChildren(renderer.domElement,text)};
+  // Project a focusable target over each card, including during attack animations.
+  const targets=units.map((u,i)=>{
+    const b=document.createElement('button');
+    b.className='battleTarget';b.dataset.battle=i;
+    b.setAttribute('aria-label','Ver carta de '+C[u.id].name);
+    return b;
+  });
+  const projected=new T.Vector3();
+  attach=node=>{box=node;box.replaceChildren(renderer.domElement,...targets,text)};
   attach(box);
   const rolls=e?.rolls||[],period=Math.min(965,3700/Math.max(1,rolls.length)),start=performance.now();
   function cue(kind,options){
@@ -347,6 +355,11 @@ export function arena(box,units,e,done,getAudio){
       if(e?.capture&&i===1)m.scale.setScalar(1-p*.98);
     });
     renderer.render(scene,cam);
+    if(e||!targets[0].style.left)figures.forEach((m,i)=>{
+      projected.set(0,1.36,0).applyMatrix4(m.matrixWorld).project(cam);
+      targets[i].style.left=(50+projected.x*50)+'%';
+      targets[i].style.top=(50-projected.y*50)+'%';
+    });
     if(e&&ms>=period*rolls.length+1180){cancelAnimationFrame(raf);setTimeout(done,quiet?650:0);}
   }
   raf=requestAnimationFrame(draw);
