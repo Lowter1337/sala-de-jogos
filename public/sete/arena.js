@@ -1,3 +1,4 @@
+import {soundBank} from './sons.js';
 import * as T from './three.js';
 import {seteData as D} from './dados.mjs';
 const C=D.creatures,pi=Math.PI,{sin,cos}=Math;
@@ -232,20 +233,24 @@ function spell(parent,el){
   };
 }
 
-let renderer,key,scene,raf,attach;
+let renderer,key,scene,raf,attach,bank;
+export function silence(){
+  bank?.stop();bank=null;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
 export function closeArena(){
-  cancelAnimationFrame(raf);key=null;
+  silence();cancelAnimationFrame(raf);key=null;
   if(scene)clear(scene);
   scene=null;attach=null;
   if(renderer){renderer.dispose();renderer.forceContextLoss();renderer=null;}
 }
-export function arena(box,units,e,done){
+export function arena(box,units,e,done,getAudio){
   if(!box){if(scene)closeArena();return}
   const quiet=document.body.classList.contains('still');
   const cards=localStorage.getItem("sete-duel")!=="figure";
   const next=JSON.stringify([cards,units.map(t=>t.id),e?.id,quiet]);
   if(key===next){attach(box);return}
-  cancelAnimationFrame(raf);
+  silence();cancelAnimationFrame(raf);
   if(scene)clear(scene);
   if(!renderer){
     const cv=document.createElement('canvas'),context=cv.getContext('webgl2',{antialias:true});
@@ -272,6 +277,14 @@ export function arena(box,units,e,done){
   attach=node=>{box=node;box.replaceChildren(renderer.domElement,text)};
   attach(box);
   const rolls=e?.rolls||[],period=Math.min(965,3700/Math.max(1,rolls.length)),start=performance.now();
+  function cue(kind,options){
+    if(quiet||document.hidden||!e)return;
+    const ctx=getAudio?.();
+    if(ctx?.state!=='running')return;
+    try{bank??=soundBank(ctx);bank.play(kind,options)}catch{silence()}
+  }
+  let launched=false,evaded=false;
+  const side=attacker===0?-.42:.42;
   let impact=false,last=-100,round=-1,dice=[],width=0,height=0;
   function draw(now){
     if(!box.isConnected)return;
@@ -290,6 +303,8 @@ export function arena(box,units,e,done){
       if(r){
         const pair=['Poder','Nova disputa'].includes(r[0]);
         const values=pair||r[1]===4?r.slice(2):[r[2]];
+        const duration=(period*.47-ms%period)/1000;
+        if(duration>.05)cue('roll',{sides:r[1],count:values.length,duration});
         dice=values.map((v,i)=>die(pool,r[1],v,pair&&i?0xa62920:0x18568a,cam));
       }
     }
@@ -300,13 +315,21 @@ export function arena(box,units,e,done){
       const readout=box.parentElement.querySelector('.blow');
       readout.textContent=rolls.slice(0,index+1).map(r=>rollText(r,e)).join('  •  ');
     }
+    if(strike&&!launched&&p>.065&&p<.65){
+      launched=true;
+      cue('attack',{side});cue('spell',{side,element});
+    }
+    if(e?.dodge&&!evaded&&p>.35&&p<.9){
+      evaded=true;cue('dodge',{side:-side});
+    }
     if(!impact&&p>.69&&e?.damage){
+      if(p<1)cue('impact',{side:-side,adv:e.adv});
       impact=true;
-      const target=1-attacker,side=box.parentElement.querySelectorAll('.duelHeads>div')[target];
+      const target=1-attacker,panel=box.parentElement.querySelectorAll('.duelHeads>div')[target];
       const hp=Math.max(0,units[target].hp-e.damage);
-      side.querySelector('meter').value=hp;
-      side.querySelector('.health').textContent=hp;
-      side.classList.add('struck');
+      panel.querySelector('meter').value=hp;
+      panel.querySelector('.health').textContent=hp;
+      panel.classList.add('struck');
     }
     text.textContent=r?(progress<.93?r[0]+' · D'+r[1]:rollText(r,e)):e?outcome(e):'';
     fx(strike?clamp((p-.09)/.75):0,attacker===0?1:-1);

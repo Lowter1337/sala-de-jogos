@@ -1,4 +1,4 @@
-import {arena,closeArena,rollText,outcome} from './arena.js';
+import {arena,closeArena,silence,rollText,outcome} from './arena.js';
 let playback;
 import { seteData as D } from './dados.mjs';
 const {creatures:C,cards,items,pacts}=D;
@@ -22,7 +22,15 @@ function show(html){modal.innerHTML='<button class="x" data-close aria-label="Fe
 let fx=localStorage.getItem('sete-fx')!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 function effects(){document.body.classList.toggle('still',!fx);$('#effects').textContent=fx?'Efeitos ligados':'Efeitos desligados';}
 effects();
-let audio;
+let audio,arenaSound=localStorage.getItem('sete-arena-sound')!=='off';
+const battleAudio=()=>fx&&arenaSound?audio:null;
+function unlockSound(){
+  if(!window.AudioContext)return;
+  try{
+    audio??=new AudioContext();
+    if(audio.state!=='running')audio.resume().catch(()=>{});
+  }catch{}
+}
 function sound(freq){
   if(!fx||!audio)return;
   for(const [i,pitch] of [freq,freq*1.5].entries()){
@@ -70,7 +78,7 @@ async function send(action,data={}){
     if(action==='walk')focused=data.to;
     if(action==='shop')tab='bag';
     if(['end','rest','start','reset'].includes(action))tab='hand';
-    if(action==='evolve')sound(660);else sound(action==='fight'?140:320);
+    if(action==='evolve')sound(660);else if(action!=='fight')sound(320);
     sync(s);
     if(action==='walk'&&innerWidth<700)board?.control('focus');
   }catch(e){if(modal.open)modal.close();toast(e.message);}finally{busy=false;}
@@ -101,8 +109,7 @@ function sync(s){
     lobby();return;
   }
   if(last?.seats&&s.exchange&&s.exchange.id!==last.exchange?.id&&s.exchange.id>last.serial&&fx)playback=s.exchange;
-  if(s.fight&&!last?.fight){modal.close();sound(170);}
-  if(s.fight?.last!==last?.fight?.last&&s.fight?.last)sound(120);
+  if(s.fight&&!last?.fight){modal.close();if(arenaSound)sound(170);}
   if(last?.fight&&!s.fight && s.phase==='expedition'){
     const events=s.log.slice(0,5).filter(v=>!last.log.includes(v));
     if(events.length)toast(events.slice(0,2).join(' · '));
@@ -226,6 +233,7 @@ function jarDecision(k){
 function arenaPanel(units,title,controls,desc){
   const side=t=>`<div>${image('c'+t.id)}<div><small>${esc(t.name)}</small><h3>${C[t.id].name}</h3>${stats(t).replace('♥ '+t.hp,'♥ <span class="health">'+t.hp+'</span>')}<meter min="0" max="${Math.max(t.hp,C[t.id].stats[1])}" value="${t.hp}"></meter></div></div>`;
   return `<section class="arena combat"><small>${title}</small>
+    ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
     <div class="duelHeads">${side(units[0])}${side(units[1])}</div>
     <div class="ring3d"></div>
     ${playback?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}
@@ -283,7 +291,7 @@ function game(){
   const finish=()=>{if(event&&playback===event&&$('#table')){playback=null;game()}};
   if(event)$('[data-skip]').onclick=finish;
   const units=event?.units||(ring?[seat(s.fight.a).team[0],seat(s.fight.b)?.team[0]??s.fight.wild]:[]);
-  try{arena(ring,units,event,finish)}catch(err){console.error(err);closeArena();if(ring)ring.hidden=true;if(event)setTimeout(finish,250)}
+  try{arena(ring,units,event,finish,battleAudio)}catch(err){console.error(err);closeArena();if(ring)ring.hidden=true;if(event)setTimeout(finish,250)}
   if(!fx&&s.exchange&&s.exchange.id===s.serial&&$('.combat .blow'))$('.combat .blow').textContent=s.exchange.rolls.map(r=>rollText(r,s.exchange)).join(' · ')+' · '+outcome(s.exchange);
   $('#rail').innerHTML=`<small>ENTREGUE 3 ENCANTOS</small>
     ${s.seats.map((q,i)=>`<button class="player ${q.id===s.active?'active':''}" data-seat="${i}">${image(files[q.pawn])}<div><b>${esc(q.name)}${q.id===s.me?' · você':''}</b><span>${q.restoring?'Recuperando':C[q.team[0].id].name} · ${q.hp} ♥</span></div><b>${q.delivered.length}/3<span>${s.players[i].score} pts</span></b>${q.item!=null?image('item'+q.item):''}</button>`).join('')}
@@ -303,10 +311,16 @@ function game(){
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(!audio&&window.AudioContext&&fx)audio=new AudioContext();
+  if(fx||b.id==='effects')unlockSound();
+  if(b.hasAttribute('data-battle-audio')){
+    arenaSound=!arenaSound;localStorage.setItem('sete-arena-sound',arenaSound?'on':'off');
+    if(!arenaSound)silence();
+    b.textContent=arenaSound?'Silenciar arena':'Ativar som';
+    b.setAttribute('aria-pressed',String(arenaSound));return;
+  }
   const d=b.dataset;
   if('duel'in d){localStorage.setItem('sete-duel',localStorage.getItem('sete-duel')==='figure'?'card':'figure');game();return}
-  if('effects'===b.id){fx=!fx;localStorage.setItem('sete-fx',fx?'on':'off');effects();if(!fx)playback=null;if($('#table'))game();}
+  if('effects'===b.id){fx=!fx;localStorage.setItem('sete-fx',fx?'on':'off');effects();if(!fx){silence();playback=null;}if($('#table'))game();}
   if('how'in d)show($('#rules').innerHTML);
   if('close'in d)modal.close();
   if('copy'in d){try{await navigator.clipboard.writeText(location.href);toast('Link de convite copiado!');}catch{show('<p>'+esc(location.href)+'</p>');}}
