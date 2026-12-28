@@ -60,3 +60,18 @@ dialog.friends-window::backdrop { background:#0c0417bc }
   .friends-window form.fr-inline { display:grid;grid-template-columns:1fr }
   .friends-window form.fr-inline button { width:100% }
 }
+
+.friends-window .fr-auth { display:grid; gap:13px; padding:0; margin:0; text-align:left }
+.friends-window .fr-auth h3,.friends-window .fr-auth p { margin:0 }
+.friends-window .fr-auth label { display:grid; gap:6px; color:#fff6eb; font:600 14px/1.4 "Segoe UI",system-ui,sans-serif; margin:0 }
+.friends-window .fr-auth button,.friends-window button.fr-wide { position:static; width:100%; min-height:43px }
+.friends-window .fr-secret { background:#150e20; border-radius:12px; padding:14px; color:#daff85; font:700 17px/1.6 monospace; user-select:all; overflow-wrap:anywhere }
+.friends-window .fr-inline small { margin-right:auto }
+
+.catalog-page nav .fr-enter { color:#21162b; background:#dafa82; padding:10px 14px; border-radius:13px; font-weight:750; font-size:14px }
+.catalog-page nav .fr-enter[hidden] { display:none }
+@media(max-width:590px){
+  .catalog-page header { position:relative }
+  .catalog-page nav .fr-enter { position:absolute; right:0; top:16px; font-size:13px; padding:7px 10px }
+  .catalog-page .brand { align-self:flex-start }
+}

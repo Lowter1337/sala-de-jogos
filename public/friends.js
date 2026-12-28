@@ -54,13 +54,16 @@
   trigger.setAttribute('aria-haspopup','dialog');
   trigger.title='Amigos e convites';
   nav.append(trigger);
+  const entry=button('Entrar',()=>{open();screen('login')},'fr-enter');
+  if(document.querySelector('.catalog-page'))nav.append(entry);
+  entry.hidden=!!account;
   document.addEventListener('click',event=>{if(event.target.closest('[data-friends]'))open()});
   const online=document.querySelector('#online-summary');
   if(online)online.before(button('Ver meus amigos',open,'outline friends-open'));
   const panel=make('dialog','friends-window');
   panel.setAttribute('aria-label','Amigos e convites');
   const head=make('div','fr-head');
-  const close=button('×',()=>panel.close(),'fr-close');
+  const close=button('×',()=>{if(recovery){message('Guarde a chave e confirme abaixo.');return}panel.close()},'fr-close');
   close.setAttribute('aria-label','Fechar amigos');
   head.append(make('h2','','Amigos'),close);
   const alert=make('p','fr-message');
@@ -72,9 +75,11 @@
   toast.hidden=true;
   document.body.append(toast);
   const message=text=>{alert.textContent=text};
-  panel.onclose=()=>{panel.remove();muted=noticeKey();message('');notify()};
+  panel.onclose=()=>{mode='';loginName='';previous='';body.replaceChildren();panel.remove();muted=noticeKey();message('');notify()};
+  panel.addEventListener('cancel',e=>{if(recovery)e.preventDefault()});
   const noticeKey=()=>JSON.stringify([data?.received.map(i=>i.ticket),data?.incoming.map(i=>i.id)]);
   function notify(){
+    entry.hidden=!!account;
     const n=(data?.incoming.length||0)+(data?.received.length||0);
     const b=trigger.querySelector('b');
     b.hidden=!n;
@@ -105,8 +110,91 @@
     el.append(make('span','fr-avatar',Array.from(p.name)[0].toUpperCase()),info,...actions);
     return el;
   }
+  const guestKey=key+':guest';
+  let mode='',recovery='',loginName='';
+  function screen(next){
+    mode=next;previous='';message('');render();panel.scrollTop=0;
+  }
+  function accountForm(){
+    const bind=mode==='bind',reset=mode==='recover';
+    const title=bind?'Ativar login':reset?'Redefinir senha':'Entrar';
+    const box=make('form','fr-auth');
+    box.append(make('h3','',title),make('p','',bind?'Seu código de amizade e seus amigos continuam os mesmos. Escolha um usuário para acessar este perfil em outros aparelhos.':
+      reset?'Use a chave que você guardou. A nova senha encerra suas sessões em todos os aparelhos.':'Use o mesmo usuário e senha do outro aparelho.'));
+    function field(label,name,type,auto,max=128){
+      const el=input(label,max);
+      el.name=name;el.type=type;el.autocomplete=auto;el.autocapitalize='none';el.spellcheck=false;
+      const wrap=make('label','',label);
+      wrap.append(el);box.append(wrap);
+      return el;
+    }
+    const user=field('Usuário','username','text','username',24);
+    user.value=loginName;user.pattern='[A-Za-z0-9_]{3,24}';
+    user.title='Use de 3 a 24 letras sem acento, números ou sublinhado.';
+    if(bind)box.append(make('small','',user.title));
+    const rescue=reset?field('Chave de recuperação','recovery','text','off',64):null;
+    const pass=field(reset?'Nova senha':'Senha','password','password',mode==='login'?'current-password':'new-password');
+    pass.minLength=12;
+    if(bind||reset)box.append(make('small','','Mínimo de 12 caracteres. Use uma senha exclusiva.'));
+    const confirmPass=bind||reset?field('Confirmar senha','confirm','password','new-password'):null;
+    const submit=make('button','fr-ok',title);
+    submit.type='submit';box.append(submit);
+    if(mode==='login')box.append(button('Esqueci a senha',()=>{loginName=user.value;screen('recover')}));
+    box.append(button('Voltar',()=>screen(reset?'login':'')));
+    box.onsubmit=e=>{
+      e.preventDefault();
+      if(confirmPass&&confirmPass.value!==pass.value){message('As senhas não coincidem.');return}
+      loginName=user.value.trim().toLowerCase();
+      authenticate(mode,{username:loginName,password:pass.value,recovery:rescue?.value});
+    };
+    body.append(box);
+  }
+  function showRecovery(){
+    const box=make('div','fr-auth');
+    const code=make('code','fr-secret',recovery.match(/.{4}/g).join('-'));
+    box.append(make('h3','','Guarde sua chave de recuperação'),
+      make('p','','Usuário • '+loginName),
+      make('small','','Esta chave permite trocar sua senha. Guarde-a fora do navegador e não compartilhe com ninguém. Ela será exibida apenas agora.'),code,
+      button('Copiar chave',async()=>{
+        try{await navigator.clipboard.writeText(code.textContent);message('Chave copiada.')}
+        catch{getSelection().selectAllChildren(code);message('Selecione e copie a chave.')}
+      }),button('Já guardei',()=>{recovery='';screen('')},'fr-ok'));
+    body.append(box);
+  }
+  async function authenticate(op,values={}){
+    if(busy)return;
+    busy=true;version++;message('');
+    try{
+      const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json',
+        'X-Sala-Account':'1',...(op==='bind'?{'X-Friend-Key':account}:{})},
+        body:JSON.stringify({op,...values}),signal:AbortSignal.timeout(20000)});
+      const result=await r.json();
+      if(!r.ok)throw new Error(result.error);
+      if(op==='logout'){
+        account=localStorage.getItem(guestKey);
+        localStorage.removeItem(guestKey);
+      }else{
+        if(account&&account!=='session'&&op!=='bind')localStorage.setItem(guestKey,account);
+        account='session';
+      }
+      if(account)localStorage.setItem(key,account);
+      else localStorage.removeItem(key);
+      recovery=result.recovery||'';
+      data=null;muted='';screen('');
+      busy=false;
+      if(account)await sync();
+    }catch(err){message(err.message||'Não foi possível entrar. Tente novamente.')}
+    finally{busy=false}
+  }
+
   function render(){
     notify();
+    if(recovery||mode){
+      if(previous===mode+recovery)return;
+      previous=mode+recovery;body.replaceChildren();
+      if(recovery)showRecovery();else accountForm();
+      return;
+    }
     const stamp=JSON.stringify([account!==null,data,lobby()]);
     if(previous===stamp)return;
     previous=stamp;
@@ -115,10 +203,10 @@
     const scroll=panel.scrollTop;
     body.replaceChildren();
     if(!account){
-      body.append(make('h3','','Crie seu perfil de jogador'),
+      body.append(button('Entrar com usuário e senha',()=>screen('login'),'fr-ok fr-wide'), make('h3','','Crie seu perfil de jogador'),
         make('p','','Use um apelido e compartilhe seu código de amizade. Só amigos aceitos veem quando você está online.'),
         form('Seu apelido', 'Criar perfil',24,name=>act('register',{name})),
-        make('small','','Este perfil fica vinculado ao navegador. Limpar os dados do site remove seu acesso. O perfil é opcional para jogar.'));
+        make('small','','Depois de criar seu perfil, escolha Ativar login para acessá-lo em outros aparelhos. Você também pode jogar sem perfil.'));
       return;
     }
     if(!data){body.append(make('p','','Conectando aos amigos…'));return}
@@ -131,6 +219,14 @@
     const identity=row(me,'Seu código de amizade',copy);
     identity.querySelector('.fr-info').append(code);
     body.append(identity);
+    const controls=make('div','fr-inline');
+    if(me.username){
+      controls.append(make('small','','@'+me.username),button('Sair neste aparelho',()=>authenticate('logout')));
+    }else{
+      controls.append(button('Ativar login',()=>screen('bind'),'fr-ok'),button('Já tenho login',()=>screen('login')));
+      body.append(make('small','fr-foot','Ative o login antes de limpar os dados do navegador para manter seus amigos.'));
+    }
+    body.append(controls);
     for(const i of received){
       const box=make('section','fr-invite');
       const name=input('Apelido na sala',24,me.name);
@@ -214,14 +310,19 @@
     }catch(err){
       if(v!==version)return;
       if(err.status===400){
-        data=null; account=null; previous='';render();
-        message('O perfil anterior não foi encontrado. Crie um perfil neste navegador.');
+        const expired=account==='session';
+        data=null; account=null; previous='';mode='';recovery='';
+        if(expired&&localStorage.getItem(guestKey)){
+          account=localStorage.getItem(guestKey);localStorage.setItem(key,account);localStorage.removeItem(guestKey);
+        }else localStorage.removeItem(key);
+        render();
+        message(expired?'Sessão encerrada. Entre novamente.':'Se ativou o login, entre com usuário e senha.');
       }else if(panel.open)message('Sem conexão com os amigos. Tentando novamente…');
     }
     finally{polling=false}
   }
   window.salaFriendsRefresh=()=>{if(panel.open)render()};
-  window.addEventListener('storage',e=>{if(e.key===key){version++;account=loadKey();data=null;render();sync()}});
+  window.addEventListener('storage',e=>{if(e.key===key||e.key===null){version++;account=loadKey();data=null;mode='';previous='';recovery='';render();sync()}});
   document.addEventListener('visibilitychange',sync);
   setInterval(sync,5000);
   sync();

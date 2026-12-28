@@ -1,3 +1,4 @@
+import {createAccounts} from './accounts.mjs';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {requireGame,roomCapacity} from './game.mjs';
 
@@ -7,9 +8,15 @@ export function createFriends({db,rooms,join,now=Date.now}) {
   const profiles=new Map(), keys=new Map(), pairs=new Map(), seen=new Map(), invites=new Map();
   const seats=new Map();
   const digest=secret=>createHash('sha256').update(secret).digest('hex');
-  function noteSeat(room,player,secret){
+  const accounts=createAccounts(db,now);
+  function identify(secret,session){
+    if(secret==='session')return accounts.resolve(session);
+    const id=typeof secret==='string'&&keys.get(digest(secret));
+    return id&&!accounts.username(id)?id:undefined;
+  }
+  function noteSeat(room,player,secret,session){
     if(!secret||room.practice)return;
-    const id=keys.get(digest(secret));
+    const id=identify(secret,session);
     if(id)seats.set(room.code+':'+id,{seat:player.id,last:now()});
   }
   function alreadyIn(room,id){
@@ -26,6 +33,7 @@ export function createFriends({db,rooms,join,now=Date.now}) {
       await db.query(`CREATE TABLE IF NOT EXISTS sala_friend_pairs (
         pair text PRIMARY KEY, sender text NOT NULL, recipient text NOT NULL, accepted boolean NOT NULL
       )`);
+      await accounts.load();
       const people=await db.query('SELECT id,credential,nickname FROM sala_friend_profiles');
       const links=await db.query('SELECT pair,sender,recipient,accepted FROM sala_friend_pairs');
       for(const row of people.rows){
@@ -40,6 +48,7 @@ export function createFriends({db,rooms,join,now=Date.now}) {
   const online=id=>seen.has(id)&&now()-seen.get(id)<45000;
   const person=id=>({id,name:profiles.get(id)});
   function prune(){
+    accounts.prune();
     for(const [id,i] of invites)if(i.until<=now())invites.delete(id);
     for(const [id,s] of seats)if(now()-s.last>86400000)seats.delete(id);
     for(const id of seen.keys())if(!online(id))seen.delete(id);
@@ -58,12 +67,14 @@ export function createFriends({db,rooms,join,now=Date.now}) {
       if(i.to===id)received.push({...info,from:person(i.from)});
       if(i.from===id)sent.push({...info,to:i.to,code:i.code});
     }
-    return {me:person(id),friends,incoming,outgoing,received,sent};
+    return {me:{...person(id),username:accounts.username(id)},friends,incoming,outgoing,received,sent};
   }
-  async function change(data,credential){
+  async function change(data,secret,session){
     const {op}=data;
-    let id=keys.get(credential);
+    let id=identify(secret,session);
+    if(op==='register')requireGame(secret!=='session'&&!accounts.username(keys.get(digest(secret))),'Esse perfil já tem login. Entre com sua senha.');
     if(!id&&op==='register'){
+      const credential=digest(secret);
       const name=typeof data.name==='string'?data.name.trim():'';
       requireGame(name&&name.length<=24,'Digite um apelido de até 24 caracteres.');
       id=randomBytes(5).toString('hex').toUpperCase();
@@ -123,14 +134,17 @@ export function createFriends({db,rooms,join,now=Date.now}) {
   }
   // Serialize writes to prevent double acceptance. Routine heartbeats never queue.
   let writes=Promise.resolve();
-  async function handle(data,secret){
-    requireGame(typeof secret==='string'&&/^[a-f0-9]{64}$/.test(secret),'Perfil inválido.');
-    const credential=digest(secret);
+  async function handle(data,secret,session){
+    requireGame(secret==='session'||(typeof secret==='string'&&/^[a-f0-9]{64}$/.test(secret)),'Perfil inválido.');
     await load();
-    if(data.op==='sync')return change(data,credential);
-    const task=writes.then(()=>change(data,credential));
+    if(data.op==='sync')return change(data,secret,session);
+    const task=writes.then(()=>change(data,secret,session));
     writes=task.catch(()=>{});
     return task;
   }
-  return {handle,prune,noteSeat};
+  async function account(data,secret,session,address){
+    await load();
+    return accounts.run(data,identify(secret),session,address);
+  }
+  return {handle,prune,noteSeat,account};
 }

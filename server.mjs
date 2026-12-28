@@ -1,3 +1,4 @@
+import {sessionToken,setSession} from './accounts.mjs';
 import { createFriends } from './friends.mjs';
 import {
   GameError, requireGame, addPlayer, view, act, roomGame, roomCapacity,
@@ -78,7 +79,7 @@ function publicList() {
 }
 function mark(req, res, room, player, changed=false) {
   if (changed) invalidate(room.code);
-  friends.noteSeat(room,player,req.headers['x-friend-key']);
+  friends.noteSeat(room,player,req.headers['x-friend-key'],sessionToken(req));
   const ids = presence.seen(room, player, {
     listed: req.headers['x-sala-list'] === 'yes',
     visible: req.headers['x-sala-visible'] !== 'no',
@@ -130,8 +131,16 @@ const server = createServer(async (req, res) => {
   }
   if (await serveStatic(req, res, path)) return;
   try {
+    if(req.method==='POST' && path==='/api/account'){
+      requireGame(req.headers['x-sala-account']==='1'&&(!req.headers['sec-fetch-site']||req.headers['sec-fetch-site']==='same-origin'),'Origem inválida.');
+      requireGame(!process.env.RENDER||rooms.db,'Banco de perfis indisponível.');
+      const address=process.env.RENDER ? req.headers['x-forwarded-for']?.split(',').at(-1).trim() : req.socket.remoteAddress;
+      const result=await friends.account(await readBody(req),req.headers['x-friend-key'],sessionToken(req),address);
+      setSession(res,result.token,!!process.env.RENDER || !!req.socket.encrypted || req.headers['x-forwarded-proto']==='https');
+      return json(res,200,{ok:true,recovery:result.recovery});
+    }
     if (req.method === 'POST' && path === '/api/friends') {
-      const result=await friends.handle(await readBody(req),req.headers['x-friend-key']);
+      const result=await friends.handle(await readBody(req),req.headers['x-friend-key'],sessionToken(req));
       if(result.joined){
         const {room,player}=result.joined;
         mark(req,res,room,player,true);
