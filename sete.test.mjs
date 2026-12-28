@@ -479,3 +479,39 @@ test('Mapa · custos projetados respeitam trancas e não gastam os bônus do jog
   assert.equal(p.effects.bridge,0);assert.equal(p.trail,0);
   assert.equal(state().travel[p.pos].cost,0);
 });
+
+test('Arraste longo segue a rota indicada, sem gastar nada se faltarem passos',()=>{
+  const {play,current,state,g}=start(),p=current();
+  p.pos=3;p.team=[{id:7,hp:4}];p.trail=1;p.effects.bridge=1;
+  const trip=Object.values(state().travel).find(t=>!t.stop&&t.route.length>=3);
+  const to=trip.route.at(-1);
+  p.mv=trip.needed-1;
+  const before=serialize(g);
+  assert.throws(()=>play('travel',{to}));assert.deepEqual(serialize(g),before);
+  p.mv++;play('travel',{to});
+  assert.equal(p.pos,to);assert.equal(p.mv,0);assert.equal(p.steps,trip.route.length);
+  assert.deepEqual(state().journey.legs.map(l=>l.to),trip.route);
+  assert.equal(p.effects.bridge,0);assert.equal(p.trail,0);
+});
+test('Arraste longo termina na primeira batalha, mesmo se houver passos para o restante',()=>{
+  for(const extra of [0,25]){
+    const {play,current,state,g}=start(),p=current();
+    p.pos=3;p.team=[{id:7,hp:4}];
+    const trip=Object.values(state().travel).find(t=>t.stop?.fight&&t.stop.count>1&&t.stop.count<t.route.length);
+    assert.ok(trip);p.mv=trip.stop.needed+extra;
+    const to=trip.route.at(-1);
+    assert.throws(()=>play('travel',{to,avoid:true}));
+    play('travel',{to,route:[to]});
+    assert.equal(p.pos,trip.stop.to);assert.equal(p.mv,extra);assert.ok(g.fight);
+    assert.deepEqual(state().journey.legs.map(l=>l.to),trip.route.slice(0,trip.stop.count));
+    assert.throws(()=>play('travel',{to}));
+  }
+});
+test('Arraste longo pausa na primeira reação de travessia',()=>{
+  const {play,current,state}=start(),p=current();
+  p.pos=10;p.team=[{id:59,hp:4}];p.mv=50;
+  const trip=Object.values(state().travel).find(t=>t.stop&&!t.stop.fight&&t.stop.count<t.route.length);
+  assert.ok(trip);play('travel',{to:trip.route.at(-1)});
+  assert.equal(p.pos,trip.stop.to);assert.equal(p.mv,50-trip.stop.cost);
+  assert.equal(p.decision.kind,'shell');
+});

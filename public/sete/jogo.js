@@ -97,6 +97,24 @@ function home(){
     }catch(e){toast(e.message);}finally{busy=false;btn.disabled=false;update();}
   };
 }
+async function receive(s){
+  const j=s.journey,table=$('#table');
+  if(j&&board?.animateRoute&&table&&fx&&!document.hidden&&state?.turn===s.turn&&
+     state.serial<j.serial&&seat(j.who)?.pos===j.from){
+    const prior=busy;busy=true;table.inert=true;
+    try{
+      await board.animateRoute(j,leg=>{
+        if(j.who===s.me){
+          const count=$('.resources span:nth-child(2) b');
+          if(count)count.textContent=leg.mv;
+        }
+      });
+    }catch(err){console.error(err)}
+    finally{table.inert=false;busy=prior}
+  }
+  if(j?.who===s.me)focused=j.legs.at(-1).to;
+  sync(s);
+}
 async function send(action,data={}){
   if(busy)return;busy=true;revision++;
   try{
@@ -107,15 +125,15 @@ async function send(action,data={}){
     if(action==='shop')tab='bag';
     if(['end','rest','start','reset'].includes(action))tab='hand';
     if(action==='evolve')sound(660);else if(action!=='fight')sound(320);
-    sync(s);
-    if(s.decision&&innerWidth<931)$('#center')?.scrollIntoView({block:'nearest'});
+    await receive(s);
+    if((s.decision||s.fight)&&innerWidth<931)$('#center')?.scrollIntoView({block:'nearest'});
     if(action==='walk'&&innerWidth<700)board?.control('focus');
   }catch(e){if(modal.open)modal.close();toast(e.message);}finally{busy=false;}
 }
 async function poll(){
   if(!token||busy||polling||document.hidden)return;
   const rev=revision;polling=true;
-  try{const s=await api('state');if(rev===revision)sync(s);}
+  try{const s=await api('state');if(rev===revision)await receive(s);}
   catch(e){
     if([401,404].includes(e.status)){token=null;localStorage.removeItem('nota-secreta:'+code);home();toast(e.message);}
     else toast('Reconectando à mesa…');
@@ -126,7 +144,7 @@ function sync(s){
   stopDrag();const last=state;state=s;
   if(last?.phase!==s.phase||last?.turn!==s.turn){
     if(last)modal.close();focused=undefined;
-    if(s.active===s.me){tab='hand';sound(530);toast(s.turn===1?'Sua vez! Arraste seu peão até uma casa vizinha.':'Sua vez de explorar!');}
+    if(s.active===s.me){tab='hand';sound(530);toast(s.turn===1?'Sua vez! Arraste o peão até o destino para seguir a rota.':'Sua vez de explorar!');}
   }
   if(s.phase==='lobby'){
     playback=null;closeArena();music('');
@@ -302,20 +320,9 @@ function houseInfo(i,highlighted=false){
   if(r?.locked)lines.push('Passagem direta trancada. Exige '+r.gate+'.');
   if(r&&!r.locked)lines.push(terrains[r.type]+' · travessia direta de '+steps(r.cost)+'.');
   if(route.length>1)lines.push(route.length+' travessias'+(highlighted?' pela rota destacada':'')+', com os efeitos atuais.');
-  let needed=cost;
-  if(route.length&&p.item===6&&!p.wet){
-    let from=p.pos;
-    const water=route.reduce((n,to)=>{
-      const link=D.links.find(l=>l.a===from&&l.b===to||l.b===from&&l.a===to);
-      from=to;return n+Number(link?.type==='rota-agua');
-    },0);
-    if(water){
-      const first=route.findIndex((to,j)=>D.links.some(l=>l.type==='rota-agua'&&[l.a,l.b].includes(to)&&[l.a,l.b].includes(route[j-1]??p.pos)));
-      if(first<route.length-1)needed=Math.max(0,cost-1);
-      lines.push('O Chapéu do Boto devolve 1 passo ao fim da primeira travessia de Água.');
-    }
-  }
-  if(route.slice(0,-1).some(id=>house(id).icon==='batalha-obrigatoria'))lines.push('Há batalha no caminho. O custo pode mudar após o encontro.');
+  const needed=(trip?.stop??trip)?.needed??cost;
+  if(trip?.stop&&trip.stop.to!==i)lines.push('Parada obrigatória após '+steps(trip.stop.cost)+(trip.stop.fight?' para batalha.':' para escolher uma habilidade.'));
+  if(needed<(trip?.stop??trip)?.cost)lines.push('Com o bônus de Água, bastam '+steps(needed)+' para começar.');
   if(r?.cable&&!r.locked)lines.push('Linha de Terra · '+steps(r.cost-1)+' e 1 de Compra.');
   if(p.flight.includes(i))lines.push('Voo direto disponível por 2 passos.');
   const enabled=p.team.filter(u=>u.hp),isJar=h.icon==='altar-garrafa-do-saci';
@@ -371,8 +378,10 @@ function locationPanel(){
   let out=`<div class="spot">${image(icon)}<div><small>${on?'VOCÊ ESTÁ AQUI':r?'ROTA VIZINHA':'NO MAPA'}</small><h3>${place(i)}</h3></div></div>`;
   if(!on){
     out+=r?`<p>${terrains[r.type]} · ${r.cost} passo(s)${r.gate?' · '+(r.locked?'Exige ':'Liberada por ')+r.gate:''}</p>
-      ${action('walk',r.locked?'Rota bloqueada':p.mv<r.cost?'Faltam passos':'Caminhar até aqui',0,{to:i},r.locked||p.mv<r.cost)}`:'<p>Selecione uma casa vizinha para caminhar.</p>';
+      ${action('walk',r.locked?'Rota bloqueada':p.mv<r.cost?'Faltam passos':'Caminhar até aqui',0,{to:i},r.locked||p.mv<r.cost)}`:'';
     if(s.options.length)out+=s.options.filter(o=>o.key==='treasure'+i).map(o=>action('ability',o.label,0,{key:o.key})).join('');
+    const trip=s.travel?.[i],segment=trip?.stop??trip;
+    if(trip?.route.length>1)out+=action('travel','Seguir rota'+(trip.stop?.fight?' até a batalha':'')+' · '+segment.cost+' passo(s)',0,{to:i},p.mv<segment.needed);
     if(p.flight.includes(i))out+=action('fly','Voar até aqui · 2 passos',0,{to:i},p.mv<2);
     if(r&&!r.locked){
       if(r.cable&&r.cost>1)out+=action('walk','Linha de Terra · '+(r.cost-1)+' passo(s)',1,{to:i,cable:true},p.mv<r.cost-1);
@@ -532,10 +541,16 @@ function lossPanel(s,p){
 function dropPawn(to){
   if(!myTurn()||busy||playback||modal.open)return;
   const p=mine(),r=state.paths.find(l=>l.to===to);
+  const trip=state.travel?.[to];
+  if(trip?.route.length>1){
+    const segment=trip.stop??trip;
+    if(p.mv>=segment.needed){send('travel',{to});return}
+    if(!p.flight.includes(to)){toast('Você precisa de '+segment.needed+' passo(s) para seguir essa rota.');return}
+  }
   if(p.flight.includes(to)||r&&!r.locked&&(r.cable&&p.pc||house(to).icon==='batalha-obrigatoria'&&p.team[0].id===69&&!p.skills.avoid&&p.mv>r.cost)){
     focused=to;game();show(locationPanel());return;
   }
-  if(!r||r.locked||p.mv<r.cost){toast(!r?'Escolha uma casa vizinha.':r.locked?'Rota bloqueada · exige '+r.gate:'Faltam passos para esta rota.');return}
+  if(!r||r.locked||p.mv<r.cost){toast(!r?'Sem rota aberta até essa casa.':r.locked?'Rota bloqueada · exige '+r.gate:'Faltam passos para esta rota.');return}
   send('walk',{to});
 }
 function game(){
@@ -545,7 +560,7 @@ function game(){
   if(!$('#table')){
     screen.innerHTML=`<section id="table"><div id="bar"></div>
       <section class="surface"><div class="mapRose">${iconOf('compass')}</div><div id="map">Abrindo a mata…</div>
-      <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste seu peão para andar uma casa por vez">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt">Inclinar</button><button data-legend>Legenda</button></div>
+      <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste o peão até o destino para seguir a rota">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt">Inclinar</button><button data-legend>Legenda</button></div>
       <div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;

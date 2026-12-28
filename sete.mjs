@@ -100,20 +100,26 @@ const sete = (() => {
     if(cache?.serial!==g.serial){cache={serial:g.serial,bySeat:new Map()};routeCache.set(g,cache)}
     if(cache.bySeat.has(p.id))return cache.bySeat.get(p.id);
     const distances=chaseDistances(g,p),result={},seen=new Set();
-    const queue=[{unit:p,cost:0,route:[]}];
+    const queue=[{unit:p,cost:0,route:[],needed:0,refund:0}];
     while(queue.length){
       queue.sort((a,b)=>b.cost-a.cost||b.route.length-a.route.length);
-      const {unit:u,cost,route}=queue.pop();
+      const {unit:u,cost,route,needed,refund,stop}=queue.pop();
       const key=[u.pos,u.steps>0,!!u.chased,u.waterBonus,u.river,u.forest,u.gallery,u.skills?.pass,
         u.effects?.bridge,u.effects?.waterTerrain,route.length?null:u.previous].join('/');
       if(seen.has(key))continue;
       seen.add(key);
-      result[u.pos]??={cost,route};
+      result[u.pos]??={cost,route,needed,stop};
       for(const r of paths(g,u,distances)){
         if(r.locked||r.to===p.pos||route.includes(r.to))continue;
         const unit={...u,skills:{...u.skills},effects:{...u.effects}};
         useTravelBonuses(unit,r);unit.pos=r.to;
-        queue.push({unit,cost:cost+r.cost,route:[...route,r.to]});
+        const total=cost+r.cost,required=Math.max(needed,total-refund);
+        const waterReward=r.water?(Number(!u.wet&&u.item===6)+Number(u.wet===1&&has(u,'R-03'))):0;
+        if(r.water)unit.wet=(u.wet||0)+1;
+        const fight=at[r.to].icon===battle;
+        const shell=r.water&&leader(u).id===59&&!u.skills?.shell;
+        const pause=stop||((fight||shell)?{to:r.to,count:route.length+1,cost:total,needed:required,fight}:undefined);
+        queue.push({unit,cost:total,route:[...route,r.to],needed:required,refund:refund+waterReward,stop:pause});
       }
     }
     cache.bySeat.set(p.id,result);return result;
@@ -253,7 +259,7 @@ const sete = (() => {
     const options=!g.losses?.length&&!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label})=>({key,label})):[];
     const returnChoice=g.lost?.[0];
     return {...state,options,lossChoice:g.losses?.[0],decision:menu(me),returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
-      turn:g.turn,serial:g.serial,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
+      turn:g.turn,serial:g.serial,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
       fight:f && {hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
@@ -726,6 +732,24 @@ const sete = (() => {
     if(p.peek)ok(d.action==='peek','Decida o topo do baralho.');
     if(p.pendingPact)ok(d.action==='pact'||d.action==='decline','Decida o pacto do jarro.');
     if(p.peek)ok(d.action==='peek','Decida o destino da carta do topo.');
+    function walk(to,cable=false,avoid=false){
+        const r=paths(g,p).find(x=>x.to===to);
+        ok(r&&!r.locked,'Confira a rota.');
+        if(cable)ok(r.cable&&p.pc>=1&&r.cost>1,'Linha de Terra indisponível.');
+        if(avoid)ok(at[r.to].icon===battle&&leader(p).id===69&&!p.skills.avoid,'Rastro indisponível.');
+        const cost=r.cost-Number(!!cable)+Number(!!avoid);
+        ok(p.mv>=cost,'Faltam passos.');
+        if(cable){spend(1);p.skills.ground=true}
+        if(avoid)p.skills.avoid=true;
+        closeShop(p);move(cost);useTravelBonuses(p,r);
+        if(r.water&&leader(p).id===59&&!p.skills.shell)p.decision={kind:'shell'};
+        if(p.effects.shortcuts)p.effects.shortcuts=p.effects.shortcuts.filter(due=>{if(due===p.steps)coins(p,1);return due>p.steps});
+        if(r.water){
+          if(!p.wet&&p.item===6){draw(p,1);p.mv++;}
+          if(++p.wet===2&&has(p,'R-03'))p.mv++;
+        }
+        arrival(r.to,!!avoid);
+    }
     const ready=()=>ok(!p.hand.length,'Jogue todas as cartas da mão primeiro.');
     switch(d.action){
       case 'ability':{
@@ -764,23 +788,20 @@ const sete = (() => {
         }else ok(at[d.to].icon===battle,'Não há encontro nessa casa.');
         p.grab=true;startFight(q,d.to);break;
       }
-      case 'walk':{
-        const r=paths(g,p).find(x=>x.to===d.to);
-        ok(r&&!r.locked,'Confira a rota.');
-        if(d.cable)ok(r.cable&&p.pc>=1&&r.cost>1,'Linha de Terra indisponível.');
-        if(d.avoid)ok(at[r.to].icon===battle&&leader(p).id===69&&!p.skills.avoid,'Rastro indisponível.');
-        const cost=r.cost-Number(!!d.cable)+Number(!!d.avoid);
-        ok(p.mv>=cost,'Faltam passos.');
-        if(d.cable){spend(1);p.skills.ground=true}
-        if(d.avoid)p.skills.avoid=true;
-        closeShop(p);move(cost);useTravelBonuses(p,r);
-        if(r.water&&leader(p).id===59&&!p.skills.shell)p.decision={kind:'shell'};
-        if(p.effects.shortcuts)p.effects.shortcuts=p.effects.shortcuts.filter(due=>{if(due===p.steps)coins(p,1);return due>p.steps});
-        if(r.water){
-          if(!p.wet&&p.item===6){draw(p,1);p.mv++;}
-          if(++p.wet===2&&has(p,'R-03'))p.mv++;
+      case 'walk':walk(d.to,d.cable,d.avoid);break;
+      case 'travel':{
+        const trip=Number.isInteger(d.to)&&itinerary(g,p)[d.to];
+        ok(trip?.route.length&&!d.cable&&!d.avoid,'Escolha uma rota aberta.');
+        ok(p.mv>=(trip.stop??trip).needed,'Faltam passos para a rota.');
+        const journey={serial:g.serial+1,who:p.id,from:p.pos,legs:[]};
+        // Only use the server's highlighted itinerary. Optional payments
+        // and bypasses are reserved for individual steps.
+        for(const to of trip.route){
+          walk(to);
+          journey.legs.push({to,mv:p.mv});
+          if(at[to].icon===battle||g.fight||p.decision||p.pendingPact||p.peek||p.restoring)break;
         }
-        arrival(r.to,!!d.avoid);
+        g.journey=journey;
         break;
       }
       case 'challenge':{

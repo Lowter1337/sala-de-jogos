@@ -73,6 +73,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
   const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,5000);
   const models=[],texture=new T.CanvasTexture(board);
   texture.colorSpace=T.SRGBColorSpace;
+  let legTime=1050;
   let nature,last=0,disposed=false,visible=true,elapsed=0,renderer,flat,state,sel,zoom=1,dx=630,dy=425,tilt=.79,w,h,scale,down,dirty=true,stamp='',moving=0;
   const quiet=()=>document.body.classList.contains('still');
   if(gl){
@@ -171,7 +172,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
         const m=models[q.pawn],to=new T.Vector3(x+offset,2,y+5);
         if(!m.visible)m.position.copy(to);
         if(!m.userData.to?.equals(to)){
-          const duration=m.visible&&m.userData.house!==q.pos?1050:210;
+          const duration=m.visible&&m.userData.house!==q.pos?legTime:210;
           m.userData={house:q.pos,from:m.position.clone(),to,start:performance.now(),duration};
           moving=Math.max(moving,m.userData.start+duration);
         }
@@ -249,7 +250,10 @@ export async function mountMap(box,pick,canWalk,walk,describe){
     hoverHouse=n?.id;
     const r=state.paths.find(l=>l.to===n?.id),fly=p.flight?.includes(n?.id);
     const cable=r?.cable&&p.pc&&r.cost>1;
-    const valid=fly&&p.mv>=2||r&&!r.locked&&p.mv>=r.cost-Number(!!cable);
+    const trip=state.travel?.[n?.id],segment=trip?.stop??trip;
+    const valid=fly&&p.mv>=2||segment&&p.mv>=segment.needed||cable&&p.mv>=r.cost-1;
+    trail.hidden=true;
+    if(trip?.route.length)trace(n.id);
     hint.hidden=false;marker.hidden=!n||n.id===p.pos;
     if(!marker.hidden){
       marker.style.left=(w/2+(n.x-dx)*scale)+'px';
@@ -258,8 +262,13 @@ export async function mountMap(box,pick,canWalk,walk,describe){
       marker.classList.toggle('invalid',!valid);
     }
     hint.classList.toggle('invalid',!marker.hidden&&!valid);
-    hint.textContent=marker.hidden?'Solte em uma casa vizinha':fly&&!r?'Voo · 2 passos':!r?'Casa fora de alcance':r.locked&&!fly?'Tranca · '+r.gate:
-      (fly&&r.locked?'Voo · 2 passos':(valid?'':'Faltam passos · ')+r.cost+(r.cost===1?' passo':' passos')+(cable?' · desconto disponível':'')+(n.icon==='batalha-obrigatoria'?' · batalha':''));
+    const stop=trip?.stop;
+    hint.textContent=marker.hidden?'Solte em uma casa para caminhar':
+      !trip?(r?.locked?'Tranca · '+r.gate:'Sem rota aberta'):
+      fly&&p.mv>=2&&p.mv<segment.needed?'Voo · 2 passos':
+      (valid?'':'Faltam passos · ')+segment.cost+(segment.cost===1?' passo':' passos')+
+      (stop?(stop.fight?' até a batalha':' até a decisão'):cable?' · desconto disponível':'')+
+      (stop&&stop.to!==n.id?' · parada obrigatória':'');
   }
   const tip=document.createElement('aside'),trail=document.createElement('canvas');
   tip.className='houseTip';tip.hidden=true;tip.setAttribute('role','tooltip');
@@ -269,17 +278,23 @@ export async function mountMap(box,pick,canWalk,walk,describe){
   function hideTip(){
     clearTimeout(timer);reading=null;tip.hidden=trail.hidden=true;
   }
-  function trace(id){
-    const route=state.travel?.[id]?.route;
+  function trace(id,route=state.travel?.[id]?.route,start=mine().pos){
     if(!route?.length)return;
     trail.width=w*2;trail.height=h*2;trail.hidden=false;
     const pen=trail.getContext('2d');pen.scale(2,2);
     pen.lineCap='round';pen.lineJoin='round';pen.beginPath();
-    for(const k of [mine().pos,...route]){
+    for(const k of [start,...route]){
       const n=H[k];pen.lineTo(w/2+(n.x-dx)*scale,h/2+(n.y-dy)*scale*tiltFactor());
     }
     pen.strokeStyle='#032622bb';pen.lineWidth=6;pen.stroke();
     pen.setLineDash([6,5]);pen.lineWidth=3;pen.strokeStyle='#ffe69b';pen.stroke();
+    const stop=down?.pawn||reading?state.travel?.[id]?.stop:null;
+    if(stop&&stop.to!==id){
+      const m=H[stop.to];
+      pen.setLineDash([]);pen.strokeStyle='#ff895d';pen.lineWidth=4;pen.beginPath();
+      pen.arc(w/2+(m.x-dx)*scale,h/2+(m.y-dy)*scale*tiltFactor(),clamp(36*scale,12,45),0,TAU);pen.stroke();
+      pen.strokeStyle='#ffe69b';pen.lineWidth=3;
+    }
     const n=H[id];pen.setLineDash([]);pen.beginPath();
     pen.arc(w/2+(n.x-dx)*scale,h/2+(n.y-dy)*scale*tiltFactor(),clamp(32*scale,10,42),0,TAU);pen.stroke();
   }
@@ -353,7 +368,29 @@ export async function mountMap(box,pick,canWalk,walk,describe){
   const view=new IntersectionObserver(([e])=>{visible=e.isIntersecting;dirty=true});
   view.observe(box);
   const obs=new ResizeObserver(resize);obs.observe(box);resize();requestAnimationFrame(draw);
-  return {control,flat:!!flat,update(s,i){
+  async function animateRoute(journey,onStep){
+    cancelPointer();
+    const original=state,route=journey.legs.map(l=>l.to);
+    legTime=Math.max(420,Math.min(740,3400/route.length));
+    try{
+      for(const [i,leg] of journey.legs.entries()){
+        if(disposed||quiet()||document.hidden)break;
+        state={...original,paths:[],seats:original.seats.map(q=>q.id===journey.who?{...q,pos:leg.to}:q)};
+        sel=leg.to;paint();onStep(leg,i);
+        const n=H[leg.to];
+        if(Math.abs(n.x-dx)*scale>w*.45||Math.abs(n.y-dy)*tiltFactor()*scale>h*.42){
+          dx=n.x;dy=n.y;frame();
+        }
+        trace(route.at(-1),route.slice(i),i?route[i-1]:journey.from);
+        hint.hidden=false;hint.classList.remove('invalid');
+        hint.textContent='Caminhando · '+(i+1)+' / '+route.length+' · '+leg.mv+' passos restantes';
+        await new Promise(resolve=>setTimeout(resolve,legTime+30));
+      }
+    }finally{
+      hint.hidden=trail.hidden=true;legTime=1050;stamp='';state=original;
+    }
+  }
+  return {control,animateRoute,flat:!!flat,update(s,i){
     if(down&&down.serial!==s.serial)cancelPointer();
     state=s;sel=i;
     const k=JSON.stringify([s.turn,s.serial,i]);if(k===stamp)return;hideTip();stamp=k;paint();
