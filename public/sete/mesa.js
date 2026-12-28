@@ -99,7 +99,7 @@ export async function mountMap(box,pick){
       vertices.setZ(i,ground(vertices.getX(i)+630,425-vertices.getY(i)).height);
     }
     land.computeVertexNormals();
-    const floor=new T.Mesh(land,new T.MeshLambertMaterial({map:texture,color:0xbdbdbd}));
+    const floor=new T.Mesh(land,new T.MeshLambertMaterial({map:texture,color:0xededed}));
     floor.rotation.x=-Math.PI/2;floor.position.set(630,0,425);scene.add(floor);
     for(const [y,c,a,b] of [[-6,0xb9803c,1350,930],[-21,0x42241a,1360,940],[-36,0xd59e55,1364,944]]){
       const rim=new T.Mesh(new T.BoxGeometry(a,12,b),new T.MeshStandardMaterial({color:c}));rim.position.set(630,y-1,425);scene.add(rim);
@@ -125,12 +125,16 @@ export async function mountMap(box,pick){
     ctx.fillStyle=c;ctx.font='bold '+size+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y);
   };
   function paint(){
-    ctx.drawImage(art.mapa,-40,-35,1340,920);ctx.fillStyle='#041d1eb3';ctx.fillRect(-40,-35,1340,920);
+    ctx.drawImage(art.mapa,-40,-35,1340,920);ctx.fillStyle='#031c20bf';ctx.fillRect(-40,-35,1340,920);
+    const here=state.seats.find(q=>q.id===state.me)?.pos;
     for(const l of D.links){
       const a=H[l.a],b=H[l.b],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
-      for(const [c,t] of [['#10160e',12],[pathColor[l.type],6]]){
+      const nearby=l.a===here||l.b===here;
+      if(nearby){ctx.shadowColor='#7affd5';ctx.shadowBlur=14}
+      for(const [c,t] of [['#10160e',nearby?16:12],[pathColor[l.type],nearby?10:6],...(nearby?[['#ffffda',3]]:[])]){
         ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineWidth=t;ctx.strokeStyle=c;ctx.stroke();
       }
+      ctx.shadowBlur=0;
       if(l.gate!=='sem-bloqueio'){
         disk(x,y,18,'#16161b','#ffc55e',2);ctx.drawImage(art[l.gate],x-17,y-17,34,34);
       }else if(l.type!=='rota-normal'){
@@ -141,6 +145,11 @@ export async function mountMap(box,pick){
       const {id,x,y,icon}=node,r=icon==='santuario'?38:icon==='casa-neutra'?23:30;
       const path=state.paths.find(l=>l.to===id);
       const mark=sel===id?'#fff':path&&!path.locked?'#77ffbc':state.goals.includes(id)?'#ffcf54':icon==='batalha-obrigatoria'?'#ff825c':'#c99951';
+      if(path||sel===id||state.goals.includes(id)){
+        ctx.save();ctx.shadowBlur=16;ctx.shadowColor=mark;
+        disk(x,y,r+5,'#051311',mark,path||sel===id?3:1);
+        ctx.restore();
+      }
       disk(x,y+4,r+3,'#0c1713','#101710',3);
       disk(x,y,r+1,'#092920',mark,sel===id||path?5:2);
       ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();ctx.drawImage(art[icon],x-r,y-r,2*r,2*r);ctx.restore();
@@ -151,6 +160,11 @@ export async function mountMap(box,pick){
     for(const [i,q] of state.seats.entries()){
       const {x,y}=H[q.pos];const group=state.seats.filter(v=>v.pos===q.pos);
       const offset=(group.indexOf(q)-(group.length-1)/2)*30;
+      if(q.id===state.me){
+        ctx.save();ctx.shadowBlur=18;ctx.shadowColor='#ffe47c';
+        disk(x+offset,y+8,31,'#fff2894d','#fff3ab',4);
+        ctx.restore();
+      }
       disk(x+offset,y+8,23,'#09151996',color[q.pawn],4);
       if(flat)ctx.drawImage(art[['saci','iara','caipora','boitata'][q.pawn]],x+offset-25,y-59,50,72);
       else {
