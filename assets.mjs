@@ -10,6 +10,8 @@ const oitoNaipesCards = ['pendulo', 'osso', 'sangue', 'cova', 'cadeado', 'faca',
   ['a', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'j', 'q', 'k'].map(rank => suit + '-' + rank));
 
 export const assets = [
+  ['/friends.js','friends.js','text/javascript'],
+  ['/friends.css','friends.css','text/css'],
   ['/dado.svg','dado.svg','image/svg+xml'],
   ['/convite-qr.js','convite-qr.js','text/javascript'],
   ["/lounge.js","lounge.js","text/javascript"],

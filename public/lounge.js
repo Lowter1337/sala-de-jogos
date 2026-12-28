@@ -79,12 +79,14 @@ window.salaLive = (() => {
   }
   return {
     entry, updateRoster,
+    current: () => room,
     invite() {
-      return '<button type="button" class="secondary" data-qr>QR Code</button>' +
+      return '<button type="button" class="secondary" data-friends>Convidar amigos</button><button type="button" class="secondary" data-qr>QR Code</button>' +
         (navigator.share ? '<button type="button" class="secondary" data-native-invite>Compartilhar</button>' : '');
     },
     sync(s) {
       room = s;
+      window.salaFriendsRefresh?.();
       if (!s || s.practice) {
         if (badge) badge.hidden = true;
         dialog?.close();
@@ -94,7 +96,9 @@ window.salaLive = (() => {
     },
     headers(path) {
       if (path !== 'state') tag = undefined;
-      return { 'X-Sala-List': preference() ? 'yes' : 'no',
+      let profile;
+      try { profile=localStorage.getItem('sala:amigos:v1'); } catch {}
+      return { ...(profile && {'X-Friend-Key':profile}), 'X-Sala-List': preference() ? 'yes' : 'no',
         'X-Sala-Visible': document.hidden ? 'no' : 'yes',
         ...(tag && { 'X-Sala-View': tag }) };
     },

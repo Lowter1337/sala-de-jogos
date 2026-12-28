@@ -1,3 +1,4 @@
+import { createFriends } from './friends.mjs';
 import {
   GameError, requireGame, addPlayer, view, act, roomGame, roomCapacity,
   publicRoomSummary, roomHeartbeatInterval, roomListLifetime,
@@ -77,6 +78,7 @@ function publicList() {
 }
 function mark(req, res, room, player, changed=false) {
   if (changed) invalidate(room.code);
+  friends.noteSeat(room,player,req.headers['x-friend-key']);
   const ids = presence.seen(room, player, {
     listed: req.headers['x-sala-list'] === 'yes',
     visible: req.headers['x-sala-visible'] !== 'no',
@@ -94,6 +96,29 @@ function stateResponse(req, res, state) {
   res.end(same ? undefined : body);
 }
 
+async function joinRoom(code,game,name,validate=()=>{}) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const entry = await rooms.get(code);
+    requireGame(entry, 'Confira o código. Essa sala não foi encontrada.');
+    const { room } = entry;
+    requireGame(roomGame(room.game) === roomGame(game), 'Use o link do convite para entrar no jogo certo.');
+    requireGame(!room.practice, 'O treino é individual.');
+    requireGame(room.phase === 'lobby', 'A partida já começou.');
+    requireGame(room.players.length < roomCapacity(room), 'A sala está cheia.');
+    requireGame(!room.players.some(player => player.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR')),
+      'Esse apelido já está na sala.');
+    validate(room);
+    const player = addPlayer(room, name);
+    const snapshot = roomState(room, player);
+    if (await rooms.save(room, entry.revision)) {
+      return {room,player,snapshot};
+    }
+  }
+  throw new GameError('A sala mudou. Tente entrar novamente.');
+}
+const friends=createFriends({db:rooms.db,rooms,join:joinRoom});
+setInterval(friends.prune,30000).unref();
+
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
@@ -105,6 +130,15 @@ const server = createServer(async (req, res) => {
   }
   if (await serveStatic(req, res, path)) return;
   try {
+    if (req.method === 'POST' && path === '/api/friends') {
+      const result=await friends.handle(await readBody(req),req.headers['x-friend-key']);
+      if(result.joined){
+        const {room,player}=result.joined;
+        mark(req,res,room,player,true);
+        return json(res,200,{joined:{code:room.code,game:room.game,token:player.token}});
+      }
+      return json(res,200,result);
+    }
     if (req.method === 'GET' && path === '/api/rooms') {
       const rooms = await publicList();
       return json(res, 200, { rooms, online: presence.directory(rooms) });
@@ -167,24 +201,9 @@ const server = createServer(async (req, res) => {
       return json(res, 503, { error: 'O servidor está cheio. Tente mais tarde.' });
     }
     const code = typeof data.code === 'string' ? data.code.trim().toUpperCase() : '';
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const entry = await rooms.get(code);
-      requireGame(entry, 'Confira o código. Essa sala não foi encontrada.');
-      const { room } = entry;
-      requireGame(roomGame(room.game) === roomGame(data.game), 'Use o link do convite para entrar no jogo certo.');
-      requireGame(!room.practice, 'O treino é individual.');
-      requireGame(room.phase === 'lobby', 'A partida já começou.');
-      requireGame(room.players.length < roomCapacity(room), 'A sala está cheia.');
-      requireGame(!room.players.some(player => player.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR')),
-        'Esse apelido já está na sala.');
-      const player = addPlayer(room, name);
-      const snapshot = roomState(room, player);
-      if (await rooms.save(room, entry.revision)) {
-        mark(req, res, room, player, true);
-        return json(res, 200, { token: player.token, state: snapshot });
-      }
-    }
-    return json(res, 409, { error: 'A sala mudou. Tente entrar novamente.' });
+    const {room,player,snapshot}=await joinRoom(code,data.game,name);
+    mark(req,res,room,player,true);
+    return json(res,200,{token:player.token,state:snapshot});
   } catch (error) {
     if (error instanceof GameError) return json(res, 400, { error: error.message });
     console.error('Falha ao processar a partida.', error.code ?? error.name);

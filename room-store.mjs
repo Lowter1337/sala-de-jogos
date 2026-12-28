@@ -151,5 +151,5 @@ export async function createRoomStore(databaseUrl) {
     max: 5,
   });
   pool.on('error', error => console.error('Conexão com o banco interrompida.', error.code ?? 'PG'));
-  return postgresRoomStore(pool);
+  return { ...postgresRoomStore(pool), db: pool };
 }

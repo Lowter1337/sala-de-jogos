@@ -60,7 +60,7 @@ select,.search { border:1px solid var(--edge); background:#271e35; padding:10px 
 .play-link:after { content:""; position:absolute; inset:0 }
 .play-link:hover { background:transparent }
 .play-link:active { transform:none }
-.save,dialog form button { display:grid; place-items:center; position:absolute; top:11px; right:11px; background:#170e22c9; border:1px solid #fff4; width:38px; height:38px; border-radius:50%; z-index:1; color:white }
+.save,#pick form button { display:grid; place-items:center; position:absolute; top:11px; right:11px; background:#170e22c9; border:1px solid #fff4; width:38px; height:38px; border-radius:50%; z-index:1; color:white }
 .save[aria-pressed=true] svg { color:#ff7999; fill:currentColor }
 @media(hover:hover) {
  .game-card:hover { border-color:#cfb7ea77; transform:translateY(-4px) }
@@ -88,7 +88,7 @@ li:nth-child(even) .avatar { background:#d5c3ff }
 .hint { max-width:72ch; font-size:14px }
 dialog { border:0; border-radius:22px; padding:0; background:#251c32; width:min(92vw,398px); color:inherit }
 dialog::backdrop { background:#090412c9 }
-dialog form button { cursor:pointer; font-size:24px }
+#pick form button { cursor:pointer; font-size:24px }
 dialog>.outline { margin:4px auto 16px }
 @media(max-width:1080px) { .catalog-grid { grid-template-columns:repeat(3,minmax(0,1fr)) } }
 @media(max-width:850px) {
