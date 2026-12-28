@@ -1,3 +1,4 @@
+import { seteFiles } from './sete-files.mjs';
 import { artworkAssets } from './artwork.mjs';
 import { atlasCards } from './atlas.mjs';
 
@@ -9,6 +10,8 @@ const oitoNaipesCards = ['pendulo', 'osso', 'sangue', 'cova', 'cadeado', 'faca',
   ['a', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'j', 'q', 'k'].map(rank => suit + '-' + rank));
 
 export const assets = [
+  ['/sete-encantos','sete/index.html','text/html'],
+  ...[...seteFiles,'jogo.js','mesa.js','estilo.css'].map(f=>['/sete/'+f,'sete/'+f,f.endsWith('.webp')?'image/webp':f.endsWith('.css')?'text/css':f.endsWith('.txt')?'text/plain':'text/javascript']),
   ['/mesa-dos-oito-naipes', 'oito-naipes-duelo.html', 'text/html'],
   ['/mesa-dos-oito-naipes-previa', 'oito-naipes.html', 'text/html'],
   ['/oito-naipes-ui.js', 'oito-naipes-ui.js', 'text/javascript'],

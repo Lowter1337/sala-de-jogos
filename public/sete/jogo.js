@@ -1,0 +1,304 @@
+import { seteData as D } from './dados.mjs';
+const {creatures:C,cards,items,pacts}=D;
+const key='sete-encantos', $=s=>document.querySelector(s), screen=$('#screen'),modal=$('#modal');
+const files=['saci','iara','caipora','boitata'],titles=['Saci','Iara','Caipora','Boitatá'];
+const image=(src,cls='')=>`<img class="${cls}" src="/sete/${src}.webp" alt="">`;
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const names={santuario:'Santuário','casa-neutra':'Clareira',agua:'Água',sombra:'Escuridão','mata-fechada':'Mata fechada','batalha-obrigatoria':'Batalha selvagem','acampamento-abandonado':'Baú da mata','altar-garrafa-do-saci':'Jarro do Saci',comerciante:'Comerciante',descanso:'Descanso'};
+const terrains={'rota-agua':'Água','rota-normal':'Trilha','rota-mata-fechada':'Mata fechada','rota-escuridao':'Escuridão'};
+const house=i=>D.houses.find(h=>h.id===i),place=i=>names[house(i).icon]||'Ponto '+Number(house(i).icon.slice(-2));
+const stats=u=>`${C[u.id].el} · ⚔ ${C[u.id].stats[0]} &nbsp; ♥ ${u.hp} &nbsp; ◇ ${C[u.id].stats[2]}`;
+const act=(action,label,data={},disabled=false,cls='')=>`<button class="${cls}" data-do="${action}" data-info="${esc(JSON.stringify(data))}" ${disabled?'disabled':''}>${label}</button>`;
+let state,token,board,loading=false,focused,tab='hand',busy=false,msgTimer,prev='',polling=false,revision=0;
+let code=(new URLSearchParams(location.search).get('sala')||'').toUpperCase();
+let pick={pawn:0,home:2,starter:7},changing=false;
+const mine=()=>seat(state.me),seat=id=>state.seats.find(p=>p.id===id),who=id=>esc(state.players.find(p=>p.id===id)?.name);
+const myTurn=()=>state.active===state.me&&!state.fight&&!state.pact&&!mine().peek&&state.phase==='expedition';
+const pact=k=>pacts.find(x=>x[0]===k);
+function toast(s){clearTimeout(msgTimer);$('#toast').textContent=s;msgTimer=setTimeout(()=>$('#toast').textContent='',4200);}
+function show(html){modal.innerHTML='<button class="x" data-close aria-label="Fechar">×</button>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0;}
+let fx=localStorage.getItem('sete-fx')!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function effects(){document.body.classList.toggle('still',!fx);$('#effects').textContent=fx?'Efeitos ligados':'Efeitos desligados';}
+effects();
+let audio;
+function sound(freq){
+  if(!fx||!audio)return;
+  for(const [i,pitch] of [freq,freq*1.5].entries()){
+    const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime+i*.075;
+    o.frequency.value=pitch;o.connect(v);v.connect(audio.destination);v.gain.setValueAtTime(.045,t);v.gain.exponentialRampToValueAtTime(.0001,t+.33);o.start(t);o.stop(t+.35);
+  }
+}
+async function api(path,data){
+  const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json','x-room':code,'x-player':token||''},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(16000)});
+  const result=await r.json();
+  if(!r.ok)throw Object.assign(new Error(result.error||'Não foi possível entrar.'),{status:r.status});
+  return result;
+}
+function home(){
+  screen.innerHTML=`<section class="intro">
+    <div class="story"><small>PRÉVIA JOGÁVEL &nbsp; ✦ &nbsp; 2 A 4 VIAJANTES</small>
+    <h1>Sete<br><em>Encantos</em></h1><p>Nas trilhas da mata, desperte as lendas do Brasil e leve três encantos ao santuário.</p>
+    <div class="heroes">${files.map(f=>image(f)).join('')}</div></div>
+    <form class="panel signin" id="login"><small>✦ &nbsp; A TRAVESSIA</small><h2>${code?'Entrar na sala':'Reúna sua turma'}</h2>
+      <label>Seu nome<input name="name" maxlength="24" required placeholder="Como quer ser chamado?" value="${esc(localStorage.getItem('sete-name'))}"></label>
+      <label>Convite <span>· opcional</span><input name="code" maxlength="6" placeholder="Código da sala" value="${esc(code)}"></label>
+      <label class="check"><input type="checkbox" name="public" checked> Mostrar a sala no catálogo</label>
+      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-how>Conhecer as regras</button>
+    </form></section>`;
+  const form=$('#login');
+  const update=()=>{const join=!!form.elements.code.value.trim();form.querySelector('.gold').textContent=(join?'Entrar na sala':'Criar sala')+' →';form.querySelector('.check').hidden=join;};
+  form.elements.code.oninput=update;update();
+  form.onsubmit=async e=>{
+    e.preventDefault();if(busy)return;busy=true;
+    const name=form.elements.name.value.trim();code=form.elements.code.value.trim().toUpperCase();
+    const btn=form.querySelector('.gold');btn.disabled=true;btn.textContent='Abrindo a trilha…';
+    try{
+      const r=await api(code?'join':'create',{game:key,code,name,publicRoom:form.elements.public.checked});
+      code=r.state.code;token=r.token;localStorage.setItem('sete-name',name);localStorage.setItem('nota-secreta:'+code,token);
+      localStorage.setItem('sala:resume-room',JSON.stringify({code,game:key}));
+      history.replaceState(null,'','?sala='+code);sync(r.state);
+    }catch(e){toast(e.message);}finally{busy=false;btn.disabled=false;update();}
+  };
+}
+async function send(action,data={}){
+  if(busy)return;busy=true;revision++;
+  try{
+    const s=await api('action',{action,...data,serial:state.serial,turn:state.turn,n:state.fight?.n,step:state.fight?.step});
+    modal.close();if(action==='pick')changing=false;
+    if(action==='walk')focused=data.to;
+    if(action==='shop')tab='bag';
+    if(['end','rest','start','reset'].includes(action))tab='hand';
+    if(action==='evolve')sound(660);else sound(action==='fight'?140:320);
+    sync(s);
+    if(action==='walk'&&innerWidth<700)board?.control('focus');
+  }catch(e){if(modal.open)modal.close();toast(e.message);}finally{busy=false;}
+}
+async function poll(){
+  if(!token||busy||polling||document.hidden)return;
+  const rev=revision;polling=true;
+  try{const s=await api('state');if(rev===revision)sync(s);}
+  catch(e){
+    if([401,404].includes(e.status)){token=null;localStorage.removeItem('nota-secreta:'+code);home();toast(e.message);}
+    else toast('Reconectando à mesa…');
+  }finally{polling=false;}
+}
+function sync(s){
+  const check=JSON.stringify(s);if(prev===check)return;prev=check;
+  const last=state;state=s;
+  if(last?.phase!==s.phase||last?.turn!==s.turn){
+    if(last)modal.close();focused=undefined;
+    if(s.active===s.me){tab='hand';sound(530);toast('Sua vez de explorar!');}
+  }
+  if(s.phase==='lobby'){
+    if(board){board.dispose();board=null;}
+    if(last?.phase!=='lobby'){
+      const me=s.players.find(q=>q.id===s.me);
+      pick={pawn:me.pawn??files.findIndex((_,i)=>!s.players.some(q=>q.pawn===i)),home:me.home??2,starter:me.starter??7};
+    }
+    lobby();return;
+  }
+  if(s.fight&&!last?.fight){modal.close();sound(170);}
+  if(s.fight?.last!==last?.fight?.last&&s.fight?.last)sound(120);
+  if(last?.fight&&!s.fight && s.phase==='expedition'){
+    const events=s.log.slice(0,5).filter(v=>!last.log.includes(v));
+    if(events.length)toast(events.slice(0,2).join(' · '));
+  }
+  if(last?.seats && last.turn===s.turn && !s.fight && s.phase==='expedition'){
+    const evolved=s.seats.find((q,i)=>q.team.some(u=>last.seats[i].team.some(old=>C[old.id].next===u.id)));
+    if(evolved&&fx){
+      const after=evolved.team.find(u=>last.seats.find(q=>q.id===evolved.id).team.some(old=>C[old.id].next===u.id));
+      const burst=document.createElement('div');burst.className='evolution';
+      burst.innerHTML=image('c'+after.id,'land')+'<small>EVOLUÇÃO NO SANTUÁRIO</small><h2>'+C[after.id].name+'</h2>';
+      document.body.append(burst);setTimeout(()=>burst.remove(),2200);
+    }
+  }
+  if(last?.serial!==s.serial&&last?.log?.[0]!==s.log[0]&&last?.turn===s.turn&&!s.fight&&!last?.fight)toast(s.log[0]);
+  game();
+}
+const invite=()=>`<button data-copy class="code" title="Copiar convite">Sala ${esc(code)} ⧉</button>`;
+function lobby(){
+  const s=state,me=s.players.find(q=>q.id===s.me),owner=s.host===s.me;
+  const taken=i=>s.players.some(q=>q.id!==s.me&&q.pawn===i);
+  if(taken(pick.pawn))pick.pawn=files.findIndex((_,i)=>!taken(i));
+  const ready=me.pawn!=null&&!changing;
+  screen.innerHTML=`<div class="lobby"><section class="panel"><small>ANTES DA JORNADA</small><h2>Escolha seu guardião</h2>
+  <div class="choices">${files.map((f,i)=>`<button data-pawn="${i}" aria-pressed="${pick.pawn===i}" ${taken(i)||ready?'disabled':''}>${image(f)}${titles[i]}</button>`).join('')}</div>
+  <h3>Seu primeiro vínculo</h3><div class="choices starters">${[7,4,2].map(i=>`<button data-starter="${i}" aria-pressed="${pick.starter===i}" ${ready?'disabled':''}>${image('c'+i)}<b>${C[i].name}</b><span>${C[i].el}</span></button>`).join('')}</div>
+  <p class="sub">${esc(pick.starter===4?C[4].a:C[pick.starter].p)}</p>
+  <h3>Santuário de partida</h3><div class="row">${[2,1].map(n=>`<button data-home="${n}" aria-pressed="${pick.home===n}" ${ready?'disabled':''}>${n===2?'Noroeste':'Sudeste'}</button>`).join('')}</div>
+  ${ready?'<button data-change>Alterar escolhas</button>':act('pick','Confirmar escolhas',pick,false,'gold')}</section>
+  <aside class="panel party">${image('portal','portal')}${invite()}<h2>Viajantes · ${s.players.length}/4</h2>
+  ${s.players.map(q=>`<div class="entry">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div></div>`).join('')}
+  <p>Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.</p>
+  ${owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
+}
+const abilities={
+  0:'Após vencer uma selvagem, guarde um Brilho para ativar Clarão (+2 dano) ou Rastro (+2 captura) ao acertar.',
+  1:'Revide +1 após sofrer dano. O primeiro acerto na selvagem deixa uma marca de +1 de captura até ela revidar.',
+  2:'Brasa de Revide · ao sofrer dano de uma selvagem, seu próximo golpe causa +1 uma vez por luta.',
+  3:'Passo de Raiz · terrenos fora da água custam 1. Alcança baú a até duas casas, com 1 passo adicional para a segunda casa.',
+  4:'Mão de Cipó · abra um baú vizinho por uma rota livre, uma vez por turno.',
+  5:'Guardião · ao defender contra um ataque na mata fechada em duelo, ganhe +2 de Poder. Abre baú vizinho.',
+  6:'Ignore o custo extra da água. Encanto com 8+ na água ou 9+ fora dela.',
+  7:C[7].p,8:'Ignore o custo extra da água. Encanto com 10+ no D12.',
+  24:'+1 de Poder em Água.',26:'Ignore adicionais de terreno. +1 de captura na equipe. Chame uma selvagem por turno fora do santuário.',
+  46:'Na liderança, compre 2 ações extras.',68:'Cada ação que gera movimento dá +1 passo. Abra caminhos por um turno.',70:'Repete a primeira disputa perdida.'
+};
+function creatureCard(u){
+  const c=C[u.id];
+  return `${image('c'+u.id,'land')}<small>${c.el} · ${u.hp?'EM PÉ':'DERROTADA'}</small><h2>${c.name}</h2>
+    <p>Poder ${c.stats[0]} · Resistência ${u.hp} · Esquiva ${c.stats[2]}</p>
+    <p>${abilities[u.id]||'Nesta prévia, combate com os atributos e a vantagem elemental.'}</p>
+    ${c.next!=null?`<p>Próxima forma · ${C[c.next].name} por ${C[c.next].up[1]} de Evolução e 1 de Compra no santuário.</p>`:''}`;
+}
+const itemInfo=i=>`${image('item'+i,'item')}<small>ENCANTO · ${items[i][1]} PONTOS</small><h2>${items[i][0]}</h2><p>${items[i][2]}</p><p class="warn">${items[i][3]}</p>`;
+function card(k,kind,index=0){
+  const [name,cost,pc,,rule]=cards[k];
+  return `<button class="card" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?cost+' ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':'Ação'}</span><b>${name}</b></button>`;
+}
+function detail(k,kind,index){
+  const p=mine(),[name,cost,pc,,rule]=cards[k],no=!myTurn();
+  let html=`<div class="detail">${image(k)}<div><small>${kind==='offer'?'OFERTA':kind==='shop'?'COMÉRCIO':'SUA CARTA'}</small><h2>${name}</h2>
+    ${pc?`<b>+${pc} de Compra ao jogar</b>`:''}<p>${rule}</p></div></div>`;
+  if(kind==='offer'){
+    const price=cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0);
+    html+=act('buy','Adquirir · '+price+' de Compra',{slot:index},no||p.pc<price,'gold');
+  }else if(kind==='shop')html+=act('trade','Comprar · '+cost+' ouro',{card:k},no||p.gold<cost,'gold');
+  else if(kind==='bag'&&k.startsWith('P')){
+    html+=k==='P-01'?p.team.map((u,i)=>act('drink','Curar '+C[u.id].name,{card:k,target:i},no||!u.hp)).join(''):act('drink','Beber poção',{card:k},no,'gold');
+  }else if(kind==='hand'){
+    function play(label,extra={}){return act('card',label,{card:k,...extra},no,'gold');}
+    if(k==='IN-10')html+=play('+1 passo',{choice:'mv'})+play('+1 de Compra',{choice:'pc'});
+    else if(k==='OF-31')html+=p.team.map((u,i)=>u.hp?play('Curar '+C[u.id].name,{target:i}):'').join('');
+    else{
+      html+=play('Jogar carta');
+      if(k==='IN-02'&&state.offer.length)html+='<p>Ou jogue e troque uma oferta</p>'+state.offer.map((x,i)=>play(cards[x][0],{swap:i})).join('');
+      if(['IN-05','OF-21','OF-22'].includes(k)&&p.hand.length>1)html+='<p>Ou use a seguinte carta para ativar o efeito</p>'+p.hand.map((x,i)=>i===index?'':play(cards[x][0],{other:x})).join('');
+      if(k==='OF-66'&&p.prep)html+=play('Jogar com Preparo',{choice:'prep'});
+    }
+  }
+  show(html);
+}
+function locationPanel(){
+  const s=state,p=mine(),i=focused??p.pos,on=i===p.pos,h=house(i),icon=h.icon,r=s.paths.find(l=>l.to===i);
+  const action=(a,label,cost,data={},off=false)=>act(a,label+(cost?' · '+cost+' ◈':''),data,!myTurn()||p.pc<cost||off,'gold');
+  let out=`<div class="spot">${image(icon)}<div><small>${on?'VOCÊ ESTÁ AQUI':r?'ROTA VIZINHA':'NO MAPA'}</small><h3>${place(i)}</h3></div></div>`;
+  if(!on){
+    out+=r?`<p>${terrains[r.type]} · ${r.cost} passo(s)${r.gate?' · '+(r.locked?'Exige ':'Liberada por ')+r.gate:''}</p>
+      ${action('walk',r.locked?'Rota bloqueada':p.mv<r.cost?'Faltam passos':'Caminhar até aqui',0,{to:i},r.locked||p.mv<r.cost)}`:'<p>Selecione uma casa vizinha para caminhar.</p>';
+    const reach=s.reach.find(t=>t.to===i);
+    if(reach&&s.piles[i]&&!s.visited.includes(i))out+=action('open','Mão de Cipó'+(reach.cost?' · 1 passo':''),1,{to:i},reach.cost>p.mv);
+    out+='<button data-spot="'+p.pos+'">Voltar à minha casa</button>';
+  }
+  if(s.goals.includes(i))out+=on?action('take',p.item==null?'Recolher encanto':'Você já leva um encanto',3,{},p.item!=null):'<p>✦ Encanto escondido · 3 de Compra</p>';
+  if(icon==='batalha-obrigatoria')out+='<p>Ao entrar, enfrente uma criatura selvagem.</p>';
+  if(s.piles[i]!=null)out+='<p>'+s.piles[i]+' recompensas disponíveis.</p>';
+  if(!on)return out;
+  if(icon==='santuario'){
+    out+=p.item!=null?action('deliver','Entregar encanto',1):'<p>Local seguro para evoluir e entregar encantos.</p>';
+    for(const [j,u] of p.team.entries()){
+      const c=C[u.id];if(!u.hp||c.next==null)continue;
+      const pe=+C[c.next].up[1];
+      out+=action('evolve','Evoluir para '+C[c.next].name+' · '+pe+' PE',1,{target:j},p.pe<pe);
+    }
+    if([27,63].every(k=>p.team.some(u=>u.id===k&&u.hp)))out+=action('fuse','Pastoreio Encantado',0);
+  }
+  if(icon==='descanso')out+=action('rest','Descansar e encerrar',1,{},p.remaining>0);
+  if(icon==='comerciante')out+=p.shop?'<button data-tab="bag">Ver banca</button>':action('shop','Ver mercadorias',1);
+  if(s.piles[i]&&!s.visited.includes(i))out+=action('open','Abrir tesouro',icon==='acampamento-abandonado'?1:2,{to:i});
+  if(s.pact)out+='<p>Decida o pacto no mapa.</p>';
+  if(s.drops[i]?.length)out+=action('recover','Recolher poção',1);
+  if(icon!=='santuario'){
+    for(const q of s.seats)if(q!==p&&q.pos===i&&!q.restoring)out+=action('challenge','Desafiar '+esc(q.name),1,{target:q.id});
+    if(p.team[0].id===26&&!p.used)out+=action('call','Chamar selvagem',0);
+  }
+  if(p.team[0].id===68&&!p.used)out+=action('open-path','Abrir caminhos',0);
+  return out;
+}
+function jarDecision(k){
+  const [,,n,a,z]=pact(k);
+  return '<section class="arena"><small>PRIMEIRA VISITA · RELÍQUIA DO JARRO</small><h2>'+n+'</h2><p>'+a+'</p><p class="warn">'+z+'</p>'+act('pact','Aceitar o pacto',{},false,'gold')+act('decline','Recusar e manter a recompensa')+'</section>';
+}
+function combat(){
+  const f=state.fight,p=mine(),a=seat(f.a),b=seat(f.b),u=a.team[0],v=b?.team[0]??f.wild;
+  const side=(q,t)=>`<div>${t?image('c'+t.id,'land'):image('batalha-obrigatoria','land')}<small>${q?esc(q.name):'SELVAGEM'}</small><h3>${t?C[t.id].name:'Encontro'}</h3>${t?stats(t):''}</div>`;
+  const choose=(choice,label,disabled=false)=>act('fight',label,{choice},disabled);
+  let controls='';
+  if(f.step==='fight'){
+    if(![f.a,f.b].includes(p.id)||f.chosen||f.forced)controls='<p>'+(f.forced?'Sob encanto. ':'')+'Aguardando as escolhas de combate…</p>';
+    else{
+      controls=choose('hit','Atacar · +1 Poder')+choose('guard','Defender · +2 Esquiva',p.relics.includes('RJ-05'))+
+        choose('run','Fugir · '+Math.min(12,f.n)+'/12',!f.canFlee||p.relics.includes('RJ-05'));
+      if(p.team[0].id===0&&p.team[0].glow)controls+=choose('flare','Clarão · +2 dano')+(f.b?'':choose('track','Rastro · +2 captura'));
+      if([6,8].includes(p.team[0].id))controls+=choose('charm','Enfeitiçar');
+      if(p.prep)controls+=choose('burst','Golpe preparado · +2 dano');
+      if(!f.fixed&&p.relics.includes('RJ-05'))controls+=choose('fixed','Fivela · atacar com 12');
+    }
+  }else if(f.who!==p.id)controls='Aguardando '+who(f.who)+'…';
+  else if(f.step==='capture')controls='<p>Vitória! Tentar captura · '+([15,18,26,34,70].includes(v.id)?'11 ou 12 naturais':'9 ou mais no D12')+'</p>'+
+    (p.team.length<3?choose('yes','Rolar D12'):p.team.map((t,i)=>choose(i,'Se capturar, liberar '+C[t.id].name)).join(''))+choose('stop','Seguir viagem');
+  else if(f.step==='refuse')controls=choose('no','Evitar com o Gorro')+choose('yes','Enfrentar');
+  else if(f.step==='tier')controls='<p>Você escolhe a forma da selvagem.</p>'+[1,2,3].slice(0,state.evolutions>=4?3:2).map(i=>choose(i,'Forma '+i)).join('');
+  else if(f.step==='continue')controls=p.team.map((t,i)=>t.hp?choose(i,'Continuar com '+C[t.id].name):'').join('')+choose('stop','Encerrar luta');
+  else if(f.step==='steal')controls=choose('yes','Roubar encanto · 1 ◈')+choose('no','Deixar com o rival');
+  return `<section class="arena"><small>${b?'DUELO':'ENCONTRO NA MATA'} · TROCA ${f.n}</small>
+  <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
+}
+function game(){
+  const s=state,p=mine(),turn=myTurn(),final=s.phase==='finished';
+  if(!$('#table')){
+    screen.innerHTML=`<section id="table"><div id="bar"></div>
+      <section class="surface"><div id="map">Abrindo a mata…</div>
+      <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt">Inclinar</button><button data-legend>Legenda</button></div>
+      <div id="center"></div></section><aside class="panel rail" id="rail"></aside>
+      <section class="tray panel" id="tray"></section></section>`;
+    if(!loading){loading=true;
+      import('./mesa.js').then(m=>m.mountMap($('#map'),i=>{focused=i;game();if(innerWidth<931&&!state.fight)show(locationPanel());})).then(m=>{
+        board=m;loading=false;board.update(state,focused);if(innerWidth<700)m.control('focus');
+        if(m.flat){$('[data-cam=tilt]').hidden=true;toast('Vista plana ativa · WebGL indisponível');}
+      }).catch(e=>{loading=false;console.error(e);$('#map').textContent='Não foi possível abrir o mapa. Recarregue a página.';});
+    }
+  }
+  board?.update(s,focused);
+  $('#bar').innerHTML=`${invite()}<strong>${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
+    <div class="resources">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value])=>`<span title="${name}">${i} <b>${value}</b> ${name}</span>`).join('')}</div>`;
+  $('#center').innerHTML=final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?`<section class="arena"><h3>Topo do baralho</h3><p>${cards[p.top][0]}</p>${act('peek','Manter no topo')}${act('peek','Colocar no fundo',{choice:'bottom'})}</section>`:'';
+  $('#rail').innerHTML=`<small>ENTREGUE 3 ENCANTOS</small>
+    ${s.seats.map((q,i)=>`<button class="player ${q.id===s.active?'active':''}" data-seat="${i}">${image(files[q.pawn])}<div><b>${esc(q.name)}${q.id===s.me?' · você':''}</b><span>${q.restoring?'Recuperando':C[q.team[0].id].name} · ${q.hp} ♥</span></div><b>${q.delivered.length}/3<span>${s.players[i].score} pts</span></b>${q.item!=null?image('item'+q.item):''}</button>`).join('')}
+    ${p.item!=null?`<button data-item="${p.item}">${items[p.item][0]} ${p.item===1?'· '+Math.min(8,p.expiry)+' turnos':'· '+items[p.item][1]+' pts'}</button>`:''}
+    <div id="location">${locationPanel()}</div>
+    <div class="routes">${s.paths.map(r=>`<button data-spot="${r.to}" aria-pressed="${r.to===focused}">${image(house(r.to).icon)}<div>${place(r.to)}<span>${terrains[r.type]}${r.gate?' · '+r.gate:''}</span></div><strong>${r.locked?'🔒':r.cost+' ➤'}</strong></button>`).join('')}</div>
+    ${turn?act('end',p.remaining?'Use a mão · '+p.remaining:'Encerrar turno',{},!!p.remaining,'gold'):''}`;
+  let body='';
+  if(tab==='hand')body=`<div class="cards">${p.hand.map((k,i)=>card(k,'hand',i)).join('')||`<p>${turn?'Mão resolvida. Use os recursos restantes ou encerre o turno.':'Suas cartas chegam no início do seu turno.'}</p>`}</div>`;
+  if(tab==='offer')body='<div class="cards">'+s.offer.map((k,i)=>card(k,'offer',i)).join('')+'</div>';
+  if(tab==='team')body='<div class="cards">'+p.team.map((u,i)=>`<button class="unit" data-unit="${i}">${image('c'+u.id,'land')}<b>${i===0?'✦ ':''}${C[u.id].name}</b><span>${stats(u)}</span></button>`).join('')+'</div>';
+  if(tab==='bag')body=`${p.shop?'<h3>Na banca · pague em ouro</h3><div class="cards">'+p.shop.map(k=>card(k,'shop')).join('')+'</div>':''}
+    <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
+  if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
+  $('#tray').innerHTML=`<div class="tabs">${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas',team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${n}</button>`).join('')}<span>Baralho ${p.deck} · Descarte ${p.discard}</span></div>
+    ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(!audio&&window.AudioContext&&fx)audio=new AudioContext();
+  const d=b.dataset;
+  if('effects'===b.id){fx=!fx;localStorage.setItem('sete-fx',fx?'on':'off');effects();}
+  if('how'in d)show($('#rules').innerHTML);
+  if('close'in d)modal.close();
+  if('copy'in d){try{await navigator.clipboard.writeText(location.href);toast('Link de convite copiado!');}catch{show('<p>'+esc(location.href)+'</p>');}}
+  if(d.do)send(d.do,JSON.parse(d.info));
+  if('change'in d){changing=true;lobby();}
+  for(const attr of ['pawn','home','starter'])if(attr in d){pick[attr]=+d[attr];lobby();}
+  if(d.cam)board?.control(d.cam);
+  if('legend'in d)show('<h2>Trilhas e casas</h2><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>O ponto de interrogação indica um dos sete encantos ocultos.</p>');
+  if(d.spot){focused=+d.spot;game();if(innerWidth<931)show(locationPanel());}
+  if(d.tab){tab=d.tab;game();}
+  if(d.card)detail(d.card,d.kind,+d.index);
+  if(d.item)show(itemInfo(+d.item));
+  if(d.pact){const [,,n,a,z]=pact(d.pact);show(`<h2>${n}</h2><p>${a}</p><p class="warn">${z}</p>${state.pact===d.pact?act('pact','Aceitar para sempre',{},!myTurn(),'gold'):''}`);}
+  if(d.unit){const u=mine().team[+d.unit];show(creatureCard(u)+(+d.unit?act('swap','Assumir liderança',{target:+d.unit},!myTurn()||mine().changed||!u.hp,'gold'):''));}
+  if(d.seat){const p=state.seats[+d.seat];show(`<h2>${esc(p.name)}</h2><p>${place(p.pos)} · ${p.gold} ouro · ${p.pe} PE</p>${p.item!=null?itemInfo(p.item):''}<h3>Entregas</h3>${p.delivered.map(i=>items[i][0]).join(' · ')||'Nenhuma'}${p.team.map(creatureCard).join('')}`);}
+});
+if(/^[A-Z0-9]{6}$/.test(code))token=localStorage.getItem('nota-secreta:'+code);
+home();if(token)poll();setInterval(poll,1350);document.addEventListener('visibilitychange',poll);

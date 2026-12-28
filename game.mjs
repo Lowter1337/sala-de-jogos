@@ -1,3 +1,4 @@
+import { seteView, seteAct } from './sete.mjs';
 import { eightAct, eightView } from './oito-naipes.mjs';
 import { alibiAct, alibiView } from './alibis.mjs';
 import { feiraAct, feiraView } from './feira.mjs';
@@ -25,6 +26,7 @@ import { themedNote } from './thematic-decks.mjs';
 import { noteQuestionKey, noteQuestionRepeated } from './public/text-match.mjs';
 
 export function roomGame(game) {
+  if (game === 'sete-encantos') return game;
   if (game === 'cidade-dorme' || game === 'desenha-e-distorce' || game === 'noite-de-jogos' || game === 'operacao-gambiarra' || game === 'feira-da-madrugada' || game === 'arquivo-de-alibis') return game;
   if (game === 'atlas-dos-vinculos' || game === 'mesa-dos-oito-naipes') return game;
   return ['resposta-falsa', 'quem-sou-eu', 'palavra-proibida', 'respostas-sem-perguntas', 'duvido', 'impostor', 'jogo-do-limite',
@@ -37,6 +39,7 @@ function votingGame(game) {
 }
 
 export function roomCapacity(room) {
+  if (room.game === 'sete-encantos') return 4;
   if (room.game === 'mesa-dos-oito-naipes') return 2;
   if (room.game === 'arquivo-de-alibis') return 8;
   if (room.game === 'noite-de-jogos') return room.night?.capacity ?? 10;
@@ -178,6 +181,7 @@ function noteSuggestions(room, player, history) {
   return suggestions;
 }
 export function view(room, player) {
+  if (room.game === 'sete-encantos') return seteView(room, player);
   const state = gameView(room, player);
   if (room.openingAt > Date.now()) state.openingAt = room.openingAt;
   const themeLobby = lobbyThemeView(room, state.categories, player);
@@ -296,6 +300,7 @@ function gameView(room, player) {
 }
 
 export function act(room, player, data) {
+  if (room.game === 'sete-encantos') return seteAct(room, player, data, { requireGame, randomInt });
   const before = room.phase === 'lobby' ? null : view(room, player);
   // Duel views can project a timeout award before an action commits it.
   const beforeBoard = before && committedScoreboard(room, before, player);
