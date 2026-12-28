@@ -532,7 +532,7 @@ function battleCard(index){
 }
 function arenaPanel(units,title,controls,desc){
   const side=t=>`<div><button data-battle="${units.indexOf(t)}" data-profile="${t.id}" aria-label="Habilidades de ${C[t.id].name}">${image('c'+t.id)}</button><div><small>${esc(t.name)}</small><h3>${C[t.id].name}</h3>${stats(t).replace('♥ '+t.hp,'♥ <span class="health">'+t.hp+'</span>')}<meter min="0" max="${Math.max(t.hp,C[t.id].stats[1])}" value="${t.hp}"></meter>${badges(t)}</div></div>`;
-  return `<section class="arena combat"><small>${title}</small>
+  return `<section class="arena combat"><small>${title} <span data-biome></span></small>
     ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
     <div class="duelHeads">${side(units[0])}${side(units[1])}</div>
     <div class="ring3d"></div>
@@ -586,8 +586,8 @@ function combat(){
   else if(f.step==='tier')controls='<p>Você escolhe a forma da selvagem.</p>'+[1,2,3].slice(0,state.evolutions>=4?3:2).map(i=>choose(i,'Forma '+i)).join('');
   else if(f.step==='continue')controls=p.team.map((t,i)=>t.hp?choose(i,'Continuar com '+C[t.id].name):'').join('')+choose('stop','Encerrar luta');
   else if(f.step==='steal')controls=choose('yes','Roubar encanto · 1 ◈')+choose('no','Deixar com o rival');
-  if(v)return arenaPanel([{...u,name:a.name},{...v,name:b?.name||'Selvagem'}],(b?'DUELO':'ENCONTRO NA MATA')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
-  return `<section class="arena"><small>${b?'DUELO':'ENCONTRO NA MATA'} · TROCA ${f.n}</small>
+  if(v)return arenaPanel([{...u,name:a.name},{...v,name:b?.name||'Selvagem'}],(b?'DUELO':'ENCONTRO SELVAGEM')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
+  return `<section class="arena"><small>${b?'DUELO':'ENCONTRO SELVAGEM'} · TROCA ${f.n}</small>
   <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
 }
 const sumCards=counts=>Object.values(counts).reduce((total,n)=>total+n,0);
@@ -782,7 +782,7 @@ function game(){
       if(!ring.isConnected)return;
       duel=module;
       try{
-        duel.arena(ring,units,event,finish,battleAudio);
+        duel.arena(ring,units,event,finish,battleAudio,event?.house??s.fight?.house);
         if(!fx&&s.exchange&&s.exchange.id===s.serial&&$('.combat .blow')){
           $('.combat .blow').textContent=s.exchange.rolls.map(r=>duel.rollText(r,s.exchange)).join(' · ')+' · '+duel.outcome(s.exchange);
         }

@@ -365,7 +365,7 @@ const sete = (() => {
       turn:g.turn,serial:g.serial,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
-      fight:f && {scout:f.step==='arrange'&&f.who===id?g.wild[f.pile].slice(-2).reverse():undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
+      fight:f && {house:f.target??g.seats.find(p=>p.id===f.a)?.pos,scout:f.step==='arrange'&&f.who===id?g.wild[f.pile].slice(-2).reverse():undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
@@ -833,7 +833,7 @@ const sete = (() => {
     }
     // Only resolved rolls are public. Keep the last exchange even after endFight.
     function exchange(f,a,b){
-      return g.exchange={id:g.serial+1,n:f.n,units:[a,b].map(q=>({id:leader(q).id,hp:leader(q).hp,name:q.name})),rolls:[]};
+      return g.exchange={id:g.serial+1,n:f.n,house:f.target??a.pos,units:[a,b].map(q=>({id:leader(q).id,hp:leader(q).hp,name:q.name})),rolls:[]};
     }
     function resolve(f){
       const a=seat(f.a),other=seat(f.b),where=at[f.target??a.pos];
@@ -843,7 +843,7 @@ const sete = (() => {
       Object.assign(a,result.a);
       if(other)Object.assign(other,result.b);
       g.fight=f=result.f;if(!other)f.wild=result.b.team[0];
-      g.exchange=result.event;log(g,f.last);
+      g.exchange={...result.event,house:where.id};log(g,f.last);
       if(result.event.escape!=null){endFight(f);return}
       const fallen=[a,other].filter(q=>q&&(!leader(q).hp||!q.hp));
       if(f.persist&&f.n===2&&!fallen.length&&(!f.wild||f.wild.hp)&&leader(a).hp===1){heal(a,leader(a),1);f.persist=false;result.event.after[0]=leader(a).hp}

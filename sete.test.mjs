@@ -954,3 +954,24 @@ test('Carretel, fita e selo · fundos e custo impresso da reposição',()=>{
   g.offer[0]='OF-01';g.stock.push('OF-30');const before=p.pc;
   play('card',{card:'IN-02',swap:0});assert.equal(p.pc,before+1);
 });
+
+test('arena usa a casa remota do Curupira e mantém o cenário após a fuga',()=>{
+  const {g,current,state,play}=start(),a=current(),b=g.seats.find(q=>q!==a);
+  a.pos=61;b.pos=15;a.pc=2;a.team=[{id:5,hp:8}];
+  play('remote',{target:b.id,to:15});
+  assert.equal(state().fight.house,15);
+  assert.equal(state(b).fight.house,15);
+  g.fight.n=12;
+  play('fight',{choice:'run'});play('fight',{choice:'guard'},b);
+  assert.equal(state().fight,undefined);
+  assert.equal(state().exchange.house,15);
+  assert.equal(a.pos,61);
+});
+
+test('arena de encontro selvagem usa a casa do encontro à distância',()=>{
+  const {current,state,play}=start(),a=current();
+  a.pos=61;a.team=[{id:5,hp:8}];
+  play('remote',{to:15});
+  assert.equal(state().fight.house,15);
+  assert.equal(a.pos,61);
+});

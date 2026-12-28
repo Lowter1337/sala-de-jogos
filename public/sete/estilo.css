@@ -521,3 +521,8 @@ header nav button,.tools button,.tabs button,#modal button,.lobby .row button { 
  }
  #table:not(.wideMap) .surface { height:clamp(390px,82vw,540px) }
 }
+
+.arena.combat [data-biome]:not(:empty){color:var(--biome);white-space:nowrap}
+.arena.combat [data-biome]:not(:empty)::before{content:' · '}
+.combat .ring3d{border-color:var(--biome,#988457)}
+.combat .ring3d.flatDuel{background-image:url('/sete/biomas.png');background-size:100% 400%}
