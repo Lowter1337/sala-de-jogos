@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#27183d">
   <title>Sala de Jogos</title>
+  <link rel="icon" href="/dado.svg">
+  <meta name="description" content="Escolha um dos 23 jogos, convide a turma pelo link ou entre em uma sala aberta. Jogue pelo celular ou computador.">
   <link rel="stylesheet" href="/clube.css">
   <link rel="preload" as="image" href="/midia/jogos/mesa-sala.webp">
   <script src="/sala-presentation.js" defer></script>
@@ -81,6 +83,7 @@
     <section id="jogos" class="catalog-games" aria-labelledby="games-title">
     <div class="section-heading">
       <h2><span id="games-title">Todos os jogos</span> <small id="total" aria-live="polite"></small></h2>
+      <button class="outline" id="random-saved" hidden>Sortear favorito</button>
       <div class="filters">
         <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo"></label>
         <select id="size" aria-label="Quantidade de jogadores"><option value="">Jogadores</option></select>
@@ -97,21 +100,21 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="arquivo-de-alibis">
-        <img class="game-cover" src="/midia/jogos/mesa-arquivo-de-alibis.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-arquivo-de-alibis.webp" srcset="/midia/jogos/mini-mesa-arquivo-de-alibis.webp 432w, /midia/jogos/mesa-arquivo-de-alibis.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content"><p class="eyebrow">4, 6 ou 8 pessoas · Dedução em equipes</p><h2>Arquivo de Álibis</h2>
           <p class="muted">Investigue o mapa e prove qual pista contradiz o depoimento do suspeito.</p>
           <a class="primary play-link" href="/arquivo-de-alibis">Jogar Arquivo de Álibis</a>
         </div>
       </article>
       <article class="panel game-card" data-game-card="feira-da-madrugada">
-        <img class="game-cover" src="/midia/jogos/mesa-feira-da-madrugada.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-feira-da-madrugada.webp" srcset="/midia/jogos/mini-mesa-feira-da-madrugada.webp 432w, /midia/jogos/mesa-feira-da-madrugada.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content"><p class="eyebrow">3–6 pessoas · Negociação</p><h2>Feira da Madrugada</h2>
           <p class="muted">Negocie produtos e moedas, acompanhe os preços e cumpra suas encomendas secretas.</p>
           <a class="primary play-link" href="/feira-da-madrugada">Jogar Feira da Madrugada</a>
         </div>
       </article>
       <article class="panel game-card" data-game-card="operacao-gambiarra">
-        <img class="game-cover" src="/midia/jogos/mesa-operacao-gambiarra.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-operacao-gambiarra.webp" srcset="/midia/jogos/mini-mesa-operacao-gambiarra.webp 432w, /midia/jogos/mesa-operacao-gambiarra.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">3–6 pessoas · Cooperação</p><h2>Operação Gambiarra</h2>
           <p class="muted">Dividam as pistas, unam as peças e concluam a missão antes que o cronômetro zere.</p>
@@ -119,14 +122,14 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="noite-de-jogos">
-        <img class="game-cover" src="/midia/jogos/mesa-noite-de-jogos.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-noite-de-jogos.webp" srcset="/midia/jogos/mini-mesa-noite-de-jogos.webp 432w, /midia/jogos/mesa-noite-de-jogos.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content"><p class="eyebrow">Vários jogos na mesma sala</p><h2>Noite de Jogos</h2>
           <p class="muted">Escolha a sequência, convide seus amigos uma vez e dispute um placar geral.</p>
           <a class="primary play-link" href="/noite-de-jogos">Montar uma Noite de Jogos</a>
         </div>
       </article>
       <article class="panel game-card" data-game-card="desenha-e-distorce">
-        <img class="game-cover" src="/midia/jogos/mesa-desenha-e-distorce.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-desenha-e-distorce.webp" srcset="/midia/jogos/mini-mesa-desenha-e-distorce.webp 432w, /midia/jogos/mesa-desenha-e-distorce.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">4–10 pessoas · Desenho e humor</p>
           <h2>Desenha e Distorce</h2>
@@ -135,7 +138,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="cidade-dorme">
-        <img class="game-cover" src="/midia/jogos/capa-cidade-dorme.jpg" alt="" width="768" height="512" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-cidade-dorme.webp" srcset="/midia/jogos/mini-mesa-cidade-dorme.webp 432w, /midia/jogos/mesa-cidade-dorme.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">4–10 pessoas · Dedução social</p>
           <h2>Cidade Dorme</h2>
@@ -144,7 +147,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="mesa-dos-oito-naipes">
-        <img class="game-cover" src="/midia/jogos/mesa-mesa-dos-oito-naipes.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-mesa-dos-oito-naipes.webp" srcset="/midia/jogos/mini-mesa-mesa-dos-oito-naipes.webp 432w, /midia/jogos/mesa-mesa-dos-oito-naipes.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2 pessoas</p>
           <h2>Mesa dos Oito Naipes</h2>
@@ -153,7 +156,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="nota-secreta">
-        <img class="game-cover" src="/midia/jogos/mesa-nota-secreta.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-nota-secreta.webp" srcset="/midia/jogos/mini-mesa-nota-secreta.webp 432w, /midia/jogos/mesa-nota-secreta.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–10 pessoas</p>
           <h2>Nota Secreta</h2>
@@ -162,7 +165,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="resposta-falsa">
-        <img class="game-cover" src="/midia/jogos/capa-resposta-falsa.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-resposta-falsa.webp" srcset="/midia/jogos/mini-mesa-resposta-falsa.webp 432w, /midia/jogos/mesa-resposta-falsa.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">3–8 pessoas</p>
           <h2>Resposta Falsa</h2>
@@ -171,7 +174,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="quem-sou-eu">
-        <img class="game-cover" src="/midia/jogos/capa-quem-sou-eu.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-quem-sou-eu.webp" srcset="/midia/jogos/mini-mesa-quem-sou-eu.webp 432w, /midia/jogos/mesa-quem-sou-eu.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–10 pessoas</p>
           <h2>Quem Sou Eu?</h2>
@@ -180,7 +183,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="palavra-proibida">
-        <img class="game-cover" src="/midia/jogos/mesa-palavra-proibida.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-palavra-proibida.webp" srcset="/midia/jogos/mini-mesa-palavra-proibida.webp 432w, /midia/jogos/mesa-palavra-proibida.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–10 pessoas</p>
           <h2>Palavra Proibida</h2>
@@ -189,7 +192,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="respostas-sem-perguntas">
-        <img class="game-cover" src="/midia/jogos/capa-respostas-sem-perguntas.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-respostas-sem-perguntas.webp" srcset="/midia/jogos/mini-mesa-respostas-sem-perguntas.webp 432w, /midia/jogos/mesa-respostas-sem-perguntas.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–8 pessoas</p>
           <h2>Respostas Sem Perguntas</h2>
@@ -198,7 +201,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="duvido">
-        <img class="game-cover" src="/midia/jogos/capa-duvido.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-duvido.webp" srcset="/midia/jogos/mini-mesa-duvido.webp 432w, /midia/jogos/mesa-duvido.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">3–8 pessoas</p>
           <h2>Duvido</h2>
@@ -207,7 +210,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="impostor">
-        <img class="game-cover" src="/midia/jogos/mesa-impostor.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-impostor.webp" srcset="/midia/jogos/mini-mesa-impostor.webp 432w, /midia/jogos/mesa-impostor.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">4–8 pessoas</p>
           <h2>Impostor</h2>
@@ -216,7 +219,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="jogo-do-limite">
-        <img class="game-cover" src="/midia/jogos/capa-jogo-do-limite.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-jogo-do-limite.webp" srcset="/midia/jogos/mini-mesa-jogo-do-limite.webp 432w, /midia/jogos/mesa-jogo-do-limite.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–10 pessoas</p>
           <h2>Jogo do Limite</h2>
@@ -225,7 +228,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="top-5">
-        <img class="game-cover" src="/midia/jogos/capa-top-5.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-top-5.webp" srcset="/midia/jogos/mini-mesa-top-5.webp 432w, /midia/jogos/mesa-top-5.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">4, 6 ou 8 pessoas</p>
           <h2>Jogo do Top 5</h2>
@@ -234,7 +237,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="leilao-de-conhecimento">
-        <img class="game-cover" src="/midia/jogos/capa-leilao-de-conhecimento.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-leilao-de-conhecimento.webp" srcset="/midia/jogos/mini-mesa-leilao-de-conhecimento.webp 432w, /midia/jogos/mesa-leilao-de-conhecimento.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–8 pessoas</p>
           <h2>Leilão de Conhecimento</h2>
@@ -243,7 +246,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="quem-mente-melhor">
-        <img class="game-cover" src="/midia/jogos/capa-quem-mente-melhor.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-quem-mente-melhor.webp" srcset="/midia/jogos/mini-mesa-quem-mente-melhor.webp 432w, /midia/jogos/mesa-quem-mente-melhor.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">3–8 pessoas</p>
           <h2>Quem Mente Melhor?</h2>
@@ -252,7 +255,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="expedicao-ao-arquivo">
-        <img class="game-cover" src="/midia/jogos/mesa-expedicao-ao-arquivo.webp" alt="" width="880" height="496" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-expedicao-ao-arquivo.webp" srcset="/midia/jogos/mini-mesa-expedicao-ao-arquivo.webp 432w, /midia/jogos/mesa-expedicao-ao-arquivo.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–8 pessoas</p>
           <h2>Expedição ao Arquivo</h2>
@@ -261,7 +264,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="o-intruso">
-        <img class="game-cover" src="/midia/jogos/capa-o-intruso.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-o-intruso.webp" srcset="/midia/jogos/mini-mesa-o-intruso.webp 432w, /midia/jogos/mesa-o-intruso.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–8 pessoas</p>
           <h2>O Intruso</h2>
@@ -270,7 +273,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="linha-do-tempo">
-        <img class="game-cover" src="/midia/jogos/capa-linha-do-tempo.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-linha-do-tempo.webp" srcset="/midia/jogos/mini-mesa-linha-do-tempo.webp 432w, /midia/jogos/mesa-linha-do-tempo.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–8 pessoas</p>
           <h2>Linha do Tempo</h2>
@@ -279,7 +282,7 @@
         </div>
       </article>
       <article class="panel game-card" data-game-card="corrida-das-pistas">
-        <img class="game-cover" src="/midia/jogos/capa-corrida-das-pistas.webp" alt="" width="384" height="384" loading="lazy">
+        <img class="game-cover" src="/midia/jogos/mini-mesa-corrida-das-pistas.webp" srcset="/midia/jogos/mini-mesa-corrida-das-pistas.webp 432w, /midia/jogos/mesa-corrida-das-pistas.webp 880w" sizes="(max-width:365px) 92vw,(max-width:850px) 45vw,(max-width:1080px) 30vw,290px" decoding="async" alt="" width="880" height="496" loading="lazy">
         <div class="card-content">
           <p class="eyebrow">2–8 pessoas</p>
           <h2>Corrida das Pistas</h2>

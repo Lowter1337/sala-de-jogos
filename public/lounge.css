@@ -152,3 +152,56 @@ body:has(.waiting-room) main { padding-top:24px }
 @media(max-width:440px) {
   header:has(#mix):has(.live-badge:not([hidden])) nav { width:100%; justify-content:space-between }
 }
+
+.kit-tools { display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 }
+#game .kit-tools .text-button { width:auto; min-height:38px; padding:7px 10px; border:1px solid #28153533; border-radius:12px; background:#ffffffb3; font-size:14px; color:#482e59 }
+#game .kit-tools .text-button:hover { color:white; background:#462553; text-decoration:none }
+#kit-status:not(:empty) { display:block; margin-bottom:10px; font-size:14px; font-weight:600 }
+@media(max-width:600px) {
+ .waiting-room .room-settings:has(#note-rounds) { display:block }
+ .waiting-room .room-settings select { width:100%; min-width:0 }
+}
+
+#game .round-theme-art { height:clamp(96px,10vw,128px); background:var(--club-stage); border-bottom:4px solid var(--club-accent) }
+#game .round-theme-art img { width:60%; height:100%; object-fit:cover; object-position:center }
+#game .round-theme-art:after { background:linear-gradient(90deg,var(--club-stage) 40%,transparent 79%),repeating-linear-gradient(127deg,#fff1 0 1px,transparent 1px 15px) }
+.round-caption { position:absolute; z-index:1; display:grid; top:0; left:0; height:100%; width:61%; align-content:center; justify-items:start; padding:0 clamp(16px,3.8vw,32px); gap:12px; font:700 clamp(20px,2.4vw,32px)/1.05 Georgia,serif; letter-spacing:-.035em; color:#fffaf3; text-shadow:0 2px 8px #150a258f; overflow-wrap:anywhere }
+.round-caption progress { display:block; width:min(140px,95%); height:6px; appearance:none; background:#fff3; border:none; border-radius:10px; overflow:hidden; accent-color:var(--club-accent) }
+.round-caption progress::-webkit-progress-bar { background:#ffffff22 }
+.round-caption progress::-webkit-progress-value { background:var(--club-accent); border-radius:10px }
+.round-caption progress::-moz-progress-bar { background:var(--club-accent) }
+#game:not(.waiting-room) .game-main-content>.eyebrow { color:var(--club-stage) }
+#game .answer-options .secondary { text-align:left; line-height:1.3; min-height:48px; transition:box-shadow .18s,background .18s }
+#game .answer-options .secondary:enabled:hover { box-shadow:0 3px 0 #13072733; border-color:var(--club-stage) }
+#game .answer-options .secondary[aria-pressed="true"] { color:#faf9ff; background:var(--club-stage); box-shadow:0 0 0 3px var(--club-accent) }
+@media(max-width:500px) {
+ .round-caption { font-size:clamp(16px,4.8vw,21px); padding:0 12px }
+ #game .round-theme-art { height:90px }
+ body:has(#home[hidden]) main { padding-top:18px }
+}
+
+
+#game.waiting-room .game-sidebar li { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.seat-icon { display:grid; place-items:center; flex:none; width:33px; height:33px; border-radius:50%; background:var(--club-accent); color:#221331; font-weight:800 }
+.waiting-room .seat-icon+span { flex:1; font-size:.93rem }
+.waiting-room [data-live-seat],.party [data-live-seat] { display:inline-flex; align-items:center; gap:5px; font:600 12px/1.25 "Segoe UI",sans-serif; letter-spacing:0; color:#685e60; margin-left:auto; text-transform:none }
+[data-live-seat]:before { content:""; display:inline-block; width:7px; height:7px; background:currentColor; border-radius:50% }
+.waiting-room [data-live-seat].is-online { color:#196343 }
+.party [data-live-seat] { color:#c6bcb6 }
+.party [data-live-seat].is-online { color:#aaf7b5 }
+.party .entry { flex-wrap:wrap; overflow-wrap:anywhere }
+.party .entry>div { min-width:0; flex:1 1 95px }
+@media(min-width:1000px) {
+ #game.waiting-room .game-sidebar { position:sticky; top:18px; max-height:calc(100vh - 36px); overflow-y:auto }
+}
+@media(max-width:450px) {
+  .waiting-room .theme-picker .theme-options { grid-template-columns:1fr }
+}
+
+
+@media(max-width:760px) {
+  body:has(#home) header .site-nav { position:relative; z-index:35 }
+  body:has(#home) header .site-nav .live-audio { position:static }
+  body:has(#home) header .site-nav .live-audio>div { top:100%; right:0; width:min(100%,245px) }
+  body:has(#home) .live-audio label.sala-turn-toggle { white-space:nowrap }
+}

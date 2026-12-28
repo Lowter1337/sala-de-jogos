@@ -10,6 +10,7 @@ const oitoNaipesCards = ['pendulo', 'osso', 'sangue', 'cova', 'cadeado', 'faca',
   ['a', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'j', 'q', 'k'].map(rank => suit + '-' + rank));
 
 export const assets = [
+  ['/dado.svg','dado.svg','image/svg+xml'],
   ['/convite-qr.js','convite-qr.js','text/javascript'],
   ["/lounge.js","lounge.js","text/javascript"],
   ["/lounge.css","lounge.css","text/css"],
@@ -25,8 +26,21 @@ export const assets = [
     "mesa-nota-secreta.webp",
     "mesa-operacao-gambiarra.webp",
     "mesa-palavra-proibida.webp",
+    "mesa-quem-sou-eu.webp",
+    "mesa-resposta-falsa.webp",
+    "mesa-duvido.webp",
+    "mesa-respostas-sem-perguntas.webp",
+    "mesa-jogo-do-limite.webp",
+    "mesa-top-5.webp",
+    "mesa-leilao-de-conhecimento.webp",
+    "mesa-quem-mente-melhor.webp",
+    "mesa-o-intruso.webp",
+    "mesa-linha-do-tempo.webp",
+    "mesa-corrida-das-pistas.webp",
+    "mesa-cidade-dorme.webp",
     "mesa-sala.webp"
-].map(file => ["/midia/jogos/"+file,"midia/jogos/"+file,"image/webp"]),
+  ].flatMap(file => file === 'mesa-sala.webp' ? [file] : [file, 'mini-' + file])
+    .map(file => ['/midia/jogos/'+file, 'midia/jogos/'+file, 'image/webp']),
   ['/sete-encantos','sete/index.html','text/html'],
   ...[...seteFiles,'jogo.js','mesa.js','mata.js','arena.js','sons.js','musica.js','mata.mp3','duelo.mp3','estilo.css'].map(f=>['/sete/'+f,'sete/'+f,f.endsWith('.mp3')?'audio/mpeg':f.endsWith('.webp')?'image/webp':f.endsWith('.css')?'text/css':f.endsWith('.txt')?'text/plain':'text/javascript']),
   ['/mesa-dos-oito-naipes', 'oito-naipes-duelo.html', 'text/html'],

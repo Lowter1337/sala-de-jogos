@@ -6,7 +6,10 @@ function refreshResumeRoom() {
   const game = url && new URL(url, location.href).pathname.slice(1);
   const listed = gameNames.has(game);
   resumeRoom.hidden = !listed;
-  if (listed) resumeRoom.href = url;
+  if (listed) {
+    resumeRoom.href = url;
+    resumeRoom.title = 'Voltar a '+gameNames.get(game);
+  }
   else resumeRoom.removeAttribute('href');
 }
 window.addEventListener('pageshow', refreshResumeRoom);
@@ -55,20 +58,26 @@ const games = [...document.querySelectorAll('[data-game-card]')].map(el => {
     filterGames();
   };
   el.append(btn);
+  const seats = document.createElement('a');
+  seats.className = 'seats';
+  seats.href = '/?jogo='+encodeURIComponent(key)+'#salas';
+  seats.hidden = true;
+  el.append(seats);
   const link = el.querySelector('.play-link');
   link.setAttribute('aria-label','Jogar '+gameNames.get(key));
   link.textContent = 'Jogar  →';
-  return {key,el,btn,labels,keywords,accept:n=>numbers.length===3?numbers.includes(n):n>=numbers[0] && n<=numbers.at(-1)};
+  return {key,el,btn,seats,labels,keywords,accept:n=>numbers.length===3?numbers.includes(n):n>=numbers[0] && n<=numbers.at(-1)};
 });
 let visibleGames, picked;
 function filterGames() {
   const onlySaved = location.hash === '#favoritos';
+  const term = normalize(search.value);
   visibleGames = games.filter(({key,el,btn,labels,keywords,accept})=>{
     const fav = saved.has(key);
     btn.setAttribute('aria-pressed',fav);
     btn.title = (fav?'Remover dos favoritos · ':'Favoritar · ')+gameNames.get(key);
     btn.setAttribute('aria-label',btn.title);
-    el.hidden = (onlySaved&&!fav) || !keywords.includes(normalize(search.value)) ||
+    el.hidden = (onlySaved&&!fav) || !keywords.includes(term) ||
       (category.value && !labels.includes(category.value)) || (size.value && !accept(+size.value));
     return !el.hidden;
   });
@@ -78,6 +87,7 @@ function filterGames() {
   find('#empty p').textContent = onlySaved&&!saved.size ? 'Toque no coração de um jogo para guardar seus favoritos aqui.' : 'Nenhum jogo encontrado com esses filtros.';
   find('#empty button').textContent = onlySaved&&!saved.size ? 'Ver todos os jogos' : 'Limpar filtros';
   find('#random').disabled = !visibleGames.length;
+  find('#random-saved').hidden = !onlySaved || !visibleGames.length;
 }
 find('#empty button').onclick = () => {
   size.value = category.value = search.value = '';
@@ -92,12 +102,13 @@ function drawGame() {
   picked = options[Math.floor(Math.random()*options.length)];
   const card = picked.el.cloneNode(true);
   card.querySelector('.save').remove();
+  card.querySelector('.seats').remove();
   card.removeAttribute('data-game-card');
   pick.querySelector('div').replaceChildren(card);
   pick.querySelector('.outline').hidden = visibleGames.length===1;
   if(!pick.open) pick.showModal();
 }
-find('#random').onclick = pick.querySelector('.outline').onclick = drawGame;
+find('#random').onclick = find('#random-saved').onclick = pick.querySelector('.outline').onclick = drawGame;
 function switchPage() {
   const hash = ['#salas','#online','#favoritos'].includes(location.hash)?location.hash:'#jogos';
   for (const link of document.querySelectorAll('nav a')) {
@@ -147,6 +158,11 @@ function renderPeople(online) {
 
 function renderRooms() {
   find('#rooms-count').textContent = failed?'–':rooms.length;
+  for(const {key,seats} of games) {
+    const n=rooms.filter(r=>r.game===key).length;
+    seats.hidden=!n;
+    if(n) seats.textContent=n+(n===1?' sala aberta':' salas abertas');
+  }
   find('#room-create').href = roomFilter.value ? '/'+roomFilter.value : '#jogos';
   find('#room-create').textContent = roomFilter.value ? 'Criar sala de '+gameNames.get(roomFilter.value) : 'Escolher um jogo';
   const visible = rooms.filter(room => !roomFilter.value || room.game === roomFilter.value);
@@ -159,14 +175,24 @@ function renderRooms() {
   roomList.replaceChildren(...visible.map(room => {
     const row = document.createElement('li');
     const game = gameNames.get(room.game);
+    const image = games.find(g=>g.key===room.game)?.el.querySelector('img')?.cloneNode();
+    if(image) { image.className='room-cover'; row.append(image); }
     const content = document.createElement('div');
     const title = document.createElement('strong');
     title.textContent = 'Sala de ' + room.host;
     const label = document.createElement('span');
     label.textContent = game + ' · ' + room.players + '/' + room.capacity + ' jogadores';
-    content.append(title, label);
+    const places = document.createElement('div');
+    places.className='places';
+    places.setAttribute('aria-hidden','true');
+    for(let i=0;i<room.capacity;i++){
+      const place=document.createElement('i');
+      if(i<room.players)place.classList.add('taken');
+      places.append(place);
+    }
+    content.append(title, label, places);
     const link = document.createElement('a');
-    link.className = 'secondary play-link';
+    link.className = 'secondary';
     link.href = '/' + room.game + '?sala=' + encodeURIComponent(room.code);
     link.textContent = 'Entrar';
     link.setAttribute('aria-label', 'Entrar na sala de ' + room.host + ' em ' + game);
@@ -201,7 +227,19 @@ async function refreshRooms() {
   }
 }
 
-roomFilter.addEventListener('change', renderRooms);
+roomFilter.addEventListener('change', () => {
+  const page = new URL(location.href);
+  if(roomFilter.value) page.searchParams.set('jogo',roomFilter.value);
+  else page.searchParams.delete('jogo');
+  history.replaceState(null,'',page);
+  renderRooms();
+});
 document.addEventListener('visibilitychange', refreshRooms);
+window.addEventListener('online',refreshRooms);
+window.addEventListener('pageshow',()=>{
+  saved=favorites();
+  filterGames();
+  refreshRooms();
+});
 setInterval(refreshRooms, 5000);
 refreshRooms();

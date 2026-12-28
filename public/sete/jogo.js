@@ -215,9 +215,10 @@ function lobby(){
   <h3>Santuário de partida</h3><div class="row">${[2,1].map(n=>`<button data-home="${n}" aria-pressed="${pick.home===n}" ${ready?'disabled':''}>${n===2?'Noroeste':'Sudeste'}</button>`).join('')}</div>
   ${ready?'<button data-change>Alterar escolhas</button>':act('pick','Confirmar escolhas',pick,false,'gold')}</section>
   <aside class="panel party">${image('portal','portal')}${invite()}<div class="invite-tools">${salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
-  ${s.players.map(q=>`<div class="entry">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div></div>`).join('')}
+  ${s.players.map(q=>`<div class="entry">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div><small data-live-seat="${esc(q.id)}"></small></div>`).join('')}
   <p>Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.</p>
   ${owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
+  salaLive.updateRoster();
 }
 const circle=['Fogo','Planta','Elétrico','Água','Vento'];
 const symbols=['🔥','🌿','⚡','💧','🌀'];

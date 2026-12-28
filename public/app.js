@@ -1102,12 +1102,25 @@ async function saveTimelineSettings() {
   }
 }
 
+const themeKitKey = 'sala:temas:' + gameKey;
+function savedThemeKit() {
+  try {
+    const data = JSON.parse(localStorage.getItem(themeKitKey));
+    return Array.isArray(data) ? roomThemeOptions().filter(name => data.includes(name)) : [];
+  } catch { return []; }
+}
 function themeSettings() {
   const categories = roomThemeOptions();
 
   return `<fieldset class="theme-picker">
     <legend>${mentira ? 'Temas das cartas da casa' : 'Temas da partida'}</legend>
     <p class="muted" id="theme-count" aria-live="polite">${selectedThemes.size} de ${categories.length} selecionados</p>
+    <div class="kit-tools">
+      <button class="text-button" type="button" data-all-themes>${selectedThemes.size === categories.length ? 'Limpar seleção' : 'Selecionar todos'}</button>
+      <button class="text-button" type="button" data-save-kit>Salvar seleção</button>
+      <button class="text-button" type="button" data-open-kit ${savedThemeKit().length ? '' : 'hidden'}>Usar meus temas</button>
+    </div>
+    <span id="kit-status" role="status"></span>
     <div class="theme-options">${categories.map(theme => {
       const art = themeArt(theme);
       return `<label class="theme-option">
@@ -1115,7 +1128,6 @@ function themeSettings() {
         ${art ? `<img src="${art}" alt="" width="32" height="32" loading="lazy">` : ''}
         <span>${escape(theme)}</span></label>`;
     }).join('')}</div>
-    <button class="text-button" type="button" data-all-themes>${selectedThemes.size === categories.length ? 'Limpar seleção' : 'Selecionar todos'}</button>
   </fieldset>`;
 }
 
@@ -1918,7 +1930,8 @@ game.addEventListener('click', event => {
 
 function render() {
   renderGame();
-  game.classList.toggle("waiting-room",state.phase==="lobby" && !state.practice);
+  game.classList.toggle('waiting-room',state.phase==='lobby' && !state.practice);
+  if(state.phase==='lobby')salaLive.updateRoster();
   if (!(state.openingAt > matchClockNow())) salaRenderScoreboard(game, state, escape);
   else if (salaScoreboardPanel) salaScoreboardPanel.panel.hidden = true;
   showPracticeHint();
@@ -2076,7 +2089,7 @@ function renderGame() {
   const roster = scoresByGroup ? scoresByGroup.map((team, index) => `<li><span>${salaScoreName('team-' + index, team.name ?? 'Dupla ' + (index + 1), escape)}<br>
     ${team.members.map(id => nameOf(id) + (id === me ? ' (você)' : '')).join(' e ')}${team.members.length === 1 ? ' · faltando par' : ''}</span>
     ${phase === 'lobby' ? '' : salaScoreMarkup('team-' + index, team.score)}</li>`).join('')
-    : players.map(player => `<li><span>${phase === 'lobby' ? escape(player.name) : salaScoreName(player.id, player.name, escape)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '' : salaScoreMarkup('player-' + player.id, player.score, race ? 'casas' : 'pts')}</li>`).join('');
+    : players.map(player => `<li>${phase==='lobby'?'<b class="seat-icon" aria-hidden="true">'+escape(Array.from(player.name)[0]?.toUpperCase() || '•')+'</b>':''}<span>${phase === 'lobby' ? escape(player.name) : salaScoreName(player.id, player.name, escape)}${player.id === me ? ' (você)' : ''}${player.id === host ? ' · anfitrião' : ''}</span>${phase === 'lobby' ? '<small data-live-seat="'+escape(String(player.id))+'"></small>' : salaScoreMarkup('player-' + player.id, player.score, race ? 'casas' : 'pts')}</li>`).join('');
   let content;
   if (phase === 'lobby') {
     let settings = '';
@@ -2311,7 +2324,12 @@ function renderGame() {
   const look = Object.hasOwn(themeLooks, theme) ? themeLooks[theme] : undefined;
   document.body.dataset.palette = look?.[1] ?? '';
   const banner = phase !== 'lobby' ? `<div class="round-theme-art" aria-hidden="true">
-    <img src="${look ? themeArt(theme) : salaGuideArt(gameKey, cover)}" width="384" height="384" alt="">
+    <img src="${look ? themeArt(theme) : cover || salaGuideArt(gameKey, cover)}" width="384" height="384" alt="">
+    <div class="round-caption">
+      <strong>${escape(look ? theme : document.title.split(' · ')[0])}</strong>
+      ${phase !== 'finished' && Number.isInteger(number) && number > 0 && state.total >= number ?
+        `<progress value="${number}" max="${Number(state.total)}"></progress>` : ''}
+    </div>
   </div>` : '';
   game.classList.toggle('archive-active', archive && phase !== 'lobby');
   game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar${phase === 'lobby' ? '' : ' sala-scoreboard'}">
@@ -2680,6 +2698,7 @@ function updateIntruderRollover() {
 }
 
 function updateThemeSelection() {
+  if(byId('kit-status'))byId('kit-status').textContent='';
   const total = roomThemeOptions().length;
   game.querySelector('[data-all-themes]').textContent = selectedThemes.size === total
     ? 'Limpar seleção' : 'Selecionar todos';
@@ -2897,6 +2916,26 @@ game.addEventListener('click', async event => {
       option.setAttribute('aria-pressed', option === button);
     }
     game.querySelector('[data-action="spy-vote"]').disabled = false;
+  }
+  if ('saveKit' in button.dataset) {
+    const status=byId('kit-status');
+    if(!selectedThemes.size){status.textContent='Marque pelo menos um tema para salvar.';return;}
+    try {
+      localStorage.setItem(themeKitKey,JSON.stringify([...selectedThemes]));
+      game.querySelector('[data-open-kit]').hidden=false;
+      status.textContent='Seleção salva para este jogo neste navegador.';
+    } catch { status.textContent='O navegador não permitiu salvar os temas.'; }
+    return;
+  }
+  if ('openKit' in button.dataset) {
+    const kit = savedThemeKit();
+    if (!kit.length) return;
+    selectedThemes = new Set(kit);
+    for(const input of game.querySelectorAll('[data-theme]')) input.checked=selectedThemes.has(input.value);
+    updateThemeSelection();
+    queueThemeSelection();
+    byId('kit-status').textContent='Seleção aplicada.';
+    return;
   }
   if ('allThemes' in button.dataset) {
     const categories = roomThemeOptions();

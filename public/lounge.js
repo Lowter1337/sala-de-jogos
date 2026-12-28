@@ -47,6 +47,13 @@ window.salaLive = (() => {
       dialog.showModal();
     };
   }
+  function updateRoster() {
+    document.querySelectorAll('[data-live-seat]').forEach(el => {
+      const online = present.includes(el.dataset.liveSeat);
+      el.classList.toggle('is-online',online);
+      el.textContent = online ? 'Online' : 'Ausente';
+    });
+  }
   function render() {
     if (!room || room.practice) return;
     if (!badge) mount();
@@ -54,6 +61,7 @@ window.salaLive = (() => {
     const snapshot = JSON.stringify([room.me,players.map(p=>[p.id,p.name]),present]);
     if (last === snapshot) return;
     last = snapshot;
+    updateRoster();
     badge.hidden = false;
     const here = p => present.includes(String(p.id));
     const count = players.filter(here).length;
@@ -70,7 +78,7 @@ window.salaLive = (() => {
     }));
   }
   return {
-    entry,
+    entry, updateRoster,
     invite() {
       return '<button type="button" class="secondary" data-qr>QR Code</button>' +
         (navigator.share ? '<button type="button" class="secondary" data-native-invite>Compartilhar</button>' : '');
@@ -80,7 +88,8 @@ window.salaLive = (() => {
       if (!s || s.practice) {
         if (badge) badge.hidden = true;
         dialog?.close();
-        last = tag = undefined;
+        last = undefined;
+        if (!s) tag = undefined;
       } else render();
     },
     headers(path) {
