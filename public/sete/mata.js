@@ -186,12 +186,13 @@ export function forest(scene,H,links,ground){
     const {from,to,start,duration}=m.userData;
     const f=quiet?1:clamp((now-start)/duration),p=f*f*(3-2*f),a=f*tau;
     m.position.lerpVectors(from,to,p);m.rotation.set(0,-.25,0);m.scale.setScalar(1);
+    m.perform(quiet?0:time.value,duration<400?0:f);
     if(f===1||duration<400)return;
     const dx=to.x-from.x,dz=to.z-from.z,len=Math.hypot(dx,dz)||1;
     const amp=sin(f*PI),wave=sin(a*2)*amp;
     const sway=v=>{m.position.x+=v*dz/len;m.position.z-=v*dx/len};
     if(id===0){
-      m.position.y+=58*amp;m.rotation.y+=tau*p;m.rotation.z=.33*wave;
+      m.position.y+=58*amp;m.rotation.z=.33*wave;
     }else if(id===1){
       sway(14*wave);m.position.y+=amp*10;m.rotation.z=wave*.36;m.rotation.y+=.58*wave;
     }else if(id===2){
@@ -199,7 +200,7 @@ export function forest(scene,H,links,ground){
       m.position.y+=step*14;m.rotation.z=.23*sin(a*2);m.rotation.x=.22*amp;
       m.scale.y=1+.09*step;
     }else{
-      sway(18*wave);m.rotation.y+=wave*.7;m.rotation.z=-.4*wave;
+      sway(18*wave);m.rotation.z=-.4*wave;
       m.position.y+=amp*(18+8*cos(a*2));
     }
     for(let j=0;j<22;j++){

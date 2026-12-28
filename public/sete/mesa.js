@@ -1,3 +1,4 @@
+import { figurine } from './peoes.js';
 import * as T from './three.js';
 import { seteData as D } from './dados.mjs';
 
@@ -9,59 +10,6 @@ const H=Object.fromEntries(D.houses.map(h=>[h.id,h]));
 const art={};
 const TAU=2*Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-
-function figurine(id){
-  const root=new T.Group(),ink=0x221722,brass=0xffba54,skin=0xac502b,red=0xe7291c,leaf=0x59ac41,blue=0x21adc8;
-  const mat=c=>new T.MeshStandardMaterial({color:c,metalness:c===brass?.58:.08,roughness:.54});
-  const part=(geom,c,x,y,z)=>{const m=new T.Mesh(geom,mat(c));m.position.set(x,y,z);root.add(m);return m};
-  const ball=(c,x,y,z,w,h=w,d=w)=>{const m=part(new T.SphereGeometry(1,16,12),c,x,y,z);m.scale.set(w,h,d);return m};
-  function strand(c,width,...points){
-    return part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),28,width,9,false),c,0,0,0);
-  }
-  part(new T.CylinderGeometry(22,26,6,36),brass,0,3,0);
-  part(new T.CylinderGeometry(20,23,5,36),color[id],0,8,0);
-  ball(ink,0,10,0,19,2,19);
-  if(id===3){
-    const points=[[15,12,-4],[0,15,-15],[-16,17,0],[0,19,13],[14,25,1],[5,30,-5],[-10,39,0],[0,50,1],[9,57,3]];
-    strand(0xde4a08,7,...points);
-    strand(brass,2,...points.map(([x,y,z])=>[x,y+4,z+4]));
-    ball(0xff7b0c,9,58,5,12,9,12);
-    for(let n=0;n<6;n++)part(new T.ConeGeometry(4,17,8),n%2?brass:red,7-n*3,69-n*2,0).rotation.z=.45;
-    for(const x of [3,15])ball(ink,x,59,15,2.5);
-    strand(red,1,[10,54,15],[10,53,20],[14,52,24]);
-  }else{
-    const body=[red,blue,leaf][id];
-    if(id===1){
-      strand(blue,8,[0,34,0],[10,22,4],[2,14,11],[-14,15,5],[-17,20,-3]);
-      for(const s of [-1,1])ball(0x85ffc6,-17+s*5,24,-6,5,10,2).rotation.z=-s*.6;
-    }else for(const s of id===0?[1]:[-1,1]){
-      strand(skin,4,[s*4,33,0],[s*7,22,6],[s*5,13,1]);
-      ball(skin,s*5,13,5,5,3,8);
-    }
-    ball(body,0,32,0,11,9,9);ball(id===0?skin:body,0,42,0,10,12,8);
-    if(id!==0)ball(ink,0,51,-6,16,23,12);
-    for(const s of [-1,1]){
-      strand(skin,3,[s*8,44,0],[s*15,39,3],[s*16,s<0?35:52,9]);
-      ball(skin,s*16,s<0?35:52,9,4);
-    }
-    ball(skin,0,57,1,14,14,13);ball(ink,0,64,-1,15,10,14);
-    for(const s of [-1,1]){
-      ball(ink,s*5,56,13,2.3,3,2);ball(0xffffff,s*5,57,14.6,.8);
-      ball(brass,s*13,53,5,2);
-    }
-    if(id===0){
-      part(new T.CylinderGeometry(12,16,8,24),red,0,68,0);
-      strand(red,6,[1,72,0],[-5,78,0],[-16,76,-2],[-25,70,0]);ball(brass,-26,68,0,4);
-    }else if(id===2){
-      for(let s=-3;s<=3;s++)ball(s%2?leaf:0xb9d635,s*4,71-Math.abs(s)*2,5,3,10,4).rotation.z=-s*.3;
-      strand(0xbd7332,2,[17,12,8],[16,48,9],[19,71,8]);ball(leaf,19,71,8,4,8,4);
-    }else{
-      for(let i=0;i<5;i++)ball(0xff86af,-10+Math.sin(i*1.256)*4,65+Math.cos(i*1.256)*4,11,3.2);
-      ball(brass,-10,65,14,3);
-    }
-  }
-  return root;
-}
 
 // Peças de latão sobre o relevo. A posição lógica continua no plano das trilhas.
 function ornaments(scene){
@@ -205,7 +153,6 @@ export async function mountMap(box,pick,canWalk,walk,describe){
       const rim=new T.Mesh(new T.BoxGeometry(a,12,b),new T.MeshStandardMaterial({color:c}));rim.position.set(630,y-1,425);scene.add(rim);
     }
     const light=new T.DirectionalLight(0xffefbd,2.2);light.position.set(300,800,600);scene.add(light,new T.HemisphereLight(0xfffbee,0xa79ba1,1.85));
-    for(let i=0;i<4;i++){const pawn=figurine(i);pawn.visible=false;scene.add(pawn);models.push(pawn);}
     for(const icon of ['santuario','batalha-obrigatoria','descanso','comerciante','altar-garrafa-do-saci']){
       const texture=new T.Texture(art[icon]);texture.colorSpace=T.SRGBColorSpace;texture.needsUpdate=true;
       const mat=new T.SpriteMaterial({map:texture,alphaTest:.1});
@@ -282,6 +229,12 @@ export async function mountMap(box,pick,canWalk,walk,describe){
       disk(x+offset,y+8,23,'#09151996',color[q.pawn],4);
       if(flat)ctx.drawImage(art[['saci','iara','caipora','boitata'][q.pawn]],x+offset-25,y-59,50,72);
       else {
+        if(!models[q.pawn]){
+          const pawn=figurine(q.pawn);
+          pawn.visible=false;
+          models[q.pawn]=pawn;
+          scene.add(pawn);
+        }
         const m=models[q.pawn],to=new T.Vector3(x+offset,2,y+5);
         if(!m.visible)m.position.copy(to);
         if(!m.userData.to?.equals(to)){
@@ -335,7 +288,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
     if(still||now>=moving)moving=0;
     decor.tick(elapsed,still);
     nature.wildlife(elapsed);
-    for(const [id,m] of models.entries())if(m.visible){
+    for(const [id,m] of models.entries())if(m?.visible){
       if(still)m.userData.start=-2000;
       nature.animate(m,id,now,still);
       if(down?.pawn&&down.moved&&id===mine().pawn){
