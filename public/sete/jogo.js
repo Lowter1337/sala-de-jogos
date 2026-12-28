@@ -127,7 +127,7 @@ async function send(action,data={}){
     if(['end','rest','start','reset'].includes(action))tab='hand';
     if(action==='evolve')sound(660);else if(action!=='fight')sound(320);
     await receive(s);
-    if((s.waypoint||s.decision||s.fight)&&innerWidth<931)$('#center')?.scrollIntoView({block:'nearest'});
+    if((s.waypoint||s.decision||s.fight||mine().peek)&&innerWidth<931)$('#center')?.scrollIntoView({block:'nearest'});
     if(action==='walk'&&innerWidth<700)board?.control('focus');
   }catch(e){if(modal.open)modal.close();toast(e.message);}finally{busy=false;}
 }
@@ -251,11 +251,11 @@ function manual(section='elementos'){
   }else body=$('#rules').innerHTML;
   show('<div class="guide"><small>SETE ENCANTOS</small><h2>Manual rápido</h2><nav>'+Object.entries(tabs).map(([k,v])=>'<button data-guide="'+k+'" aria-pressed="'+(k===section)+'">'+v+'</button>').join('')+'</nav>'+body+'</div>');
 }
-function cardFace(k,kind){
+function cardFace(k,kind,caption){
   const [name,cost,pc,,rule]=cards[k],p=mine();
   const price=kind==='offer'?cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0):Math.max(1,cost-Number(p.team[0].id===22)-(p.effects.discount||0));
   const role=kind==='offer'?'OFERTA · '+price+' ◈':kind==='shop'?'COMÉRCIO · '+price+' OURO':kind==='hand'?'NA MÃO':'MOCHILA';
-  return '<div class="detail">'+image(k)+'<div><small>'+role+'</small><h2>'+esc(name)+'</h2>'+(pc?'<b>+'+pc+' de Compra ao jogar</b>':'')+'<p>'+esc(rule)+'</p></div></div>'+gloss(rule);
+  return '<div class="detail">'+image(k)+'<div><small>'+(caption||role)+'</small><h2>'+esc(name)+'</h2>'+(pc?'<b>+'+pc+' de Compra ao jogar</b>':'')+'<p>'+esc(rule)+'</p></div></div>'+gloss(rule);
 }
 
 
@@ -532,6 +532,23 @@ function openBook(index,tab){
   show('<section class="book" data-index="'+index+'" data-section="'+tab+'"><small>Consulta da mesa</small><h2>Baralhos e itens</h2><nav class="readers">'+nav+'</nav>'+
     '<p><b>'+esc(q.name)+'</b> · '+place(q.pos)+' · '+q.hp+' ♥ · '+q.gold+' ouro · '+q.pe+' PE</p><nav class="shelves">'+tabs+'</nav><article>'+body+'</article></section>');
 }
+function revealPanel(s,p){
+  const [title,labels]=s.decision||['Manter a carta ou mandar para o fundo?',[]];
+  const {keys=[],wild=[],select,bottom}=s.decision?s.reveal||{}:{keys:[p.top]};
+  const button=(text,choice)=>act('decide',esc(text),{choice});
+  const position=i=>bottom?'Fundo do baralho':i? (i+1)+'ª carta':'Topo do baralho';
+  const faces=keys.map((k,i)=>'<article>'+cardFace(k,'revealed',position(i))+
+    (select?button(labels[i],i):'')+'</article>').join('');
+  const beasts=wild.map((id,i)=>{
+    const c=C[id],[power,hp,dodge]=c.stats;
+    return '<article><div class="detail">'+image('c'+id)+'<div><small>'+position(i)+' · '+esc(c.el)+'</small><h2>'+esc(c.name)+'</h2>'+
+      '<b>Poder '+power+' · Resistência '+hp+' · Esquiva '+dodge+'</b>'+
+      '<p>Passiva · '+esc(c.p)+'</p><p>Ativa · '+esc(c.a)+'</p></div></div>'+gloss(c.p+' '+c.a)+'</article>';
+  }).join('');
+  const controls=s.decision?(select?'':labels.map(button).join('')):
+    act('peek','Manter no topo')+act('peek','Colocar no fundo',{choice:'bottom'});
+  return '<section class="arena'+(faces||beasts?' revealPanel':'')+'"><h3>'+esc(title)+'</h3>'+faces+beasts+controls+'</section>';
+}
 function waypointPanel(s,p){
   const {action,plan,to}=s.waypoint,h=house(p.pos),jar=h.icon==='altar-garrafa-do-saci';
   const rivals=(s.waypoint.rivals||[]).map(id=>seat(id));
@@ -611,8 +628,8 @@ function game(){
   board?.update(s,focused);
   $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
     <div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
-  const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?'<section class="arena"><h3>'+esc(s.decision[0])+'</h3>'+s.decision[1].map((text,choice)=>act('decide',esc(text),{choice})).join('')+'</section>':'';
-  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?`<section class="arena"><h3>Topo do baralho</h3><p>${cards[p.top][0]}</p>${act('peek','Manter no topo')}${act('peek','Colocar no fundo',{choice:'bottom'})}</section>`:'';
+  const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
+  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
   const ring=$('.ring3d'),event=playback;
   const finish=()=>{if(event&&playback===event&&$('#table')){playback=null;game()}};
   if((s.resume||s.lossChoice===s.me)&&!event&&innerWidth<931)$('#center').scrollIntoView({block:'nearest'});

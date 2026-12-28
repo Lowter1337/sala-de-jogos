@@ -235,7 +235,7 @@ const sete = (() => {
       for(let i=0;i<(g.evolutions>=4?3:g.evolutions?2:1);i++){
         if(g.wild[i].length||g.spent[i].length)add('scout'+i,'Faro · espiar selvagem da forma '+(i+1),()=>{
           if(!g.wild[i].length)g.wild[i]=ops.shuffle(g.spent[i].splice(0));
-          taken(k);p.decision={kind:'scout',pile:i,text:C[g.wild[i].at(-1)].name,more:k===93&&p.mv>0&&g.wild[i].length>1};
+          taken(k);p.decision={kind:'scout',pile:i,wild:g.wild[i].slice(-1),text:C[g.wild[i].at(-1)].name,more:k===93&&p.mv>0&&g.wild[i].length>1};
         });
       }
     }
@@ -244,6 +244,14 @@ const sete = (() => {
   function direction(p,to){
     const a=at[p.pos],b=at[to];
     return ['leste','sudeste','sul','sudoeste','oeste','noroeste','norte','nordeste'][(Math.round(Math.atan2(b.y-a.y,b.x-a.x)*4/Math.PI)+8)%8];
+  }
+  function revealed(q){
+    const m=q.decision;
+    if(!m)return;
+    if(m.kind==='offer')return m.reveal;
+    if(['wind','leap','top','market'].includes(m.kind))return {keys:m.choices,select:true};
+    if(m.kind==='bottom')return {keys:m.choices,bottom:true};
+    if(m.kind==='scout'||m.kind==='order')return {wild:m.wild};
   }
   function menu(q){
     const m=q.decision;if(!m)return;
@@ -299,7 +307,7 @@ const sete = (() => {
       rivals:g.seats.filter(q=>canChallenge(me,q,me.pos)).map(q=>q.id),
       plan:remainingTrip(g,me,me.waypoint)
     }:undefined;
-    return {...state,options,waypoint,lossChoice:g.losses?.[0],decision:menu(me),resume:me.decision?.kind==='resume'?me.decision.info:undefined,returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
+    return {...state,options,waypoint,lossChoice:g.losses?.[0],decision:menu(me),reveal:revealed(me),resume:me.decision?.kind==='resume'?me.decision.info:undefined,returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
       turn:g.turn,serial:g.serial,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
@@ -411,7 +419,7 @@ const sete = (() => {
         case 'market':
           p.shop[m.i]=m.choices.splice(i,1)[0];g[m.pile].unshift(...m.choices);break;
         case 'scout':
-          if(i){move(1);p.decision={kind:'order',pile:m.pile,text:g.wild[m.pile].slice(-2).reverse().map(v=>C[v].name).join(' → ')}}
+          if(i){move(1);p.decision={kind:'order',pile:m.pile,wild:g.wild[m.pile].slice(-2).reverse(),text:g.wild[m.pile].slice(-2).reverse().map(v=>C[v].name).join(' → ')}}
           break;
         case 'order':{
           const pile=g.wild[m.pile];if(i)pile.push(...pile.splice(-2).reverse());break;

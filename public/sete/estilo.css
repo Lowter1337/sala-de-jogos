@@ -437,3 +437,11 @@ dialog:has(.book){width:min(840px,96vw);padding:24px;max-height:94dvh}
 .rivalDetails .carrying{color:#ffd782}
 .rivalDetails .carrying img{width:21px;height:21px;object-fit:contain}
 .routeRival [data-do="challenge"]{flex:1 1 200px;min-height:40px;overflow-wrap:anywhere}
+.revealPanel article{padding:10px 0;border-top:1px solid #d4ac6555}
+.revealPanel .detail{grid-template-columns:min(32%,160px) minmax(0,1fr);text-align:left;margin:0}
+.revealPanel .detail h2{margin:5px 0;font-size:1.18rem}
+.revealPanel .detail p{margin:5px 0;line-height:1.35;font-size:.94rem}
+.revealPanel .detail img{max-height:34vh;object-fit:contain}
+.revealPanel button{white-space:normal;overflow-wrap:anywhere}
+.revealPanel article button{width:100%;margin:8px 0 0}
+@media(max-width:520px){.revealPanel .detail p,.revealPanel .detail b{font-size:.82rem}.revealPanel .detail h2{font-size:1rem}}

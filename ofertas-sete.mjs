@@ -44,10 +44,10 @@ export function offers(g,p,ops,choice){
   const inn=where==='descanso',shop=where==='comerciante';
   const opt=(label,...steps)=>({label,steps});
   const add=(...steps)=>q.unshift(...steps);
-  const ask=(question,opts,skip=false)=>{
+  const ask=(question,opts,skip=false,reveal)=>{
     if(!opts.length)return;
     if(skip)opts.push(opt('Passar'));
-    p.decision={kind:'offer',question,opts};
+    p.decision={kind:'offer',question,opts,reveal};
   };
   const use=(key,n=1)=>e[key]=(e[key]||0)+n;
   const hand=(text,fn,skip=false)=>ask(text,p.hand.map((k,i)=>fn(k,i)),skip);
@@ -120,11 +120,11 @@ export function offers(g,p,ops,choice){
       case 'inspect':{
         if(!p.deck.length){p.deck=shuffle(p.discard.splice(0));p.recent=[]}
         const seen=p.deck.splice(-x).reverse();
-        ask('Coloque uma carta na mão',seen.map((k,i)=>opt(title(k),['pick',seen,i])));break;
+        ask('Coloque uma carta na mão',seen.map((k,i)=>opt(title(k),['pick',seen,i])),false,{keys:seen,select:true});break;
       }
       case 'pick':{
         p.hand.push(x.splice(y,1)[0]);
-        if(x.length===2)ask('Qual vai para o descarte?',x.map((k,i)=>opt(title(k),['bury',x,i])));
+        if(x.length===2)ask('Qual vai para o descarte?',x.map((k,i)=>opt(title(k),['bury',x,i])),false,{keys:x,select:true});
         else if(x.length===1){if(p.played.at(-1)==='OF-30')drop(x[0]);else{p.deck.unshift(x[0]);p.bottom=true}}
         break;
       }
@@ -132,7 +132,7 @@ export function offers(g,p,ops,choice){
       case 'peek':{
         if(!p.deck.length){p.deck=shuffle(p.discard.splice(0));p.recent=[]}
         const k=p.deck.at(-1);
-        if(k)ask('Topo · '+title(k),[opt('Manter'),...(x?[]:[opt('Mandar ao fundo',['sink'])])]);
+        if(k)ask('Topo · '+title(k),[opt('Manter'),...(x?[]:[opt('Mandar ao fundo',['sink'])])],false,{keys:[k]});
         break;
       }
       case 'sink':p.deck.unshift(p.deck.pop());p.bottom=true;break;
@@ -182,9 +182,9 @@ export function offers(g,p,ops,choice){
         if(!g.wild[x].length)g.wild[x]=shuffle(g.spent[x].splice(0));
         const top=g.wild[x].slice(-(y===62?1:y===65?2:3)).reverse();
         const names=a=>a.map(id=>C[id].name).join(' → ');
-        if(y===62){(e.tracks??=[]).push(top[0]);ask('Pegadas · '+names(top),[opt('Continuar')])}
-        if(y===65)ask(names(top),[opt('Manter'),...(top.length===2?p.hand.map((k,i)=>opt('Inverter · descartar '+title(k),['remove',i,'cost'],['sort',x,[...top].reverse()])):[])]);
-        if(y===92)ask('Escolha a ordem a partir do topo',permutations(top).map(a=>opt(names(a),['sort',x,a])));
+        if(y===62){(e.tracks??=[]).push(top[0]);ask('Pegadas · '+names(top),[opt('Continuar')],false,{wild:top})}
+        if(y===65)ask(names(top),[opt('Manter'),...(top.length===2?p.hand.map((k,i)=>opt('Inverter · descartar '+title(k),['remove',i,'cost'],['sort',x,[...top].reverse()])):[])],false,{wild:top});
+        if(y===92)ask('Escolha a ordem a partir do topo',permutations(top).map(a=>opt(names(a),['sort',x,a])),false,{wild:top});
         break;
       }
       case 'sort':g.wild[x].splice(-y.length,y.length,...y.reverse());break;
@@ -197,7 +197,7 @@ export function offers(g,p,ops,choice){
           shown.push(g[x].pop());
         }
         const choices=shown.flatMap((k,i)=>byIndex(p.shop,(v,j)=>v[0]===k[0]?opt(title(v)+' → '+title(k),['replace',x,shown,[i,j]]):[]));
-        ask('Vale · '+shown.map(title).join(' e '),[...choices,opt('Manter vitrine',['replace',x,shown])]);break;
+        ask('Vale · '+shown.map(title).join(' e '),[...choices,opt('Manter vitrine',['replace',x,shown])],false,{keys:shown});break;
       }
       case 'replace':if(z)[y[z[0]],p.shop[z[1]]]=[p.shop[z[1]],y[z[0]]];g[x].unshift(...y.reverse());break;
       case 'choose':{

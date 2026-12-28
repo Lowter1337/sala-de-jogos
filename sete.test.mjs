@@ -670,3 +670,24 @@ test('Rival em batalha obrigatória · o desafio aparece depois da vitória selv
   assert.deepEqual(state().waypoint.rivals,[q.id]);
   play('route-next');assert.equal(p.pos,trip.route.at(-1));
 });
+test('Consulta privada · imagens na ordem das escolhas e destinos corretos',()=>{
+  const {current,g,state,play}=start(),p=current(),other=g.seats.find(q=>q!==p);
+  p.hand=['IN-04','OF-14','OF-62','OF-12'];p.deck=['IN-01','IN-07','IN-02','IN-04'];
+  play('card',{card:'IN-04'});
+  assert.equal(state(other).seats.find(q=>q.id===p.id).top,undefined);
+  play('peek',{choice:'bottom'});
+  play('card',{card:'OF-14'});
+  assert.deepEqual(state().reveal.keys,['IN-02','IN-07']);
+  assert.equal(state(other).reveal,undefined);
+  play('decide',{choice:1});
+  assert.ok(p.hand.includes('IN-07'));assert.equal(p.deck[0],'IN-02');
+  assert.equal(state().reveal,undefined);
+  play('card',{card:'OF-62'});
+  assert.deepEqual(state().reveal.wild,[g.wild[0].at(-1)]);
+  assert.equal(state(other).reveal,undefined);
+  play('decide',{choice:0});
+  play('card',{card:'OF-12'});
+  assert.deepEqual(state().reveal.keys,[p.deck.at(-1)]);
+  assert.equal(state(other).reveal,undefined);
+  play('decide',{choice:1});assert.equal(p.deck[0],'IN-04');
+});
