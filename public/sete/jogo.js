@@ -282,6 +282,11 @@ function card(k,kind,index=0){
   const [name,cost,pc,,rule]=cards[k];
   return `<button class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
 }
+function cardChoice(faces,control){
+  if(!faces)return control;
+  const group=(keys,source)=>(keys||[]).map(k=>cardFace(k,'choice',source+(cards[k][1]?' · Custo '+cards[k][1]:' · Inicial'))).join('');
+  return '<div class="revealPanel choiceFace"><article>'+group(faces.hand,'Na mão')+group(faces.discard,'No descarte')+control+'</article></div>';
+}
 function detail(k,kind,index){
   const p=mine(),cost=cards[k][1],no=!myTurn()&&!(kind==='shop'&&state.waypoint&&p.shop);
   let html=cardFace(k,kind);
@@ -305,7 +310,7 @@ function detail(k,kind,index){
     else{
       html+=play(['IN-07','IN-08'].includes(k)?'Aplicar penalidade':'Jogar carta');
       if(k==='IN-02'&&state.offer.length&&state.stock)html+='<p>Ou jogue e troque uma oferta</p>'+state.offer.map((x,i)=>play(cards[x][0],{swap:i})).join('');
-      if(k==='IN-05'&&p.hand.length>1)html+='<p>Ou use a seguinte carta para ativar o efeito</p>'+p.hand.map((x,i)=>i===index?'':play(cards[x][0],{other:x})).join('');
+      if(k==='IN-05'&&p.hand.length>1)html+='<p>Ou descarte uma carta para comprar outra</p>'+p.hand.map((x,i)=>i===index?'':cardChoice({hand:[x]},play('Descartar '+esc(cards[x][0]),{other:x}))).join('');
       if(k==='OF-58'&&!p.shop)html+='<p>Para renovar o estoque, abra a banca antes de jogar.</p>';
     }
   }
@@ -463,7 +468,7 @@ function combat(){
     else{
       controls=choose('hit','Atacar · +1 Poder')+choose('guard','Defender · +2 Esquiva',p.relics.includes('RJ-05'))+
         choose('run','Fugir · '+Math.min(12,f.n)+'/12',!f.canFlee||p.relics.includes('RJ-05'));
-      if(p.team[0].id===76&&!p.skills.clean&&!f.blocked)for(const [effect,label] of f.clean)for(const card of new Set(p.hand))controls+=act('fight','Remover '+label+' · descartar '+cards[card][0],{choice:'clean',effect,card});
+      if(p.team[0].id===76&&!p.skills.clean&&!f.blocked&&p.hand.length&&f.clean.length)controls+='<button data-clean>Descartar carta para remover efeito</button>';
       if(!f.blocked&&!f.enchanted&&[6,8].includes(p.team[0].id))controls+=choose('charm','Enfeitiçar');
       if(p.prep)controls+=choose('burst','Golpe preparado (1 Preparo, +2 dano)');
       if(!f.fixed&&p.relics.includes('RJ-05'))controls+=choose('fixed','Fivela · atacar com 12');
@@ -534,8 +539,8 @@ function openBook(index,tab){
 }
 function revealPanel(s,p){
   const [title,labels]=s.decision||['Manter a carta ou mandar para o fundo?',[]];
-  const {keys=[],wild=[],select,bottom}=s.decision?s.reveal||{}:{keys:[p.top]};
-  const button=(text,choice)=>act('decide',esc(text),{choice});
+  const {keys=[],wild=[],select,bottom,choices}=s.decision?s.reveal||{}:{keys:[p.top]};
+  const button=(text,choice)=>cardChoice(choices?.[choice],act('decide',esc(text),{choice}));
   const position=i=>bottom?'Fundo do baralho':i? (i+1)+'ª carta':'Topo do baralho';
   const faces=keys.map((k,i)=>'<article>'+cardFace(k,'revealed',position(i))+
     (select?button(labels[i],i):'')+'</article>').join('');
@@ -682,7 +687,12 @@ document.addEventListener('click',async e=>{
   if('change'in d){changing=true;lobby();}
   for(const attr of ['pawn','home','starter'])if(attr in d){pick[attr]=+d[attr];lobby();}
   if(d.cam)board?.control(d.cam);
-  if('powers'in d)show('<h2>Habilidades da equipe</h2><div class="row">'+state.options.map(o=>act('ability',esc(o.label),{key:o.key})).join('')+'</div>');
+  if('clean'in d){
+    const cleans=state.fight.clean;
+    show('<h2>Descartar para remover efeito</h2>'+[...new Set(mine().hand)].map(card=>
+      cardChoice({hand:[card]},cleans.map(([effect,label])=>act('fight','Remover '+esc(label)+' · descartar '+esc(cards[card][0]),{choice:'clean',effect,card})).join(''))).join(''));
+  }
+  if('powers'in d)show('<h2>Habilidades da equipe</h2><div class="row">'+state.options.map(o=>cardChoice(o.faces,act('ability',esc(o.label),{key:o.key}))).join('')+'</div>');
   if('legend'in d)show('<h2>Trilhas e casas</h2><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>O ponto de interrogação indica um dos sete encantos ocultos.</p>');
   if(d.spot){focused=+d.spot;game();if(innerWidth<931)show(locationPanel());}
   if(d.tab){tab=d.tab;game();}

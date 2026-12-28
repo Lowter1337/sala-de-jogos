@@ -445,3 +445,7 @@ dialog:has(.book){width:min(840px,96vw);padding:24px;max-height:94dvh}
 .revealPanel button{white-space:normal;overflow-wrap:anywhere}
 .revealPanel article button{width:100%;margin:8px 0 0}
 @media(max-width:520px){.revealPanel .detail p,.revealPanel .detail b{font-size:.82rem}.revealPanel .detail h2{font-size:1rem}}
+.choiceFace{width:100%;min-width:0;text-align:left}
+.choiceFace article .detail+.detail{margin-top:10px}
+.choiceFace .detail small{color:#efc678}
+.choiceFace .detail p{overflow-wrap:anywhere}

@@ -37,7 +37,7 @@ export function price(p,k,discount=false){
 }
 
 // Queue entries are plain data. A pending choice survives a room snapshot.
-// Only labels leave the server, and only the acting player sees them.
+// Only the acting player sees option labels and the associated card faces.
 export function offers(g,p,ops,choice){
   const {move,draw,coins,drop,heal,maxHP,shuffle,ok,where,log}=ops;
   const u=p.team[0],e=p.effects??={},q=p.queue;

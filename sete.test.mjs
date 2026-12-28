@@ -691,3 +691,18 @@ test('Consulta privada · imagens na ordem das escolhas e destinos corretos',()=
   assert.equal(state(other).reveal,undefined);
   play('decide',{choice:1});assert.equal(p.deck[0],'IN-04');
 });
+test('Fio de Memória · escolhas privadas mantêm índices, repetidas e limite de custo',()=>{
+  const {current,g,state,play}=start(),p=current(),other=g.seats.find(q=>q!==p);
+  p.hand=['OF-27','IN-07','IN-01','IN-07'];
+  p.discard=['OF-30','OF-01','IN-02','OF-01'];
+  play('card',{card:'OF-27'});
+  assert.deepEqual(state().reveal.choices,[{hand:['IN-07']},{hand:['IN-01']},{hand:['IN-07']},null]);
+  assert.equal(state(other).reveal,undefined);
+  play('decide',{choice:2});
+  assert.deepEqual(state().reveal.choices,[{discard:['OF-01']},{discard:['IN-02']},{discard:['OF-01']}]);
+  assert.equal(state(other).reveal,undefined);
+  play('decide',{choice:2});
+  assert.deepEqual(p.hand,['IN-07','IN-01','OF-01']);
+  assert.deepEqual(p.discard,['OF-30','OF-01','IN-02','IN-07']);
+  assert.equal(state().reveal,undefined);
+});

@@ -171,7 +171,7 @@ const sete = (() => {
   // the same options on the server when a choice comes back.
   function abilities(g,p,ops){
     const list=[],u=leader(p),k=u.id,h=at[p.pos],s=p.skills||{},hand=p.hand,discard=p.discard;
-    const add=(key,label,fn)=>list.push({key,label,fn});
+    const add=(key,label,fn,faces)=>list.push({key,label,fn,faces});
     const pay=(n)=>ops.move(n);
     const hurt=p.team.filter(t=>t.hp&&t.hp<maxHP(p,t));
     const usable=(n)=>living(p,n)&&!s[n];
@@ -210,7 +210,7 @@ const sete = (() => {
     if(self(62))each(hand,(v,i)=>each(hand,(z,j)=>{
       if(j>i)add('ash'+i+'-'+j,'Cinzas · descartar '+title(v)+' e '+title(z)+' para comprar 2',()=>{
         p.paid=true;ops.drop(hand.splice(j,1)[0]);ops.drop(hand.splice(i,1)[0]);ops.draw(p,2);taken(62);
-      });
+      },{hand:[v,z]});
     }));
     if(self(89)&&h.icon==='descanso'&&p.gold)each(hand,(v,i)=>add('burn'+i,'Remover '+title(v)+' da partida · 1 ouro',()=>{
       spendGold(p,1);hand.splice(i,1);taken(89);
@@ -219,11 +219,11 @@ const sete = (() => {
       p.deck.unshift(hand.splice(i,1)[0]);p.bottom=true;ops.draw(p,1);taken(54);
     }));
     if(!s[k]&&[44,78,83].includes(k))each(discard,(v,i)=>{
-      if(k===83&&p.mv)add('recover'+i,'Retomar '+title(v)+' · 1 passo',()=>{pay(1);hand.push(takeDiscard(p,i,true));taken(k)});
-      if(k===78&&p.recent?.includes(i))add('seed'+i,'Semente · devolver '+title(v)+' ao topo',()=>{p.deck.push(takeDiscard(p,i));taken(k)});
+      if(k===83&&p.mv)add('recover'+i,'Retomar '+title(v)+' · 1 passo',()=>{pay(1);hand.push(takeDiscard(p,i,true));taken(k)},{discard:[v]});
+      if(k===78&&p.recent?.includes(i))add('seed'+i,'Semente · devolver '+title(v)+' ao topo',()=>{p.deck.push(takeDiscard(p,i));taken(k)},{discard:[v]});
       if(k===44)each(hand,(z,j)=>add('graft'+i+'-'+j,'Enxerto · '+title(z)+' ao topo por '+title(v),()=>{
         p.deck.push(z);hand[j]=takeDiscard(p,i,true);taken(k);
-      }));
+      },{hand:[z],discard:[v]}));
     });
     if([53,95].includes(k)&&self(k))for(const r of adj(p)){
       if(g.loot[r.to]?.length)add('treasure'+r.to,'Espiar '+(at[r.to].icon===camp?'baú':'jarro')+' · '+direction(p,r.to),()=>{
@@ -248,9 +248,18 @@ const sete = (() => {
   function revealed(q){
     const m=q.decision;
     if(!m)return;
-    if(m.kind==='offer')return m.reveal;
+    if(m.kind==='offer'){
+      // Keep menu indices even for filtered discards, duplicates and optional skips.
+      const choices=m.opts.map(o=>{
+        const step=o.steps.find(([op])=>op==='remove'||op==='retrieve');
+        if(!step)return null;
+        const [op,index]=step;
+        return op==='remove'?{hand:[q.hand[index]]}:{discard:[q.discard[index]]};
+      });
+      return choices.some(Boolean)?{...m.reveal,choices}:m.reveal;
+    }
     if(['wind','leap','top','market'].includes(m.kind))return {keys:m.choices,select:true};
-    if(m.kind==='bottom')return {keys:m.choices,bottom:true};
+    if(m.kind==='bottom')return {keys:m.choices,bottom:true,choices:[null,...q.hand.map(k=>({hand:[k]}))]};
     if(m.kind==='scout'||m.kind==='order')return {wild:m.wild};
   }
   function menu(q){
@@ -300,7 +309,7 @@ const sete = (() => {
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
     if(!g) return state;
     const f=g.fight,me=g.seats.find(p=>p.id===id);
-    const options=!me.waypoint&&!g.losses?.length&&!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label})=>({key,label})):[];
+    const options=!me.waypoint&&!g.losses?.length&&!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label,faces})=>({key,label,faces})):[];
     const returnChoice=g.lost?.[0];
     const waypoint=me.waypoint&&!g.losses?.length&&!returnChoice?{
       to:me.waypoint.at(-1),action:me.shop?undefined:interaction(g,me,me.pos),
