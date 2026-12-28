@@ -184,7 +184,7 @@ export async function mountMap(box,pick){
   function draw(now){
     if(disposed||!box.isConnected)return;
     requestAnimationFrame(draw);
-    if(!state||!w||!h||!visible||document.hidden)return;
+    if(!state||!w||!h||!visible||document.hidden||box.parentElement.querySelector('.ring3d'))return;
     const still=quiet();
     if(!dirty&&(flat||(!moving&&(still||now-last<(w<760?62:40)))))return;
     if(!still)elapsed+=Math.min(100,now-last)/1000;

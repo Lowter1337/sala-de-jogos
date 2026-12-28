@@ -71,12 +71,20 @@ test('escolhas simultâneas ficam privadas e o desafiante pode roubar',()=>{
   const {g,play,current,state}=start(),p=current(),q=g.seats.find(a=>a!==p);
   p.pos=q.pos=3;p.pc=2;p.team=[{id:70,hp:13}];q.team=[{id:7,hp:1}];q.item=4;
   play('challenge',{target:q.id});play('fight',{choice:'hit'});
-  assert.equal(state(q).fight.chosen,false);assert.equal(state(q).fight.moves,undefined);
+  assert.equal(state(q).exchange,undefined);assert.equal(state(q).fight.chosen,false);assert.equal(state(q).fight.moves,undefined);
   assert.throws(()=>play('fight',{choice:'hit'}));
   for(let i=0;g.fight?.step==='fight'&&i<40;i++){
     p.team[0].hp=13;
     if(!g.fight.moves[p.id])play('fight',{choice:'hit'});
     play('fight',{choice:'hit'},q);
+    const e=state(p).exchange;
+    assert.deepEqual(e,state(q).exchange);
+    assert.equal(e.id,g.serial);
+    assert.deepEqual(e.units.map(u=>u.id),[70,7]);
+    assert.equal(e.rolls[0][1],12);
+    assert.ok(e.rolls.some(r=>r[1]===20));
+    assert.equal(e.rolls.some(r=>r[1]===4),!e.dodge);
+    for(const [,n,v] of e.rolls)assert.ok(v>0&&v<=n);
   }
   assert.equal(g.fight.step,'steal');play('fight',{choice:'yes'});
   assert.equal(p.item,4);assert.equal(q.item,null);assert.equal(q.hp,2);
@@ -95,7 +103,10 @@ test('batalhas, captura, baús, jarros, descanso e comerciante',()=>{
   p.pos=link.a===target?link.b:link.a;p.mv=50;play('walk',{to:target});
   assert.ok(g.fight.wild);g.fight.wild={id:24,hp:1};p.capture=12;
   for(let j=0;g.fight?.step==='fight'&&j<60;j++){p.team[0].hp=20;play('fight',{choice:'hit'});}
-  play('fight',{choice:'yes'});assert.equal(p.team.length,2);assert.equal(g.encounters,1);
+  play('fight',{choice:'yes'});
+  assert.equal(t.state().exchange.capture,true);
+  assert.deepEqual(t.state().exchange.rolls[0].slice(0,2),['Captura',12]);
+  assert.equal(p.team.length,2);assert.equal(g.encounters,1);
   p.pos=locate('descanso');useAll(t);play('rest');assert.equal(g.turn,2);
 });
 
@@ -133,4 +144,15 @@ test('o peão pode evitar encontro obrigatório com o Gorro e o turno segue',()=
   play('fight',{choice:'no'});
   assert.equal(g.fight,undefined);
   assert.equal(g.encounters,0);
+});
+
+test('a animação de fuga sobrevive ao encerramento sem sortear um ataque',()=>{
+  const {g,current,state,play}=start(),a=current(),b=g.seats.find(q=>q!==a);
+  a.pos=b.pos=3;a.pc=2;
+  play('challenge',{target:b.id});g.fight.n=12;
+  play('fight',{choice:'run'});play('fight',{choice:'guard'},b);
+  assert.equal(state().fight,undefined);
+  assert.equal(state().exchange.escape,0);
+  assert.equal(state().exchange.rolls.length,1);
+  assert.equal(state().exchange.rolls[0][0],'Fuga');
 });

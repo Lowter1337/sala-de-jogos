@@ -1,3 +1,5 @@
+import {arena,closeArena,rollText,outcome} from './arena.js';
+let playback;
 import { seteData as D } from './dados.mjs';
 const {creatures:C,cards,items,pacts}=D;
 const key='sete-encantos', $=s=>document.querySelector(s), screen=$('#screen'),modal=$('#modal');
@@ -90,6 +92,7 @@ function sync(s){
     if(s.active===s.me){tab='hand';sound(530);toast('Sua vez de explorar!');}
   }
   if(s.phase==='lobby'){
+    playback=null;closeArena();
     if(board){board.dispose();board=null;}
     if(last?.phase!=='lobby'){
       const me=s.players.find(q=>q.id===s.me);
@@ -97,6 +100,7 @@ function sync(s){
     }
     lobby();return;
   }
+  if(last?.seats&&s.exchange&&s.exchange.id!==last.exchange?.id&&s.exchange.id>last.serial&&fx)playback=s.exchange;
   if(s.fight&&!last?.fight){modal.close();sound(170);}
   if(s.fight?.last!==last?.fight?.last&&s.fight?.last)sound(120);
   if(last?.fight&&!s.fight && s.phase==='expedition'){
@@ -219,6 +223,17 @@ function jarDecision(k){
   const [,,n,a,z]=pact(k);
   return '<section class="arena"><small>PRIMEIRA VISITA · RELÍQUIA DO JARRO</small><h2>'+n+'</h2><p>'+a+'</p><p class="warn">'+z+'</p>'+act('pact','Aceitar o pacto',{},false,'gold')+act('decline','Recusar e manter a recompensa')+'</section>';
 }
+function arenaPanel(units,title,controls,desc){
+  const side=t=>`<div>${image('c'+t.id)}<div><small>${esc(t.name)}</small><h3>${C[t.id].name}</h3>${stats(t).replace('♥ '+t.hp,'♥ <span class="health">'+t.hp+'</span>')}<meter min="0" max="${Math.max(t.hp,C[t.id].stats[1])}" value="${t.hp}"></meter></div></div>`;
+  return `<section class="arena combat"><small>${title}</small>
+    <div class="duelHeads">${side(units[0])}${side(units[1])}</div>
+    <div class="ring3d"></div>
+    ${playback?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}
+    <p class="blow">${esc(desc)}</p><div class="row">${controls}</div></section>`;
+}
+function replayPanel(e){
+  return arenaPanel(e.units,'TROCA '+e.n,'<button data-skip>Pular animação</button>','Resolvendo a jogada…');
+}
 function combat(){
   const f=state.fight,p=mine(),a=seat(f.a),b=seat(f.b),u=a.team[0],v=b?.team[0]??f.wild;
   const side=(q,t)=>`<div>${t?image('c'+t.id,'land'):image('batalha-obrigatoria','land')}<small>${q?esc(q.name):'SELVAGEM'}</small><h3>${t?C[t.id].name:'Encontro'}</h3>${t?stats(t):''}</div>`;
@@ -241,6 +256,7 @@ function combat(){
   else if(f.step==='tier')controls='<p>Você escolhe a forma da selvagem.</p>'+[1,2,3].slice(0,state.evolutions>=4?3:2).map(i=>choose(i,'Forma '+i)).join('');
   else if(f.step==='continue')controls=p.team.map((t,i)=>t.hp?choose(i,'Continuar com '+C[t.id].name):'').join('')+choose('stop','Encerrar luta');
   else if(f.step==='steal')controls=choose('yes','Roubar encanto · 1 ◈')+choose('no','Deixar com o rival');
+  if(v)return arenaPanel([{...u,name:a.name},{...v,name:b?.name||'Selvagem'}],(b?'DUELO':'ENCONTRO NA MATA')+' · TROCA '+f.n,controls,f.last||'O maior Poder com D12 define quem golpeia.');
   return `<section class="arena"><small>${b?'DUELO':'ENCONTRO NA MATA'} · TROCA ${f.n}</small>
   <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
 }
@@ -262,7 +278,13 @@ function game(){
   board?.update(s,focused);
   $('#bar').innerHTML=`${invite()}<strong>${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
     <div class="resources">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value])=>`<span title="${name}">${i} <b>${value}</b> ${name}</span>`).join('')}</div>`;
-  $('#center').innerHTML=final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?`<section class="arena"><h3>Topo do baralho</h3><p>${cards[p.top][0]}</p>${act('peek','Manter no topo')}${act('peek','Colocar no fundo',{choice:'bottom'})}</section>`:'';
+  $('#center').innerHTML=playback?replayPanel(playback):final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?`<section class="arena"><h3>Topo do baralho</h3><p>${cards[p.top][0]}</p>${act('peek','Manter no topo')}${act('peek','Colocar no fundo',{choice:'bottom'})}</section>`:'';
+  const ring=$('.ring3d'),event=playback;
+  const finish=()=>{if(event&&playback===event&&$('#table')){playback=null;game()}};
+  if(event)$('[data-skip]').onclick=finish;
+  const units=event?.units||(ring?[seat(s.fight.a).team[0],seat(s.fight.b)?.team[0]??s.fight.wild]:[]);
+  try{arena(ring,units,event,finish)}catch(err){console.error(err);closeArena();if(ring)ring.hidden=true;if(event)setTimeout(finish,250)}
+  if(!fx&&s.exchange&&s.exchange.id===s.serial&&$('.combat .blow'))$('.combat .blow').textContent=s.exchange.rolls.map(r=>rollText(r,s.exchange)).join(' · ')+' · '+outcome(s.exchange);
   $('#rail').innerHTML=`<small>ENTREGUE 3 ENCANTOS</small>
     ${s.seats.map((q,i)=>`<button class="player ${q.id===s.active?'active':''}" data-seat="${i}">${image(files[q.pawn])}<div><b>${esc(q.name)}${q.id===s.me?' · você':''}</b><span>${q.restoring?'Recuperando':C[q.team[0].id].name} · ${q.hp} ♥</span></div><b>${q.delivered.length}/3<span>${s.players[i].score} pts</span></b>${q.item!=null?image('item'+q.item):''}</button>`).join('')}
     ${p.item!=null?`<button data-item="${p.item}">${items[p.item][0]} ${p.item===1?'· '+Math.min(8,p.expiry)+' turnos':'· '+items[p.item][1]+' pts'}</button>`:''}
@@ -283,7 +305,8 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(!audio&&window.AudioContext&&fx)audio=new AudioContext();
   const d=b.dataset;
-  if('effects'===b.id){fx=!fx;localStorage.setItem('sete-fx',fx?'on':'off');effects();}
+  if('duel'in d){localStorage.setItem('sete-duel',localStorage.getItem('sete-duel')==='figure'?'card':'figure');game();return}
+  if('effects'===b.id){fx=!fx;localStorage.setItem('sete-fx',fx?'on':'off');effects();if(!fx)playback=null;if($('#table'))game();}
   if('how'in d)show($('#rules').innerHTML);
   if('close'in d)modal.close();
   if('copy'in d){try{await navigator.clipboard.writeText(location.href);toast('Link de convite copiado!');}catch{show('<p>'+esc(location.href)+'</p>');}}

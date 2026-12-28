@@ -82,3 +82,38 @@ header b{display:none}header{font-size:.83rem;height:55px}header button{font-siz
 .evolution img{height:215px}@keyframes ascend{0%{opacity:0;transform:translate(-50%,-38%) scale(.56) rotate(-7deg);filter:brightness(3)}25%,80%{opacity:1;transform:translate(-50%,-50%);filter:brightness(1)}100%{opacity:0;transform:translate(-50%,-60%) scale(.9)}}.detail img{animation:unfold .27s ease-out}@keyframes unfold{from{transform:perspective(550px) rotateY(50deg) scale(.74)}}
 @media(max-width:690px){.surface{height:355px}#map{inset:0 0 43px}.tools{bottom:8px}.rail .player{min-height:49px}.rail .player img{height:34px}}
 dialog button[data-spot]{margin-top:8px;display:block}
+
+#center:has(.combat){padding:4px;background:radial-gradient(#0e3c37b8,#011513ef)}
+.arena.combat{width:min(830px,100%);padding:11px 14px;background:linear-gradient(#102e27,#061d1a);animation:none;scrollbar-width:thin}
+.duelHeads{display:flex;justify-content:space-between;margin:6px 0 9px;gap:6px;text-align:left;font-size:.8rem}
+.duelHeads>div{display:flex;align-items:center;gap:9px;max-width:50%;flex:1}
+.duelHeads>div:last-child{flex-direction:row-reverse;text-align:right}
+.duelHeads>div>div{min-width:0;flex:1}
+.duelHeads img{width:56px;height:58px;object-fit:cover;border:1px solid #dfb876;border-radius:50%}
+.duelHeads h3{font-size:1.02rem;line-height:1.05;margin:1px 0 4px}
+.duelHeads small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duelHeads meter{display:block;width:100%;height:10px}
+.duelHeads meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#24b586,#aff583)}
+.ring3d{position:relative;aspect-ratio:2.75;overflow:hidden;border:1px solid #988457;border-radius:12px;background:#062822}
+.ring3d canvas{display:block;width:100%;height:100%}
+.rollread:not(:empty){position:absolute;left:50%;bottom:4%;transform:translateX(-50%);background:#051617ed;color:#ffe49a;border:1px solid #987944;padding:5px 12px;border-radius:15px;font-size:clamp(11px,1vw,15px);font-weight:800;white-space:nowrap}
+.combat .blow{font-size:.85rem;margin:8px 0;line-height:1.36}
+.combat .row{justify-content:center}
+.combat .row p{margin:3px}
+.combat button{font-size:.86rem;padding:9px 12px}
+@media(max-width:690px){
+.arena.combat{padding:10px 7px}
+.duelHeads img{width:34px;height:39px}
+.duelHeads>div{gap:4px;font-size:.65rem}
+.duelHeads h3{font-size:.85rem}
+.duelHeads small{font-size:.55rem}
+.ring3d{aspect-ratio:2}
+.combat button,.combat .blow{font-size:.76rem}
+}
+
+.duelHeads{align-items:flex-end}
+.struck{animation:damageFlash .38s ease-out}
+@keyframes damageFlash{from{color:#ff9a72;filter:brightness(2);transform:translateY(-4px)}}
+@media(max-width:470px){.duelHeads img{width:29px;height:33px}.duelHeads>div{font-size:.61rem}.duelHeads h3{font-size:.8rem}}
+.combat .duelStyle{font-size:11px;padding:4px 10px;border:0;background:transparent;color:#e5ca93;text-decoration:underline;text-underline-offset:3px}
+.flatDuel{display:flex;align-items:center;justify-content:space-around}.flatDuel img{width:45%;border-radius:10px;border:2px solid #d3ac57}

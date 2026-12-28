@@ -66,7 +66,7 @@ const sete = (() => {
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
     if(!g) return state;
     const f=g.fight,me=g.seats.find(p=>p.id===id);
-    return {...state,turn:g.turn,serial:g.serial,active:g.seats[g.index].id,log:g.log,winners:g.winners,
+    return {...state,turn:g.turn,serial:g.serial,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,evolutions:g.evolutions,paths:paths(g,me),reach:reach(me),drops:g.drops,
       fight:f && {a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
@@ -275,10 +275,14 @@ const sete = (() => {
       }
       endFight(f);
     }
+    // Only resolved rolls are public. Keep the last exchange even after endFight.
+    function exchange(f,a,b){
+      return g.exchange={id:g.serial+1,n:f.n,units:[a,b].map(q=>({id:leader(q).id,hp:leader(q).hp,name:q.name})),rolls:[]};
+    }
     function resolve(f){
       const wild={id:'wild',name:f.wild&&C[f.wild.id].name,team:[f.wild],relics:[]};
       const a=seat(f.a),b=seat(f.b)??wild;
-      const arr=[a,b],moves=f.moves;
+      const arr=[a,b],moves=f.moves,event=exchange(f,a,b);
       const raw=q=>moves[q.id],m=q=>['flare','track'].includes(raw(q))?'hit':raw(q),unit=q=>C[leader(q).id];
       const where=at[a.pos],terrain=where.terrain==='sem-ambiente'?where.icon:where.terrain;
       const power=q=>unit(q).stats[0]+(m(q)==='hit'?1+4*has(q,'RJ-07'):0)+(q.item===2?2:q.item===5?-1:0)
@@ -287,16 +291,17 @@ const sete = (() => {
       const desc=[labels[m(a)]+' × '+labels[m(b)]];
       for(const q of arr)if(m(q)==='run'){
         const r=roll(12);f.flees[q.id]=(f.flees[q.id]??0)+1;
+        event.rolls.push(['Fuga',12,r,arr.indexOf(q)]);
         desc.push(q.name+' · fuga '+r);
-        if(r+f.n>12){
+        if(r+f.n>12){event.escape=arr.indexOf(q);
           if(q===current&&has(q,'R-17')&&!q.tapped.includes('run')){q.mv++;q.tapped.push('run');}
           log(g,desc.join(' · ')+' · escapou!');endFight(f);return;
         }
       }
       const next=()=>{f.last=desc.join(' · ');log(g,f.last);f.n++;f.moves={};};
       if(!f.stun)for(const q of arr)if(m(q)==='charm'){
-        const r=roll(12);desc.push(q.name+' · canto '+r);
-        if(r>=(leader(q).id===8?10:terrain==='agua'?8:9)){f.stun=(q===a?b:a).id;desc.push('Enfeitiçou!');next();return;}
+        const r=roll(12);event.rolls.push(['Canto',12,r,arr.indexOf(q)]);desc.push(q.name+' · canto '+r);
+        if(r>=(leader(q).id===8?10:terrain==='agua'?8:9)){event.charm=arr.indexOf(q);f.stun=(q===a?b:a).id;desc.push('Enfeitiçou!');next();return;}
       }
       let win;
       if(f.stun){win=f.stun===a.id?b:a;delete f.stun;}
@@ -304,6 +309,7 @@ const sete = (() => {
         let x,y;
         for(let i=0;i<30;i++){
           x=(f.fixed[a.id]===f.n?12:roll(12))+power(a);y=(f.fixed[b.id]===f.n?12:roll(12))+power(b);
+          event.rolls.push(['Poder',12,x-power(a),y-power(b)]);
           if(x!==y)break;
           f.fixed={};
         }
@@ -313,23 +319,28 @@ const sete = (() => {
           f.mirror[lower.id]=true;
           if(lower===a){y=roll(12)+power(b);if(leader(lower).id===70)x=roll(12)+power(a);}
           else{x=roll(12)+power(a);if(leader(lower).id===70)y=roll(12)+power(b);}
+          event.rolls.push(['Nova disputa',12,x-power(a),y-power(b)]);
           if(x===y){desc.push('Empate no novo lançamento');next();return;}
           desc.push('Nova disputa');
         }
         desc.push('D12 + Poder · '+x+' × '+y);win=x>y?a:b;
       }
       const lost=win===a?b:a,u=leader(lost);
+      event.attacker=arr.indexOf(win);event.move=raw(win);
       const guard=m(lost)==='guard',evade=roll(20);
+      event.rolls.push(['Esquiva',20,evade,arr.indexOf(lost)]);
       const ev=unit(lost).stats[2]+(guard?2+(lost.def||0):0);
       if(guard&&lost.def)lost.def=0;
       if(!has(lost,'RJ-03')&&!(has(lost,'RJ-07')&&m(lost)==='hit')&&evade+ev>20){
-        desc.push(lost.name+' esquivou no D20 ('+evade+')');next();return;
+        event.dodge=true;desc.push(lost.name+' esquivou no D20 ('+evade+')');next();return;
       }
       const adv=[1,2].includes((elements.indexOf(unit(lost).el)-elements.indexOf(unit(win).el)+5)%5);
       const die=roll(4),second=adv?roll(4):0;let hit=adv?Math.max(die,second)+1:die;
       desc.push('Esquiva '+evade+'/20 · D4 '+die+(adv?' e '+second+' (+1)':''));
       if(f.rev[win.id]){hit++;delete f.rev[win.id];}
-      if(has(win,'RJ-02'))hit+=roll(4);
+      const dice=adv?[die,second]:[die];
+      if(has(win,'RJ-02')){const extra=roll(4);hit+=extra;dice.push(extra);}
+      event.rolls.push(['Dano',4,...dice]);event.adv=adv;
       if(m(win)==='burst')hit+=2;
       if(['flare','track'].includes(raw(win))){
         leader(win).glow=false;
@@ -338,7 +349,7 @@ const sete = (() => {
       if(!f.b&&win===a&&leader(a).id===1&&!f.brandUsed){f.brandUsed=f.brand=true;desc.push('Marca de Brasa');}
       if(!f.b&&lost===a)f.brand=false;
       const damage=Math.max(1,hit-Number(guard));
-      u.hp=Math.max(0,u.hp-damage);
+      event.damage=damage;u.hp=Math.max(0,u.hp-damage);
       if(lost===a)f.hurt=true;
       if(lost===a&&!f.b&&[1,2].includes(u.id)&&!f.marked[u.id]){f.rev[a.id]=true;f.marked[u.id]=true;}
       if(has(win,'RJ-02'))leader(win).hp=Math.max(0,leader(win).hp-2);
@@ -388,6 +399,8 @@ const sete = (() => {
           const bonus=p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
           p.capture=0;if(!f.hurt)p.tapped.push('clean');
           f.caught=rare?n>=11:n+bonus>=9;
+          const e=exchange(f,p,{name:C[f.wild.id].name,team:[f.wild]});
+          e.capture=f.caught;e.rolls.push(['Captura',12,n,0]);
           if(f.caught){
             if(p.team.length===3){
               const old=p.team.splice(choice,1)[0];if(C[old.id].reward)g.spent[tier(old.id)-1].push(old.id);
