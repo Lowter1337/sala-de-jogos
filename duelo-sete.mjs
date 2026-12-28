@@ -3,6 +3,32 @@ const C=D.creatures, elements=['Fogo','Planta','Elétrico','Água','Vento'];
 const labels={hit:'Atacar',guard:'Defender',run:'Fugir',charm:'Canto',burst:'Preparo',stunned:'Enfeitiçado'};
 export const conditions={bleed:'Sangramento',daze:'Atordoado',blind:'Ofuscado',root:'Enraizado',weak:'Desequilibrado',curse:'Agouro',bound:'Preso',mute:'Ativa bloqueada'};
 export const status=u=>Object.keys(conditions).filter(k=>u.b?.[k]);
+// The turn ledger belongs to the player, including reactions during a rival's turn.
+export const owns=(p,n)=>p.relics?.includes('R-'+String(n).padStart(2,'0'));
+export function once(p,n){
+  if(!owns(p,n))return false;
+  const ledger=p.relTurn??={};
+  if(ledger[n])return false;
+  ledger[n]=true;return true;
+}
+export function removed(p,active){
+  if(!once(p,20))return;
+  if(active)p.mv++;else p.nextMove=(p.nextMove||0)+1;
+}
+export function restored(p,u,n,active=true){
+  if(!u.hp)return;
+  const before=u.hp;
+  u.hp=Math.min(C[u.id].stats[1]+(u===p.team[0]&&p.item===0?2:0),before+n);
+  p.healed=(p.healed||0)+u.hp-before;
+  if(u.b?.bleed){delete u.b.bleed;removed(p,active)}
+}
+export function source(p,kind,tag){
+  if(!owns(p,58))return;
+  const ledger=p.relTurn??={};
+  ledger[kind]=tag;
+  const other=ledger[kind==='movement'?'preparation':'movement'];
+  if(other&&other!==tag&&once(p,58))p.pc++;
+}
 const reserve=(q,id)=>q.team.slice(1).find(u=>u.hp&&u.id===id);
 
 // Replay just the unresolved exchange on isolated copies. Rolls and decisions are
@@ -41,10 +67,20 @@ export function battle(original,left,right,terrain,serial,random){
     for(const u of q.team)u.b??={};
     if(['track','flare'].includes(move(q)))f.moves[q.id]='hit';
   }
-  const used=[];
+  const used=[],spent=new Set(),evadeBonus=[0,0],urucum=new Set();
+  function spendPrep(q,n){
+    q.prep-=n;if(n)spent.add(q);
+    if(n>=2&&once(q,7))urucum.add(q);
+  }
+  function payHealth(q,n){
+    leader(q).hp-=n;
+    if(n&&leader(q).hp&&once(q,9))q.prep=Math.min(3,q.prep+1);
+  }
   function sip(q,key,effect){
     if(!human(q)||!q.potions?.includes(key)||!yes(q,D.cards[key][0]+' · '+effect))return false;
     used.push(q.potions.splice(q.potions.indexOf(key),1)[0]);
+    if(once(q,54))q.prep=Math.min(3,(q.prep||0)+1);
+    if(q.markedPotion===key&&q===a){if(!has(q,'RJ-06'))q.gold++;delete q.markedPotion}
     notes.push(q.name+' usou '+D.cards[key][0]);return true;
   }
   function inflict(q,k,value=true){
@@ -52,6 +88,7 @@ export function battle(original,left,right,terrain,serial,random){
     const seven=reserve(q,15);
     if(seven&&!seven.b.saved){seven.b.saved=true;notes.push('Vigília bloqueou '+conditions[k]);return false}
     if(sip(q,'P-03','ignorar '+conditions[k]+'?'))return false;
+    if(k==='root'&&once(q,24)){removed(q,q===a);notes.push('Gargantilha do Fôlego removeu Enraizado');return false}
     state(q)[k]=value;notes.push(names(q)+' · '+conditions[k]);return true;
   }
   function charge(q,n){
@@ -67,8 +104,7 @@ export function battle(original,left,right,terrain,serial,random){
     if(q===a)f.hurt=true;
     if(u!==leader(q))return;
     if(u.hp&&sip(q,'P-05','curar 2 após sofrer '+n+' de dano?')){
-      const before=u.hp;u.hp=Math.min(C[u.id].stats[1]+(q.item===0?2:0),u.hp+2);
-      q.healed=(q.healed||0)+u.hp-before;delete u.b.bleed;
+      restored(q,u,2+Number(once(q,19)),q===a);
     }
     u.b.hurt=round;
     if(u.id===18&&u.hp>0&&u.hp<=6&&!u.b.horns)u.b.horns=round+1;
@@ -81,6 +117,9 @@ export function battle(original,left,right,terrain,serial,random){
     const w=id(win),l=id(lost),s=state(lost);
     const ignores=w===65&&round===1&&forest&&contested&&attack(win);
     let ev=C[l].stats[2]+(guard(lost)?(ignores?0:2)+(lost.def||0)+Number([19,20,39].includes(l)):0);
+    ev+=evadeBonus[index(lost)];
+    if(!wild&&round===1&&lost===b&&guard(b)&&owns(b,13))ev++;
+    if(f.relay===lost.id&&owns(lost,15))ev++;
     if(guard(lost))lost.def=0;
     if([12,13].includes(l)&&water&&round===1)ev++;
     if([84,85].includes(l)&&margin>=1&&margin<=2)ev++;
@@ -99,7 +138,7 @@ export function battle(original,left,right,terrain,serial,random){
     if(n+ev<=20)return false;
     event.dodge=true;notes.push(names(lost)+' esquivou!');
     if(lost===a&&buffs.spark&&a.prep&&yes(a,'Faísca de Alerta · gastar 1 Preparo para atordoar?')){
-      a.prep--;buffs.spark--;inflict(win,'daze');
+      spendPrep(a,1);buffs.spark--;inflict(win,'daze');
     }
     if([73,87].includes(l)&&!s.tile){s.tile=true;inflict(win,'weak',l)}
     if(!active(lost))return true;
@@ -143,7 +182,7 @@ export function battle(original,left,right,terrain,serial,random){
         if(!low.length)break;
         const j=low[ask(a,'Pulso de Brasa · '+dice.join(' e ')+' · 1 Preparo',[...low.map(j=>'Repetir dado '+(j+1)+' ('+dice[j]+')'),'Manter'])];
         if(j==null)break;
-        a.prep--;dice[j]=roll(4);event.rolls.push(['Pulso',4,dice[j]]);
+        spendPrep(a,1);dice[j]=roll(4);event.rolls.push(['Pulso',4,dice[j]]);
       }
       delete e.pulse;
     }
@@ -188,18 +227,19 @@ export function battle(original,left,right,terrain,serial,random){
         if(dark&&a.prep>=2)opts.push('2 Preparo · +3 dano');
         const j=ask(a,'Óleo da Lamparina',[...opts,'Manter']);
         if(j===opts.length)break;
-        a.prep-=j+1;hit+=j+2;notes.push('Óleo +'+(j+2));
+        spendPrep(a,j+1);hit+=j+2;notes.push('Óleo +'+(j+2));
       }
       delete e.oil;
       for(const [key,title,prep,hp,damage] of [['iron','Ferro de Dois Gumes',1,1,3],['thunder','Trovão Engarrafado',2,2,4],['lastHit','Último Clarão',2,0,3]]){
         for(let i=0;i<e[key]&&a.prep>=prep&&leader(a).hp>hp;i++){
           if(!yes(a,title+' · pagar '+prep+' Preparo'+(hp?' e '+hp+' ♥':'')+' por +'+damage+' de dano'+(hp?'?':' e Atordoar?')))break;
-          a.prep-=prep;leader(a).hp-=hp;hit+=damage;notes.push(title+' +'+damage);
+          spendPrep(a,prep);payHealth(a,hp);hit+=damage;notes.push(title+' +'+damage);
           if(!hp)inflict(lost,'daze');
         }
         delete e[key];
       }
     }
+    if((spent.has(win)||move(win)==='burst')&&once(win,12)){hit++;notes.push('Espora do Pavio +1')}
     const pepper=!nightmare&&sip(win,'P-12','+2 de dano e perder 1 de Resistência (mínimo 1)?');
     if(pepper)hit+=2;
     if(!nightmare&&!t.daze&&sip(win,'P-15','atordoar o alvo na próxima disputa?'))inflict(lost,'daze');
@@ -212,7 +252,7 @@ export function battle(original,left,right,terrain,serial,random){
     const reduce=n=>{hit=Math.max(1,hit-n)};
     if(lost===a&&buffs.shield){reduce(buffs.shield);notes.push('Escudo −'+buffs.shield);delete buffs.shield}
     if(lost===a&&buffs.lastGuard&&hit>1&&a.prep>=2&&yes(a,'Último Clarão · 2 Preparo para reduzir '+hit+' de dano a 1?')){
-      a.prep-=2;hit=1;buffs.lastGuard--;
+      spendPrep(a,2);hit=1;buffs.lastGuard--;
     }
     if(wild&&lost===a)for(const k of [11,29]){
       const r=reserve(lost,k);if(r&&!r.b.mist){r.b.mist=true;reduce(k===11?2:1)}
@@ -261,12 +301,13 @@ export function battle(original,left,right,terrain,serial,random){
       const s=state(q),horse=q.team.find(u=>u.id===27&&u.hp&&!u.b.flee&&!u.b.mute);
       let chance=round-Number(!!s.root);delete s.root;
       if(q===a&&e.flee){
-        for(let j=0;j<e.flee&&a.prep&&yes(a,'Sinal da Clareira · 1 Preparo por +2 de fuga?');j++){chance+=2;a.prep--}
+        for(let j=0;j<e.flee&&a.prep&&yes(a,'Sinal da Clareira · 1 Preparo por +2 de fuga?');j++){chance+=2;spendPrep(a,1)}
         delete e.flee;
       }
       if(horse&&q.gold&&yes(q,'Retirada da Tropilha · pagar 1 ouro por +2 na fuga?')){
         horse.b.flee=true;q.gold--;q.spentGold=(q.spentGold||0)+1;chance+=2;
       }
+      if(f.flees[q.id]===1&&once(q,16))chance++;
       const smoke=q.item==null?3:1;
       if(sip(q,'P-13','+'+smoke+' na fuga?'))chance+=smoke;
       const n=die(q,'Fuga');f.flees[q.id]=(f.flees[q.id]||0)+1;
@@ -306,12 +347,19 @@ export function battle(original,left,right,terrain,serial,random){
           v++;
           if(k===61&&attack(q)&&active(q)&&!s.gallop&&yes(q,'Ativar Galope de Faíscas?'))s.gallop=round;
         }
+        if(q===a&&!f.disputed&&f.relicPower)v++;
+        if(!wild&&q===b&&!f.disputed&&f.pacifier&&b.gold&&yes(b,'Lenço do Pacificador · pagar 1 ouro por +1 de Esquiva?')){
+          b.gold--;b.spentGold=(b.spentGold||0)+1;evadeBonus[1]++;
+        }
+        if(guard(q)&&attack(r)&&q.prep&&owns(q,11)&&!q.relTurn?.[11]&&yes(q,'Guizo da Guarda · gastar 1 Preparo por +1 Poder e +1 Esquiva?')){
+          once(q,11);spendPrep(q,1);v++;evadeBonus[index(q)]++;
+        }
         if(q===a&&!f.disputed)v+=(buffs.power||0)+(buffs.wildPower||0);
         if(q===a&&round===1&&guard(q)&&buffs.straw&&!f.second){
           const limit=Math.min(2,a.prep);
           if(limit){
             const used=ask(a,'Guardião de Palha · reforçar a Defesa?',['Manter','1 Preparo · +2 Poder',...(limit===2?['2 Preparo · +4 Poder']:[])]);
-            a.prep-=used;v+=2*used;
+            spendPrep(a,used);v+=2*used;
           }
         }
         s.cable=false;
@@ -356,7 +404,7 @@ export function battle(original,left,right,terrain,serial,random){
       if(total[0]<total[1]&&e.chorus){
         delete e.chorus;
         if(a.prep>=2&&leader(a).hp>1&&yes(a,'Coro da Tempestade · '+total.join(' × ')+' · gastar 2 Preparo e 1 ♥ para repetir o D12?')){
-          a.prep-=2;leader(a).hp--;fixed[0]=false;
+          spendPrep(a,2);payHealth(a,1);fixed[0]=false;
           dice[0]=die(a,'Coro');charge(a,dice[0]);total[0]=dice[0]+power[0];breakTie();
         }
       }
@@ -370,10 +418,12 @@ export function battle(original,left,right,terrain,serial,random){
     const lost=other(win);
     event.attacker=index(win);event.move=move(win);
     if(!evade(win,lost,margin,contested))strike(win,lost,natural);
+    if(wild&&contested&&lost===a&&once(a,10)&&leader(a).hp)a.prep=Math.min(3,a.prep+1);
   }
   try{
     const bleeding=players.flatMap(q=>q.team.filter(u=>u.b.bleed===round).map(u=>[q,u]));
-    resolve();
+    resolve();delete f.relay;
+    for(const q of urucum)restored(q,leader(q),1,q===a);
     if(guard(a))a.def=0;
     if(buffs.recoil&&round===1&&leader(a).hp>0&&event.escape==null){
       leader(a).hp=Math.max(1,leader(a).hp-buffs.recoil);notes.push('Recuo · Casca Grossa');delete buffs.recoil;

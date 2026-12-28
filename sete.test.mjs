@@ -850,3 +850,107 @@ test('Garrafa de Respiro · reage à Brasa antes de passar o turno',()=>{
   play('end');assert.equal(p.decision.kind,'breath');assert.equal(p.team[0].hp,2);
   play('decide',{choice:0});assert.equal(p.team[0].hp,4);assert.notEqual(p,current());
 });
+
+function withRelics(...ids){
+  const t=start(),p=t.current(),q=t.g.seats.find(x=>x!==p);
+  p.team=[form(7)];p.relics=ids.map(i=>'R-'+String(i).padStart(2,'0'));
+  return {...t,p,q,decide:choice=>t.play('decide',{choice}),card:card=>t.play('card',{card})};
+}
+test('Estoque físico · 60 IDs, migração idempotente, venda e troco',()=>{
+  const {g,p,play}=withRelics(38,41);
+  assert.equal(new Set(g.relUsed).size,60);
+  delete g.relicEdition;g.relUsed=['R-03','R-17','R-37','R-40','R-45','R-47','R-49'];
+  p.shop=['P-01','R-03'];p.gold=30;
+  play('trade',{card:'P-01'});assert.equal(p.pc,1);
+  play('trade',{card:'R-03'});assert.equal(p.pc,1);assert.equal(p.gold,30-3-D.cards['R-03'][1]+1);
+  assert.equal(g.rel.length,53);
+});
+test('Trilhas · primeiro terreno, retorno, objetivo, entrada e entrega',()=>{
+  const {p,play,g,state}=withRelics(1,2,5,55,56,57);
+  p.mv=12;p.pos=19;play('walk',{to:20});assert.equal(p.mv,11);
+  play('walk',{to:21});assert.equal(p.mv,11);play('walk',{to:20});assert.equal(p.mv,9);assert.equal(p.pc,1);
+  p.pos=4;play('walk',{to:3});play('walk',{to:2});assert.equal(p.pe,1);
+  p.pos=77;p.pc=5;g.goals[77]=4;play('take');assert.equal(state().paths.find(r=>r.to===1).cost,1);
+  play('walk',{to:1});play('deliver');assert.equal(p.gold,2);
+});
+test('Turnos · cofre, mapa, poção marcada, broche e redução da compra',()=>{
+  const {p,q,play,state,decide}=withRelics(6,28,42,51,52,60);
+  p.relics.push('RJ-01');p.pos=3;p.mv=4;p.gold=5;p.potions=['P-06','P-20'];p.hand=[];p.item=4;
+  play('walk',{to:4});play('walk',{to:7});play('end');assert.equal(p.decision.kind,'coffer');decide(1);
+  assert.deepEqual(state().reveal.keys,p.potions);decide(0);q.hand=[];play('end');
+  assert.equal(p.hand.length,4);assert.equal(p.mv,4);assert.equal(p.pc,2);
+  decide(1);assert.ok(p.effects.noBuy);play('drink',{card:'P-06'});assert.equal(p.gold,5);assert.equal(p.mv,9);
+});
+test('Ações · preparo, dois ofícios, Figa, atributos da reserva e Roda',()=>{
+  const {p,card,play,decide}=withRelics(8,21,27,58,59);
+  p.hand=['OF-41','IN-01','OF-31','IN-10'];p.team[0].hp=1;p.team.push({id:4,hp:1});
+  card('OF-41');assert.equal(p.prep,2);const pc=p.pc;card('IN-01');assert.equal(p.pc,pc+1);
+  play('card',{card:'OF-31',target:1});assert.equal(p.team[0].hp,2);
+  play('card',{card:'IN-10',choice:'mv'});assert.equal(p.decision.n,27);decide(1);
+  assert.equal(p.decision.kind,'figa');decide(0);assert.equal(p.gold,1);
+});
+test('Álbum de Varanda · a compra interrompida só continua após escolher o topo',()=>{
+  const {p,q,card,decide,state}=withRelics(25,30,34);
+  p.hand=['OF-16'];p.deck=['IN-07'];p.discard=['IN-04','IN-09'];card('OF-16');
+  assert.equal(p.hand.length,1);assert.equal(p.decision.n,25);assert.ok(!state(q).reveal);
+  const top=p.deck.at(-1);decide(1);assert.notEqual(p.hand[1],top);
+  assert.equal(p.pc,D.cards['OF-16'][2]+1);decide(0);assert.equal(p.pc,D.cards['OF-16'][2]+2);
+  assert.ok(!p.decision);
+});
+test('Retalhos · descarte de duas fontes, recuperação e remoção permanente',()=>{
+  const {p,play,card,decide}=withRelics(31,32,33,35,36);
+  p.hand=['IN-05','OF-29','OF-30','OF-21','IN-07','IN-08'];p.deck=['IN-06','IN-03','IN-02'];
+  play('card',{card:'IN-05',other:'OF-30'});assert.equal(p.pc,2);
+  play('card',{card:'OF-21',other:'IN-07'});assert.equal(p.prep,1);assert.equal(p.decision.n,31);decide(0);
+  p.potions=['P-17'];play('drink',{card:'P-17'});const mv=p.mv;decide(0);assert.equal(p.mv,mv+1);
+  card('OF-29');decide(0);assert.ok(p.brazier);assert.equal(p.pe,2);
+});
+test('Poção e recuperação · Algibeira, Pente, descanso, evolução e jarros',()=>{
+  const {p,g,play}=withRelics(19,20,22,46,49,50,53);
+  p.hand=[];p.potions=['P-01'];p.team[0].hp=1;p.team[0].b={bleed:1};
+  play('drink',{card:'P-01',target:0});assert.equal(p.team[0].hp,4);assert.equal(p.mv,1);
+  p.pc=8;p.pe=20;p.pos=1;play('evolve',{target:0});assert.equal(p.prep,1);
+  const pe=p.pe;for(const to of [11,23]){p.pos=to;delete g.pactAt[to];g.loot[to]=[to===23?6:0];play('open',{to})}
+  assert.equal(p.pe,pe+1);assert.equal(p.pc,5);assert.equal(p.gold,9);
+  p.team[0].hp=2;p.pos=21;play('rest');assert.equal(p.pe,pe+2);
+});
+
+test('Relíquias de combate · disputa, proteção, reação privada e fuga',()=>{
+  const side=(id,...relics)=>({id,team:[form(7)],hp:3,prep:2,mv:0,gold:2,skills:{},tapped:[],relics});
+  const duel=(a,b,tape,moves,extra={})=>{
+    const f={n:1,a:'a',b:'b',tape,moves,mirror:{},fixed:{},flees:{},...extra};
+    for(let i=0;i<12;i++){
+      const result=battle(f,a,b,'normal',1,()=>1);if(result)return result;
+      (f.answers??=[]).push(0);
+    }
+    assert.fail('Reações não concluídas');
+  };
+  const a=side('a','R-12'),b=side('b','R-11','R-13','R-18');b.item=3;
+  const block=duel(a,b,[11,1,15,1],{a:'hit',b:'guard'},{pacifier:true});
+  assert.equal(block.b.gold,1);assert.equal(block.b.prep,1);assert.equal(block.b.team[0].hp,4);
+  const relay=duel(a,side('b','R-15'),[11,1,19,1],{a:'hit',b:'hit'},{relay:'b'});
+  assert.equal(relay.b.team[0].hp,4);
+  const run=duel(side('a','R-16','R-17'),b,[10],{a:'run',b:'hit'},{n:2,flees:{a:1}});
+  assert.equal(run.event.escape,0);assert.equal(run.a.mv,1);
+  a.effects={thunder:1};a.relics.push('R-07','R-09');
+  const hit=duel(a,side('b'),[12,1,1,1],{a:'hit',b:'hit'});
+  assert.equal(hit.a.prep,1);assert.equal(hit.a.team[0].hp,3);assert.equal(hit.event.damage,6);
+});
+test('Rastros, persistência, captura e preparo de poção em encontro',()=>{
+  const {p,g,play}=withRelics(10,23,43,44,54);p.potions=['P-21'];p.pos=6;p.mv=2;
+  g.wild[0].push(24,24);play('walk',{to:8});play('fight',{choice:'peek'});play('fight',{choice:'keep'});
+  assert.ok(g.fight.relicPower);assert.equal(p.prep,1);g.fight.tape=[1,12,1,3];
+  play('fight',{choice:'hit'});assert.equal(p.prep,2);assert.equal(p.team[0].hp,2);
+  g.fight.wild.hp=1;g.fight.tape=[12,1,1,2];play('fight',{choice:'hit'});
+  const pe=p.pe;p.capture=20;play('fight',{choice:'yes'});assert.equal(p.pe,pe+1);
+  const t=interruptedTrip();t.p.relics=['R-48','R-45'];t.win();t.p.capture=-20;
+  const old=t.p.pe;t.play('fight',{choice:'yes'});assert.equal(t.p.pe,old+1);
+});
+test('Carretel, fita e selo · fundos e custo impresso da reposição',()=>{
+  const {p,g,card,decide,play}=withRelics(26,29,39);
+  p.hand=['OF-14','OF-22','IN-02'];p.deck=['IN-03','IN-06','IN-04'];
+  card('OF-14');decide(0);assert.equal(p.mv,1);
+  const pc=p.pc;play('card',{card:'OF-22',other:'IN-04'});assert.equal(p.pc,pc+D.cards['OF-22'][2]+1);
+  g.offer[0]='OF-01';g.stock.push('OF-30');const before=p.pc;
+  play('card',{card:'IN-02',swap:0});assert.equal(p.pc,before+1);
+});

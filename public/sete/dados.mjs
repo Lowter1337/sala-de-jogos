@@ -3854,6 +3854,377 @@ export const seteData = {
    0,
    1,
    "Antes do D12 de retorno de um item de objetivo. Role 2D12 em vez de 1 e escolha um dos dois pontos sorteados para o item reaparecer. Resolva normalmente a recolha no mapa."
+  ],
+  "R-01": [
+   "Bússola de Cipó",
+   6,
+   0,
+   1,
+   "Uma vez por turno, após cruzar rotas de dois terrenos diferentes. Ganhe 1 Movimento. Conte o terreno das rotas, não o das casas."
+  ],
+  "R-02": [
+   "Sandálias de Embira",
+   5,
+   0,
+   1,
+   "Primeira rota de Mata Fechada do seu turno. Pague 1 Movimento a menos nessa travessia (mínimo 1)."
+  ],
+  "R-04": [
+   "Sino do Breu",
+   7,
+   0,
+   1,
+   "Primeira vez que chegar a uma casa de Escuridão no seu turno. Olhe a carta do topo do seu baralho de ação. Deixe-a ali ou coloque-a no fundo."
+  ],
+  "R-05": [
+   "Pedra do Retorno",
+   6,
+   0,
+   1,
+   "Uma vez por turno ao voltar pela rota que acabou de cruzar. Depois de resolver a chegada, ganhe 1 de Poder de Compra."
+  ],
+  "R-06": [
+   "Mapa de Barro",
+   8,
+   0,
+   1,
+   "Ao terminar em casa neutra sem ter voltado por nenhuma rota neste turno. Se cruzou pelo menos duas rotas, ganhe 1 Movimento no início do seu próximo turno."
+  ],
+  "R-07": [
+   "Conta de Urucum",
+   7,
+   0,
+   1,
+   "Primeira vez no turno que gastar pelo menos 2 de Preparo de uma vez. Depois de resolver o efeito, cure 1 de dano da sua criatura principal se estiver de pé."
+  ],
+  "R-08": [
+   "Tambor de Umburana",
+   8,
+   0,
+   1,
+   "Quando sua primeira carta de ação do turno gerar Preparo. Ganhe 1 de Preparo adicional. Respeite o limite normal."
+  ],
+  "R-09": [
+   "Fivela de Carvão",
+   7,
+   0,
+   1,
+   "Primeira vez que perder Resistência para ativar uma carta de ação de combate no turno. Depois de resolver a carta, ganhe 1 de Preparo se sua criatura principal continuar de pé."
+  ],
+  "R-10": [
+   "Colar de Casca Grossa",
+   6,
+   0,
+   1,
+   "Primeira disputa de uma batalha selvagem que perder em seu turno. Ganhe 1 de Preparo após resolver o golpe, desde que sua criatura principal esteja de pé."
+  ],
+  "R-11": [
+   "Guizo da Guarda",
+   8,
+   0,
+   1,
+   "Uma vez por turno, antes do D12, ao Defender contra Atacar. Gaste 1 de Preparo para ganhar +1 de Poder e +1 de Esquiva naquela troca."
+  ],
+  "R-12": [
+   "Espora do Pavio",
+   10,
+   0,
+   1,
+   "Primeiro golpe que acertar após gastar Preparo naquela mesma troca. Cause +1 de dano. Use no máximo uma vez por turno."
+  ],
+  "R-13": [
+   "Escudo de Casca Vermelha",
+   7,
+   0,
+   1,
+   "Primeira troca de um duelo iniciado contra você. Ao escolher Defender, ganhe +1 de Esquiva nessa troca."
+  ],
+  "R-14": [
+   "Fita de Desafio",
+   8,
+   0,
+   1,
+   "Primeira disputa de um duelo que você iniciar no turno. Ganhe +1 de Poder naquela disputa se chegar à casa do rival carregando um item de objetivo."
+  ],
+  "R-15": [
+   "Laço do Revezamento",
+   7,
+   0,
+   1,
+   "Primeira troca de golpes após substituir uma criatura derrotada em um duelo. A criatura que entrou recebe +1 de Esquiva nessa troca."
+  ],
+  "R-16": [
+   "Fivela da Retirada",
+   6,
+   0,
+   1,
+   "Uma vez por turno, após falhar na primeira tentativa de fuga. Se ainda estiver no mesmo combate e tentar fugir de novo, ganhe +1 de chance nessa segunda tentativa."
+  ],
+  "R-18": [
+   "Lenço do Pacificador",
+   9,
+   0,
+   1,
+   "Primeiro duelo iniciado contra você a cada turno. Se estiver carregando um item de objetivo, você pode gastar 1 moeda antes da primeira disputa de Poder para ganhar +1 de Esquiva nessa troca."
+  ],
+  "R-19": [
+   "Algibeira de Ervas",
+   6,
+   0,
+   1,
+   "Primeira poção de cura que você usar no turno. Cure 1 de dano adicional de uma das criaturas que a poção curou."
+  ],
+  "R-20": [
+   "Pente de Capim-Dourado",
+   6,
+   0,
+   1,
+   "Primeira vez por turno que remover um efeito negativo de uma criatura sua. Ganhe 1 Movimento, se for seu turno. Caso contrário, ganhe-o no início do seu próximo turno."
+  ],
+  "R-21": [
+   "Manta da Sumaúma",
+   7,
+   0,
+   1,
+   "Primeira carta de ação que curar uma criatura sua da reserva a cada turno. Depois, cure 1 de dano da sua criatura principal de pé."
+  ],
+  "R-22": [
+   "Semente do Alívio",
+   7,
+   0,
+   1,
+   "Quando encerrar o turno em um local de descanso. Se alguma criatura sua estiver de pé com 2 ou menos de Resistência antes da cura do local, ganhe 1 Ponto de Evolução após curá-la."
+  ],
+  "R-23": [
+   "Pedra da Persistência",
+   9,
+   0,
+   1,
+   "Início da segunda troca do primeiro combate do seu turno. Cure 1 de dano da sua criatura principal, desde que ela tenha sobrevivido à primeira troca com 1 de Resistência."
+  ],
+  "R-24": [
+   "Gargantilha do Fôlego",
+   8,
+   0,
+   1,
+   "Primeiro efeito Enraizado aplicado à sua criatura principal a cada turno. Remova esse efeito imediatamente. Outros efeitos do golpe seguem valendo."
+  ],
+  "R-25": [
+   "Álbum de Varanda",
+   6,
+   0,
+   1,
+   "Ao reembaralhar seu descarte pela primeira vez no turno. Depois de embaralhar, olhe a carta do topo e deixe-a ali ou coloque-a no fundo antes de continuar a compra."
+  ],
+  "R-26": [
+   "Fecho de Palha",
+   7,
+   0,
+   1,
+   "Primeira carta que colocar no fundo do seu baralho a partir da mão no turno. Ganhe 1 de Poder de Compra."
+  ],
+  "R-27": [
+   "Roda de Cantigas",
+   8,
+   0,
+   1,
+   "Primeira carta de escolha que resolver em seu turno. Depois dela, olhe a próxima carta do topo e deixe-a no lugar ou coloque-a no fundo."
+  ],
+  "R-28": [
+   "Bolsa do Mensageiro",
+   9,
+   0,
+   1,
+   "Após a compra inicial do seu turno. Se você comprou no máximo 3 cartas que entraram na mão por causa de penalidades reveladas nessa compra, compre 1 carta adicional."
+  ],
+  "R-29": [
+   "Fita do Primeiro Recado",
+   7,
+   0,
+   1,
+   "Primeira vez que olhar duas ou mais cartas do topo do seu baralho no turno. Após terminar o efeito original, ganhe 1 Movimento se pelo menos uma dessas cartas tiver ido para o fundo."
+  ],
+  "R-30": [
+   "Carretel de Bilhetes",
+   9,
+   0,
+   1,
+   "Primeira compra adicional de duas ou mais cartas no turno. Depois de completar a compra, ganhe 1 de Poder de Compra se ao menos uma carta comprada tiver sido revelada como penalidade."
+  ],
+  "R-31": [
+   "Bornal de Retalhos",
+   5,
+   0,
+   1,
+   "Após descartar a segunda carta da mão como custo em seu turno. Olhe a carta do topo do seu baralho e deixe-a ali ou coloque-a no fundo. Use uma vez por turno."
+  ],
+  "R-32": [
+   "Nó da Costureira",
+   7,
+   0,
+   1,
+   "Primeira vez no turno que descartar uma carta como custo. Se ela tiver custo impresso de 5 ou mais, ganhe 1 de Poder de Compra."
+  ],
+  "R-33": [
+   "Caixa de Achados",
+   8,
+   0,
+   1,
+   "Primeira vez que recuperar uma carta do descarte para a mão no turno. Ganhe 1 Movimento se a carta recuperada tiver custo impresso de 4 ou mais."
+  ],
+  "R-34": [
+   "Trança de Papel",
+   6,
+   0,
+   1,
+   "Primeira vez no turno que uma carta mandar descartar da mão depois de comprar. Se você descartar uma carta assim, ganhe 1 de Poder de Compra."
+  ],
+  "R-35": [
+   "Braseiro de Viagem",
+   9,
+   0,
+   1,
+   "Uma vez por partida, fora de combate no seu turno. Ao remover 1 carta da partida por efeito de uma carta de ação, ganhe 2 Pontos de Evolução. Marque a relíquia como usada."
+  ],
+  "R-36": [
+   "Agulha de Enxerto",
+   10,
+   0,
+   1,
+   "Após jogar duas cartas de ação de nomes diferentes que tenham exigido descarte como custo no mesmo turno. Ganhe 1 de Preparo e 1 de Poder de Compra. Use uma vez por turno."
+  ],
+  "R-38": [
+   "Vale de Feira",
+   8,
+   0,
+   1,
+   "Primeira compra que fizer em um vendedor a cada turno. Depois de pagar por uma poção ou relíquia, ganhe 1 de Poder de Compra."
+  ],
+  "R-39": [
+   "Selo do Bom Troco",
+   7,
+   0,
+   1,
+   "Primeira vez no turno que trocar uma carta da oferta de ações por efeito seu. Se a carta revelada custar mais que a retirada, ganhe 1 de Poder de Compra."
+  ],
+  "R-41": [
+   "Patuá do Freguês",
+   9,
+   0,
+   1,
+   "Ao comprar uma poção e uma relíquia na mesma visita. Depois da segunda compra, recupere 1 moeda. Use uma vez por turno."
+  ],
+  "R-42": [
+   "Cofre do Garimpeiro",
+   11,
+   0,
+   1,
+   "Ao terminar seu turno com pelo menos 5 moedas e sem ter comprado em vendedor neste turno. Escolha: guarde suas moedas ou gaste 1 para ganhar 2 de Poder de Compra no começo do próximo turno."
+  ],
+  "R-43": [
+   "Colar de Sementes Marcadas",
+   6,
+   0,
+   1,
+   "Primeiro combate selvagem do seu turno quando você já tiver olhado a carta exata do encontro neste turno. Ganhe +1 de Poder na primeira disputa."
+  ],
+  "R-44": [
+   "Caderno do Mateiro",
+   7,
+   0,
+   1,
+   "Primeira captura bem-sucedida em seu turno. Ganhe 1 Ponto de Evolução se você tiver espaço na equipe e ficar com a criatura."
+  ],
+  "R-46": [
+   "Manto dos Aprendizes",
+   8,
+   0,
+   1,
+   "Primeira vez que evoluir uma criatura no seu turno. Depois de pagar e evoluir, ganhe 1 de Preparo."
+  ],
+  "R-48": [
+   "Frasco de Rastros Cruzados",
+   10,
+   0,
+   1,
+   "Primeira captura malsucedida do turno. Se a captura envolveu 1D12 e você seguiu com a derrota normal da selvagem, ganhe 1 Ponto de Evolução após resolver o encontro."
+  ],
+  "R-50": [
+   "Talo do Jarro",
+   7,
+   0,
+   1,
+   "Primeiro Jarro do Saci que abrir no turno. Depois de resolver o conteúdo, ganhe 1 de Poder de Compra."
+  ],
+  "R-51": [
+   "Bainha de Vidro",
+   8,
+   0,
+   1,
+   "Primeira poção que usar por turno fora de combate. Depois de resolver a poção, ganhe 1 Movimento se for seu turno."
+  ],
+  "R-52": [
+   "Porta-Frascos de Buriti",
+   9,
+   0,
+   1,
+   "Quando terminar o turno com duas ou mais poções guardadas. Escolha uma delas. Se usá-la no seu próximo turno, ganhe 1 moeda após resolver seu efeito. Marque só uma poção por vez."
+  ],
+  "R-53": [
+   "Fita do Primeiro Achado",
+   7,
+   0,
+   1,
+   "Ao abrir um baú pequeno e um Jarro do Saci no mesmo turno. Depois de abrir o segundo, ganhe 1 Ponto de Evolução. Use uma vez por turno."
+  ],
+  "R-54": [
+   "Tampa de Garrafa Azul",
+   8,
+   0,
+   1,
+   "Primeira poção que usar em combate no turno. Ganhe 1 de Preparo depois de resolver a poção."
+  ],
+  "R-55": [
+   "Guia do Portador",
+   8,
+   0,
+   1,
+   "Primeira travessia de terreno com custo extra após pegar um item de objetivo no seu turno. Reduza em 1 apenas o custo extra de terreno dessa travessia. Outros custos e efeitos do item continuam valendo."
+  ],
+  "R-56": [
+   "Vela de Entrada",
+   7,
+   0,
+   1,
+   "Primeira vez que entrar em um santuário no seu turno sem carregar item de objetivo. Ganhe 1 Ponto de Evolução se tiver cruzado pelo menos duas rotas nesse turno."
+  ],
+  "R-57": [
+   "Corda de Entrega",
+   8,
+   0,
+   1,
+   "Primeira entrega de item de objetivo em um santuário no turno. Ganhe 2 moedas após validar a entrega. A pontuação da entrega segue as regras do item."
+  ],
+  "R-58": [
+   "Cantil dos Dois Ofícios",
+   9,
+   0,
+   1,
+   "Primeira vez que tiver obtido Movimento e Preparo de fontes diferentes no mesmo turno. Ganhe 1 de Poder de Compra. Use uma vez por turno."
+  ],
+  "R-59": [
+   "Figa da Mão Cheia",
+   10,
+   0,
+   1,
+   "Depois de jogar a quarta carta de ação de nome diferente no mesmo turno. Escolha: ganhe 1 Movimento e 1 moeda ou 2 de Poder de Compra. Use uma vez por turno."
+  ],
+  "R-60": [
+   "Broche da Última Vereda",
+   11,
+   0,
+   1,
+   "Início do seu turno com um item de objetivo carregado. Escolha: siga normalmente ou ganhe 2 Movimentos. Se aceitar os Movimentos, você não pode adquirir cartas de ação neste turno."
   ]
  },
  "items": [

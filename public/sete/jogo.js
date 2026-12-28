@@ -260,7 +260,7 @@ function shopPrice(cost,p){
 function cardFace(k,kind,caption){
   const [name,cost,pc,,rule]=cards[k],p=mine();
   const price=kind==='offer'?offerPrice(cost,p):shopPrice(cost,p);
-  const role=kind==='bag'&&k.startsWith('P-')?'POÇÃO · '+cost+' OURO':kind==='offer'?'OFERTA · '+price+' ◈':kind==='shop'?'COMÉRCIO · '+price+' OURO':kind==='hand'?'NA MÃO':'MOCHILA';
+  const role=kind==='bag'&&k.startsWith('R-')?'RELÍQUIA · '+cost+' OURO'+(p.spentRelics?.includes(k)?' · JÁ USADA':''):kind==='bag'&&k.startsWith('P-')?'POÇÃO · '+cost+' OURO':kind==='offer'?'OFERTA · '+price+' ◈':kind==='shop'?'COMÉRCIO · '+price+' OURO':kind==='hand'?'NA MÃO':'MOCHILA';
   return '<div class="detail">'+image(k)+'<div><small>'+(caption||role)+'</small><h2>'+esc(name)+'</h2>'+(pc?'<b>+'+pc+' de Compra ao jogar</b>':'')+'<p>'+esc(rule)+'</p></div></div>'+gloss(rule);
 }
 
@@ -286,7 +286,7 @@ function activeOffers(p){
 }
 function card(k,kind,index=0){
   const [name,cost,pc,,rule]=cards[k];
-  return `<button class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
+  return `<button class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':kind==='bag'&&mine().spentRelics?.includes(k)?'Já usada':kind==='bag'&&mine().markedPotion===k?'Marcada · +1 ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
 }
 function offerChoice(slot,control){
   const k=state.offer[slot],base=cards[k][1],price=offerPrice(base,mine());
@@ -328,7 +328,7 @@ function detail(k,kind,index){
   const p=mine(),cost=cards[k][1],no=!myTurn()&&!(kind==='shop'&&state.waypoint&&p.shop);
   let html=cardFace(k,kind);
   if(kind==='offer'){
-    if(p.effects.noBuy)return show(html+'<p>O Pote de Ouro impede compras de ações neste turno.</p>');
+    if(p.effects.noBuy)return show(html+'<p>A compra de ações está bloqueada neste turno.</p>');
     const price=offerPrice(cost,p);
     html+=act('buy','Adquirir · '+price+' de Compra',{slot:index},no||p.pc<price,'gold');
     if(p.effects.mail)html+=act('buy','Correio · enviar ao topo'+(p.bought?' sem custo extra':' por +1 ouro'),{slot:index,mail:true},no||p.pc<price||(!p.bought&&!p.gold));
@@ -623,7 +623,7 @@ function revealPanel(s,p){
     if(face?.offerSlot!=null)return offerChoice(face.offerSlot,act('decide','Enviar ao fundo · '+esc(text),{choice}));
     return cardChoice(face,act('decide',esc(text),{choice}));
   };
-  const position=i=>bottom?'Fundo do baralho':i? (i+1)+'ª carta':'Topo do baralho';
+  const position=i=>s.reveal?.inventory?'Na mochila':bottom?'Fundo do baralho':i? (i+1)+'ª carta':'Topo do baralho';
   const faces=keys.map((k,i)=>'<article>'+cardFace(k,'revealed',position(i))+
     (select?button(labels[i],i):'')+'</article>').join('');
   const beasts=wild.map((id,i)=>{
