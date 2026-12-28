@@ -63,7 +63,7 @@ function figurine(id){
   return root;
 }
 
-export async function mountMap(box,pick,canWalk,walk){
+export async function mountMap(box,pick,canWalk,walk,describe){
   const files=new Set(['mapa','saci','iara','boitata','caipora',...D.houses.map(h=>h.icon),...D.links.map(l=>l.gate).filter(k=>k.startsWith('bloqueio'))]);
   await Promise.all([...files].map(async k=>{const img=new Image();img.src='/sete/'+k+'.webp';await img.decode();art[k]=img;}));
   const board=document.createElement('canvas');board.width=2680;board.height=1840;
@@ -261,20 +261,62 @@ export async function mountMap(box,pick,canWalk,walk){
     hint.textContent=marker.hidden?'Solte em uma casa vizinha':fly&&!r?'Voo · 2 passos':!r?'Casa fora de alcance':r.locked&&!fly?'Tranca · '+r.gate:
       (fly&&r.locked?'Voo · 2 passos':(valid?'':'Faltam passos · ')+r.cost+(r.cost===1?' passo':' passos')+(cable?' · desconto disponível':'')+(n.icon==='batalha-obrigatoria'?' · batalha':''));
   }
+  const tip=document.createElement('aside'),trail=document.createElement('canvas');
+  tip.className='houseTip';tip.hidden=true;tip.setAttribute('role','tooltip');
+  trail.className='routeTrail';trail.hidden=true;
+  box.append(trail);document.body.append(tip);
+  let reading,timer;
+  function hideTip(){
+    clearTimeout(timer);reading=null;tip.hidden=trail.hidden=true;
+  }
+  function trace(id){
+    const route=state.travel?.[id]?.route;
+    if(!route?.length)return;
+    trail.width=w*2;trail.height=h*2;trail.hidden=false;
+    const pen=trail.getContext('2d');pen.scale(2,2);
+    pen.lineCap='round';pen.lineJoin='round';pen.beginPath();
+    for(const k of [mine().pos,...route]){
+      const n=H[k];pen.lineTo(w/2+(n.x-dx)*scale,h/2+(n.y-dy)*scale*tiltFactor());
+    }
+    pen.strokeStyle='#032622bb';pen.lineWidth=6;pen.stroke();
+    pen.setLineDash([6,5]);pen.lineWidth=3;pen.strokeStyle='#ffe69b';pen.stroke();
+    const n=H[id];pen.setLineDash([]);pen.beginPath();
+    pen.arc(w/2+(n.x-dx)*scale,h/2+(n.y-dy)*scale*tiltFactor(),clamp(32*scale,10,42),0,TAU);pen.stroke();
+  }
+  function readHouse(e){
+    if(e.pointerType!=='mouse'||!state||state.fight||state.lossChoice||state.decision||state.returnChoice||state.pact||mine().peek||state.phase!=='expedition')return hideTip();
+    const n=target(...position(e));
+    if(!n)return hideTip();
+    if(reading===n.id)return;
+    hideTip();reading=n.id;
+    timer=setTimeout(()=>{
+      if(disposed||down||!canvas.isConnected||document.querySelector('dialog[open]'))return hideTip();
+      tip.innerHTML=describe(n.id,true);tip.hidden=false;trace(n.id);
+      const rect=canvas.getBoundingClientRect();
+      const x=rect.left+w/2+(n.x-dx)*scale,y=rect.top+h/2+(n.y-dy)*scale*tiltFactor();
+      const gap=clamp(40*scale,24,90),width=tip.offsetWidth;
+      tip.style.left=clamp(x+gap+width<innerWidth-10?x+gap:x-gap-width,8,innerWidth-width-8)+'px';
+      tip.style.top=clamp(y-tip.offsetHeight/2,8,innerHeight-tip.offsetHeight-8)+'px';
+    },140);
+  }
+  canvas.onpointerleave=hideTip;
+  window.addEventListener('scroll',hideTip,true);
   function cancelPointer(){
+    hideTip();
     if(!down)return;
     const id=down.id;down=undefined;hoverHouse=undefined;
     marker.hidden=hint.hidden=true;canvas.style.cursor='';dirty=true;
     if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
   }
   canvas.onpointerdown=e=>{
+    hideTip();
     if(down||!state||!e.isPrimary||e.button!==0)return;
     const [x,y]=position(e);
     down={id:e.pointerId,startX:e.clientX,startY:e.clientY,dx,dy,pawn:onPawn(x,y),serial:state.serial};
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove=e=>{
-    if(!down){if(state)canvas.style.cursor=onPawn(...position(e))?'grab':'move';return}
+    if(!down){readHouse(e);if(state)canvas.style.cursor=onPawn(...position(e))?'grab':'move';return}
     if(down.id!==e.pointerId)return;
     const sx=e.clientX-down.startX,sy=e.clientY-down.startY;
     if(!down.moved&&Math.hypot(sx,sy)<6)return;
@@ -314,8 +356,9 @@ export async function mountMap(box,pick,canWalk,walk){
   return {control,flat:!!flat,update(s,i){
     if(down&&down.serial!==s.serial)cancelPointer();
     state=s;sel=i;
-    const k=JSON.stringify([s.turn,s.serial,i]);if(k===stamp)return;stamp=k;paint();
+    const k=JSON.stringify([s.turn,s.serial,i]);if(k===stamp)return;hideTip();stamp=k;paint();
   },dispose(){
+    window.removeEventListener('scroll',hideTip,true);tip.remove();trail.remove();
     cancelPointer();window.removeEventListener('keydown',escape);window.removeEventListener('blur',cancelPointer);
     disposed=true;obs.disconnect();view.disconnect();motion.disconnect();
     const resources=new Set([texture]);

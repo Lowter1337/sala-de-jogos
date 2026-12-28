@@ -292,6 +292,79 @@ function detail(k,kind,index){
   }
   show(html);
 }
+function houseInfo(i,highlighted=false){
+  const s=state,p=mine(),h=house(i),local=p.pos===i,r=s.paths.find(l=>l.to===i),trip=s.travel?.[i];
+  const steps=n=>n+(n===1?' passo':' passos');
+  const route=trip?.route||[],cost=trip?.cost;
+  const lines=[],actions=[];
+  const action=(label,n)=>actions.push('<div><span>'+label+'</span><b class="'+(n>p.pc?'short':'')+'">'+(n?n+' Compra':'Grátis')+'</b></div>');
+  if(local)lines.push('Seu peão está aqui.');
+  if(r?.locked)lines.push('Passagem direta trancada. Exige '+r.gate+'.');
+  if(r&&!r.locked)lines.push(terrains[r.type]+' · travessia direta de '+steps(r.cost)+'.');
+  if(route.length>1)lines.push(route.length+' travessias'+(highlighted?' pela rota destacada':'')+', com os efeitos atuais.');
+  let needed=cost;
+  if(route.length&&p.item===6&&!p.wet){
+    let from=p.pos;
+    const water=route.reduce((n,to)=>{
+      const link=D.links.find(l=>l.a===from&&l.b===to||l.b===from&&l.a===to);
+      from=to;return n+Number(link?.type==='rota-agua');
+    },0);
+    if(water){
+      const first=route.findIndex((to,j)=>D.links.some(l=>l.type==='rota-agua'&&[l.a,l.b].includes(to)&&[l.a,l.b].includes(route[j-1]??p.pos)));
+      if(first<route.length-1)needed=Math.max(0,cost-1);
+      lines.push('O Chapéu do Boto devolve 1 passo ao fim da primeira travessia de Água.');
+    }
+  }
+  if(route.slice(0,-1).some(id=>house(id).icon==='batalha-obrigatoria'))lines.push('Há batalha no caminho. O custo pode mudar após o encontro.');
+  if(r?.cable&&!r.locked)lines.push('Linha de Terra · '+steps(r.cost-1)+' e 1 de Compra.');
+  if(p.flight.includes(i))lines.push('Voo direto disponível por 2 passos.');
+  const enabled=p.team.filter(u=>u.hp),isJar=h.icon==='altar-garrafa-do-saci';
+  if(h.icon==='santuario'){
+    lines.push('Área segura, sem batalhas.');
+    action('Entregar um encanto',1);
+    if(enabled.some(u=>u.id===27)&&enabled.some(u=>u.id===63))action('Fusão do Pastoreio',0);
+  }
+  if(h.icon==='santuario'||enabled.some(u=>u.id===91)){
+    const upgrades=enabled.filter(u=>C[u.id].next!=null).map(u=>C[u.id].name+' · '+C[C[u.id].next].up[1]+' PE');
+    action('Evoluir uma criatura',1);
+    lines.push(p.evolved?'Você já evoluiu neste turno.':upgrades.length?upgrades.join(' / '):'Exige pontos de evolução e uma criatura apta.');
+  }
+  if(h.icon==='descanso'){
+    action('Descansar',1);lines.push('Cura a equipe, recupera até 1 coração e encerra o turno. Resolva a mão antes.');
+  }
+  if(h.icon==='comerciante'){
+    action(local&&p.shop?'Rever a banca':'Visitar o comerciante',local&&p.shop?0:1);
+    lines.push('Compre poções e relíquias com ouro.');
+  }
+  if(h.icon==='batalha-obrigatoria'){
+    action('Encontro selvagem',0);lines.push('Ao entrar, enfrente uma criatura. Vença para tentar capturá-la.');
+    if(p.team[0].id===69&&!p.skills.avoid)lines.push('Rastro permite evitar o encontro por +1 passo.');
+  }
+  if(s.piles[i]!=null){
+    if(!s.piles[i])lines.push('As recompensas deste local acabaram.');
+    else{
+      action(isJar?'Abrir o jarro':'Abrir o baú',isJar?2:1);
+      lines.push(s.visited.includes(i)?'Você já abriu neste turno.':'Retire 1 recompensa. Restam '+s.piles[i]+'.');
+      if(s.pactAt.includes(i))lines.push('Ainda há uma relíquia de jarro aqui.');
+      const reach=s.reach.find(v=>v.to===i);
+      if(!local&&reach&&!s.visited.includes(i))lines.push('Mão de Cipó · abrir à distância por 1 de Compra'+(reach.cost?' e 1 passo.':'.'));
+    }
+  }
+  if(s.goals.includes(i)){
+    action('Recolher o encanto',3);
+    if(p.item!=null)lines.push('Você já carrega um encanto.');
+  }else if(h.icon.startsWith('retorno'))lines.push('Ponto de retorno sem encanto no momento.');
+  if(s.drops[i]?.length){action('Recolher uma poção',1);if(p.potions.length>=3)lines.push('Sua mochila está cheia.')}
+  if(h.icon!=='santuario'){
+    if(p.team[0].id===26&&!p.used)action('Chamar selvagem',0);
+    for(const q of s.seats)if(q!==p&&q.pos===i&&!q.restoring&&!p.effects.truce&&!p.duels?.includes(q.id))action('Desafiar '+esc(q.name),1);
+  }
+  if(!actions.length&&s.piles[i]==null&&!h.icon.startsWith('retorno'))lines.push('Passagem livre, sem interação própria.');
+  const shortage=needed-p.mv;
+  return '<div class="houseSummary"><div class="spot">'+image(h.icon)+'<div><small>'+(!trip?'Sem rota aberta':steps(cost)+' até aqui')+'</small><h3>'+place(i)+'</h3></div></div>'+
+    (shortage>0&&s.active===s.me?'<strong class="short">'+(shortage===1?'Falta 1 passo':'Faltam '+steps(shortage))+'</strong>':'')+
+    '<div class="houseActions">'+actions.join('')+'</div>'+lines.map(t=>'<p>'+t+'</p>').join('')+'</div>';
+}
 function locationPanel(){
   const s=state,p=mine(),i=focused??p.pos,on=i===p.pos,h=house(i),icon=h.icon,r=s.paths.find(l=>l.to===i);
   const action=(a,label,cost,data={},off=false)=>act(a,label+(cost?' · '+cost+' ◈':''),data,!myTurn()||p.pc<cost||off,'gold');
@@ -313,10 +386,10 @@ function locationPanel(){
     if(reach&&s.piles[i]&&!s.visited.includes(i))out+=action('open','Mão de Cipó'+(reach.cost?' · 1 passo':''),1,{to:i},reach.cost>p.mv);
     out+='<button data-spot="'+p.pos+'">Voltar à minha casa</button>';
   }
-  if(s.goals.includes(i))out+=on?action('take',p.item==null?'Recolher encanto':'Você já leva um encanto',3,{},p.item!=null):'<p>✦ Encanto escondido · 3 de Compra</p>';
-  if(icon==='batalha-obrigatoria')out+='<p>Ao entrar, enfrente uma criatura selvagem.</p>';
-  if(s.piles[i]!=null)out+='<p>'+s.piles[i]+' recompensas disponíveis.</p>';
-  if(!on)return out;
+  if(on&&s.goals.includes(i))out+=action('take',p.item==null?'Recolher encanto':'Você já leva um encanto',3,{},p.item!=null);
+  if(on&&icon==='batalha-obrigatoria')out+='<p>Ao entrar, enfrente uma criatura selvagem.</p>';
+  if(on&&s.piles[i]!=null)out+='<p>'+s.piles[i]+' recompensas disponíveis.</p>';
+  if(!on)return out+'<div class="selectedInfo">'+houseInfo(i)+'</div>';
   if(icon==='santuario'){
     out+=p.item!=null?action('deliver','Entregar encanto',1):'<p>Local seguro para evoluir e entregar encantos.</p>';
   }
@@ -476,7 +549,7 @@ function game(){
       <div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;
-      import('./mesa.js').then(m=>m.mountMap($('#map'),i=>{focused=i;game();if(innerWidth<931&&!state.fight)show(locationPanel());},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn)).then(m=>{
+      import('./mesa.js').then(m=>m.mountMap($('#map'),i=>{focused=i;game();if(innerWidth<931&&!state.fight)show(locationPanel()+(i===mine().pos?houseInfo(i):''));},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn,houseInfo)).then(m=>{
         board=m;loading=false;board.update(state,focused);if(innerWidth<700)m.control('focus');
         if(m.flat){$('[data-cam=tilt]').hidden=true;toast('Vista plana ativa · WebGL indisponível');}
       }).catch(e=>{loading=false;console.error(e);$('#map').textContent='Não foi possível abrir o mapa. Recarregue a página.';});

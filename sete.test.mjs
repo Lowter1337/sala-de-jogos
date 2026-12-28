@@ -453,3 +453,29 @@ test('Consulta não revela ordem, mão ou zonas do rival durante compra e inspe�
   assert.equal(rival().collection[k],(totals[k]||0)+1);
   assert.equal(self().discardCounts[k],1);
 });
+
+test('Mapa · custos projetados respeitam trancas e não gastam os bônus do jogador',()=>{
+  const {g,current,state,play}=start(),p=current();
+  p.team=[{id:7,hp:4}];p.pos=15;p.mv=90;p.trail=1;p.effects.bridge=1;
+  const before=serialize(g),s=state();
+  assert.deepEqual(serialize(g),before);
+  assert.equal(s.travel[p.pos].cost,0);
+  assert.ok(!s.travel[17]||s.travel[17].route[0]!==17);
+  for(const [id,{cost,route}] of Object.entries(s.travel)){
+    assert.ok(cost>=0&&Number.isInteger(cost));
+    assert.equal(route.at(-1)??p.pos,+id);
+    if(route.length)assert.ok(s.paths.some(r=>!r.locked&&r.to===route[0]));
+    for(const [i,to] of route.entries()){
+      const from=route[i-1]??p.pos;
+      const edge=D.links.find(l=>l.a===from&&l.b===to||l.b===from&&l.a===to);
+      assert.ok(edge);
+      assert.ok(['sem-bloqueio','bloqueio-agua'].includes(edge.gate),edge.gate);
+    }
+  }
+  const destination=Object.values(s.travel).filter(t=>t.route.length>=3&&!t.route.some(i=>D.houses.find(h=>h.id===i).icon==='batalha-obrigatoria')).sort((a,b)=>b.cost-a.cost)[0];
+  assert.ok(destination);
+  for(const to of destination.route)play('walk',{to});
+  assert.equal(90-p.mv,destination.cost);
+  assert.equal(p.effects.bridge,0);assert.equal(p.trail,0);
+  assert.equal(state().travel[p.pos].cost,0);
+});

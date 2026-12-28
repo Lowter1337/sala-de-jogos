@@ -47,7 +47,7 @@ const sete = (() => {
     const far=leader(p).id===4?[]:near.flatMap(i=>adj(p,i).filter(r=>!r.locked).map(r=>r.to));
     return [...new Set([...near,...far])].filter(i=>i!==p.pos&&at[i].icon===camp).map(i=>({to:i,cost:near.includes(i)?0:1}));
   }
-  function paths(g,p) {
+  function chaseDistances(g,p) {
     const carrier=g.seats.find(q=>q.item===0);
     const distances={};
     if(carrier && carrier!==p && !p.chased) {
@@ -56,8 +56,11 @@ const sete = (() => {
         distances[to]=distances[v]+1; queue.push(to);
       }
     }
+    return distances;
+  }
+  function paths(g,p,distances=chaseDistances(g,p)) {
     return adj(p).map(r=>{
-      const bonus=Number(distances[r.to]<distances[p.pos]);
+      const bonus=Number(!p.chased&&distances[r.to]<distances[p.pos]);
       const k=leader(p).id,dark=r.type==='rota-escuridao',wet=r.water||dark;
       const discount=[];
       const reduce=key=>{if(r.cost>1){r.cost--;discount.push(key)}};
@@ -68,13 +71,53 @@ const sete = (() => {
       if((r.water&&[59,60].includes(k)||dark&&k===38)&&!p.skills?.pass)reduce('pass');
       if([66,69].includes(k)&&p.previous===r.to&&!p.skills?.back)reduce('back');
       const cable=wet&&r.cost>1&&!p.skills?.ground&&p.team.slice(1).some(u=>u.hp&&u.id===23);
-      const waterUse=r.water && p.item===0 ? Math.min(p.waterBonus,r.cost-bonus) : 0;
+      const waterUse=r.water && p.item===0 ? Math.min(p.waterBonus??2,r.cost-bonus) : 0;
       return {...r,bonus,discount,cable,waterUse,cost:r.cost-bonus-waterUse};
     });
   }
   const living=(q,k)=>q.team.some(u=>u.hp&&u.id===k);
   const title=k=>cards[k][0];
   const lootLabel=n=>['2 ouro','1 evolução','2 passos','1 compra','2 cura','1 carta','6 ouro','3 evolução','4 passos e trilha livre','5 compra','3 cura','2 cartas'][n];
+  function useTravelBonuses(p,r){
+    if(p.effects.bridge)p.effects.bridge--;
+    for(const tag of r.discount)if(tag==='returnTrip'){
+      p.effects.back--;if(r.water||r.forest)p.prep=Math.min(3,p.prep+1);
+    }else if(tag==='gallery')p.gallery--;else p.skills[tag]=true;
+    p.waterBonus=(p.waterBonus??2)-r.waterUse;p.steps++;p.trail=0;p.previous=p.pos;
+    if(r.bonus)p.chased=true;
+    if(r.forest&&p.forest)p.forest--;
+    if(r.water){
+      if(p.river)p.river--;
+      if(p.effects.waterTerrain)p.effects.waterTerrain--;
+    }
+  }
+  // A route is a projection of walking only. Do not simulate combat, play
+  // cards or spend optional resources. Keep different remaining discounts
+  // as distinct states when comparing paths to the same intersection.
+  const routeCache=new WeakMap();
+  function itinerary(g,p){
+    let cache=routeCache.get(g);
+    if(cache?.serial!==g.serial){cache={serial:g.serial,bySeat:new Map()};routeCache.set(g,cache)}
+    if(cache.bySeat.has(p.id))return cache.bySeat.get(p.id);
+    const distances=chaseDistances(g,p),result={},seen=new Set();
+    const queue=[{unit:p,cost:0,route:[]}];
+    while(queue.length){
+      queue.sort((a,b)=>b.cost-a.cost||b.route.length-a.route.length);
+      const {unit:u,cost,route}=queue.pop();
+      const key=[u.pos,u.steps>0,!!u.chased,u.waterBonus,u.river,u.forest,u.gallery,u.skills?.pass,
+        u.effects?.bridge,u.effects?.waterTerrain,route.length?null:u.previous].join('/');
+      if(seen.has(key))continue;
+      seen.add(key);
+      result[u.pos]??={cost,route};
+      for(const r of paths(g,u,distances)){
+        if(r.locked||r.to===p.pos||route.includes(r.to))continue;
+        const unit={...u,skills:{...u.skills},effects:{...u.effects}};
+        useTravelBonuses(unit,r);unit.pos=r.to;
+        queue.push({unit,cost:cost+r.cost,route:[...route,r.to]});
+      }
+    }
+    cache.bySeat.set(p.id,result);return result;
+  }
   function flight(p){
     const seen=new Set([p.pos]);let layer=[p.pos];
     for(let i=0;i<3;i++){
@@ -212,14 +255,14 @@ const sete = (() => {
     return {...state,options,lossChoice:g.losses?.[0],decision:menu(me),returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
       turn:g.turn,serial:g.serial,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
-      pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),reach:reach(me),drops:g.drops,
+      pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
       fight:f && {hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
         team:p.team,item:p.item,expiry:p.expiry,pc:p.pc,mv:p.mv,prep:p.prep,credit:p.credit,relics:p.relics,
         collection:collection(p),potions:p.potions,deck:p.deck.length,discard:p.discard.length,remaining:p.hand.length,restoring:p.restoring,
-        ...(id===p.id&&{hand:p.hand,drawCounts:counts(p.deck),discardCounts:counts(p.discard),effects:p.effects||{},river:p.river,forest:p.forest,capture:p.capture,def:p.def,bought:p.bought||0,skills:p.skills||{},flight:leader(p).id===18&&!p.skills?.fly?flight(p):[],evolved:!!p.evolved,shop:p.shop,changed:p.changed,used:p.used,tax:p.tax,trail:p.trail,peek:p.peek,
+        ...(id===p.id&&{hand:p.hand,wet:p.wet,duels:p.duels??[],drawCounts:counts(p.deck),discardCounts:counts(p.discard),effects:p.effects||{},river:p.river,forest:p.forest,capture:p.capture,def:p.def,bought:p.bought||0,skills:p.skills||{},flight:leader(p).id===18&&!p.skills?.fly?flight(p):[],evolved:!!p.evolved,shop:p.shop,changed:p.changed,used:p.used,tax:p.tax,trail:p.trail,peek:p.peek,
           top:p.peek?p.deck.at(-1):undefined,grab:p.grab,waterBonus:p.waterBonus,lock:p.lock})
       }))};
   }
@@ -730,18 +773,10 @@ const sete = (() => {
         ok(p.mv>=cost,'Faltam passos.');
         if(d.cable){spend(1);p.skills.ground=true}
         if(d.avoid)p.skills.avoid=true;
-        if(p.effects.bridge)p.effects.bridge--;
-        for(const tag of r.discount)if(tag==='returnTrip'){
-          p.effects.back--;if(r.water||r.forest)p.prep=Math.min(3,p.prep+1);
-        }else if(tag==='gallery')p.gallery--;else p.skills[tag]=true;
-        closeShop(p);move(cost);p.waterBonus-=r.waterUse;p.steps++;p.trail=0;p.previous=p.pos;
+        closeShop(p);move(cost);useTravelBonuses(p,r);
         if(r.water&&leader(p).id===59&&!p.skills.shell)p.decision={kind:'shell'};
         if(p.effects.shortcuts)p.effects.shortcuts=p.effects.shortcuts.filter(due=>{if(due===p.steps)coins(p,1);return due>p.steps});
-        if(r.bonus)p.chased=true;
-        if(r.forest&&p.forest)p.forest--;
         if(r.water){
-          if(p.river)p.river--;
-          if(p.effects.waterTerrain)p.effects.waterTerrain--;
           if(!p.wet&&p.item===6){draw(p,1);p.mv++;}
           if(++p.wet===2&&has(p,'R-03'))p.mv++;
         }

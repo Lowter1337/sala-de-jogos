@@ -392,3 +392,19 @@ dialog:has(.book){width:min(840px,96vw);padding:24px;max-height:94dvh}
   .archiveCards{grid-template-columns:1fr}
   dialog:has(.book) .x{margin:-8px -4px -34px 0}
 }
+
+#map canvas.routeTrail{pointer-events:none}
+#map canvas.routeTrail[hidden]{display:none}
+.houseTip{position:fixed;pointer-events:none;z-index:60;width:min(310px,92vw);padding:15px;border-radius:14px;border:1px solid #dcbb72;background:linear-gradient(140deg,#123931fa,#04191dfd);box-shadow:0 14px 40px #000a,inset 0 0 0 3px #051b19,inset 0 0 0 4px #a188503f}
+.houseSummary{font-size:.84rem;line-height:1.35}
+.houseSummary .spot{margin-bottom:8px}
+.houseSummary small{text-transform:uppercase;font-size:.66rem;letter-spacing:.12em}
+.houseSummary h3{margin:3px 0 0;color:var(--pale);font-size:1.22rem}
+.houseSummary .short{color:#ffb29d}
+.houseActions>div{display:flex;justify-content:space-between;gap:6px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.houseActions span{color:#fff3d8;overflow-wrap:anywhere}
+.houseActions b{white-space:nowrap;color:var(--jade)}
+.houseSummary p{font-size:.84rem;line-height:1.38;margin:5px 0;color:#c0d7cd}
+.selectedInfo,.houseSummary{overflow-wrap:anywhere}
+.selectedInfo,dialog>.houseSummary{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.selectedInfo .spot img,dialog>.houseSummary .spot img,.selectedInfo h3,dialog>.houseSummary h3{display:none}
