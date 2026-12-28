@@ -10,6 +10,23 @@ const oitoNaipesCards = ['pendulo', 'osso', 'sangue', 'cova', 'cadeado', 'faca',
   ['a', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'j', 'q', 'k'].map(rank => suit + '-' + rank));
 
 export const assets = [
+  ['/convite-qr.js','convite-qr.js','text/javascript'],
+  ["/lounge.js","lounge.js","text/javascript"],
+  ["/lounge.css","lounge.css","text/css"],
+  ["/clube.css","clube.css","text/css"],
+  ...[
+    "mesa-arquivo-de-alibis.webp",
+    "mesa-desenha-e-distorce.webp",
+    "mesa-expedicao-ao-arquivo.webp",
+    "mesa-feira-da-madrugada.webp",
+    "mesa-impostor.webp",
+    "mesa-mesa-dos-oito-naipes.webp",
+    "mesa-noite-de-jogos.webp",
+    "mesa-nota-secreta.webp",
+    "mesa-operacao-gambiarra.webp",
+    "mesa-palavra-proibida.webp",
+    "mesa-sala.webp"
+].map(file => ["/midia/jogos/"+file,"midia/jogos/"+file,"image/webp"]),
   ['/sete-encantos','sete/index.html','text/html'],
   ...[...seteFiles,'jogo.js','mesa.js','mata.js','arena.js','sons.js','musica.js','mata.mp3','duelo.mp3','estilo.css'].map(f=>['/sete/'+f,'sete/'+f,f.endsWith('.mp3')?'audio/mpeg':f.endsWith('.webp')?'image/webp':f.endsWith('.css')?'text/css':f.endsWith('.txt')?'text/plain':'text/javascript']),
   ['/mesa-dos-oito-naipes', 'oito-naipes-duelo.html', 'text/html'],

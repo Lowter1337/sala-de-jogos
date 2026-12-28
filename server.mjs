@@ -3,16 +3,17 @@ import {
   publicRoomSummary, roomHeartbeatInterval, roomListLifetime,
 } from './game.mjs';
 import { createServer } from 'node:http';
-import { randomInt } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { createHash, randomInt } from 'node:crypto';
+import { staticFiles } from './static-http.mjs';
+import { createPresence } from './presence.mjs';
 import { startPractice, actPractice, viewPractice } from './training.mjs';
 import { initializeNight, viewNight, actNight } from './noite.mjs';
 import { assets } from './assets.mjs';
 import { createRoomStore } from './room-store.mjs';
 
-const files = new Map(await Promise.all(assets.map(async ([path, file, type]) =>
-  [path, { type, body: await readFile(new URL('./public/' + file, import.meta.url)) }])));
-
+const serveStatic = staticFiles(assets);
+const presence = createPresence();
+setInterval(() => presence.prune(), 60000).unref();
 const rooms = await createRoomStore(process.env.DATABASE_URL);
 const roomState = (room, player) => room.night ? viewNight(room, player)
   : room.practice ? viewPractice(room, player) : view(room, player);
@@ -46,23 +47,51 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function serveVideo(req, res, file) {
-  const size = file.body.length;
-  const headers = { 'Content-Type': file.type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' };
-  const range = req.headers.range;
-  if (range && req.method === 'GET') {
-    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-    const start = match?.[1] ? Number(match[1]) : Math.max(0, size - Number(match?.[2]));
-    const end = match?.[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-    if (!match || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
-      res.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + size });
-      return res.end();
-    }
-    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
-    return res.end(file.body.subarray(start, end + 1));
+// Coalesce simultaneous polling reads. Never share a mutable room with a writer.
+const reads = new Map();
+let directory;
+function invalidate(code) {
+  const pending = reads.get(code);
+  if (pending) pending.obsolete = true;
+  reads.delete(code);
+  directory = null;
+}
+async function sharedRead(code) {
+  if (typeof code !== 'string' || !/^[A-Z0-9]{6}$/.test(code)) return;
+  let read = reads.get(code);
+  if (!read) {
+    read = { result: rooms.get(code).finally(() => {
+      if (reads.get(code) === read) reads.delete(code);
+    }) };
+    reads.set(code, read);
   }
-  res.writeHead(200, { ...headers, 'Content-Length': size });
-  return res.end(req.method === 'HEAD' ? undefined : file.body);
+  const entry = await read.result;
+  if (read.obsolete) return sharedRead(code);
+  return entry;
+}
+function publicList() {
+  if (!directory || Date.now() - directory.at > 1500) {
+    directory = { at: Date.now(), result: rooms.list(Date.now() - roomListLifetime) };
+  }
+  return directory.result;
+}
+function mark(req, res, room, player, changed=false) {
+  if (changed) invalidate(room.code);
+  const ids = presence.seen(room, player, {
+    listed: req.headers['x-sala-list'] === 'yes',
+    visible: req.headers['x-sala-visible'] !== 'no',
+  });
+  if (ids) res.setHeader('X-Sala-Present', ids.join(','));
+}
+function stateResponse(req, res, state) {
+  const body = JSON.stringify(state);
+  const tag = createHash('sha256').update(body).digest('base64url');
+  const same = req.headers['x-sala-view'] === tag;
+  res.writeHead(same ? 204 : 200, {
+    'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store',
+    'X-Game-Time':String(Date.now()), 'X-Sala-View':tag,
+  });
+  res.end(same ? undefined : body);
 }
 
 const server = createServer(async (req, res) => {
@@ -74,31 +103,25 @@ const server = createServer(async (req, res) => {
     res.writeHead(302, { Location: '/nota-secreta' + url.search });
     return res.end();
   }
-  const file = files.get(path);
-  if (file?.type === 'video/mp4' && (req.method === 'GET' || req.method === 'HEAD')) return serveVideo(req, res, file);
-  if (file && req.method === 'GET') {
-    res.writeHead(200, {
-      'Content-Type': file.type.startsWith('text/') ? file.type + '; charset=utf-8' : file.type,
-      'Cache-Control': file.type.startsWith('image/') ? 'public, max-age=86400' : 'no-cache',
-    });
-    return res.end(file.body);
-  }
+  if (await serveStatic(req, res, path)) return;
   try {
     if (req.method === 'GET' && path === '/api/rooms') {
-      return json(res, 200, { rooms: await rooms.list(Date.now() - roomListLifetime) });
+      const rooms = await publicList();
+      return json(res, 200, { rooms, online: presence.directory(rooms) });
     }
     if (req.method === 'GET' && path === '/api/state') {
-      const entry = await rooms.get(req.headers['x-room']);
+      const entry = await sharedRead(req.headers['x-room']);
       if (!entry) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
       const { room } = entry;
       const player = room.players.find(member => member.token === req.headers['x-player']);
       if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
       const now = Date.now();
+      mark(req, res, room, player);
       const list = player === room.players[0] && Boolean(publicRoomSummary(room));
       if (now - entry.seenAt >= roomHeartbeatInterval || (list && now - entry.listedAt >= roomHeartbeatInterval)) {
         await rooms.touch(entry, list);
       }
-      return json(res, 200, roomState(room, player));
+      return stateResponse(req, res, roomState(room, player));
     }
     if (req.method !== 'POST' || !['/api/create', '/api/join', '/api/action', '/api/practice'].includes(path)) {
       return json(res, 404, { error: 'Página não encontrada.' });
@@ -115,7 +138,10 @@ const server = createServer(async (req, res) => {
         else if (room.practice) actPractice(room, player, data);
         else act(room, player, data);
         const snapshot = roomState(room, player);
-        if (await rooms.save(room, entry.revision)) return json(res, 200, snapshot);
+        if (await rooms.save(room, entry.revision)) {
+          mark(req, res, room, player, true);
+          return json(res, 200, snapshot);
+        }
       }
       return json(res, 409, { error: 'A sala mudou. Aguarde a atualização e tente novamente.' });
     }
@@ -133,7 +159,10 @@ const server = createServer(async (req, res) => {
         if (game === 'noite-de-jogos') initializeNight(room);
         if (path === '/api/practice') startPractice(room, player, data);
         const snapshot = roomState(room, player);
-        if (await rooms.create(room)) return json(res, 200, { token: player.token, state: snapshot });
+        if (await rooms.create(room)) {
+          mark(req, res, room, player, true);
+          return json(res, 200, { token: player.token, state: snapshot });
+        }
       }
       return json(res, 503, { error: 'O servidor está cheio. Tente mais tarde.' });
     }
@@ -150,7 +179,10 @@ const server = createServer(async (req, res) => {
         'Esse apelido já está na sala.');
       const player = addPlayer(room, name);
       const snapshot = roomState(room, player);
-      if (await rooms.save(room, entry.revision)) return json(res, 200, { token: player.token, state: snapshot });
+      if (await rooms.save(room, entry.revision)) {
+        mark(req, res, room, player, true);
+        return json(res, 200, { token: player.token, state: snapshot });
+      }
     }
     return json(res, 409, { error: 'A sala mudou. Tente entrar novamente.' });
   } catch (error) {

@@ -64,7 +64,8 @@ visibility.append(publicRoom, 'Mostrar sala e apelido do anfitrião na lista pú
 byId('entry-submit').before(visibility);
 const directory = document.createElement('a');
 directory.className = 'text-button directory-link';
-directory.href = '/#salas';
+directory.href = '/?jogo=' + encodeURIComponent(gameKey) + '#salas';
+salaLive.entry(byId('entry-form'));
 directory.textContent = 'Ver salas abertas';
 byId('entry-form').after(directory);
 let mode = 'create';
@@ -165,7 +166,7 @@ if (hasInvite) {
 }
 
 async function api(path, payload) {
-  const headers = {};
+  const headers = salaLive.headers(path);
   if (session) {
     headers['X-Room'] = session.code;
     headers['X-Player'] = session.token;
@@ -184,7 +185,8 @@ async function api(path, payload) {
   }
   let data;
   try {
-    data = await response.json();
+    data = response.status === 204 ? null : await response.json();
+    salaLive.read(response);
   } catch {
     throw new Error('Servidor temporariamente indisponível.');
   }
@@ -642,6 +644,7 @@ function showPracticeHint() {
 
 
 function update(next) {
+  salaLive.sync(next);
   if (session && !session.remembered) {
     salaRememberRoom(session, next);
     session.remembered = true;
@@ -1853,14 +1856,14 @@ function nightLobby({ night, players, me, host, phase, code, publicRoom }) {
     return `<li><div><strong>${info.name}</strong><small>${info.format}</small></div>${controls}</li>`;
   }).join('');
   return `<section class="panel night-main"><p class="eyebrow">Sala de espera · ${publicRoom ? 'Pública' : 'Só por convite'}</p>
-    <h2>Monte a sequência</h2><div class="code">${code}</div>
+    <h2>Monte a sequência</h2><div class="code">${code}</div><div class="actions invite-tools"><button type="button" class="secondary" data-copy>Copiar convite</button>${salaLive.invite()}</div>
     <p>Cada jogo vale 3 pontos para quem vencer, inclusive em caso de empate. No Desenha e Distorce, cada pessoa ganha 1 ponto pela participação.</p>
     ${owner ? `<div class="night-picker"><div><label for="night-picker">Jogo da sequência</label>
       <select id="night-picker">${Object.entries(night.games).map(([key, info]) => `<option value="${key}" ${key === nightPicker ? 'selected' : ''}>${info.name} · ${info.format}</option>`).join('')}</select></div>
       <button type="button" class="secondary" data-night-add ${night.queue.length >= night.maxGames ? 'disabled' : ''}>Adicionar</button></div>` : ''}
     ${entries ? '<ol class="night-queue">' + entries + '</ol>' : '<p>A sequência ainda está vazia.</p>'}
     <p role="status">${escape(night.issue || (owner ? 'Tudo pronto para começar.' : 'Aguardando o anfitrião.'))}</p>
-    <div class="actions"><button type="button" class="secondary" data-copy>Copiar convite</button>
+    <div class="actions">
     ${owner ? `<button class="primary" type="button" data-night-action="night-start" ${night.issue ? 'disabled' : ''}>Começar noite</button>
       <button type="button" class="text-button" data-action="visibility">${publicRoom ? 'Tirar da lista pública' : 'Mostrar na lista pública'}</button>` : ''}</div>
     <input id="invite-link" readonly hidden aria-label="Link de convite"></section>
@@ -1915,6 +1918,7 @@ game.addEventListener('click', event => {
 
 function render() {
   renderGame();
+  game.classList.toggle("waiting-room",state.phase==="lobby" && !state.practice);
   if (!(state.openingAt > matchClockNow())) salaRenderScoreboard(game, state, escape);
   else if (salaScoreboardPanel) salaScoreboardPanel.panel.hidden = true;
   showPracticeHint();
@@ -2079,7 +2083,7 @@ function renderGame() {
     if (owner && gameKey === 'nota-secreta') settings = `<div class="room-settings">
       <div><label for="note-rounds">Número de rodadas</label>
       <select id="note-rounds" aria-describedby="note-rounds-help">
-        <option value="">Uma vez por pessoa (${players.length} rodadas)</option>
+        <option value="">Uma vez por pessoa (${players.length} ${players.length===1?'rodada':'rodadas'})</option>
         ${state.lengths.map(length => `<option ${length === noteRounds ? 'selected' : ''}>${length}</option>`).join('')}
       </select>
       <p class="muted" id="note-rounds-help">A nota e a vez de perguntar passam para a próxima pessoa a cada rodada. Uma rodada por pessoa dá a todos a mesma chance de responder.</p></div></div>`;
@@ -2162,6 +2166,16 @@ function renderGame() {
       (!eightGame || state.eightLobby.ready) && groupSetup.canStart;
     content = `<p class="eyebrow">Sala de espera · ${state.publicRoom ? 'Pública' : 'Só por convite'}</p><h2>Convide a galera</h2>
       <p class="muted">${state.publicRoom ? 'A sala aparece na lista de salas abertas. Você também pode mandar o convite.' : 'Compartilhe o link ou o código da sala.'}</p><div class="code">${code}</div>
+      <div class="actions invite-tools">
+        <button class="secondary" data-copy>Copiar convite</button>
+        ${salaLive.invite()}
+        ${owner ? `<button class="primary" data-action="start" ${canStart ? '' : 'disabled'}>Começar partida</button>` : ''}
+      </div>
+      <input id="invite-link" aria-label="Link de convite" readonly hidden>
+      <p class="muted actions" id="lobby-status">${players.length < requiredPlayers ? `Aguardando pelo menos ${requiredPlayers} jogadores.`
+      : eightGame && !state.eightLobby.ready ? 'Aguardando a escolha de naipes dos dois jogadores.'
+      : !groupSetup.canStart ? 'Aguardando a formação dos grupos.'
+      : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>
       ${settings}
       ${eightGame ? eightSuitLobby(state, escape) : ''}
       ${cityGame || distortGame || gambGame || feiraGame || eightGame ? '' : groupLobbySettings(groupSetup, players, me, owner, nameOf)}
@@ -2180,16 +2194,7 @@ function renderGame() {
       ${timeline && owner ? '<button class="text-button" type="button" id="timeline-safe-laps" aria-describedby="timeline-rollover" hidden></button>' : ''}
       ${timeline && owner ? '<section id="timeline-extra-suggestion" aria-label="Combinações de temas extras" hidden></section>' : ''}
       ${timeline ? lobbyDeckStatus('Cartas restantes por tema', state.timelineDeckStatus, 3) : ''}
-      <div class="actions">
-        <button class="secondary" data-copy>Copiar convite</button>
-        ${owner ? `<button class="primary" data-action="start" ${canStart ? '' : 'disabled'}>Começar partida</button>` : ''}
-      </div>
-      ${owner ? `<button class="text-button" data-action="visibility">${state.publicRoom ? 'Tirar sala da lista pública' : 'Mostrar sala e meu apelido na lista pública'}</button>` : ''}
-      <input id="invite-link" aria-label="Link de convite" readonly hidden>
-      <p class="muted actions" id="lobby-status">${players.length < requiredPlayers ? `Aguardando pelo menos ${requiredPlayers} jogadores.`
-      : eightGame && !state.eightLobby.ready ? 'Aguardando a escolha de naipes dos dois jogadores.'
-      : !groupSetup.canStart ? 'Aguardando a formação dos grupos.'
-      : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>`;
+      ${owner ? `<button class="text-button" data-action="visibility">${state.publicRoom ? 'Tirar sala da lista pública' : 'Mostrar sala e meu apelido na lista pública'}</button>` : ''}`;
   } else if (archive) {
     content = archiveHUD(state.archive, players, me, number, owner, phase === 'finished', nameOf);
   } else if (phase === 'finished') {
@@ -2935,7 +2940,7 @@ async function poll() {
     }
     retryAt = 0;
     retryDelay = 1200;
-    update(next);
+    if (next) update(next);
   } catch (error) {
     if (currentSession !== session || currentRevision !== revision) return;
     if (error.status === 401 || error.status === 404) {
@@ -2944,6 +2949,7 @@ async function poll() {
       retryAt = 0;
       retryDelay = 1200;
       session = state = undefined;
+      salaLive.sync(null);
       if (atlasGame) {
         atlasClearEffects();
         atlasSyncRegion(null);
@@ -2986,7 +2992,12 @@ if (token) {
   setReconnecting(true);
   void poll();
 }
-setInterval(poll, 1200);
+let hiddenCheck = 0;
+setInterval(() => {
+  if (document.hidden && state?.phase === 'lobby' && ++hiddenCheck % 8) return;
+  poll();
+}, 1200);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 if (forbidden || listGame) setInterval(refreshRoundClock, 250);
 
 function matchClockNow() {

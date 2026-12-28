@@ -1,0 +1,154 @@
+label.live-opt { display:flex; align-items:center; gap:10px; font:500 14px/1.35 "Segoe UI",sans-serif; margin:10px 0 16px; letter-spacing:0; text-transform:none; cursor:pointer }
+label.live-opt input[type=checkbox] { flex:none; margin:0; width:18px; height:18px; min-height:0; padding:0; accent-color:#578458 }
+header button.live-badge { display:inline-flex; align-items:center; gap:7px; font:700 14px/1 "Segoe UI",sans-serif; border:1px solid #80cbaa77; background:#143a31; color:#edfff8; padding:9px 12px; border-radius:24px; min-height:34px; width:auto; white-space:nowrap }
+.live-badge:before { content:""; width:8px; height:8px; border-radius:50%; background:#6affb4; box-shadow:0 0 10px #74ffc979 }
+dialog.live-view { margin:auto; width:min(92vw,420px); padding:24px; background:#261b35; color:#fff9ee; border:1px solid #ffffff28; border-radius:23px; font:16px/1.4 "Segoe UI",sans-serif }
+dialog.live-view::backdrop { background:#10071cca }
+.live-view form,.live-view li { display:flex; justify-content:space-between; align-items:center; gap:10px }
+.live-view h2 { font-size:25px; margin:0; color:inherit }
+.live-view form button { background:#ffffff12; color:inherit; width:38px; height:38px; border:none; border-radius:50%; padding:0; font-size:21px }
+.live-view ul { padding:0; margin:14px 0 }
+.live-view li { padding:10px 0; border-bottom:1px solid #ffffff22; overflow-wrap:anywhere; color:inherit }
+.live-view span,.live-view p,.live-view small { color:#d5cadf; font:14px/1.45 "Segoe UI",sans-serif; letter-spacing:0; text-transform:none }
+.live-view .here span { color:#8fffc1 }
+.live-view label.live-opt { color:inherit; margin:18px 0 8px }
+.live-view small { font-size:12px }
+[hidden] { display:none!important }
+
+.live-audio { position:relative; z-index:31; margin:0; padding:0; background:none; border:0 }
+.live-audio summary { display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; list-style:none; min-height:42px; font-size:15px; font-weight:680; padding:7px }
+.live-audio summary::-webkit-details-marker { display:none }
+.live-audio svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
+.live-audio>div { position:absolute; background:#fffaf2; border-radius:14px; width:216px; top:100%; right:0; padding:14px; box-shadow:0 10px 48px #13092447; border:1px solid #0002; color:#271b36 }
+header .live-audio label.sala-turn-toggle { margin:0; color:#271b36; display:flex; align-items:center; justify-content:space-between }
+header .live-audio .sala-turn-toggle select { color:#271b36; background:white; padding:6px; margin:0; width:84px }
+header .live-audio button.sala-match-toggle { color:#271b36!important; width:100%; margin-top:10px; background:#eee5f7; border-radius:10px }
+header .site-nav { gap:6px; flex-wrap:wrap!important }
+body:has(#home) { --club-accent:var(--accent,#ffd188); --club-stage:var(--stage,#4f225f) }
+body:has(#home:not([hidden])) {
+  min-height:100vh; color:#fff9ee;
+  background:radial-gradient(#fff1cb0b 1px,transparent 1.3px) 0 0/7px 7px,
+    radial-gradient(ellipse at 14% 23%,color-mix(in srgb,var(--club-stage),#482063 20%),transparent 65%),
+    linear-gradient(122deg,#170f23,#15101f 80%);
+}
+body:has(#home:not([hidden])) header { max-width:1240px; padding-block:19px; border:0; color:#fff9ee }
+body:has(#home:not([hidden])) header .brand { color:inherit; font-size:20px; letter-spacing:-.5px }
+body:has(#home:not([hidden])) .brand .logo { flex:none; background:var(--club-accent); color:#25152a; border:none; width:34px; height:34px; box-shadow:0 3px 0 #0003 }
+body:has(#home:not([hidden])) header nav>.text-button { color:inherit; padding:8px 13px; border-radius:12px }
+body:has(#home:not([hidden])) #rules-button { background:#ffffff12; border:1px solid #ffffff20 }
+body:has(#home:not([hidden])) main { padding-block:clamp(18px,4vh,58px); max-width:1240px }
+body #home.home { grid-template-columns:minmax(0,1.24fr) minmax(385px,1fr); align-items:stretch; gap:clamp(24px,5vw,76px) }
+body #home .intro { position:relative; display:flex; flex-direction:column; padding:0; color:#fff9ee; background:transparent; box-shadow:none; border:0; border-radius:0; justify-content:center; min-width:0 }
+body #home .intro h1 { color:inherit; font:800 clamp(48px,5.15vw,81px)/.98 Georgia,serif; letter-spacing:-.055em; overflow-wrap:break-word; margin:0 0 20px }
+body #home .intro h1 em,body #home .intro .eyebrow { color:var(--club-accent) }
+body #home .intro .subtitle { max-width:49ch; margin:0; color:#f5edf9; font-size:17px; line-height:1.52 }
+body #home .intro .game-illustration { width:100%; display:block; object-fit:cover; height:auto; aspect-ratio:2; margin-top:24px; border-radius:23px; border:1px solid #ffffff30; box-shadow:0 18px 42px #0901104d }
+body #home .entry { align-self:center; padding:clamp(24px,2.6vw,40px); border-radius:26px; border:1px solid #ffffff26; background:linear-gradient(130deg,#ffffff0c,transparent),#241c30; color:#fffbf3; box-shadow:0 23px 65px #0b041536,inset 0 1px 0 #ffffff0f }
+#home .entry .tabs { background:#100b19aa; border-radius:14px; margin-bottom:24px }
+#home .entry .tabs button { color:#c9bdd6; border-radius:11px; background:none; font-weight:700; box-shadow:none }
+#home .entry .tabs button[aria-pressed=true] { color:#fff7eb; background:#463954; box-shadow:0 2px 5px #0003 }
+#home .entry h2 { color:inherit; font-family:"Segoe UI",system-ui,sans-serif; line-height:1.15 }
+#home .entry>p { color:#cdc3d9; margin-bottom:18px }
+#home .entry label { color:#f2e9f8 }
+#home .entry input:not([type=checkbox]),#home .entry select { border-radius:12px; border:1px solid #ffffff30; padding:13px; background:#140f1e; color:white; min-height:48px }
+#home .entry input::placeholder { color:#b4a7c3 }
+#home .entry input[type=checkbox] { width:17px; height:17px; min-height:0; margin:0; border-radius:5px; flex:none; accent-color:var(--club-accent) }
+#home .entry .public-room-option,#home .entry .live-opt { font:500 14px/1.35 "Segoe UI",system-ui,sans-serif; display:flex; gap:10px; align-items:center; margin:14px 0 0 }
+#home #entry-submit { display:block; width:100%; margin-top:24px; color:#201729; font-weight:800; padding:13px; border:0; background:var(--club-accent); border-radius:13px; box-shadow:inset 0 -3px 0 #0002 }
+#home .entry .practice-start,#home .entry .directory-link { width:100%; border-radius:13px; text-align:center; font-size:15px; padding:12px; min-height:44px; display:block; color:inherit; margin:10px 0 0; background:transparent; border:1px solid #ffffff30 }
+#home .entry .directory-link { border:none; padding-bottom:0; font-size:14px; color:#e5d9f0 }
+#home .entry button:hover { filter:brightness(1.12) }
+#home .entry .practice-start:hover { background:#ffffff0e }
+body:has(#home:not([hidden])) :focus-visible { outline:3px solid var(--club-accent); outline-offset:3px }
+body:has(#home:not([hidden])) #error { color:#fff; background:#68223c; padding:12px 16px; border-radius:13px }
+body:has(#home[hidden]):not(.eight-page) { background-image:radial-gradient(#55285b0a 1px,transparent 1.3px),linear-gradient(140deg,color-mix(in srgb,var(--club-accent) 18%,transparent),transparent 65%); background-size:7px 7px,cover }
+body:has(#home[hidden]) #game>.panel { border-radius:22px; box-shadow:0 8px 25px #3419430c }
+@media(max-width:920px) {
+  body #home.home { grid-template-columns:minmax(0,1fr) minmax(340px,1.1fr) }
+  body #home .intro h1 { font-size:clamp(38px,5vw,50px) }
+  body #home .intro .game-illustration { aspect-ratio:1.55 }
+  body:has(#home) .live-audio>div { right:-52px }
+}
+@media(max-width:760px) {
+  body:has(#home) header { padding:12px 16px; flex-direction:column; align-items:stretch; gap:6px }
+  body:has(#home:not([hidden])) header { padding-block:12px 0 }
+  body:has(#home) header .site-nav { width:100%; justify-content:space-between; gap:2px }
+  body:has(#home:not([hidden])) header .brand { font-size:17px }
+  body:has(#home:not([hidden])) .brand .logo { width:25px; height:25px }
+  body:has(#home) header .site-nav>.text-button { padding:6px; min-height:38px; font-size:14px }
+  body:has(#home:not([hidden])) main { padding:14px 16px 30px }
+  body #home.home { grid-template-columns:100%; gap:16px; max-width:510px; margin:auto }
+  body #home .intro { isolation:isolate; overflow:hidden; border-radius:18px; padding:18px; background:#251435; box-shadow:inset 0 0 0 1px #ffffff0f }
+  body #home .intro .game-illustration { position:absolute; right:0; top:0; width:100%; height:100%; margin:0; z-index:-2; border:0; border-radius:0 }
+  #home .intro:before { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#120824ea,transparent 120%),linear-gradient(0deg,#13091aef,transparent); z-index:-1 }
+  body #home .intro h1 { font-size:clamp(32px,8.8vw,44px); margin-bottom:10px }
+  body #home .intro h1 br { display:none }
+
+  body #home .intro .eyebrow { font-size:10px; margin-bottom:10px }
+  body #home .intro .subtitle { font-size:14px; line-height:1.4 }
+  body #home .entry { padding:18px; border-radius:18px }
+  #home .entry .tabs { margin-bottom:14px }
+  #home .entry>p { font-size:14px; margin-bottom:12px }
+  #home #entry-submit { margin-top:16px }
+  header button.live-badge { padding:7px 9px; font-size:13px }
+  header .live-audio summary { font-size:13px; padding:4px }
+  header .live-audio svg { width:16px }
+}
+@media(prefers-reduced-motion:reduce) {
+  #home *,#game *,#table * { transition-duration:0s!important; animation-duration:1ms!important; animation-iteration-count:1!important }
+}
+
+dialog.invite-view { text-align:center }
+.invite-view canvas { width:min(100%,300px); height:auto; border-radius:12px }
+.invite-view p { margin:14px 0 }
+.invite-view>b { font:700 24px/1.8 ui-monospace,monospace; letter-spacing:.12em }
+.invite-view input { display:block; width:100%; color:#fff; font:14px "Segoe UI",sans-serif; background:#120a1b; border-radius:9px; border:1px solid #ffffff40; padding:11px }
+.invite-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0 }
+header .live-audio #city-narrator { color:#2e1938; width:100%; border-radius:10px; background:#eee5f7 }
+body:has(#home[hidden]) { min-height:100vh }
+body:has(#home[hidden]) header { padding-block:14px }
+body:has(.waiting-room) main { padding-top:24px }
+#game.waiting-room .code { display:inline-block; width:fit-content; font:750 1.75rem/1.2 ui-monospace,monospace; letter-spacing:.14em; color:#2f2041; border:1px dashed #48355666; background:color-mix(in srgb,var(--club-accent) 44%,white); border-radius:12px; margin:0; padding:10px 14px; user-select:all }
+#game.waiting-room .invite-tools button { margin:0; min-height:43px; border-radius:12px; font-size:.93rem; flex:1 0 auto; width:auto }
+#game.waiting-room .invite-tools .secondary { background:#fffdfb; color:#352442; border:1px solid #45345938 }
+#game.waiting-room .invite-tools .primary { background:#38254a; color:#fff6eb; border:1px solid #21172a; box-shadow:inset 0 -2px #0002 }
+#game.waiting-room .invite-tools button:enabled:hover { background:#65407b; color:white }
+#game.waiting-room #lobby-status { border-bottom:1px solid #86759d40; padding-bottom:16px; font-size:.95rem; margin:12px 0 20px }
+#game.waiting-room .game-sidebar { align-self:start }
+#game.waiting-room .game-sidebar li { border:none; padding:12px; border-radius:12px; background:#9670b312; margin:6px 0; overflow-wrap:anywhere }
+#game.waiting-room .game-sidebar li span { min-width:0 }
+#game.waiting-room .theme-options { gap:6px }
+#game.waiting-room .theme-options .theme-option { border-radius:10px; border:1px solid transparent; box-shadow:none }
+#game.waiting-room .theme-options .theme-option:has(input:checked) { background:color-mix(in srgb,var(--club-accent) 26%,white); border-color:#47304f40 }
+#game.waiting-room .theme-options .theme-option:hover { border-color:#86669a }
+#game .sala-opening { display:grid; place-content:center; min-height:clamp(300px,50vh,560px); color:#fff6e9; text-shadow:0 3px 12px #170e24; background:linear-gradient(90deg,#200a28fa 20%,#260e32ab 56%,#210b2640),url(/midia/jogos/mesa-sala.webp) center / cover; border:none }
+#game .sala-opening h2 { font-size:clamp(23px,4vw,44px) }
+#game #match-opening-count { color:#dbfb8a; font-size:clamp(80px,13vw,130px); font-weight:900; line-height:1.1; margin:14px auto }
+@media(max-width:760px) {
+  #game.waiting-room .invite-tools .primary { flex-basis:100% }
+  body:has(#home[hidden]) .live-audio>div { right:-55px }
+  body:has(#home:not([hidden])) .live-audio>div { right:-85px }
+  body:has(.waiting-room) main { padding-top:12px }
+  #game.waiting-room h2 { font-size:23px }
+}
+@media(max-width:1200px) {
+  header:has(#mix) b { display:none }
+}
+@media(max-width:690px) {
+  header:has(#mix) { min-height:54px; height:auto; padding:8px 10px; flex-wrap:wrap; gap:5px }
+  header:has(#mix) nav { flex-wrap:wrap }
+  body:has(#login) .intro { padding:18px 16px 32px; gap:15px; min-height:0 }
+  body:has(#login) .story h1 { font-size:clamp(43px,11vw,64px); margin:12px 0 8px }
+  body:has(#login) .story h1 br { display:none }
+  body:has(#login) .story h1 em:before { content:" " }
+  body:has(#login) .story p { font-size:16px; margin-bottom:6px }
+  body:has(#login) .flourish { display:none }
+  body:has(#login) .heroes { margin-top:8px }
+  body:has(#login) .heroes img { height:68px }
+  #login { gap:10px; padding:19px }
+  #login .live-opt { margin:0 }
+  #login label { min-width:0 }
+}
+@media(max-width:440px) {
+  header:has(#mix):has(.live-badge:not([hidden])) nav { width:100%; justify-content:space-between }
+}

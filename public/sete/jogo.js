@@ -1,4 +1,7 @@
-import {arena,closeArena,silence,rollText,outcome} from './arena.js';
+// Load WebGL only once someone actually joins a match.
+let duel;
+const closeArena = () => duel?.closeArena();
+const silence = () => duel?.silence();
 import {music,unlockSound,output} from './musica.js';
 let playback;
 import { seteData as D } from './dados.mjs';
@@ -64,13 +67,15 @@ function sound(freq){
   }
 }
 async function api(path,data){
-  const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json','x-room':code,'x-player':token||''},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(16000)});
-  const result=await r.json();
+  const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{...salaLive.headers(path),'Content-Type':'application/json','x-room':code,'x-player':token||''},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(16000)});
+  const result=r.status===204?null:await r.json();
+  salaLive.read(r);
   if(!r.ok)throw Object.assign(new Error(result.error||'Não foi possível entrar.'),{status:r.status});
   return result;
 }
 $('header>b').innerHTML=iconOf('compass')+' Sete Encantos';
 function home(){
+  salaLive.sync(null);
   music('');
   screen.innerHTML=`<section class="intro">
     <div class="story"><small>Folclore brasileiro &nbsp; ✦ &nbsp; 2 a 4 jogadores</small>
@@ -79,10 +84,11 @@ function home(){
     <form class="panel signin" id="login"><small>${iconOf('compass')} Prévia jogável</small><h2>${code?'Entrar na sala':'Reúna sua turma'}</h2>
       <label>Seu nome<input name="name" maxlength="24" required placeholder="Como quer ser chamado?" value="${esc(localStorage.getItem('sete-name'))}"></label>
       <label>Convite <span>· opcional</span><input name="code" maxlength="6" placeholder="Código da sala" value="${esc(code)}"></label>
-      <label class="check"><input type="checkbox" name="public" checked> Mostrar a sala no catálogo</label>
+      <label class="check"><input type="checkbox" name="public" checked> Mostrar sala e meu nome no catálogo</label>
       <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-how>Conhecer as regras</button>
     </form></section>`;
   const form=$('#login');
+  salaLive.entry(form);
   const update=()=>{const join=!!form.elements.code.value.trim();form.querySelector('.gold').textContent=(join?'Entrar na sala':'Criar sala')+' →';form.querySelector('.check').hidden=join;};
   form.elements.code.oninput=update;update();
   form.onsubmit=async e=>{
@@ -134,13 +140,14 @@ async function send(action,data={}){
 async function poll(){
   if(!token||busy||polling||document.hidden)return;
   const rev=revision;polling=true;
-  try{const s=await api('state');if(rev===revision)await receive(s);}
+  try{const s=await api('state');if(s&&rev===revision)await receive(s);}
   catch(e){
     if([401,404].includes(e.status)){token=null;localStorage.removeItem('nota-secreta:'+code);home();toast(e.message);}
     else toast('Reconectando à mesa…');
   }finally{polling=false;}
 }
 function sync(s){
+  salaLive.sync(s);
   const check=JSON.stringify(s);if(prev===check)return;prev=check;
   stopDrag();const last=state;state=s;
   if(last?.phase!==s.phase||last?.turn!==s.turn){
@@ -207,7 +214,7 @@ function lobby(){
   <p class="sub">${esc(pick.starter===4?C[4].a:C[pick.starter].p)}</p>
   <h3>Santuário de partida</h3><div class="row">${[2,1].map(n=>`<button data-home="${n}" aria-pressed="${pick.home===n}" ${ready?'disabled':''}>${n===2?'Noroeste':'Sudeste'}</button>`).join('')}</div>
   ${ready?'<button data-change>Alterar escolhas</button>':act('pick','Confirmar escolhas',pick,false,'gold')}</section>
-  <aside class="panel party">${image('portal','portal')}${invite()}<h2>Viajantes · ${s.players.length}/4</h2>
+  <aside class="panel party">${image('portal','portal')}${invite()}<div class="invite-tools">${salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
   ${s.players.map(q=>`<div class="entry">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div></div>`).join('')}
   <p>Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.</p>
   ${owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
@@ -706,10 +713,13 @@ function game(){
       <div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;
-      import('./mesa.js').then(m=>m.mountMap($('#map'),i=>{focused=i;game();if(innerWidth<931&&!state.fight)show(locationPanel()+(i===mine().pos?houseInfo(i):''));},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn,houseInfo)).then(m=>{
-        board=m;loading=false;board.update(state,focused);if(innerWidth<700)m.control('focus');
+      const map=$('#map');
+      import('./mesa.js').then(m=>m.mountMap(map,i=>{focused=i;game();if(innerWidth<931&&!state.fight)show(locationPanel()+(i===mine().pos?houseInfo(i):''));},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn,houseInfo)).then(m=>{
+        loading=false;
+        if(!map.isConnected){m.dispose();if($('#table')){$('#table').remove();game()}return;}
+        board=m;board.update(state,focused);if(innerWidth<700)m.control('focus');
         if(m.flat){$('[data-cam=tilt]').hidden=true;toast('Vista plana ativa · WebGL indisponível');}
-      }).catch(e=>{loading=false;console.error(e);$('#map').textContent='Não foi possível abrir o mapa. Recarregue a página.';});
+      }).catch(e=>{loading=false;console.error(e);map.textContent='Não foi possível abrir o mapa. Recarregue a página.';});
     }
   }
   board?.update(s,focused);
@@ -723,8 +733,26 @@ function game(){
   if((s.resume||s.lossChoice===s.me)&&!event&&innerWidth<931)$('#center').scrollIntoView({block:'nearest'});
   if(event)$('[data-skip]').onclick=finish;
   const units=event?.units||(ring?[seat(s.fight.a).team[0],seat(s.fight.b)?.team[0]??s.fight.wild]:[]);
-  try{arena(ring,units,event,finish,battleAudio)}catch(err){console.error(err);closeArena();if(ring)ring.hidden=true;if(event)setTimeout(finish,250)}
-  if(!fx&&s.exchange&&s.exchange.id===s.serial&&$('.combat .blow'))$('.combat .blow').textContent=s.exchange.rolls.map(r=>rollText(r,s.exchange)).join(' · ')+' · '+outcome(s.exchange);
+  if(!ring)closeArena();
+  else {
+    const failed=err=>{
+      if(!ring.isConnected)return;
+      console.error(err);closeArena();ring.hidden=true;
+      if(event)setTimeout(finish,250);
+    };
+    const draw=module=>{
+      if(!ring.isConnected)return;
+      duel=module;
+      try{
+        duel.arena(ring,units,event,finish,battleAudio);
+        if(!fx&&s.exchange&&s.exchange.id===s.serial&&$('.combat .blow')){
+          $('.combat .blow').textContent=s.exchange.rolls.map(r=>duel.rollText(r,s.exchange)).join(' · ')+' · '+duel.outcome(s.exchange);
+        }
+      }catch(error){failed(error)}
+    };
+    if(duel)draw(duel);
+    else import('./arena.js').then(draw).catch(failed);
+  }
   $('#rail').innerHTML=`<small class="railTitle">${iconOf("compass")} Entregue 3 encantos</small>
     ${travelers(s)}${leaderStrip(p)}
     ${p.item!=null?`<button data-item="${p.item}">${items[p.item][0]} ${p.item===1?'· '+Math.min(8,p.expiry)+' turnos':'· '+items[p.item][1]+' pts'}</button>`:''}
