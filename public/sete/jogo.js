@@ -1,4 +1,5 @@
 import {arena,closeArena,silence,rollText,outcome} from './arena.js';
+import {music,unlockSound,output} from './musica.js';
 let playback;
 import { seteData as D } from './dados.mjs';
 const {creatures:C,cards,items,pacts}=D;
@@ -24,18 +25,12 @@ function effects(){document.body.classList.toggle('still',!fx);$('#effects').tex
 effects();
 let audio,arenaSound=localStorage.getItem('sete-arena-sound')!=='off';
 const battleAudio=()=>fx&&arenaSound?audio:null;
-function unlockSound(){
-  if(!window.AudioContext)return;
-  try{
-    audio??=new AudioContext();
-    if(audio.state!=='running')audio.resume().catch(()=>{});
-  }catch{}
-}
+document.addEventListener('click',()=>{audio=unlockSound()},true);
 function sound(freq){
   if(!fx||!audio)return;
   for(const [i,pitch] of [freq,freq*1.5].entries()){
     const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime+i*.075;
-    o.frequency.value=pitch;o.connect(v);v.connect(audio.destination);v.gain.setValueAtTime(.045,t);v.gain.exponentialRampToValueAtTime(.0001,t+.33);o.start(t);o.stop(t+.35);
+    o.frequency.value=pitch;o.connect(v);v.connect(output(audio));v.gain.setValueAtTime(.045,t);v.gain.exponentialRampToValueAtTime(.0001,t+.33);o.start(t);o.stop(t+.35);
   }
 }
 async function api(path,data){
@@ -45,6 +40,7 @@ async function api(path,data){
   return result;
 }
 function home(){
+  music('');
   screen.innerHTML=`<section class="intro">
     <div class="story"><small>PRÉVIA JOGÁVEL &nbsp; ✦ &nbsp; 2 A 4 VIAJANTES</small>
     <h1>Sete<br><em>Encantos</em></h1><p>Nas trilhas da mata, desperte as lendas do Brasil e leve três encantos ao santuário.</p>
@@ -100,7 +96,7 @@ function sync(s){
     if(s.active===s.me){tab='hand';sound(530);toast('Sua vez de explorar!');}
   }
   if(s.phase==='lobby'){
-    playback=null;closeArena();
+    playback=null;closeArena();music('');
     if(board){board.dispose();board=null;}
     if(last?.phase!=='lobby'){
       const me=s.players.find(q=>q.id===s.me);
@@ -270,6 +266,7 @@ function combat(){
 }
 function game(){
   const s=state,p=mine(),turn=myTurn(),final=s.phase==='finished';
+  music(playback||s.fight?'duelo':final?'':'mata');
   if(!$('#table')){
     screen.innerHTML=`<section id="table"><div id="bar"></div>
       <section class="surface"><div id="map">Abrindo a mata…</div>
@@ -311,7 +308,7 @@ function game(){
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(fx||b.id==='effects')unlockSound();
+
   if(b.hasAttribute('data-battle-audio')){
     arenaSound=!arenaSound;localStorage.setItem('sete-arena-sound',arenaSound?'on':'off');
     if(!arenaSound)silence();

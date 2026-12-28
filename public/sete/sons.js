@@ -1,4 +1,5 @@
 // All times are relative to the animation cue, in seconds.
+import {output} from './musica.js';
 const buffers=new WeakMap();
 function noise(ctx){
   if(!buffers.has(ctx)){
@@ -13,7 +14,7 @@ function noise(ctx){
 export function soundBank(ctx){
   const bus=ctx.createGain();
   bus.gain.value=.58;
-  bus.connect(ctx.destination);
+  bus.connect(output(ctx));
   function play(kind,{element,sides,count=1,duration=.45,side=0,adv=false}={}){
     const now=ctx.currentTime;
     function layer(type,start,length,from,to,level,attack=.004,pan=side,q=1){

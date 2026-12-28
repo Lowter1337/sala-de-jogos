@@ -117,3 +117,14 @@ dialog button[data-spot]{margin-top:8px;display:block}
 @media(max-width:470px){.duelHeads img{width:29px;height:33px}.duelHeads>div{font-size:.61rem}.duelHeads h3{font-size:.8rem}}
 .combat .duelStyle{font-size:11px;padding:4px 10px;border:0;background:transparent;color:#e5ca93;text-decoration:underline;text-underline-offset:3px}
 .flatDuel{display:flex;align-items:center;justify-content:space-around}.flatDuel img{width:45%;border-radius:10px;border:2px solid #d3ac57}
+
+#mix{position:relative;z-index:12}
+#mix summary{cursor:pointer;color:var(--gold);font-size:.85rem;list-style:none;font-weight:750;border:1px solid var(--line);background:#092921;padding:7px 10px;border-radius:11px}
+#mix summary::-webkit-details-marker{display:none}
+#mix section{position:absolute;top:calc(100% + 10px);right:0;background:#082820;color:#fff4cd;padding:17px 19px;border:1px solid #bfa967;border-radius:16px;box-shadow:0 12px 45px #000b;width:min(294px,92vw)}
+#mix small{font-size:.69rem;letter-spacing:.07em}
+#mix label{display:grid;grid-template-columns:1fr auto;gap:5px;margin:14px 0 0;font-weight:600;font-size:.9rem}
+#mix output{color:#ffda86}
+#mix input{grid-column:1/-1;width:100%;padding:0;height:24px;accent-color:#f0bf5d;cursor:pointer}
+@media(max-width:690px){#mix section{position:fixed;right:4vw;top:51px}#mix span{display:none}header nav{gap:4px}#mix summary{padding:6px 9px}}
+@media(max-width:390px){header{font-size:.72rem;padding:0 2vw}header button{font-size:.68rem;padding:7px 5px}}
