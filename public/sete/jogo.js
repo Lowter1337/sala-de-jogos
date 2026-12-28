@@ -46,7 +46,7 @@ let state,token,board,loading=false,focused,tab='hand',busy=false,msgTimer,prev=
 let code=(new URLSearchParams(location.search).get('sala')||'').toUpperCase();
 let pick={pawn:0,home:2,starter:7},changing=false;
 const mine=()=>seat(state.me),seat=id=>state.seats.find(p=>p.id===id),who=id=>esc(state.players.find(p=>p.id===id)?.name);
-const myTurn=()=>state.active===state.me&&!state.fight&&!state.decision&&!state.returnChoice&&!state.pact&&!mine().peek&&state.phase==='expedition';
+const myTurn=()=>state.active===state.me&&!state.fight&&!state.decision&&!state.lossChoice&&!state.returnChoice&&!state.pact&&!mine().peek&&state.phase==='expedition';
 const pact=k=>pacts.find(x=>x[0]===k);
 function toast(s){clearTimeout(msgTimer);$('#toast').textContent=s;msgTimer=setTimeout(()=>$('#toast').textContent='',4200);}
 function show(html){stopDrag();modal.innerHTML='<button class="x" data-close aria-label="Fechar">×</button>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0;}
@@ -103,6 +103,7 @@ async function send(action,data={}){
     const s=await api('action',{action,...data,serial:state.serial,turn:state.turn,n:state.fight?.n,step:state.fight?.step});
     modal.close();if(action==='pick')changing=false;
     if(action==='walk')focused=data.to;
+    if(action==='lose-creature')focused=undefined;
     if(action==='shop')tab='bag';
     if(['end','rest','start','reset'].includes(action))tab='hand';
     if(action==='evolve')sound(660);else if(action!=='fight')sound(320);
@@ -125,7 +126,7 @@ function sync(s){
   stopDrag();const last=state;state=s;
   if(last?.phase!==s.phase||last?.turn!==s.turn){
     if(last)modal.close();focused=undefined;
-    if(s.active===s.me){tab='hand';sound(530);toast('Sua vez de explorar!');}
+    if(s.active===s.me){tab='hand';sound(530);toast(s.turn===1?'Sua vez! Arraste seu peão até uma casa vizinha.':'Sua vez de explorar!');}
   }
   if(s.phase==='lobby'){
     playback=null;closeArena();music('');
@@ -137,7 +138,7 @@ function sync(s){
     lobby();return;
   }
   if(last?.seats&&s.exchange&&s.exchange.id!==last.exchange?.id&&s.exchange.id>last.serial&&fx)playback=s.exchange;
-  if((s.fight&&!last?.fight)||s.fight?.question||s.decision||s.returnChoice){modal.close();if(arenaSound)sound(170);}
+  if((s.fight&&!last?.fight)||s.fight?.question||s.decision||s.lossChoice||s.returnChoice){modal.close();if(arenaSound)sound(170);}
   if(last?.fight&&!s.fight && s.phase==='expedition'){
     const events=s.log.slice(0,5).filter(v=>!last.log.includes(v));
     if(events.length)toast(events.slice(0,2).join(' · '));
@@ -387,6 +388,22 @@ function combat(){
   return `<section class="arena"><small>${b?'DUELO':'ENCONTRO NA MATA'} · TROCA ${f.n}</small>
   <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
 }
+function lossPanel(s,p){
+  const owner=s.lossChoice===s.me;
+  if(!owner)return '<section class="arena"><small>Retorno ao santuário</small><h3>'+who(s.lossChoice)+' está escolhendo qual criatura perder.</h3></section>';
+  return '<section class="arena lossPanel"><small>Retorno ao santuário</small><h3>Qual criatura você vai perder?</h3>'+
+    '<p>Você perdeu o último coração. Escolha uma criatura para sair da equipe. As demais voltam recuperadas no seu próximo turno.</p>'+
+    '<div class="lossList">'+p.team.map((u,i)=>'<button data-loss="'+i+'">'+image('c'+u.id)+'<b>'+esc(C[u.id].name)+'</b><span>'+(i?'Reserva':'Líder')+' · '+(u.hp?u.hp+' ♥':'Derrotada')+'</span></button>').join('')+'</div></section>';
+}
+function dropPawn(to){
+  if(!myTurn()||busy||playback||modal.open)return;
+  const p=mine(),r=state.paths.find(l=>l.to===to);
+  if(p.flight.includes(to)||r&&!r.locked&&(r.cable&&p.pc||house(to).icon==='batalha-obrigatoria'&&p.team[0].id===69&&!p.skills.avoid&&p.mv>r.cost)){
+    focused=to;game();show(locationPanel());return;
+  }
+  if(!r||r.locked||p.mv<r.cost){toast(!r?'Escolha uma casa vizinha.':r.locked?'Rota bloqueada · exige '+r.gate:'Faltam passos para esta rota.');return}
+  send('walk',{to});
+}
 function game(){
   stopDrag();
   const s=state,p=mine(),turn=myTurn(),final=s.phase==='finished';
@@ -394,11 +411,11 @@ function game(){
   if(!$('#table')){
     screen.innerHTML=`<section id="table"><div id="bar"></div>
       <section class="surface"><div class="mapRose">${iconOf('compass')}</div><div id="map">Abrindo a mata…</div>
-      <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt">Inclinar</button><button data-legend>Legenda</button></div>
+      <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste seu peão para andar uma casa por vez">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt">Inclinar</button><button data-legend>Legenda</button></div>
       <div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;
-      import('./mesa.js').then(m=>m.mountMap($('#map'),i=>{focused=i;game();if(innerWidth<931&&!state.fight)show(locationPanel());})).then(m=>{
+      import('./mesa.js').then(m=>m.mountMap($('#map'),i=>{focused=i;game();if(innerWidth<931&&!state.fight)show(locationPanel());},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn)).then(m=>{
         board=m;loading=false;board.update(state,focused);if(innerWidth<700)m.control('focus');
         if(m.flat){$('[data-cam=tilt]').hidden=true;toast('Vista plana ativa · WebGL indisponível');}
       }).catch(e=>{loading=false;console.error(e);$('#map').textContent='Não foi possível abrir o mapa. Recarregue a página.';});
@@ -407,10 +424,11 @@ function game(){
   board?.update(s,focused);
   $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
     <div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
-  const decision=s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?'<section class="arena"><h3>'+esc(s.decision[0])+'</h3>'+s.decision[1].map((text,choice)=>act('decide',esc(text),{choice})).join('')+'</section>':'';
+  const decision=s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?'<section class="arena"><h3>'+esc(s.decision[0])+'</h3>'+s.decision[1].map((text,choice)=>act('decide',esc(text),{choice})).join('')+'</section>':'';
   $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?`<section class="arena"><h3>Topo do baralho</h3><p>${cards[p.top][0]}</p>${act('peek','Manter no topo')}${act('peek','Colocar no fundo',{choice:'bottom'})}</section>`:'';
   const ring=$('.ring3d'),event=playback;
   const finish=()=>{if(event&&playback===event&&$('#table')){playback=null;game()}};
+  if(s.lossChoice===s.me&&!event&&innerWidth<931)$('#center').scrollIntoView({block:'nearest'});
   if(event)$('[data-skip]').onclick=finish;
   const units=event?.units||(ring?[seat(s.fight.a).team[0],seat(s.fight.b)?.team[0]??s.fight.wild]:[]);
   try{arena(ring,units,event,finish,battleAudio)}catch(err){console.error(err);closeArena();if(ring)ring.hidden=true;if(event)setTimeout(finish,250)}
@@ -451,6 +469,11 @@ document.addEventListener('click',async e=>{
   if(d.guide)manual(d.guide);
   if('close'in d)modal.close();
   if('copy'in d){try{await navigator.clipboard.writeText(location.href);toast('Link de convite copiado!');}catch{show('<p>'+esc(location.href)+'</p>');}}
+  if(d.loss!=null&&state.lossChoice===state.me){
+    const target=Number(d.loss),u=mine().team[target],c=C[u.id];
+    show('<small>Confirmar escolha</small><h2>Perder '+esc(c.name)+'?</h2>'+image('c'+u.id,'land')+'<p>Você seguirá com '+mine().team.filter((_,i)=>i!==target).map(t=>esc(C[t.id].name)).join(' e ')+'.</p>'+act('lose-creature','Confirmar perda de '+esc(c.name),{target},false,'gold')+'<button data-close>Escolher outra</button>');
+    return;
+  }
   if(d.do)send(d.do,JSON.parse(d.info));
   if('change'in d){changing=true;lobby();}
   for(const attr of ['pawn','home','starter'])if(attr in d){pick[attr]=+d[attr];lobby();}

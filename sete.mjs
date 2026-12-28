@@ -189,9 +189,9 @@ const sete = (() => {
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
     if(!g) return state;
     const f=g.fight,me=g.seats.find(p=>p.id===id);
-    const options=!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label})=>({key,label})):[];
+    const options=!g.losses?.length&&!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label})=>({key,label})):[];
     const returnChoice=g.lost?.[0];
-    return {...state,options,decision:menu(me),returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
+    return {...state,options,lossChoice:g.losses?.[0],decision:menu(me),returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
       turn:g.turn,serial:g.serial,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,evolutions:g.evolutions,paths:paths(g,me),reach:reach(me),drops:g.drops,
@@ -381,6 +381,10 @@ const sete = (() => {
         leader(current).hp=Math.max(0,leader(current).hp-2);
         if(!leader(current).hp){lose(current);recover(current);}
       }
+      if(g.losses?.length){g.advanceAfterLoss=true;return}
+      nextTurn();
+    }
+    function nextTurn(){
       g.index=(g.index+1)%g.seats.length;begin();
     }
     function lose(q){
@@ -395,7 +399,7 @@ const sete = (() => {
         if(q.item!=null)returnItem(q);
         if(q.potions.length)(g.drops[q.pos]??=[]).push(...q.potions.splice(0));
         q.credit=0;q.pe=Math.ceil(q.pe/2);
-        if(q.team.length>1)q.team.splice(q.team.findIndex(u=>!u.hp),1);
+        if(q.team.length>1)(g.losses??=[]).push(q.id);
       }
       if(q.item==null)q.pos=q.home;
     }
@@ -635,6 +639,18 @@ const sete = (() => {
       }
     }
     p.skills??={};p.effects??={};
+    if(g.losses?.length){
+      ok(d.action==='lose-creature'&&id===g.losses[0]&&d.serial===g.serial,'Aguarde a escolha de quem perdeu o último coração.');
+      ok(p.restoring&&!p.hp&&p.team.length>1&&Number.isInteger(d.target)&&d.target>=0&&d.target<p.team.length,'Escolha uma criatura da sua equipe.');
+      const [removed]=p.team.splice(d.target,1);
+      log(g,p.name+' perdeu '+C[removed.id].name+' ao voltar ao santuário.');
+      g.losses.shift();
+      if(!g.losses.length){
+        delete g.losses;
+        if(g.advanceAfterLoss){delete g.advanceAfterLoss;nextTurn()}
+      }
+      g.serial++;return;
+    }
     if(g.lost?.length){
       const q=g.lost[0];ok(q.who===id&&d.action==='return-item'&&q.sites.includes(d.to)&&d.serial===g.serial,'Aguarde a Vela dos Perdidos.');
       const v=g.goals[d.to]==null?d.to:returns.find(i=>g.goals[i]==null);

@@ -322,3 +322,15 @@ body:has(.intro){background:linear-gradient(0deg,#011515fa,transparent 50%),line
 }
 @media(max-width:360px){.tokens span{font-size:.63rem}}
 @media(prefers-reduced-motion:reduce){.tokens .gain{animation:none}}
+
+.pawnHint,.pawnTarget{position:absolute;pointer-events:none;color:#9defc6}
+.pawnHint{top:10px;background:#051e20f5;padding:7px 14px;border:1px solid currentColor;box-shadow:0 4px 18px #0009;border-radius:20px;font-size:.86rem;font-weight:700;z-index:1}
+.pawnTarget{transform:translate(-50%,-50%);border-radius:50%;border:3px solid;box-shadow:0 0 12px currentColor,inset 0 0 15px currentColor}
+.pawnHint.invalid,.pawnTarget.invalid{color:#ff927b}
+.lossList{display:flex;gap:9px}
+.lossList button{flex:1;min-width:0;align-self:stretch;overflow:hidden;padding:0 0 9px;margin:0;background:#0a2125}
+.lossList button:hover:not(:disabled){border-color:#ffa888;background:#502d22}
+.lossList img{width:100%;height:clamp(64px,12vh,120px);object-fit:cover}
+.lossList b{display:block;margin:6px 2px;overflow-wrap:anywhere}
+.lossList span{font-size:.73rem}
+@media(max-width:550px){.lossList{gap:4px}.lossList b{font-size:.75rem}.lossPanel{padding:10px}.lossPanel p{font-size:.82rem}}

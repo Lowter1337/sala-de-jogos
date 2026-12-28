@@ -398,3 +398,36 @@ test('Rastreamento, Fôlego, prêmio e isca aguardam a vitória e a captura',()=
   assert.equal(p.prep,1);assert.equal(p.team.length,2);
   assert.equal(p.pe,pe+3);assert.equal(p.gold,gold+2);
 });
+
+test('Último coração no turno do rival · apenas a vítima escolhe qual criatura perder',()=>{
+  const {current,play,g,state}=start(),p=current(),q=g.seats.find(v=>v!==p);
+  p.pos=q.pos=3;p.team=[{id:7,hp:4}];p.pc=6;
+  q.hp=1;q.pe=5;q.potions=['P-06'];q.team=[{id:7,hp:1},{id:4,hp:3},{id:2,hp:4}];
+  play('challenge',{target:q.id});g.fight.tape=[12,1,1,4];
+  play('fight',{choice:'hit'});play('fight',{choice:'hit'},q);
+  assert.equal(state().lossChoice,q.id);assert.equal(q.team.length,3);
+  assert.equal(q.pos,q.home);assert.equal(q.pe,3);assert.deepEqual(g.drops[3],['P-06']);
+  assert.throws(()=>play('lose-creature',{target:1},p));
+  assert.throws(()=>play('lose-creature',{target:3},q));
+  assert.throws(()=>play('lose-creature',{target:0,serial:g.serial-1},q));
+  assert.throws(()=>play('buy',{slot:0}));
+  g.losses=deserialize(serialize(g.losses));
+  play('lose-creature',{target:1},q);
+  assert.deepEqual(q.team.map(t=>t.id),[7,2]);assert.equal(current(),p);
+  assert.equal(state().lossChoice,undefined);
+  p.hand=[];play('end');assert.equal(current(),q);assert.equal(q.hp,3);
+  assert.ok(q.team.every(t=>t.hp===D.creatures[t.id].stats[1]));
+});
+test('Brasa do Boitatá · espera a escolha antes de avançar, preserva a última criatura',()=>{
+  for(const many of [true,false]){
+    const {play,current,g,state}=start(),p=current();
+    p.hand=[];p.item=2;p.hp=1;p.team=[{id:7,hp:2}];if(many)p.team.push({id:4,hp:3});
+    play('end');
+    if(many){
+      assert.equal(current(),p);assert.equal(state().lossChoice,p.id);
+      play('lose-creature',{target:0});
+    }
+    assert.equal(p.team.length,1);assert.equal(p.team[0].id,many?4:7);
+    assert.equal(g.turn,2);assert.notEqual(current(),p);assert.equal(state().lossChoice,undefined);
+  }
+});
