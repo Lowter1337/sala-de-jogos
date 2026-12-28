@@ -706,3 +706,18 @@ test('Fio de Memória · escolhas privadas mantêm índices, repetidas e limite 
   assert.deepEqual(p.discard,['OF-30','OF-01','IN-02','IN-07']);
   assert.equal(state().reveal,undefined);
 });
+test('Banca do Redemoinho · a segunda escolha conserva as vagas originais e permite passar',()=>{
+  const {current,g,state,play}=start(),p=current(),other=g.seats.find(q=>q!==p);
+  p.bought=1;p.hand=['OF-74'];g.offer=['OF-01','OF-01','OF-03','OF-04','OF-05'];
+  const replacement=g.stock.at(-1);
+  play('card',{card:'OF-74'});
+  const choices=()=>state().reveal.choices.map(face=>face?.offerSlot??null);
+  assert.deepEqual(choices(),[0,1,2,3,4,null]);
+  assert.equal(state(other).reveal,undefined);
+  play('decide',{choice:1});
+  assert.equal(g.offer[1],replacement);assert.equal(g.stock[0],'OF-01');
+  assert.deepEqual(choices(),[0,2,3,4,null]);
+  play('decide',{choice:1});
+  assert.equal(g.offer[1],replacement);assert.equal(g.stock[0],'OF-03');
+  assert.equal(state().reveal,undefined);
+});

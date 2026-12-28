@@ -146,7 +146,7 @@ export function offers(g,p,ops,choice){
           p.discard.map((k,i)=>opt(title(k),...(x?[['pay',1]]:[]),['retrieve',i],...(!x&&p.gold?[['return',true]]:[]))),true);
         break;
       case 'swap':
-        if(g.stock.length)ask('Trocar uma oferta',byIndex(g.offer,(k,i)=>i!==y?opt(title(k),['exchange',i],...(x>1?[['swap',1,i,true]]:[])):[]),z);
+        if(g.stock.length)ask('Trocar uma oferta sem pagar o custo de compra',byIndex(g.offer,(k,i)=>i!==y?opt(title(k),['exchange',i],...(x>1?[['swap',1,i,true]]:[])):[]),z);
         break;
       case 'exchange':g.stock.unshift(g.offer[x]);g.offer[x]=g.stock.pop();break;
       case 'clean':

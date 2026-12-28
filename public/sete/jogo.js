@@ -251,9 +251,12 @@ function manual(section='elementos'){
   }else body=$('#rules').innerHTML;
   show('<div class="guide"><small>SETE ENCANTOS</small><h2>Manual rápido</h2><nav>'+Object.entries(tabs).map(([k,v])=>'<button data-guide="'+k+'" aria-pressed="'+(k===section)+'">'+v+'</button>').join('')+'</nav>'+body+'</div>');
 }
+function offerPrice(cost,p){
+  return cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0);
+}
 function cardFace(k,kind,caption){
   const [name,cost,pc,,rule]=cards[k],p=mine();
-  const price=kind==='offer'?cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0):Math.max(1,cost-Number(p.team[0].id===22)-(p.effects.discount||0));
+  const price=kind==='offer'?offerPrice(cost,p):Math.max(1,cost-Number(p.team[0].id===22)-(p.effects.discount||0));
   const role=kind==='offer'?'OFERTA · '+price+' ◈':kind==='shop'?'COMÉRCIO · '+price+' OURO':kind==='hand'?'NA MÃO':'MOCHILA';
   return '<div class="detail">'+image(k)+'<div><small>'+(caption||role)+'</small><h2>'+esc(name)+'</h2>'+(pc?'<b>+'+pc+' de Compra ao jogar</b>':'')+'<p>'+esc(rule)+'</p></div></div>'+gloss(rule);
 }
@@ -282,6 +285,11 @@ function card(k,kind,index=0){
   const [name,cost,pc,,rule]=cards[k];
   return `<button class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
 }
+function offerChoice(slot,control){
+  const k=state.offer[slot],base=cards[k][1],price=offerPrice(base,mine());
+  const caption='Oferta '+(slot+1)+' · Custo '+base+' ◈'+(price===base?'':' · Agora '+price+' ◈');
+  return '<div class="revealPanel choiceFace"><article>'+cardFace(k,'offer',caption)+control+'</article></div>';
+}
 function cardChoice(faces,control){
   if(!faces)return control;
   const group=(keys,source)=>(keys||[]).map(k=>cardFace(k,'choice',source+(cards[k][1]?' · Custo '+cards[k][1]:' · Inicial'))).join('');
@@ -292,7 +300,7 @@ function detail(k,kind,index){
   let html=cardFace(k,kind);
   if(kind==='offer'){
     if(p.effects.noBuy)return show(html+'<p>O Pote de Ouro impede compras de ações neste turno.</p>');
-    const price=cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0);
+    const price=offerPrice(cost,p);
     html+=act('buy','Adquirir · '+price+' de Compra',{slot:index},no||p.pc<price,'gold');
     if(p.effects.mail)html+=act('buy','Correio · enviar ao topo'+(p.bought?' sem custo extra':' por +1 ouro'),{slot:index,mail:true},no||p.pc<price||(!p.bought&&!p.gold));
     if(p.team[0].id===74&&!p.skills.first)html+=act('buy','Primeira da Fila · comprar e enviar ao topo por +1 ouro',{slot:index,top:true},no||p.pc<price||!p.gold);
@@ -309,7 +317,7 @@ function detail(k,kind,index){
     else if(k==='OF-31')html+=p.team.map((u,i)=>u.hp?play('Curar '+C[u.id].name,{target:i}):'').join('');
     else{
       html+=play(['IN-07','IN-08'].includes(k)?'Aplicar penalidade':'Jogar carta');
-      if(k==='IN-02'&&state.offer.length&&state.stock)html+='<p>Ou jogue e troque uma oferta</p>'+state.offer.map((x,i)=>play(cards[x][0],{swap:i})).join('');
+      if(k==='IN-02'&&state.offer.length&&state.stock)html+='<p>Ou troque uma oferta sem pagar o custo de compra</p>'+state.offer.map((x,i)=>offerChoice(i,play('Enviar ao fundo · '+esc(cards[x][0]),{swap:i}))).join('');
       if(k==='IN-05'&&p.hand.length>1)html+='<p>Ou descarte uma carta para comprar outra</p>'+p.hand.map((x,i)=>i===index?'':cardChoice({hand:[x]},play('Descartar '+esc(cards[x][0]),{other:x}))).join('');
       if(k==='OF-58'&&!p.shop)html+='<p>Para renovar o estoque, abra a banca antes de jogar.</p>';
     }
@@ -540,7 +548,11 @@ function openBook(index,tab){
 function revealPanel(s,p){
   const [title,labels]=s.decision||['Manter a carta ou mandar para o fundo?',[]];
   const {keys=[],wild=[],select,bottom,choices}=s.decision?s.reveal||{}:{keys:[p.top]};
-  const button=(text,choice)=>cardChoice(choices?.[choice],act('decide',esc(text),{choice}));
+  const button=(text,choice)=>{
+    const face=choices?.[choice];
+    if(face?.offerSlot!=null)return offerChoice(face.offerSlot,act('decide','Enviar ao fundo · '+esc(text),{choice}));
+    return cardChoice(face,act('decide',esc(text),{choice}));
+  };
   const position=i=>bottom?'Fundo do baralho':i? (i+1)+'ª carta':'Topo do baralho';
   const faces=keys.map((k,i)=>'<article>'+cardFace(k,'revealed',position(i))+
     (select?button(labels[i],i):'')+'</article>').join('');

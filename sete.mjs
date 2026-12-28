@@ -251,9 +251,10 @@ const sete = (() => {
     if(m.kind==='offer'){
       // Keep menu indices even for filtered discards, duplicates and optional skips.
       const choices=m.opts.map(o=>{
-        const step=o.steps.find(([op])=>op==='remove'||op==='retrieve');
+        const step=o.steps.find(([op])=>op==='remove'||op==='retrieve'||op==='exchange');
         if(!step)return null;
         const [op,index]=step;
+        if(op==='exchange')return {offerSlot:index};
         return op==='remove'?{hand:[q.hand[index]]}:{discard:[q.discard[index]]};
       });
       return choices.some(Boolean)?{...m.reveal,choices}:m.reveal;
