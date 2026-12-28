@@ -1,3 +1,4 @@
+import { forbiddenRegionalGroups } from './forbidden-regional.mjs';
 import { answerEditDistance } from './public/text-match.mjs';
 import { answerLabels, knownAnswerAliases, knownAnswerKeys, matchSpelledAnswer } from './auction-spelling.mjs';
 import { expandForbiddenCards } from './forbidden-pairs.mjs';
@@ -180,6 +181,29 @@ for (const group of hintFamilies) {
   for (const key of keys) hintDictionary.set(key, new Set([...(hintDictionary.get(key) ?? []), ...keys]));
 }
 
+// A ligação é local ao tema. Um apelido de clube não muda as cartas de animais.
+const regionalHints = new Map(Object.entries(forbiddenRegionalGroups).map(([theme, groups]) => {
+  const index = new Map();
+  const link = (term, alternatives) => {
+    const key = wordKey(term);
+    if (!index.has(key)) index.set(key, new Set());
+    for (const alternative of alternatives) {
+      const normalized = wordKey(alternative);
+      if (!normalized) continue;
+      for (const form of normalized.length < 4 ? [normalized] : hintInflections(normalized)) {
+        index.get(key).add(form);
+      }
+    }
+  };
+  for (const group of groups) {
+    const [term, ...alternatives] = group.split('|');
+    link(term, alternatives);
+  }
+  // Os apelidos da resposta também valem quando ela é um termo de outra carta.
+  for (const [term, aliases] of forbiddenAliases.get(theme)) link(term, aliases);
+  return [theme, index];
+}));
+
 // Não aplicar distância de edição a termos curtos ou confundir palavras comuns do baralho.
 const hintVocabulary = new Set([...hintDictionary.keys(), ...Object.values(forbiddenDeck).flat(2).map(wordKey),
   ...'muito muita comemos pessoa coisa ainda agora quando onde quem tarde sempre outro outra gente quase perto parece parte usado usada serve aquele aquela todos todas pode fazer comida forma tenho dentro deixa existe mundo sobre também beijo vento porta carta ponto ponte cento sorte forte'.split(' ').map(wordKey)]);
@@ -190,7 +214,7 @@ function hintSimilar(input, target) {
   return Math.abs(input.length - target.length) <= limit && answerEditDistance(input, target) <= limit;
 }
 
-function blockedHintTerm(text, terms) {
+function blockedHintTerm(text, terms, theme) {
   const tokens = wordPhrase(text).split(' ');
   const exact = new Set(tokens);
   for (const token of tokens) {
@@ -215,6 +239,12 @@ function blockedHintTerm(text, terms) {
   }
   for (const term of terms) {
     const key = wordKey(term);
+    const regional = regionalHints.get(theme)?.get(key);
+    if (regional) {
+      for (const form of regional) {
+        if (exact.has(form) || (form.length >= 6 && tokens.some(token => hintSimilar(token, form)))) return term;
+      }
+    }
     const forms = hintDictionary.get(key) ?? hintInflections(key);
     for (const form of forms) {
       if (exact.has(form) || tokens.some(token => hintSimilar(token, form))) return term;
@@ -286,7 +316,7 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
       requireGame(active && player.id === round.giver, 'Ainda não é sua vez de mandar pistas.');
       const text = forbiddenText(data, requireGame);
       const aliases = forbiddenAliases.get(round.theme).get(round.word) ?? [];
-      const blocked = blockedHintTerm(text, [round.word, ...aliases, ...round.forbidden]);
+      const blocked = blockedHintTerm(text, [round.word, ...aliases, ...round.forbidden], round.theme);
       requireGame(!blocked, 'Evite “' + blocked + '”, seus sinônimos e grafias parecidas. Reformule a pista.');
       round.hints.push(text);
       break;

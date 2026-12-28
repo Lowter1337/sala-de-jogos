@@ -1,12 +1,13 @@
+import { forbiddenRegionalGroups } from './forbidden-regional.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act, addPlayer, view } from './game.mjs';
-function setup(mode = 'solo', size = 4) {
+function setup(mode = 'solo', size = 4, theme = 'Comidas e bebidas', total = 4) {
   const room = { game: 'palavra-proibida', players: [], phase: 'lobby', index: 0, used: new Set() };
   for (let i = 0; i < size; i++) addPlayer(room, 'Jogador ' + i);
   const play = (i, action, data = {}) => act(room, room.players[i], { number: room.index + 1, action, ...data });
   play(0, 'group-mode', { mode });
-  play(0, 'start', { roundTime: 60, total: 4, categories: ['Comidas e bebidas'] });
+  play(0, 'start', { roundTime: 60, total, categories: [theme] });
   room.openingAt = 0;
   play(0, 'word-hint', { clue: 'xyzxyzxyz' });
   return { room, play, hit: i => play(i, 'word-guess', { clue: room.round.word }),
@@ -81,4 +82,45 @@ test('o treino do bot mantém a pista inicial válida', async () => {
   const room = { game: 'palavra-proibida', players: [], phase: 'lobby', index: 0, used: new Set() };
   startPractice(room, addPlayer(room, 'Pessoa'));
   assert.equal(room.round.hints.length, 1);
+});
+
+test('cada carta dos 27 temas bloqueia as expressões locais, mesmo nas pistas de uma frase', () => {
+  const key = s => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const categories = setup().state(0).categories.slice(1);
+  assert.deepEqual(Object.keys(forbiddenRegionalGroups).sort(), categories.sort());
+  for (const theme of categories) {
+    const { room, play } = setup('solo', 2, theme, 12);
+    const cards = new Set();
+    for (let i = 0; i < 12; i++) {
+      const { word, forbidden, hints } = room.round;
+      cards.add(word);
+      const terms = new Set([word, ...forbidden].map(key));
+      const aliases = forbiddenRegionalGroups[theme].flatMap(group => {
+        const [term, ...names] = group.split('|');
+        return terms.has(key(term)) ? names : [];
+      });
+      assert.ok(aliases.length, theme + ' / ' + word);
+      const previous = hints.length;
+      for (const alias of aliases) {
+        assert.throws(() => play(i % 2, 'word-hint', { clue: 'Lembra ' + alias + '!' }), /Reformule/, theme + ' / ' + word + ' / ' + alias);
+      }
+      assert.equal(hints.length, previous);
+      play(i % 2, 'word-skip');
+      play(0, 'next');
+    }
+    assert.equal(cards.size, 12);
+  }
+});
+
+test('apelidos de outros clubes também são proibidos sem afetar outros temas', () => {
+  const { room, play } = setup();
+  const hint = clue => play(0, 'word-hint', { clue });
+  Object.assign(room.round, { theme: 'Futebol brasileiro', word: 'Fluminense', forbidden: ['Flamengo'] });
+  assert.throws(() => hint('Rival do MENGO'), /Reformule/);
+  assert.throws(() => hint('Clássico com o Malvadão'), /Reformule/);
+  Object.assign(room.round, { theme: 'Animais e natureza', word: 'Tucano', forbidden: ['Galo'] });
+  hint('Atletico Mineiro');
+  Object.assign(room.round, { theme: 'Sabores e lanches', word: 'Pão de queijo', forbidden: ['padaria'] });
+  assert.throws(() => hint('Lá na padoca'), /Reformule/);
+  hint('Gosto de comer no café da manhã');
 });
