@@ -152,7 +152,7 @@ const salaScoringRules = {
   'nota-secreta': ['A nota exata vale 5 pontos. Cada unidade de diferença tira 1 ponto, até o mínimo de zero.', 'Exemplo: a nota era 8 e você marcou 6. Seu palpite vale 3 pontos.'],
   'resposta-falsa': ['Acertar a resposta verdadeira vale 2 pontos.', 'Cada pessoa que vota no seu blefe rende mais 1 ponto para você.'],
   'quem-sou-eu': ['Acertar de primeira vale 3 pontos. Acertar na segunda vale 2, e nas seguintes vale 1.', 'Passar ou revelar sem acertar vale zero. Você pode continuar tentando até decidir revelar.'],
-  'palavra-proibida': ['No individual, cada pessoa que acertar ganha 2 pontos uma vez por rodada. Em grupos, só o primeiro acerto vale 2 pontos. Quem dá pistas ganha 1 ponto no primeiro acerto.', 'Se ninguém acertar antes de passar ou acabar o tempo, a rodada fecha sem pontos.'],
+  'palavra-proibida': ['No individual, cada pessoa que acertar ganha 2 pontos uma vez por rodada. Em grupos, só o primeiro acerto vale 2 pontos. Quem dá pistas ganha 1 ponto por pessoa que acertar.', 'Se ninguém acertar antes de passar ou acabar o tempo, a rodada fecha sem pontos.'],
   'respostas-sem-perguntas': ['Com duas pessoas, você ganha 1 ponto ao identificar a pergunta que seu colega escreveu.', 'Em grupo, cada voto recebido pela sua pergunta vale 1 ponto.'],
   'duvido': ['O duelo vale 2 pontos. Quem deu o lance ganha se cumprir a quantidade de respostas válidas.', 'Se a meta falhar, os 2 pontos vão para quem desafiou.'],
   'leilao-de-conhecimento': ['O desafio vale 1 ponto. Quem deu o lance ganha se cumprir a quantidade prometida.', 'Se a tentativa falhar, o ponto vai para o adversário indicado pelo jogo, quando houver.'],

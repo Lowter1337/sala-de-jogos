@@ -1175,6 +1175,7 @@ function forbiddenContent({ phase, me, number, round, total, players }, owner, n
   const giving = me === round.giver;
   const winners = round.winners ?? (round.winner ? [round.winner] : []);
   const solved = winners.includes(me);
+  const hintPoints = winners.length === 1 ? '1 ponto' : winners.length + ' pontos';
   const revealed = phase === 'result';
   const heading = revealed ? 'A palavra era ' + escape(round.word)
     : giving ? 'Dê pistas à turma' : solved ? 'Você acertou! +2 pontos' : 'Descubra a palavra';
@@ -1193,11 +1194,11 @@ function forbiddenContent({ phase, me, number, round, total, players }, owner, n
     if (round.outcome === 'timeout') content += '<p>O tempo acabou.</p>';
     if (round.outcome === 'skip') content += '<p>Quem dava pistas passou a vez.</p>';
     content += winners.length
-      ? `<ul class="list">${winners.map(id => `<li>${nameOf(id)} · +2 pontos pelo acerto</li>`).join('')}<li>${nameOf(round.giver)} · +1 ponto pelas pistas</li></ul>`
+      ? `<ul class="list">${winners.map(id => `<li>${nameOf(id)} · +2 pontos pelo acerto</li>`).join('')}<li>${nameOf(round.giver)} · +${hintPoints} pelas pistas</li></ul>`
       : '<p>Ninguém pontuou nesta rodada.</p>';
   } else if (round.individual) {
     content += `<p role="status"><strong>${winners.length} de ${players.length - 1} acertaram</strong> · ${giving
-      ? (winners.length ? 'Você ganhou 1 ponto! Continue dando pistas.' : 'Você ganha 1 ponto no primeiro acerto.')
+      ? (winners.length ? 'Você ganhou ' + hintPoints + '! Continue dando pistas.' : 'Você ganha 1 ponto por pessoa que acertar.')
       : solved ? 'Aguarde os demais sem revelar a resposta.' : `Pistas de ${nameOf(round.giver)}. Cada pessoa que acertar ganha 2 pontos.`}</p>`;
   } else if (!giving) {
     content += `<p class="muted">${nameOf(round.giver)} dá as pistas nesta rodada.</p>`;

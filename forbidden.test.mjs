@@ -12,7 +12,7 @@ function setup(mode = 'solo', size = 4) {
   return { room, play, hit: i => play(i, 'word-guess', { clue: room.round.word }),
     scores: () => room.players.map(p => p.score), state: i => view(room, room.players[i]) };
 }
-test('individual mantém palpites privados, aceita vários acertos e só um bônus', () => {
+test('individual mantém palpites privados, dá um bônus por pessoa que acertar', () => {
   const { room, play, hit, scores, state } = setup();
   play(2, 'word-guess', { clue: 'abcdefxyz' });
   hit(1);
@@ -26,10 +26,13 @@ test('individual mantém palpites privados, aceita vários acertos e só um bôn
   assert.throws(() => play(0, 'word-skip'));
   play(0, 'word-hint', { clue: 'xyzxyzxyz' });
   hit(2);
+  assert.deepEqual(scores(), [2, 2, 2, 0]);
   hit(3);
   assert.equal(room.phase, 'result');
-  assert.deepEqual(scores(), [1, 2, 2, 2]);
-  assert.equal(state(2).scoreboard.history.flatMap(h => h.changes).length, 4);
+  assert.deepEqual(scores(), [3, 2, 2, 2]);
+  const bonuses = state(2).scoreboard.history.flatMap(h => h.changes)
+    .filter(change => change.id === room.players[0].id);
+  assert.deepEqual(bonuses.map(change => change.delta), [1, 1, 1]);
   play(0, 'next');
   assert.deepEqual(state(2).round.winners, []);
   assert.equal(room.round.giver, room.players[1].id);
@@ -37,11 +40,12 @@ test('individual mantém palpites privados, aceita vários acertos e só um bôn
 test('tempo esgotado preserva acertos e passa à próxima rodada', () => {
   const { room, play, hit, scores, state } = setup();
   hit(2);
+  hit(3);
   room.round.deadline = 0;
   assert.equal(state(1).round.outcome, 'timeout');
-  assert.deepEqual(state(1).round.winners, [room.players[2].id]);
+  assert.deepEqual(state(1).round.winners, [room.players[2].id, room.players[3].id]);
   play(0, 'next');
-  assert.deepEqual(scores(), [1, 0, 2, 0]);
+  assert.deepEqual(scores(), [2, 0, 2, 2]);
 });
 for (const mode of ['duplas','equipes','solo']) test(mode + ' com um único acerto necessário', () => {
   const { room, hit, scores } = setup(mode, mode === 'solo' ? 2 : 4);

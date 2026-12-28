@@ -180,10 +180,8 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
         player.score += 2;
         round.winners ??= [];
         round.winners.push(player.id);
-        if (round.winners.length === 1) {
-          room.players.find(member => member.id === round.giver).score += 1;
-          round.winner = player.id;
-        }
+        room.players.find(member => member.id === round.giver).score += 1;
+        if (round.winners.length === 1) round.winner = player.id;
         if (room.matchGroups || round.winners.length === room.players.length - 1) {
           round.outcome = 'solved';
           room.phase = 'result';
