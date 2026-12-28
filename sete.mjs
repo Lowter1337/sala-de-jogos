@@ -186,7 +186,7 @@ const sete = (() => {
         if(!g[pile].length)g[pile]=ops.shuffle(g[pile+'Used'].splice(0));
         const choices=g[pile].splice(-2).reverse();
         g[pile].unshift(v);taken(22);p.decision={kind:'market',pile,i,choices};
-      });
+      },{shopSlot:i});
     });
     if(self(58)&&p.pc)add('gallery','Galeria · 1 compra por 2 travessias reduzidas',()=>{p.pc--;p.gallery=2;taken(58)});
     if(self(48)&&p.mv)for(const t of hurt)if(t!==u)add('nest'+p.team.indexOf(t),'Curar '+C[t.id].name+' em 2 · 1 passo',()=>{pay(1);heal(p,t,2);taken(48)});
@@ -248,7 +248,15 @@ const sete = (() => {
   function revealed(q){
     const m=q.decision;
     if(!m)return;
+    if(m.kind==='market')return {market:m.choices.map(incoming=>({slot:m.i,incoming}))};
     if(m.kind==='offer'){
+      const market=m.opts.map(o=>{
+        const step=o.steps.find(([op])=>op==='replace');
+        if(!step?.[3])return null;
+        const [index,slot]=step[3];
+        return {slot,incoming:step[2][index]};
+      });
+      if(market.some(Boolean))return {market};
       // Keep menu indices even for filtered discards, duplicates and optional skips.
       const choices=m.opts.map(o=>{
         const step=o.steps.find(([op])=>op==='remove'||op==='retrieve'||op==='exchange');
@@ -259,7 +267,7 @@ const sete = (() => {
       });
       return choices.some(Boolean)?{...m.reveal,choices}:m.reveal;
     }
-    if(['wind','leap','top','market'].includes(m.kind))return {keys:m.choices,select:true};
+    if(['wind','leap','top'].includes(m.kind))return {keys:m.choices,select:true};
     if(m.kind==='bottom')return {keys:m.choices,bottom:true,choices:[null,...q.hand.map(k=>({hand:[k]}))]};
     if(m.kind==='scout'||m.kind==='order')return {wild:m.wild};
   }

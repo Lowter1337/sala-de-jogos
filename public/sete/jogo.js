@@ -254,9 +254,12 @@ function manual(section='elementos'){
 function offerPrice(cost,p){
   return cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0);
 }
+function shopPrice(cost,p){
+  return Math.max(1,cost-Number(p.team[0].id===22)-(p.effects.discount||0));
+}
 function cardFace(k,kind,caption){
   const [name,cost,pc,,rule]=cards[k],p=mine();
-  const price=kind==='offer'?offerPrice(cost,p):Math.max(1,cost-Number(p.team[0].id===22)-(p.effects.discount||0));
+  const price=kind==='offer'?offerPrice(cost,p):shopPrice(cost,p);
   const role=kind==='offer'?'OFERTA · '+price+' ◈':kind==='shop'?'COMÉRCIO · '+price+' OURO':kind==='hand'?'NA MÃO':'MOCHILA';
   return '<div class="detail">'+image(k)+'<div><small>'+(caption||role)+'</small><h2>'+esc(name)+'</h2>'+(pc?'<b>+'+pc+' de Compra ao jogar</b>':'')+'<p>'+esc(rule)+'</p></div></div>'+gloss(rule);
 }
@@ -290,9 +293,14 @@ function offerChoice(slot,control){
   const caption='Oferta '+(slot+1)+' · Custo '+base+' ◈'+(price===base?'':' · Agora '+price+' ◈');
   return '<div class="revealPanel choiceFace"><article>'+cardFace(k,'offer',caption)+control+'</article></div>';
 }
+function shopFace(k,where){
+  const base=cards[k][1],price=shopPrice(base,mine());
+  return cardFace(k,'shop',where+' · '+(k.startsWith('P')?'Poção':'Relíquia')+' · '+price+' ouro'+(base===price?'':' (de '+base+')'));
+}
 function cardChoice(faces,control){
   if(!faces)return control;
   const group=(keys,source)=>(keys||[]).map(k=>cardFace(k,'choice',source+(cards[k][1]?' · Custo '+cards[k][1]:' · Inicial'))).join('');
+  if(faces.shopSlot!=null)return '<div class="revealPanel choiceFace"><article>'+shopFace(mine().shop[faces.shopSlot],'Na banca')+control+'</article></div>';
   return '<div class="revealPanel choiceFace"><article>'+group(faces.hand,'Na mão')+group(faces.discard,'No descarte')+control+'</article></div>';
 }
 function detail(k,kind,index){
@@ -305,7 +313,7 @@ function detail(k,kind,index){
     if(p.effects.mail)html+=act('buy','Correio · enviar ao topo'+(p.bought?' sem custo extra':' por +1 ouro'),{slot:index,mail:true},no||p.pc<price||(!p.bought&&!p.gold));
     if(p.team[0].id===74&&!p.skills.first)html+=act('buy','Primeira da Fila · comprar e enviar ao topo por +1 ouro',{slot:index,top:true},no||p.pc<price||!p.gold);
   }else if(kind==='shop'){
-    const price=Math.max(1,cost-Number(p.team[0].id===22)-(p.effects.discount||0));
+    const price=shopPrice(cost,p);
     html+=act('trade','Comprar · '+price+' ouro',{card:k},no||p.gold<price,'gold');
     if(p.team[0].id===89&&!p.skills.discount)html+=act('trade','Faro de Carvoaria · '+Math.max(1,price-2)+' ouro',{card:k,discount:true},no||p.gold<Math.max(1,price-2));
   }
@@ -545,7 +553,35 @@ function openBook(index,tab){
   show('<section class="book" data-index="'+index+'" data-section="'+tab+'"><small>Consulta da mesa</small><h2>Baralhos e itens</h2><nav class="readers">'+nav+'</nav>'+
     '<p><b>'+esc(q.name)+'</b> · '+place(q.pos)+' · '+q.hp+' ♥ · '+q.gold+' ouro · '+q.pe+' PE</p><nav class="shelves">'+tabs+'</nav><article>'+body+'</article></section>');
 }
+function marketPanel(market,p){
+  const pairs=market.filter(Boolean),skip=market.indexOf(null);
+  const slots=[...new Set(pairs.map(x=>x.slot))],stock=[...new Set(pairs.map(x=>x.incoming))];
+  const column=(name,title,values)=>'<div><h4>'+title+'</h4>'+values.map(v=>{
+    const out=name==='outgoing',k=out?p.shop[v]:v;
+    return '<label><input type="radio" name="'+name+'" value="'+esc(String(v))+'" '+(values.length===1?'checked':'')+'>'+
+      shopFace(k,out?'Vaga '+(v+1):'Estoque')+'</label>';
+  }).join('')+'</div>';
+  return '<section class="arena marketPanel"><h3>'+(skip<0?'Feira a Contravento':'Vale do Mercador')+'</h3>'+
+    '<p>Compare os preços de compra. A troca só renova a banca.</p><div class="marketGrid">'+
+    column('outgoing','Sai da banca',slots)+column('incoming','Entra na banca',stock)+'</div>'+
+    '<div class="marketFooter"><button class="gold" data-exchange disabled>Confirmar troca</button>'+
+    (skip<0?'':act('decide','Manter vitrine',{choice:skip}))+'</div></section>';
+}
+function updateExchange(panel){
+  const slot=panel.querySelector('[name=outgoing]:checked')?.value;
+  const incoming=panel.querySelector('[name=incoming]:checked')?.value;
+  const choice=state.reveal.market.findIndex(x=>x&&x.slot===Number(slot)&&x.incoming===incoming);
+  const button=panel.querySelector('[data-exchange]');
+  button.disabled=choice<0;
+  button.dataset.exchange=choice;
+  button.textContent=choice<0?'Confirmar troca':'Trocar '+cards[mine().shop[slot]][0]+' por '+cards[incoming][0];
+}
+document.addEventListener('change',e=>{
+  const panel=e.target.closest('.marketPanel');
+  if(panel)updateExchange(panel);
+});
 function revealPanel(s,p){
+  if(s.reveal?.market)return marketPanel(s.reveal.market,p);
   const [title,labels]=s.decision||['Manter a carta ou mandar para o fundo?',[]];
   const {keys=[],wild=[],select,bottom,choices}=s.decision?s.reveal||{}:{keys:[p.top]};
   const button=(text,choice)=>{
@@ -647,6 +683,7 @@ function game(){
     <div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
   const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
   $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
+  const market=$('#center .marketPanel');if(market)updateExchange(market);
   const ring=$('.ring3d'),event=playback;
   const finish=()=>{if(event&&playback===event&&$('#table')){playback=null;game()}};
   if((s.resume||s.lossChoice===s.me)&&!event&&innerWidth<931)$('#center').scrollIntoView({block:'nearest'});
@@ -684,6 +721,7 @@ document.addEventListener('click',async e=>{
     b.setAttribute('aria-pressed',String(arenaSound));return;
   }
   const d=b.dataset;
+  if('exchange'in d)return send('decide',{choice:Number(d.exchange)});
   if('duel'in d){localStorage.setItem('sete-duel',localStorage.getItem('sete-duel')==='figure'?'card':'figure');game();return}
   if('effects'===b.id){fx=!fx;localStorage.setItem('sete-fx',fx?'on':'off');effects();if(!fx){silence();playback=null;}if($('#table'))game();}
   if('how'in d)manual();

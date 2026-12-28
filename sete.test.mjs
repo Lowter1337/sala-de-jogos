@@ -721,3 +721,19 @@ test('Banca do Redemoinho · a segunda escolha conserva as vagas originais e per
   assert.equal(g.offer[1],replacement);assert.equal(g.stock[0],'OF-03');
   assert.equal(state().reveal,undefined);
 });
+test('Vale do Mercador · pares privados, troca na vaga certa e opção de manter',()=>{
+  for(const [kind,pile] of [[0,'pot'],[1,'rel']]){
+    const {current,g,state,play}=start(),p=current(),other=g.seats.find(q=>q!==p);
+    p.pos=D.houses.find(h=>h.icon==='comerciante').id;p.pc=5;p.gold=3;play('shop');
+    if(!kind){
+      p.gold=50;play('trade',{card:'P-06'});play('drink',{card:'P-06'});p.gold=3;
+    }
+    const before=p.shop.slice(),stock=kind?g[pile].slice(-2).reverse():['P-06'],slots=kind?[3,4,5]:[0,1];
+    p.hand=['OF-58'];play('card',{card:'OF-58'});play('decide',{choice:0});
+    assert.deepEqual(state().reveal.market,[...stock.flatMap(incoming=>slots.map(slot=>({slot,incoming}))),null]);
+    assert.equal(state(other).reveal,undefined);
+    play('decide',{choice:kind?4:2});
+    if(kind)before[4]=stock[1];
+    assert.deepEqual(p.shop,before);assert.equal(p.gold,2);
+  }
+});
