@@ -133,7 +133,7 @@ async function send(action,data={}){
     if(['end','rest','start','reset'].includes(action))tab='hand';
     if(action==='evolve')sound(660);else if(action!=='fight')sound(320);
     await receive(s);
-    if((s.waypoint||s.decision||s.fight||mine().peek)&&innerWidth<931)$('#center')?.scrollIntoView({block:'nearest'});
+    if(s.seats&&innerWidth<931&&(s.waypoint||s.decision||s.fight||mine()?.peek))$('#center')?.scrollIntoView({block:'nearest'});
     if(action==='walk'&&innerWidth<700)board?.control('focus');
   }catch(e){if(modal.open)modal.close();toast(e.message);}finally{busy=false;}
 }
@@ -745,8 +745,8 @@ function game(){
   music(playback||s.fight?'duelo':final?'':'mata');
   if(!$('#table')){
     screen.innerHTML=`<section id="table"><div id="bar"></div>
-      <section class="surface"><div class="mapRose">${iconOf('compass')}</div><div id="map" role="region" aria-label="Mapa da jornada. Use Destinos para explorar pelo teclado.">Abrindo a mata…</div>
-      <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste o peão até o destino para seguir a rota">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt">Inclinar</button><button data-legend>Legenda</button></div>
+      <section class="surface"><button class="mapRose" type="button" aria-label="Ampliar a área do mapa" aria-pressed="false" data-map-wide>${iconOf('compass')}<span>Expandir</span></button><div id="map" role="region" aria-label="Mapa da jornada. Use Destinos para explorar pelo teclado.">Abrindo a mata…</div>
+      <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste o peão até o destino para seguir a rota">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt" aria-pressed="false">Vista aérea</button><button data-legend>Legenda</button></div>
       <div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;
@@ -837,6 +837,13 @@ document.addEventListener('click',async e=>{
   if(d.do)send(d.do,JSON.parse(d.info));
   if('change'in d){changing=true;lobby();}
   for(const attr of ['pawn','home','starter'])if(attr in d){pick[attr]=+d[attr];lobby();}
+  if('mapWide' in d){
+    const wide=$('#table').classList.toggle('wideMap');
+    b.setAttribute('aria-pressed',String(wide));
+    b.setAttribute('aria-label',wide?'Restaurar tamanho do mapa':'Ampliar a área do mapa');
+    b.querySelector('span').textContent=wide?'Restaurar':'Expandir';
+    b.closest('.surface').scrollIntoView({block:'nearest'});
+  }
   if(d.cam)board?.control(d.cam);
   if('clean'in d){
     const cleans=state.fight.clean;
@@ -847,12 +854,13 @@ document.addEventListener('click',async e=>{
   if(d.trails)destinations(d.trails);
   if(d.destination!=null){
     focused=Number(d.destination);
+    board?.control('visit',focused);
     game();
     show('<button class="routeBack" data-trails="'+d.group+'">‹ Destinos</button>'+locationPanel());
     modal.querySelector('[data-trails]').focus();
   }
-  if('legend'in d)show('<h2>Trilhas e casas</h2><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>O ponto de interrogação indica um dos sete encantos ocultos.</p>');
-  if(d.spot){focused=+d.spot;game();if(innerWidth<931||modal.open)show(locationPanel());}
+  if('legend'in d)show('<h2>Trilhas e casas</h2><p>Use a roda do mouse ou dois dedos para aproximar a área que você quer explorar. Arraste o cenário para olhar em volta. Toque em Meu peão para voltar.</p><p>As setas mostram o sentido da rota. O losango dourado com interrogação marca um encanto oculto.</p><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>Nas casas vizinhas, o custo já considera as habilidades da sua equipe.</p>');
+  if(d.spot){focused=+d.spot;board?.control('visit',focused);game();if(innerWidth<931||modal.open)show(locationPanel());}
   if(d.tab){if(modal.open)modal.close();tab=d.tab;game();}
   if(d.card)detail(d.card,d.kind,+d.index);
   if(d.item)show(itemInfo(+d.item));
