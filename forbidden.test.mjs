@@ -53,3 +53,32 @@ for (const mode of ['duplas','equipes','solo']) test(mode + ' com um único acer
   assert.equal(room.phase, 'result');
   assert.deepEqual(scores().slice(0,2), [1,2]);
 });
+
+test('pistas bloqueiam equivalentes, flexões, grafias próximas e disfarces', () => {
+  const { room, play, state } = setup();
+  Object.assign(room.round, { word: 'Futebol', forbidden: ['bola', 'goleiro', 'campo', 'chute', 'gol'], hints: [] });
+  for (const clue of ['uma pelota', 'bolinhas', 'B.O.L.A', 'bo-la', 'b0la', 'boola', 'um guarda-redes',
+    'goleirro', 'GOLEIROS', 'golll', 'um gramado', 'soccer', 'futeblo', 'chutou', 'arqueira']) {
+    assert.throws(() => play(0, 'word-hint', { clue }), /Reformule/, clue);
+  }
+  assert.deepEqual(state(2).round.hints, []);
+  for (const clue of ['tem onze de cada lado', 'golfinho', 'cebola', 'campanha', 'é popular no Brasil']) {
+    play(0, 'word-hint', { clue });
+  }
+  assert.equal(state(2).round.hints.length, 5);
+});
+test('sinônimos brasileiros e termos compostos sem bloquear palavras isoladas', () => {
+  const { room, play } = setup();
+  room.round.word = 'Pizza';
+  room.round.forbidden = ['mandioca', 'cachorro', 'televisão', 'leite condensado', 'pão'];
+  for (const clue of ['aipim', 'macaxeira', 'cães', 'cadela', 'TV', 'leite moça', 'pães', 'pãozinho']) {
+    assert.throws(() => play(0, 'word-hint', { clue }), /Reformule/, clue);
+  }
+  play(0, 'word-hint', { clue: 'tem leite' });
+});
+test('o treino do bot mantém a pista inicial válida', async () => {
+  const { startPractice } = await import('./training.mjs');
+  const room = { game: 'palavra-proibida', players: [], phase: 'lobby', index: 0, used: new Set() };
+  startPractice(room, addPlayer(room, 'Pessoa'));
+  assert.equal(room.round.hints.length, 1);
+});

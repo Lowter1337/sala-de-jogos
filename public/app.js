@@ -1188,6 +1188,7 @@ function forbiddenContent({ phase, me, number, round, total, players }, owner, n
       ${revealed ? '' : `<p>Palavra secreta <strong>${escape(round.word)}</strong></p>`}
       <p>Termos proibidos</p>
       <ul>${round.forbidden.map(word => `<li>${escape(word)}</li>`).join('')}</ul>
+      ${revealed ? '' : '<small>Evite também sinônimos, diminutivos e palavras disfarçadas.</small>'}
     </div>`;
   }
   if (revealed) {

@@ -1,3 +1,4 @@
+import { answerEditDistance } from './public/text-match.mjs';
 import { answerLabels, knownAnswerAliases, knownAnswerKeys, matchSpelledAnswer } from './auction-spelling.mjs';
 import { expandForbiddenCards } from './forbidden-pairs.mjs';
 import { activeThemes, drawThemedCard, setGameThemes } from './theme-selection.mjs';
@@ -91,10 +92,134 @@ function wordKey(text) {
   return wordPhrase(text).replaceAll(' ', '');
 }
 
-function forbiddenWordInHint(hint, word) {
-  const phrase = wordPhrase(word);
-  const compact = wordKey(word);
-  return [phrase, compact].some(form => hint.includes(' ' + form + ' ') || hint.includes(' ' + form + 's '));
+// Equivalências de pistas, independentes dos critérios de acerto dos palpites.
+const hintFamilies = [
+  'bonito|bonita|belo|bela|lindo|linda|formoso|formosa', 'feliz|alegre|contente', 'triste|chateado|chateada',
+  'rua|via pública', 'carroça|carro de boi', 'escrever|escrevendo|escreve|escrita', 'ler|leitura|lendo',
+  'ver|enxergar|avistar', 'olhar|observar|olhando', 'dormir|dormindo|sono', 'acordar|despertar',
+  'bola|bolinha|bolão|pelota|esfera', 'gol|gols|golo|tentos',
+  'goleiro|goleira|guarda-redes|arqueiro|arqueira|goleirão', 'campo|gramado|relvado',
+  'chute|chutar|chuta|chutou|pontapé', 'jogador|jogadora|atleta|player',
+  'equipe|time|clube|esquadrão', 'jogo|jogos|jogar|joga|jogando|partida|game',
+  'futebol|futebolzinho|fut|soccer|football|pelada', 'basquete|basquetebol|basketball',
+  'vôlei|voleibol|volleyball', 'torcida|torcedores|torcedor|torcedora|galera da arquibancada',
+  'estádio|arena', 'campeonato|torneio|competição', 'campeão|campeã|vencedor|vencedora',
+  'vitória|triunfo|ganhar|vencer', 'adversário|oponente|rival', 'duelo|confronto|embate',
+  'luta|combate|batalha|briga', 'saque|serviço', 'cesta|cestinha|cesto', 'arremesso|lançamento',
+  'drible|driblar|finta', 'corrida|correr|correndo', 'natação|nadar|nada na água|nadando',
+  'quadra|quadra esportiva', 'velocidade|rapidez', 'rápido|rápida|veloz|ligeiro|ligeira',
+  'cachorro|cachorra|cão|cães|cadela|dog|canino|canina|cãozinho|cachorrinho|cachorrinha',
+  'gato|gata|gatinho|gatinha|felino|felina|bichano|bichana', 'ave|aves|pássaro|pássaros|passarinho',
+  'cobra|cobras|serpente|víbora', 'raposa|raposinha', 'peixe|pescado|peixinho',
+  'animal|animais|bicho|bichinho|criatura', 'cavalo|égua|equino|cavalinho',
+  'touro|boi|bovino', 'cauda|rabo', 'pata|patinha', 'grupo|bando|conjunto',
+  'floresta|mata|selva|bosque', 'árvore|árvores|arvoredo', 'pedra|rocha|pedregulho',
+  'montanha|monte|morro|serra', 'água|águas|aguinha|h2o|water', 'mar|mares|oceano',
+  'lago|lagoa', 'cascata|cachoeira|queda de água|queda d água', 'fogo|chama|chamas|labareda|incêndio|fogaréu',
+  'chuva|chuvisco|garoa|temporal|chover|chovendo', 'vento|brisa|ventania',
+  'raio|relâmpago|descarga elétrica', 'frio|fria|gelado|gelada|gélido|gélida',
+  'quente|aquecido|aquecida|calor', 'céu|firmamento', 'lua|luar', 'colorido|colorida|multicolorido',
+  'preto|preta|negro|negra', 'branco|branca', 'roxo|roxa|violeta|púrpura',
+  'vermelho|vermelha|rubro|rubra|encarnado', 'amarelo|amarela', 'alto|alta|elevado|elevada',
+  'grande|enorme|gigante|imenso|imensa', 'pequeno|pequena|miúdo|miúda|minúsculo|minúscula',
+  'casa|lar|moradia|residência|habitação', 'carro|automóvel|automóveis|veículo|carango',
+  'avião|aeronave|aeroplano', 'navio|barco|embarcação', 'trem|comboio', 'bagagem|mala',
+  'praia|litoral', 'quarto|dormitório|aposento', 'hóspede|visitante', 'ingresso|bilhete',
+  'cadeado|tranca', 'trancar|fechar|trancado|trancada', 'espelho|espelhinho',
+  'cabo|fio|fiação', 'pilha|bateria', 'roupa|vestimenta|traje|vestuário', 'chave|chavinha',
+  'loja|comércio|estabelecimento comercial', 'mercado|supermercado|mercadinho',
+  'relógio|relógio de pulso', 'alarme|despertador', 'sofá|estofado', 'macio|macia|fofo|fofa',
+  'rosto|face|cara|semblante|fisionomia', 'dente|dentes|dentição', 'olho|olhos|olhinho',
+  'cabelo|cabelos|cabeleira', 'sorriso|sorrir', 'risada|gargalhada|riso',
+  'criança|menino|menina|garoto|garota|piá|guri|guria', 'amigo|amiga|colega|parceiro|parceira',
+  'mãe|mamãe|mainha', 'pai|papai|painho', 'irmão|irmãos|irmã|irmãs|mano|mana',
+  'comida|alimento|refeição|alimentação|rango', 'comer|comendo|se alimentar',
+  'frango|galinha|galeto|franguinho', 'frito|frita|fritura|fritar|fritinho|fritinha',
+  'assado|assada|assar', 'carne|carninha', 'queijo|queijinho|queijão', 'leite|leitinho',
+  'chocolate|choco|chocolatinho', 'doce|docinho|guloseima|açucarado|açucarada',
+  'salgado|salgada|salgadinho|salgadinha', 'pão|pães|pãozinho|pãezinhos',
+  'milho|milhinho', 'fatia|pedaço|porção', 'café|cafezinho', 'sanduíche|lanche|sanduíche natural',
+  'mandioca|macaxeira|aipim', 'tapioca|beiju', 'suco|sumo', 'bebida|bebidas|drink',
+  'bolo|bolinho', 'leite condensado|leite moça', 'sorvete|gelato|sorvetinho',
+  'telefone|celular|smartphone|telemóvel|fone móvel', 'computador|pc|microcomputador|computer',
+  'internet|web|net|rede mundial de computadores', 'sem fio|wireless', 'conexão|conectar|conectado',
+  'senha|password|código de acesso', 'segredo|secreto|secreta|sigilo', 'aplicativo|app|aplicação',
+  'mensagem|recado|msg|mensagenzinha', 'whatsapp|zap|zapzap|wpp', 'digitar|digitação|teclar|digitando',
+  'imagem|imagens|figura|ilustração', 'foto|fotografia|retrato|fotografar|fotinho', 'selfie|autorretrato',
+  'câmera|máquina fotográfica|filmadora', 'televisão|tv|televisor|tevê|telinha', 'tela|monitor|display',
+  'robô|androide|robot', 'áudio|som|sons|sonoro|sonora', 'vídeo|filmagem', 'humor|comédia|graça',
+  'piada|anedota|gracejo', 'filme|longa metragem|longa-metragem|movie', 'episódio|capítulo',
+  'série|seriado', 'desenho|animação|desenho animado|cartum|cartoon', 'quadrinhos|hq|gibi',
+  'música|canção|canções|melodia|faixa musical|músicas', 'cantar|canta|cantando|canto|cantou|entoar',
+  'cantor|cantora|vocalista', 'banda|grupo musical', 'dança|dançar|dançando|bailar',
+  'sanfona|acordeão|acordeom', 'violão|viola acústica', 'escola|colégio|escola pública',
+  'festa|celebração|comemoração|festejo|festinha|balada', 'festa junina|arraial|arraiá',
+  'aniversário|niver|aniversariante', 'parabéns|felicitações', 'fantasia|disfarce|fantasiado|fantasiada',
+  'ator|atriz|artista de cinema', 'mágica|magia|feitiço|encanto', 'mágico|mago|feiticeiro|bruxo',
+  'fantasma|assombração|espectro|aparição', 'vilão|vilã|antagonista', 'herói|heroína|super-herói',
+  'deus|deusa|divindade', 'morte|falecimento|morrer', 'rei|rainha|monarca', 'espada|lâmina',
+  'dinheiro|grana|din din|bufunfa', 'trabalho|emprego|serviço profissional', 'médico|médica|doutor|doutora',
+  'dentista|odontólogo|odontóloga', 'cozinheiro|cozinheira|chef', 'professor|professora|docente',
+  'livro|livros|obra literária', 'carta|correspondência', 'silêncio|quietude|silencioso|silenciosa',
+];
+
+function hintInflections(term) {
+  const forms = term.endsWith('s') ? [term] : [term, term + 's'];
+  if (term.length >= 5 && /[aeiou]s$/.test(term)) forms.push(term.slice(0, -1));
+  if (term.length < 3 || /\d/.test(term)) return forms;
+  if (term.endsWith('ao')) forms.push(term + 's', term.slice(0, -2) + 'oes', term.slice(0, -2) + 'aes');
+  else if (term.endsWith('al')) forms.push(term.slice(0, -1) + 'is');
+  else if (term.endsWith('m')) forms.push(term.slice(0, -1) + 'ns');
+  else if (/[rz]$/.test(term)) forms.push(term + 'es');
+  return [...new Set(forms)];
+}
+
+const hintDictionary = new Map();
+for (const group of hintFamilies) {
+  const keys = group.split('|').flatMap(word => hintInflections(wordKey(word)));
+  for (const key of keys) hintDictionary.set(key, new Set([...(hintDictionary.get(key) ?? []), ...keys]));
+}
+
+// Não aplicar distância de edição a termos curtos ou confundir palavras comuns do baralho.
+const hintVocabulary = new Set([...hintDictionary.keys(), ...Object.values(forbiddenDeck).flat(2).map(wordKey),
+  ...'muito muita comemos pessoa coisa ainda agora quando onde quem tarde sempre outro outra gente quase perto parece parte usado usada serve aquele aquela todos todas pode fazer comida forma tenho dentro deixa existe mundo sobre também beijo vento porta carta ponto ponte cento sorte forte'.split(' ').map(wordKey)]);
+function hintSimilar(input, target) {
+  const length = Math.min(input.length, target.length);
+  if (length < 5 || hintVocabulary.has(input) || /\d/.test(input + target)) return false;
+  const limit = length >= 10 ? 2 : 1;
+  return Math.abs(input.length - target.length) <= limit && answerEditDistance(input, target) <= limit;
+}
+
+function blockedHintTerm(text, terms) {
+  const tokens = wordPhrase(text).split(' ');
+  const exact = new Set(tokens);
+  for (const token of tokens) {
+    if (token.length >= 4) {
+      exact.add(token.replace(/(.)\1+/gu, '$1'));
+      if (/[a-z]/.test(token)) exact.add(token.replace(/[013457]/g, digit => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' })[digit]));
+    }
+    const small = token.match(/^(.{3,}?)(z?inh)([ao])s?$/);
+    if (small) {
+      exact.add(small[1]);
+      exact.add(small[1] + small[3]);
+      exact.add(small[1] + 'e');
+    }
+  }
+  // Recompõe palavras soletradas, expressões e sílabas separadas por sinais.
+  for (let i = 0; i < tokens.length; i++) {
+    let key = tokens[i];
+    for (let j = i + 1; j < tokens.length && key.length < 64; j++) {
+      key += tokens[j];
+      if (key.length >= 4 || (tokens[i].length === 1 && tokens[j].length === 1)) exact.add(key);
+    }
+  }
+  for (const term of terms) {
+    const key = wordKey(term);
+    const forms = hintDictionary.get(key) ?? hintInflections(key);
+    for (const form of forms) {
+      if (exact.has(form) || tokens.some(token => hintSimilar(token, form))) return term;
+    }
+  }
 }
 
 function startForbiddenRound(room, randomInt) {
@@ -160,10 +285,9 @@ export function forbiddenAct(room, player, data, { requireGame, randomInt }) {
     case 'word-hint': {
       requireGame(active && player.id === round.giver, 'Ainda não é sua vez de mandar pistas.');
       const text = forbiddenText(data, requireGame);
-      const clue = ' ' + wordPhrase(text) + ' ';
       const aliases = forbiddenAliases.get(round.theme).get(round.word) ?? [];
-      requireGame(![round.word, ...aliases, ...round.forbidden].some(word => forbiddenWordInHint(clue, word)),
-        'A pista contém a palavra secreta ou um termo proibido. Tente outra.');
+      const blocked = blockedHintTerm(text, [round.word, ...aliases, ...round.forbidden]);
+      requireGame(!blocked, 'Evite “' + blocked + '”, seus sinônimos e grafias parecidas. Reformule a pista.');
       round.hints.push(text);
       break;
     }
