@@ -1317,7 +1317,7 @@ export const seteData = {
     "5"
    ],
    "reward": "",
-   "p": "Olhos do Dilúvio. Depois de resolver a tentativa de captura de uma selvagem derrotada pelo Boitatá na liderança, guarde 1 Brilho. Se não tentar capturar, guarde após a derrota. Limite de 1 Brilho.",
+   "p": "Olhos do Dilúvio. Na liderança, ignore o adicional de Movimento das rotas de Escuridão. Depois de resolver a tentativa de captura de uma selvagem derrotada pelo Boitatá na liderança, guarde 1 Brilho. Se não tentar capturar, guarde após a derrota. Limite de 1 Brilho.",
    "a": "Fogo-Fátuo. Uma vez por combate, ao acertar um golpe na liderança, gaste 1 Brilho e escolha: Clarão: cause +2 de dano nesse golpe. Rastro: se o alvo for selvagem e for derrotado neste combate, ganhe +2 na tentativa de capturá-lo. Regras de resultados naturais continuam valendo.",
    "parent": 1
   },
@@ -1335,7 +1335,7 @@ export const seteData = {
     "3"
    ],
    "reward": "",
-   "p": "Brasa de Revide. Uma vez por combate, se Candeá estiver na liderança e sofrer dano de uma selvagem, seu próximo golpe que acertar nesse combate causa +1 de dano.",
+   "p": "Brasa de Revide. Na liderança, ignore o adicional de Movimento das rotas de Escuridão. Uma vez por combate, se Candeá estiver na liderança e sofrer dano de uma selvagem, seu próximo golpe que acertar nesse combate causa +1 de dano.",
    "a": "Marca de Brasa. Uma vez por combate, após acertar uma selvagem na liderança, você pode marcá-la. Se derrotá-la antes que ela volte a ferir Candeá, ganhe +1 na tentativa de capturá- la. Se ela ferir Candeá primeiro, remova a marca. Regras de resultados naturais continuam valendo.",
    "next": 0,
    "parent": 2
@@ -1351,7 +1351,7 @@ export const seteData = {
    ],
    "up": null,
    "reward": "",
-   "p": "Brasa de Revide. Uma vez por combate, se Candeí estiver na liderança e sofrer dano de uma criatura selvagem, seu próximo golpe que acertar nesse combate causa +1 de dano.",
+   "p": "Brasa de Revide. Na liderança, ignore o adicional de Movimento das rotas de Escuridão. Uma vez por combate, se Candeí estiver na liderança e sofrer dano de uma criatura selvagem, seu próximo golpe que acertar nesse combate causa +1 de dano.",
    "a": "Nenhuma",
    "next": 1
   },
@@ -2873,14 +2873,14 @@ export const seteData = {
    0,
    0,
    1,
-   "Ganhe 1 de Poder de Compra."
+   "Ganhe 2 de Poder de Compra."
   ],
   "IN-04": [
    "Achado da Caipora",
    0,
    0,
    1,
-   "Ganhe 1 de Poder de Compra. Olhe a carta do topo do seu baralho de ação. Você pode deixá-la no topo ou colocá-la no fundo."
+   "Ganhe 2 de Poder de Compra. Olhe a carta do topo do seu baralho de ação. Você pode deixá-la no topo ou colocá-la no fundo."
   ],
   "IN-05": [
    "Bolsa da Cuca",
@@ -2901,14 +2901,14 @@ export const seteData = {
    0,
    0,
    1,
-   "Ao comprar, revele e descarte. A próxima travessia neste turno custa +1 Movimento."
+   "Só ao jogar. Se descartada por outro efeito, ignore a penalidade. A próxima travessia neste turno custa +1 Movimento."
   ],
   "IN-08": [
    "Pechincha do Saci",
    0,
    0,
    1,
-   "Ao comprar, revele e descarte. A primeira carta de ação adquirida neste turno custa +1 de Poder de Compra."
+   "Só ao jogar. Se descartada por outro efeito, ignore a penalidade. A próxima carta de ação adquirida neste turno custa +1 de Poder de Compra."
   ],
   "IN-09": [
    "Assobio da Matinta",
@@ -3006,7 +3006,7 @@ export const seteData = {
    10,
    0,
    2,
-   "Compre 3 cartas. Depois, perca 1 moeda, se tiver. Ganhe 1 Movimento se pelo menos uma penalidade for revelada durante essa compra."
+   "Compre 3 cartas. Depois, perca 1 moeda, se tiver. Ganhe 1 Movimento se pelo menos uma penalidade vier nessa compra."
   ],
   "OF-21": [
    "Folha que Cai",

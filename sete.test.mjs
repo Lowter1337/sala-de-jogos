@@ -156,3 +156,164 @@ test('a animação de fuga sobrevive ao encerramento sem sortear um ataque',()=>
   assert.equal(state().exchange.rolls.length,1);
   assert.equal(state().exchange.rolls[0][0],'Fuga');
 });
+
+import {battle} from './duelo-sete.mjs';
+const form=id=>({id,hp:D.creatures[id].stats[1]});
+test('1.5 · penalidades compradas ficam na mão e descartá-las não cobra taxas',()=>{
+  const {current,play}=start(),p=current();
+  p.hand=['IN-05','IN-07','OF-11','OF-21'];p.deck=['IN-08','IN-07'];
+  play('card',{card:'IN-05',other:'IN-07'});
+  play('card',{card:'OF-11'});
+  assert.deepEqual(p.hand.slice(-2),['IN-07','IN-08']);
+  play('card',{card:'OF-21',other:'IN-08'});assert.equal(p.tax+p.trail,0);
+  play('card',{card:'IN-07'});assert.equal(p.trail,1);
+  p.hand=['IN-08','IN-03','IN-04'];p.pc=0;
+  for(const card of [...p.hand])play('card',{card});
+  assert.equal(p.tax,1);assert.equal(p.pc,4);
+});
+test('uma evolução por turno inclusive com o Uirapuru',()=>{
+  const {current,play}=start(),p=current();
+  p.team=[form(2),form(4),form(91)];p.pos=3;p.pc=p.pe=30;
+  play('evolve',{target:0});assert.equal(p.team[0].id,1);
+  p.pos=1;assert.throws(()=>play('evolve',{target:1}));assert.throws(()=>play('evolve',{target:0}));
+  assert.equal(p.pc,29);
+});
+test('Boitatá em todas as formas só ignora o custo do terreno escuro na liderança',()=>{
+  const {current,state}=start(),p=current();
+  const r=D.links.find(r=>r.type==='rota-escuridao');p.pos=r.a;
+  const cost=()=>state().paths.find(x=>x.to===r.b).cost;
+  for(const i of [0,1,2]){
+    p.team=[form(i)];p.trail=0;assert.equal(cost(),1);p.trail=1;assert.equal(cost(),2);
+    p.team.unshift(form(7));assert.equal(cost(),3);
+  }
+});
+test('reação privada do Boitatá persiste sem sortear outro dado',()=>{
+  const {current,play,state,g}=start(),p=current(),q=g.seats.find(t=>t!==p);
+  p.team=[{...form(0),glow:true}];q.team=[form(70)];p.pos=q.pos=3;p.pc=3;
+  play('challenge',{target:q.id});
+  g.fight.tape=[12,1,12,1,1,1,1,1];
+  play('fight',{choice:'hit'});play('fight',{choice:'hit'},q);
+  assert.equal(state().fight.step,'reaction');assert.ok(state().fight.question);assert.equal(state(q).fight.question,undefined);
+  assert.throws(()=>play('fight',{choice:0},q));
+  g.fight=deserialize(serialize(g.fight));play('fight',{choice:0});
+  assert.equal(state().exchange.move,'flare');assert.equal(p.team[0].glow,false);
+});
+test('efeitos da reserva, recompra, cura e troca de líder',()=>{
+  const {current,play,state}=start(),p=current();
+  p.team=[form(14),form(94),form(77)];p.team[0].hp=1;p.deck=['IN-01','IN-07'];
+  play('swap',{target:1});assert.equal(p.mv,2);play('decide',{choice:0});play('decide',{choice:0});
+  assert.equal(p.hand.at(-1),'IN-07');assert.equal(p.trail,0);
+  const option=state().options.find(o=>o.key.startsWith('sap'));assert.ok(option);
+  play('ability',{key:option.key});assert.equal(p.team[1].hp,2);
+  assert.throws(()=>play('ability',{key:option.key}));
+});
+function exchange(x,y,rolls,extra={}){
+  const side=(id,types)=>({id,team:types.map(form),relics:[],gold:4,tapped:[],hp:3,skills:{},mv:0});
+  let a=side('a',x),b=side('b',y);
+  let f={n:1,moves:{a:'hit',b:'hit'},a:'a',b:'b',mirror:{},flees:{},fixed:{},tape:rolls,...extra};
+  if(extra.wild){f.b=undefined;f.moves.wild='hit';b.id='wild'}
+  for(let i=0;i<20;i++){
+    const res=battle(f,a,b,extra.biome||'agua',2,()=>1);
+    if(res)return res;
+    (f.answers??=[]).push(0);
+  }
+  throw Error('Loop de reações');
+}
+test('Anhangá absorve o golpe, Ariranha contra-ataca e o Bicho protege contra sangramento',()=>{
+  const r=exchange([24,11],[70],[1,12,1,4],{wild:true});
+  assert.equal(r.event.reserve,true);assert.equal(r.a.team[0].hp,4);assert.equal(r.a.team[1].hp,form(11).hp-2);
+  const counter=exchange([12],[6],[1,12,20]);assert.equal(counter.b.team[0].hp,form(6).hp-1);
+  const seven=exchange([24,15],[64],[1,12,1,1]);assert.equal(seven.a.team[0].b.bleed,undefined);
+  assert.equal(seven.a.team[1].b.saved,true);
+});
+test('96 formas em todos os confrontos com rolagens e reações válidas',()=>{
+  for(let x=0;x<96;x++)for(let y=0;y<96;y++){
+    const result=exchange([x],[y],[12,1,3,4,1,1],{biome:['agua','sombra','mata-fechada'][y%3],moves:{a:'hit',b:y%2?'guard':'hit'}});
+    for(const q of [result.a,result.b])assert.ok(Number.isFinite(q.team[0].hp)&&q.team[0].hp>=0);
+    assert.ok(result.event.rolls.length);
+  }
+});
+
+test('habilidades de exploração só oferecem escolhas ao dono e cobram os custos',()=>{
+  const t=start(3),{current,state,g,play}=t,p=current(),other=g.seats.find(q=>q!==p);
+  const at=icon=>D.houses.find(h=>h.icon===icon).id;
+  const run=key=>play('ability',{key});
+  p.pos=at('santuario');p.gold=10;p.team=[form(10),form(90),form(91)];
+  run('learn90');run('gold2');assert.equal(p.gold,6);assert.equal(p.pc,2);assert.equal(p.pe,1);
+  assert.throws(()=>run('gold2'));
+  p.team=[form(46)];p.deck=['IN-03'];p.hand=['IN-07'];run('bottom');
+  assert.equal(state(other).decision,undefined);assert.equal(state(other).options.length,0);
+  play('decide',{choice:1});assert.deepEqual(p.deck,['IN-07']);assert.deepEqual(p.hand,['IN-03']);
+  p.team=[form(62)];p.hand.push('IN-08');p.deck=['IN-01','IN-02'];run('ash0-1');
+  assert.deepEqual(p.hand,['IN-02','IN-01']);assert.equal(p.tax,0);
+  p.team=[form(78)];run('seed0');assert.equal(p.deck.at(-1),'IN-08');
+  p.team=[form(25)];p.hand=['OF-11'];p.deck=['IN-05','IN-08'];
+  play('card',{card:'OF-11'});play('decide',{choice:1});assert.deepEqual(p.hand,['IN-05']);assert.deepEqual(p.deck,['IN-08']);
+  p.team=[form(22)];p.pos=at('comerciante');play('shop');p.gold=100;
+  const v=p.shop[0];play('trade',{card:v});assert.equal(p.gold,101-D.cards[v][1]);
+  run('market2');play('decide',{choice:0});assert.equal(p.shop.length,5);
+});
+test('mais de uma troca com a Cuca, Mula, Rasga-Mortalha e Saci',()=>{
+  const t=start(),{current,g,play,state}=t,a=current(),b=g.seats.find(q=>q!==a);
+  a.pos=b.pos=3;a.pc=3;a.team=[form(34)];b.team=[form(75)];
+  play('challenge',{target:b.id});g.fight.tape=[12,1,1];
+  const hit=()=>{play('fight',{choice:'hit'});play('fight',{choice:'hit'},b)};
+  hit();assert.match(state().fight.question.title,/Sono/);play('fight',{choice:0});
+  assert.equal(g.fight.sleep,a.id);assert.throws(()=>play('fight',{choice:'hit'},b));
+  g.fight.tape=[1,1];play('fight',{choice:'nightmare'});assert.equal(state().exchange.rolls[0][1],4);
+  if(g.fight.step==='continue')play('fight',{choice:0},b);
+  a.team=[form(81)];b.team=[form(85)];g.fight.tape=[12,1,1,1,1];
+  hit();assert.equal(state().fight.step,'reaction');play('fight',{choice:0});assert.equal(b.team[0].b.daze,true);
+  g.fight.tape=[9,1,20];hit();assert.equal(state(b).fight.step,'reaction');
+  assert.equal(state().fight.question,undefined);play('fight',{choice:0},b);assert.equal(g.fight,undefined);
+});
+test('o mapa oferece habilidades, caminhos e decisões válidas para as 96 formas',()=>{
+  const {current,state,g}=start(4),p=current();
+  for(let id=0;id<96;id++){
+    p.team=[form(id),form(55),form(23)];p.gold=p.mv=p.pc=8;
+    for(const h of D.houses){
+      p.pos=h.id;const s=state();
+      assert.equal(new Set(s.options.map(o=>o.key)).size,s.options.length);
+      assert.ok(s.paths.every(r=>r.cost>=0&&Number.isInteger(r.cost)));
+    }
+  }
+});
+
+test('habilidades de passagem, chegada e tesouro respeitam liderança e reserva',()=>{
+  const {current,play,state,g}=start(),p=current();
+  p.mv=15;p.pc=10;
+  const h=D.houses.find(h=>h.icon==='acampamento-abandonado');
+  const r=D.links.find(r=>[r.a,r.b].includes(h.id));
+  p.pos=r.a===h.id?r.b:r.a;
+  p.team=[form(53),form(77),form(55)];p.team[0].hp=1;
+  g.loot[h.id]=[0];
+  play('ability',{key:'treasure'+h.id});assert.equal(state().decision[0],'2 ouro');
+  assert.equal(g.loot[h.id].length,1);play('decide',{choice:0});
+  p.pos=h.id;play('open',{to:h.id});assert.equal(p.gold,3);
+  for(let i=0;i<3&&p.decision;i++)play('decide',{choice:0});
+  assert.equal(p.team[0].hp,Math.min(5,form(53).hp));
+  const target=D.houses.find(h=>h.icon==='batalha-obrigatoria');
+  const link=D.links.find(l=>[l.a,l.b].includes(target.id)&&l.gate==='sem-bloqueio');
+  p.pos=link.a===target.id?link.b:link.a;p.team=[form(69)];
+  const cost=state().paths.find(t=>t.to===target.id).cost;
+  play('walk',{to:target.id,avoid:true});assert.equal(p.mv,14-cost);
+  assert.equal(g.fight,undefined);assert.equal(p.pos,target.id);
+});
+test('a Vela dos Perdidos não deixa outro jogador escolher a casa',()=>{
+  const t=start(),{current,play,g,state}=t,p=current(),q=g.seats.find(t=>t!==p);
+  useAll(t);p.item=1;p.expiry=0;q.team=[form(4),form(63)];
+  play('end');const v=state().returnChoice;
+  assert.equal(v.who,q.id);assert.equal(v.sites.length,2);assert.equal(state(p).returnChoice.sites,undefined);
+  assert.throws(()=>play('return-item',{to:v.sites[0]},p));
+  play('return-item',{to:v.sites[1]},q);assert.equal(g.goals[v.sites[1]],1);
+});
+test('Ataque Duplo, Muralha e defesa da reserva são limitados',()=>{
+  const r=exchange([52],[35],[12,1,1,1,1],{biome:'sombra'});
+  assert.equal(r.f.second,'a');assert.ok(r.a.skills[52]);
+  const t=start(),{current,play,state,g}=t,a=current(),b=g.seats.find(t=>t!==a);
+  a.pos=b.pos=3;a.pc=2;a.team=[form(56),form(24),form(23)];b.team=[form(0)];
+  play('challenge',{target:b.id});assert.equal(state().fight.step,'wall');
+  play('fight',{choice:1});assert.equal(a.team[0].id,24);g.fight.tape=[1,12,1,4];
+  play('fight',{choice:'hit'});play('fight',{choice:'hit'},b);
+  assert.equal(g.exchange.damage,1);assert.equal(a.skills[23],true);assert.equal(a.team[0].b.wall,undefined);
+});

@@ -203,11 +203,12 @@ export function outcome(e){
   if(e.charm!=null)return 'Enfeitiçou!';
   if(e.attacker==null)return 'Empate';
   if(e.dodge)return 'Esquiva!';
+  if(e.reserve)return 'Anhangá · −'+e.damage+' ♥';
   return (e.adv?'Vantagem! ':'')+(captions[e.move]||C[e.units[e.attacker].id].el)+' · −'+e.damage+' ♥';
 }
 export function rollText(r,e){
   const [title,n,v,k]=r;
-  return title+' · D'+n+'  '+(n===4?(e.adv?'maior de '+v+' e '+k+' + 1'+(r[4]?' + '+r[4]:''):r.slice(2).join(' + ')):['Poder','Nova disputa'].includes(title)?v+' × '+k:v+' · '+C[e.units[k].id].name);
+  return title+' · D'+n+'  '+(n===4?(title==='Dano'&&e.adv?'maior de '+v+' e '+k+(e.absorbed?'':' + 1')+(r[4]?' + '+r[4]:''):r.slice(2).join(' + ')):['Poder','Nova disputa'].includes(title)?v+' × '+k:v+' · '+C[e.units[k].id].name);
 }
 function spell(parent,el){
   const c=tones[el],electric=el.includes('Elétrico'),wind=el.includes('Vento');
@@ -326,7 +327,7 @@ export function arena(box,units,e,done,getAudio){
       if(p<1)cue('impact',{side:-side,adv:e.adv});
       impact=true;
       const target=1-attacker,panel=box.parentElement.querySelectorAll('.duelHeads>div')[target];
-      const hp=Math.max(0,units[target].hp-e.damage);
+      const hp=e.after?.[target]??Math.max(0,units[target].hp-e.damage);
       panel.querySelector('meter').value=hp;
       panel.querySelector('.health').textContent=hp;
       panel.classList.add('struck');

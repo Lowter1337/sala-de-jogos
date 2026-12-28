@@ -1,5 +1,7 @@
 import { seteData } from './public/sete/dados.mjs';
 
+import {battle as battleRound,status,conditions} from './duelo-sete.mjs';
+const terrain=h=>h.terrain==='sem-ambiente'?h.icon:h.terrain;
 const sete = (() => {
   const { houses, links, creatures: C, cards, items, pacts } = seteData;
   const at = Object.fromEntries(houses.map(h => [h.id,h]));
@@ -14,7 +16,7 @@ const sete = (() => {
   const alive = p => p.team.some(u=>u.hp>0);
   const has = (p,id) => p.relics.includes(id);
   const maxHP = (p,u) => C[u.id].stats[1] + (leader(p)===u && p.item===0 ? 2 : 0);
-  const heal = (p,u,n) => { if(u.hp>0) u.hp=Math.min(maxHP(p,u),u.hp+n); };
+  const heal = (p,u,n) => { if(u.hp>0){u.hp=Math.min(maxHP(p,u),u.hp+n);if(u.b)delete u.b.bleed} };
   function setItem(p,id) {
     const prev=p.item;
     p.item=id;
@@ -32,7 +34,7 @@ const sete = (() => {
       const gate=elements[gates.indexOf(l.gate.slice(9))];
       const locked=gate && !p.unlocked && !p.team.some(u=>u.hp && (C[u.id].el===gate || (u.id===68 && ['Elétrico','Vento'].includes(gate))));
       const water=l.type==='rota-agua', forest=l.type==='rota-mata-fechada', id=leader(p).id;
-      const free=p.item===2 || p.free || id===26 || (water ? [6,7,8].includes(id)||p.river : [3,5].includes(id)||forest&&p.forest);
+      const free=p.item===2 || p.free || id===26 || (water ? [6,7,8].includes(id)||p.river : [3,5].includes(id)||[0,1,2].includes(id)&&l.type==='rota-escuridao'||forest&&p.forest);
       const cost=(l.type==='rota-normal'||free?1:2)+p.trail+Number(p.item===0&&!water)+(!p.steps&&has(p,'RJ-09')?2:0)+Number(has(p,'RJ-04'));
       return {to:l.a===from?l.b:l.a,type:l.type,gate,locked:!!locked,cost,water,forest};
     });
@@ -54,10 +56,126 @@ const sete = (() => {
     }
     return adj(p).map(r=>{
       const bonus=Number(distances[r.to]<distances[p.pos]);
+      const k=leader(p).id,dark=r.type==='rota-escuridao',wet=r.water||dark;
+      const discount=[];
+      const reduce=key=>{if(r.cost>1){r.cost--;discount.push(key)}};
+      if(p.unlocked)r.cost=1;
+      if(r.to===p.shortcut)reduce('shortcut');
+      if(wet&&p.gallery)reduce('gallery');
+      if((r.water&&[59,60].includes(k)||dark&&k===38)&&!p.skills?.pass)reduce('pass');
+      if([66,69].includes(k)&&p.previous===r.to&&!p.skills?.back)reduce('back');
+      const cable=wet&&r.cost>1&&!p.skills?.ground&&p.team.slice(1).some(u=>u.hp&&u.id===23);
       const waterUse=r.water && p.item===0 ? Math.min(p.waterBonus,r.cost-bonus) : 0;
-      return {...r,bonus,waterUse,cost:r.cost-bonus-waterUse};
+      return {...r,bonus,discount,cable,waterUse,cost:r.cost-bonus-waterUse};
     });
   }
+  const living=(q,k)=>q.team.some(u=>u.hp&&u.id===k);
+  const title=k=>cards[k][0];
+  const lootLabel=n=>['2 ouro','1 evolução','2 passos','1 compra','2 cura','1 carta','6 ouro','3 evolução','4 passos e trilha livre','5 compra','3 cura','2 cartas'][n];
+  function flight(p){
+    const seen=new Set([p.pos]);let layer=[p.pos];
+    for(let i=0;i<3;i++){
+      layer=layer.flatMap(pos=>adj(p,pos).filter(r=>!r.locked&&!seen.has(r.to)).map(r=>r.to));
+      for(const v of layer)seen.add(v);
+    }
+    return [...seen].slice(1);
+  }
+  // Only the owner's view receives the available choices. Rebuild and validate
+  // the same options on the server when a choice comes back.
+  function abilities(g,p,ops){
+    const list=[],u=leader(p),k=u.id,h=at[p.pos],s=p.skills||{},hand=p.hand,discard=p.discard;
+    const add=(key,label,fn)=>list.push({key,label,fn});
+    const pay=(n)=>ops.move(n);
+    const hurt=p.team.filter(t=>t.hp&&t.hp<maxHP(p,t));
+    const usable=(n)=>living(p,n)&&!s[n];
+    const self=n=>k===n&&!s[n];
+    const taken=n=>{p.skills[n]=true};
+    const each=(arr,fn)=>arr.forEach((v,i)=>fn(v,i));
+    const drawTop=(kind,n)=>ops.inspect(kind,n);
+    if(self(10))for(const n of [1,2])if(p.gold>=n)add('gold'+n,'Troca Solar · '+n+' ouro → '+n+' compra',()=>{p.gold-=n;p.pc+=n;taken(10)});
+    if(self(22)&&p.shop)each(p.shop,(v,i)=>{
+      const pile=v[0]==='P'?'pot':'rel';
+      if(g[pile].length||g[pile+'Used'].length)add('market'+i,'Renovar · '+title(v),()=>{
+        if(!g[pile].length)g[pile]=ops.shuffle(g[pile+'Used'].splice(0));
+        const choices=g[pile].splice(-2).reverse();
+        g[pile].unshift(v);taken(22);p.decision={kind:'market',pile,i,choices};
+      });
+    });
+    if(self(58)&&p.pc)add('gallery','Galeria · 1 compra por 2 travessias reduzidas',()=>{p.pc--;p.gallery=2;taken(58)});
+    if(self(48)&&p.mv)for(const t of hurt)if(t!==u)add('nest'+p.team.indexOf(t),'Curar '+C[t.id].name+' em 2 · 1 passo',()=>{pay(1);heal(p,t,2);taken(48)});
+    if(self(21)&&p.mv)each(p.team,(t,i)=>{
+      if(i&&t.hp)for(const effect of status(t))add('relief'+i+effect,'Remover '+conditions[effect]+' de '+C[t.id].name+' · 1 passo',()=>{
+        pay(1);delete t.b[effect];heal(p,t,1);taken(21);
+      });
+    });
+    if(usable(77)){
+      const root=p.team.find(t=>t.id===77&&t.hp);
+      for(const t of hurt)if(t!==root)for(const n of [1,2])if(root.hp>n&&maxHP(p,t)-t.hp>=n)
+        add('sap'+p.team.indexOf(t)+n,'Raiz de Mani · transferir '+n+' de vida para '+C[t.id].name,()=>{root.hp-=n;heal(p,t,n);taken(77)});
+    }
+    if(h.icon==='santuario'&&p.gold>=2)for(const n of [90,91])if(usable(n))add('learn'+n,C[n].name+' · 2 ouro → 1 evolução',()=>{p.gold-=2;p.pe++;taken(n)});
+    if(self(42)&&h.icon==='casa-neutra'&&!p.buried)each(hand,(v,i)=>add('bury'+i,'Enterrar '+title(v),()=>{
+      p.buried={pos:p.pos,card:hand.splice(i,1)[0],turn:g.turn};taken(42);
+    }));
+    if(self(46)&&p.deck.length)add('bottom','Troca no Fundo · olhar a última carta',()=>{
+      taken(46);p.decision={kind:'bottom',choices:[p.deck[0]]};
+    });
+    if(self(62))each(hand,(v,i)=>each(hand,(z,j)=>{
+      if(j>i)add('ash'+i+'-'+j,'Cinzas · descartar '+title(v)+' e '+title(z)+' para comprar 2',()=>{
+        ops.drop(hand.splice(j,1)[0]);ops.drop(hand.splice(i,1)[0]);ops.draw(p,2);taken(62);
+      });
+    }));
+    if(self(89)&&h.icon==='descanso'&&p.gold)each(hand,(v,i)=>add('burn'+i,'Remover '+title(v)+' da partida · 1 ouro',()=>{
+      p.gold--;hand.splice(i,1);taken(89);
+    }));
+    if(self(54)&&p.moon)each(hand,(v,i)=>add('moon'+i,'Flor da Lua · enviar '+title(v)+' ao fundo e comprar 1',()=>{
+      p.deck.unshift(hand.splice(i,1)[0]);p.bottom=true;ops.draw(p,1);taken(54);
+    }));
+    if(!s[k]&&[44,78,83].includes(k))each(discard,(v,i)=>{
+      if(k===83&&p.mv)add('recover'+i,'Retomar '+title(v)+' · 1 passo',()=>{pay(1);hand.push(discard.splice(i,1)[0]);taken(k)});
+      if(k===78&&p.recent?.includes(i))add('seed'+i,'Semente · devolver '+title(v)+' ao topo',()=>{p.deck.push(discard.splice(i,1)[0]);taken(k)});
+      if(k===44)each(hand,(z,j)=>add('graft'+i+'-'+j,'Enxerto · '+title(z)+' ao topo por '+title(v),()=>{
+        p.deck.push(z);hand[j]=discard.splice(i,1)[0];taken(k);
+      }));
+    });
+    if([53,95].includes(k)&&self(k))for(const r of adj(p)){
+      if(g.loot[r.to]?.length)add('treasure'+r.to,'Espiar '+(at[r.to].icon===camp?'baú':'jarro')+' · '+direction(p,r.to),()=>{
+        taken(k);if(k===53)p.shortcut=r.to;
+        p.decision={kind:'info',text:lootLabel(g.loot[r.to].at(-1))+(g.pactAt[r.to]?' · '+pacts.find(x=>x[0]===g.pactAt[r.to])[2]:'')};
+      });
+    }
+    if([82,93].includes(k)&&self(k)&&adj(p).some(r=>at[r.to].icon===battle)){
+      for(let i=0;i<(g.evolutions>=4?3:g.evolutions?2:1);i++){
+        if(g.wild[i].length||g.spent[i].length)add('scout'+i,'Faro · espiar selvagem da forma '+(i+1),()=>{
+          if(!g.wild[i].length)g.wild[i]=ops.shuffle(g.spent[i].splice(0));
+          taken(k);p.decision={kind:'scout',pile:i,text:C[g.wild[i].at(-1)].name,more:k===93&&p.mv>0&&g.wild[i].length>1};
+        });
+      }
+    }
+    return list;
+  }
+  function direction(p,to){
+    const a=at[p.pos],b=at[to];
+    return ['leste','sudeste','sul','sudoeste','oeste','noroeste','norte','nordeste'][(Math.round(Math.atan2(b.y-a.y,b.x-a.x)*4/Math.PI)+8)%8];
+  }
+  function menu(q){
+    const m=q.decision;if(!m)return;
+    const opts=m.choices?.map(title);
+    switch(m.kind){
+      case 'shell':return ['Couraça da Correnteza · reduzir o próximo golpe selvagem em 2 neste turno?',['Ativar','Passar']];
+      case 'info':return [m.text,['Continuar']];
+      case 'scout':return ['Faro · '+m.text,m.more?['Manter','Espiar segunda · 1 passo']:['Manter']];
+      case 'order':return [m.text,['Manter ordem','Inverter ordem']];
+      case 'market':return ['Escolha a nova mercadoria',opts];
+      case 'bottom':return ['No fundo · '+opts[0],['Manter',...q.hand.map(k=>'Trocar por '+title(k))]];
+      case 'swap':return [m.unit===94?'Sussurro · gastar 1 passo?':'Conselho ao Vento · olhar o topo?',['Usar','Passar']];
+      case 'top':return ['Qual volta ao topo?',opts];
+      case 'heal':return ['Distribua a cura · '+m.points+' restante(s)',m.targets.map(i=>C[q.team[i].id].name)];
+      default:return ['Escolha a carta para sua mão',opts];
+    }
+  }
+
+  const penalty=k=>k==='IN-07'||k==='IN-08';
   const mythical = [15,18,26,34,70];
   function view(room,player) {
     const g=room.seven;
@@ -66,16 +184,19 @@ const sete = (() => {
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
     if(!g) return state;
     const f=g.fight,me=g.seats.find(p=>p.id===id);
-    return {...state,turn:g.turn,serial:g.serial,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
+    const options=!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label})=>({key,label})):[];
+    const returnChoice=g.lost?.[0];
+    return {...state,options,decision:menu(me),returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
+      turn:g.turn,serial:g.serial,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,evolutions:g.evolutions,paths:paths(g,me),reach:reach(me),drops:g.drops,
-      fight:f && {a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
+      fight:f && {question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
         team:p.team,item:p.item,expiry:p.expiry,pc:p.pc,mv:p.mv,prep:p.prep,credit:p.credit,relics:p.relics,
         potions:p.potions,deck:p.deck.length,discard:p.discard.length,remaining:p.hand.length,restoring:p.restoring,
-        ...(id===p.id&&{hand:p.hand,shop:p.shop,changed:p.changed,used:p.used,tax:p.tax,trail:p.trail,peek:p.peek,
+        ...(id===p.id&&{hand:p.hand,skills:p.skills||{},flight:leader(p).id===18&&!p.skills?.fly?flight(p):[],evolved:!!p.evolved,shop:p.shop,changed:p.changed,used:p.used,tax:p.tax,trail:p.trail,peek:p.peek,
           top:p.peek?p.deck.at(-1):undefined,grab:p.grab,waterBonus:p.waterBonus,lock:p.lock})
       }))};
   }
@@ -125,38 +246,121 @@ const sete = (() => {
     function coins(q,n){if(!has(q,'RJ-06'))q.gold+=n;}
     function draw(q,n){
       for(let j=0;j<n;j++){
-        if(!q.deck.length)q.deck=shuffle(q.discard.splice(0));
+        if(!q.deck.length){q.deck=shuffle(q.discard.splice(0));q.recent=[]}
         const k=q.deck.pop();if(!k)break;
-        if(k==='IN-07'||k==='IN-08'){
-          if(k==='IN-07')q.trail++;else q.tax++;
-          q.played.push(k);log(g,q.name+' · '+cards[k][0]+' · +1 no custo da próxima '+(k==='IN-07'?'rota':'oferta'));
-        }else q.hand.push(k);
+        q.hand.push(k);
       }
     }
+    function move(n){
+      if(n>0&&leader(p).id===52&&terrain(at[p.pos])==='sombra')heal(p,leader(p),n);
+      p.mv-=n;
+    }
+    function drop(k){(p.recent??=[]).push(p.discard.length);p.discard.push(k)}
+    function inspect(kind,n,remaining=0){
+      if(!p.deck.length){p.deck=shuffle(p.discard.splice(0));p.recent=[]}
+      if(p.deck.length)p.decision={kind,choices:p.deck.splice(-n).reverse(),remaining,three:n===3};
+    }
+    function provision(unit,points){
+      const targets=p.team.map((t,i)=>t.id!==unit&&t.hp&&t.hp<maxHP(p,t)?i:-1).filter(i=>i>=0);
+      if(targets.length&&points>0)p.decision={kind:'heal',targets,points,unit};
+      else if(unit===55&&living(p,77)&&!p.skills.pro77){p.skills.pro77=true;provision(77,2)}
+    }
+    function decide(i){
+      const m=p.decision;
+      ok(Number.isInteger(i)&&i>=0&&i<menu(p)[1].length,'Escolha inválida.');
+      delete p.decision;
+      switch(m.kind){
+        case 'shell':if(!i){(leader(p).b??={}).shell=true;p.skills.shell=true}if(at[p.pos].icon===battle)startFight();break;
+        case 'bottom':
+          if(i)[p.hand[i-1],p.deck[0]]=[p.deck[0],p.hand[i-1]];
+          break;
+        case 'market':
+          p.shop[m.i]=m.choices.splice(i,1)[0];g[m.pile].unshift(...m.choices);break;
+        case 'scout':
+          if(i){move(1);p.decision={kind:'order',pile:m.pile,text:g.wild[m.pile].slice(-2).reverse().map(v=>C[v].name).join(' → ')}}
+          break;
+        case 'order':{
+          const pile=g.wild[m.pile];if(i)pile.push(...pile.splice(-2).reverse());break;
+        }
+        case 'heal':{
+          const t=p.team[m.targets[i]],amount=m.unit===55?2:1;
+          heal(p,t,amount);provision(m.unit,m.points-amount);break;
+        }
+        case 'swap':
+          if(!i){if(m.unit===94)move(1);inspect('wind',m.unit===57?3:2)}
+          break;
+        case 'top':p.deck.push(m.choices.splice(i,1)[0]);p.deck.unshift(...m.choices);p.bottom=true;break;
+        case 'wind':case 'leap':{
+          const k=m.choices.splice(i,1)[0];p.hand.push(k);
+          if(m.choices.length===2)p.decision={kind:'top',choices:m.choices};
+          else if(m.choices.length){
+            if(m.kind==='wind'&&m.three)p.deck.push(...m.choices);
+            else{p.deck.unshift(...m.choices);p.bottom=true}
+          }
+          if(m.kind==='leap'){
+            draw(p,m.remaining);
+            if(m.malote&&[k,...p.hand.slice(m.start+1)].some(penalty))p.mv++;
+          }
+          break;
+        }
+      }
+    }
+    function actionDraw(n,malote=false){
+      const start=p.hand.length;
+      if(leader(p).id===25&&!p.skills.leap&&(p.deck.length||p.discard.length)){
+        p.skills.leap=true;inspect('leap',2,n-1);Object.assign(p.decision,{malote,start});
+      }else{
+        draw(p,n);if(malote&&p.hand.slice(start).some(penalty))p.mv++;
+      }
+    }
+    function arrival(pos,avoid=false){
+      p.pos=pos;
+      if(p.buried?.pos===pos&&p.buried.turn<g.turn){p.hand.push(p.buried.card);delete p.buried}
+      p.moon=terrain(at[pos])==='sombra'&&leader(p).id===54;
+      if(at[pos].icon===battle&&!avoid&&!p.decision)startFight();
+    }
+
     function begin(){
       const q=g.seats[g.index];g.turn++;
-      if(q.restoring){q.restoring=false;if(!q.hp)q.hp=3;for(const u of q.team)u.hp=maxHP(q,u);}
-      Object.assign(q,{pc:has(q,'RJ-06')?4:0,mv:has(q,'RJ-01')?3:0,prep:0,waterBonus:2,used:false,steps:0,wet:0,
+      if(q.restoring){q.restoring=false;if(!q.hp)q.hp=3;for(const u of q.team){u.hp=maxHP(q,u);delete u.b}}
+      Object.assign(q,{skills:{},recent:[],evolved:false,gallery:0,shortcut:null,moon:false,pc:has(q,'RJ-06')?4:0,mv:has(q,'RJ-01')?3:0,prep:0,waterBonus:2,used:false,steps:0,wet:0,
         tax:0,trail:0,changed:false,won:false,free:false,grab:false,unlocked:false,capture:0,forest:0,river:0,paid:false,bottom:false,
         chased:false,tapped:[],visited:[],duels:[],shop:null,def:0,peek:false});
       if(q.item===4)q.pe++;
       if(has(q,'RJ-04'))q.pe+=2;
       if(q.item===1)q.expiry--;
-      draw(q,5+2*has(q,'RJ-09')-2*has(q,'RJ-01')-Number(!!q.minus)+2*Number(leader(q).id===46));q.minus=false;
+      if(q.saved){q.hand.push(q.saved);delete q.saved}
+      q.mv+=(q.nextMove||0)+Number(leader(q).id===40&&terrain(at[q.pos])==='mata-fechada');q.nextMove=0;
+      draw(q,5+(q.nest||0)+2*has(q,'RJ-09')-2*has(q,'RJ-01')-Number(!!q.minus)+2*Number(leader(q).id===46));q.minus=false;q.nest=0;
       log(g,'Turno '+g.turn+' · '+q.name);
     }
     function returnItem(q){
-      const free=returns.filter(v=>g.goals[v]==null);
-      const v=free[rnd(free.length)];g.goals[v]=q.item;
+      const free=returns.filter(v=>g.goals[v]==null&&!g.lost?.some(x=>x.sites.includes(v)));
+      const owner=g.seats.find(t=>living(t,63)&&!t.skills?.candle);
+      const v=free[rnd(free.length)];
+      if(owner){
+        (owner.skills??={}).candle=true;
+        (g.lost??=[]).push({who:owner.id,item:q.item,sites:[v,free[rnd(free.length)]]});
+        setItem(q,null);return;
+      }
+      g.goals[v]=q.item;
       log(g,items[q.item][0]+' voltou ao ponto '+(returns.indexOf(v)+1)+'.');setItem(q,null);
     }
     function closeShop(q){
       for(const k of q.shop??[])g[k.startsWith('P')?'potUsed':'relUsed'].push(k);
       q.shop=null;
     }
-    function finish(){
+    function finish(save=true){
       closeShop(current);
+      const u=leader(current),h=at[current.pos];
+      if(!current.restoring){
+        if([49,92].includes(u.id)&&terrain(h)==='agua')heal(current,u,1);
+        if(terrain(h)==='sombra')current.nextMove=u.id===63?2:u.id===67&&current.mv&&save?1:0;
+        if(u.id===48&&h.icon==='descanso')current.nest=1;
+      }
+      for(const t of current.team)if(t.b)delete t.b.shell;
       current.discard.push(...current.played,...current.hand);current.played=[];current.hand=[];
+
       current.mv=current.pc=current.prep=current.trail=current.tax=0;
       current.lock=Math.max(0,current.lock-1);
       current.minus=current.item===6&&!current.wet;
@@ -191,37 +395,39 @@ const sete = (() => {
       ok(d.other==null||other>=0&&other!==i,'Escolha outra carta da mão.');
       const target=p.team[d.target??0];
       if(k==='OF-31')ok(Number.isInteger(d.target??0)&&target?.hp,'Escolha uma criatura de pé.');
-      if(k==='IN-10')ok(['pc','mv'].includes(d.choice),'Escolha um recurso.');
+      if(k==='IN-10')ok(['pc','mv'].includes(d.choice)||d.choice==='both'&&m.id===32&&!p.skills.double,'Escolha um recurso.');
       if(k==='IN-02'&&d.swap!=null)ok(Number.isInteger(d.swap)&&g.offer[d.swap]&&g.stock.length,'Oferta indisponível.');
       p.pc+=card[2];p.played.push(k);hand.splice(i,1);
       log(g,p.name+' jogou '+card[0]+'.');
       let extra=0;
+      if(k==='IN-07')p.trail++;
+      if(k==='IN-08')p.tax++;
       if(k==='IN-01'||k==='OF-02')extra=2;
       if(k==='IN-02'){
         extra=1;
         if(d.swap!=null){g.stock.unshift(g.offer[d.swap]);g.offer[d.swap]=g.stock.pop();}
       }
-      if(['IN-03','IN-04','IN-05','IN-06'].includes(k))p.pc++;
+      if(['IN-03','IN-04','IN-05','IN-06'].includes(k))p.pc+=['IN-03','IN-04'].includes(k)?2:1;
       if(k==='IN-04'&&p.deck.length)p.peek=true;
       if(['IN-05','OF-21','OF-22'].includes(k)&&d.other){
         hand.splice(hand.indexOf(d.other),1);
-        if(k==='OF-22'){p.deck.unshift(d.other);p.bottom=true;}else{p.discard.push(d.other);p.paid=true;}
-        if(k==='OF-21')extra=1;else draw(p,1);
+        if(k==='OF-22'){p.deck.unshift(d.other);p.bottom=true;}else{drop(d.other);p.paid=true;}
+        if(k==='OF-21')extra=1;else actionDraw(1);
       }
       if(k==='IN-06'&&p.steps)p.pc++;
       if(k==='IN-09'||k==='OF-63')p.pe++;
-      if(k==='IN-10'){if(d.choice==='mv')extra=1;else p.pc++;}
+      if(k==='IN-10'){if(d.choice!=='pc')extra=1;if(d.choice!=='mv')p.pc++;if(d.choice==='both')p.skills.double=true;}
       if(k==='OF-01')extra=p.steps?2:1;
       if(k==='OF-03'){extra=1;p.river++;}
       if(k==='OF-04'){extra=1;if(p.steps)p.forest++;}
       if(k==='OF-05')extra=[where,at[p.pos].terrain].includes('sombra')?2:1;
       if(k==='OF-06')extra=3;
       if(k==='OF-09')extra=p.item!=null?4:2;
-      if(k==='OF-11')draw(p,1);
-      if(k==='OF-13')draw(p,p.paid?2:1);
-      if(k==='OF-15'){draw(p,1);if(p.wet)extra=1;}
-      if(k==='OF-18'){draw(p,2);if(p.bottom)extra=1;}
-      if(k==='OF-20'){const last=p.trail+p.tax;draw(p,3);if(p.gold)p.gold--;if(last<p.trail+p.tax)extra=1;}
+      if(k==='OF-11')actionDraw(1);
+      if(k==='OF-13')actionDraw(p.paid?2:1);
+      if(k==='OF-15'){actionDraw(1);if(p.wet)extra=1;}
+      if(k==='OF-18'){actionDraw(2);if(p.bottom)extra=1;}
+      if(k==='OF-20'){actionDraw(3,true);if(p.gold)p.gold--;}
       if(k==='OF-31')heal(p,target,1);
       if(k==='OF-32')heal(p,m,2);
       if(['OF-41','OF-42'].includes(k))p.prep=Math.min(3,p.prep+1);
@@ -233,16 +439,26 @@ const sete = (() => {
       }
       if(k==='OF-61'||k==='OF-66')p.capture++;
       if(k==='OF-66'&&d.choice==='prep'&&p.prep){p.prep--;p.capture++;}
-      if(extra)p.mv+=extra+Number(p.team.some(u=>u.id===68));
+      if(extra)p.mv+=extra+Number(living(p,68));
     }
     function spend(n){ok(p.pc>=n,'Falta Poder de Compra. Jogue uma carta ou volte no próximo turno.');p.pc-=n;}
-    function startFight(other){
-      const f=g.fight={a:id,b:other?.id,moves:{},flees:{},n:1,step:'fight',who:id,marked:{},rev:{},fixed:{},mirror:{},hurt:false};
+    function startFight(other,target=p.pos){
+      const f=g.fight={target,a:id,b:other?.id,moves:{},flees:{},n:1,step:'fight',who:id,marked:{},rev:{},fixed:{},mirror:{},hurt:false};
       if(other){
         if(other.item===1){f.step='refuse';f.who=other.id;}
         log(g,p.name+' desafiou '+other.name+'.');
       }else if(p.item===1)f.step='refuse';
-      else wildDraw(f);
+      if(f.step!=='refuse')prepare(f);
+    }
+    function prepare(f){
+      for(const k of [f.a,f.b])if(k){
+        const q=seat(k);
+        if(leader(q).id===56&&!q.skills?.wall&&!(f.asked??=[]).includes(k)){
+          f.asked.push(k);f.step='wall';f.who=k;return;
+        }
+      }
+      f.who=f.a;
+      if(f.b)f.step='fight';else wildDraw(f);
     }
     function wildDraw(f,choice){
       const max=g.evolutions>=4?3:g.evolutions?2:1;
@@ -260,9 +476,13 @@ const sete = (() => {
     }
     function endFight(f){
       if(f.wild){
-        if(f.step==='capture'&&leader(current).id===0)leader(current).glow=true;
+
         if(!f.caught)g.spent[tier(f.wild.id)-1].push(f.wild.id);
         if(++g.encounters%10===0)g.wild.forEach((a,i)=>{a.push(...g.spent[i].splice(0));shuffle(a);});
+      }
+      for(const q of g.seats.filter(q=>[f.a,f.b].includes(q.id)))for(const u of q.team){
+        const lingering=u.b?.bleed,shell=u.b?.shell;
+        delete u.b;if(lingering||shell)u.b={...(lingering?{bleed:1}:{}),...(shell?{shell:true}:{})};
       }
       delete g.fight;
       for(const k of [f.a,f.b])if(k&&seat(k).restoring)recover(seat(k));
@@ -280,108 +500,63 @@ const sete = (() => {
       return g.exchange={id:g.serial+1,n:f.n,units:[a,b].map(q=>({id:leader(q).id,hp:leader(q).hp,name:q.name})),rolls:[]};
     }
     function resolve(f){
-      const wild={id:'wild',name:f.wild&&C[f.wild.id].name,team:[f.wild],relics:[]};
-      const a=seat(f.a),b=seat(f.b)??wild;
-      const arr=[a,b],moves=f.moves,event=exchange(f,a,b);
-      const raw=q=>moves[q.id],m=q=>['flare','track'].includes(raw(q))?'hit':raw(q),unit=q=>C[leader(q).id];
-      const where=at[a.pos],terrain=where.terrain==='sem-ambiente'?where.icon:where.terrain;
-      const power=q=>unit(q).stats[0]+(m(q)==='hit'?1+4*has(q,'RJ-07'):0)+(q.item===2?2:q.item===5?-1:0)
-        +Number(leader(q).id===24&&terrain==='agua')+2*Number(leader(q).id===5&&f.b&&terrain==='mata-fechada'&&m(q)==='guard'&&m(q===a?b:a)==='hit');
-      const labels={hit:'Ataque',guard:'Defesa',run:'Fuga',charm:'Encanto',burst:'Preparo',stunned:'Enfeitiçado'};
-      const desc=[labels[m(a)]+' × '+labels[m(b)]];
-      for(const q of arr)if(m(q)==='run'){
-        const r=roll(12);f.flees[q.id]=(f.flees[q.id]??0)+1;
-        event.rolls.push(['Fuga',12,r,arr.indexOf(q)]);
-        desc.push(q.name+' · fuga '+r);
-        if(r+f.n>12){event.escape=arr.indexOf(q);
-          if(q===current&&has(q,'R-17')&&!q.tapped.includes('run')){q.mv++;q.tapped.push('run');}
-          log(g,desc.join(' · ')+' · escapou!');endFight(f);return;
-        }
+      const a=seat(f.a),other=seat(f.b),where=at[f.target??a.pos];
+      const result=battleRound(f,a,other??{id:'wild',name:C[f.wild.id].name,team:[f.wild],relics:[]},terrain(where),g.serial,roll);
+      if(!result)return;
+      Object.assign(a,result.a);
+      if(other)Object.assign(other,result.b);
+      g.fight=f=result.f;if(!other)f.wild=result.b.team[0];
+      g.exchange=result.event;log(g,f.last);
+      if(result.event.escape!=null){endFight(f);return}
+      const fallen=[a,other].filter(q=>q&&(!leader(q).hp||!q.hp));
+      if(!fallen.length&&(!f.wild||f.wild.hp)){
+        if(f.second){f.step='double';f.who=f.a;}
+        return;
       }
-      const next=()=>{f.last=desc.join(' · ');log(g,f.last);f.n++;f.moves={};};
-      if(!f.stun)for(const q of arr)if(m(q)==='charm'){
-        const r=roll(12);event.rolls.push(['Canto',12,r,arr.indexOf(q)]);desc.push(q.name+' · canto '+r);
-        if(r>=(leader(q).id===8?10:terrain==='agua'?8:9)){event.charm=arr.indexOf(q);f.stun=(q===a?b:a).id;desc.push('Enfeitiçou!');next();return;}
-      }
-      let win;
-      if(f.stun){win=f.stun===a.id?b:a;delete f.stun;}
-      else{
-        let x,y;
-        for(let i=0;i<30;i++){
-          x=(f.fixed[a.id]===f.n?12:roll(12))+power(a);y=(f.fixed[b.id]===f.n?12:roll(12))+power(b);
-          event.rolls.push(['Poder',12,x-power(a),y-power(b)]);
-          if(x!==y)break;
-          f.fixed={};
-        }
-        if(x===y){desc.push('Empate');next();return;}
-        const lower=x<y?a:b;
-        if((lower.item===5||leader(lower).id===70)&&!f.mirror[lower.id]){
-          f.mirror[lower.id]=true;
-          if(lower===a){y=roll(12)+power(b);if(leader(lower).id===70)x=roll(12)+power(a);}
-          else{x=roll(12)+power(a);if(leader(lower).id===70)y=roll(12)+power(b);}
-          event.rolls.push(['Nova disputa',12,x-power(a),y-power(b)]);
-          if(x===y){desc.push('Empate no novo lançamento');next();return;}
-          desc.push('Nova disputa');
-        }
-        desc.push('D12 + Poder · '+x+' × '+y);win=x>y?a:b;
-      }
-      const lost=win===a?b:a,u=leader(lost);
-      event.attacker=arr.indexOf(win);event.move=raw(win);
-      const guard=m(lost)==='guard',evade=roll(20);
-      event.rolls.push(['Esquiva',20,evade,arr.indexOf(lost)]);
-      const ev=unit(lost).stats[2]+(guard?2+(lost.def||0):0);
-      if(guard&&lost.def)lost.def=0;
-      if(!has(lost,'RJ-03')&&!(has(lost,'RJ-07')&&m(lost)==='hit')&&evade+ev>20){
-        event.dodge=true;desc.push(lost.name+' esquivou no D20 ('+evade+')');next();return;
-      }
-      const adv=[1,2].includes((elements.indexOf(unit(lost).el)-elements.indexOf(unit(win).el)+5)%5);
-      const die=roll(4),second=adv?roll(4):0;let hit=adv?Math.max(die,second)+1:die;
-      desc.push('Esquiva '+evade+'/20 · D4 '+die+(adv?' e '+second+' (+1)':''));
-      if(f.rev[win.id]){hit++;delete f.rev[win.id];}
-      const dice=adv?[die,second]:[die];
-      if(has(win,'RJ-02')){const extra=roll(4);hit+=extra;dice.push(extra);}
-      event.rolls.push(['Dano',4,...dice]);event.adv=adv;
-      if(m(win)==='burst')hit+=2;
-      if(['flare','track'].includes(raw(win))){
-        leader(win).glow=false;
-        if(raw(win)==='flare'){hit+=2;desc.push('Clarão +2');}else{f.track=true;desc.push('Rastro de fogo');}
-      }
-      if(!f.b&&win===a&&leader(a).id===1&&!f.brandUsed){f.brandUsed=f.brand=true;desc.push('Marca de Brasa');}
-      if(!f.b&&lost===a)f.brand=false;
-      const damage=Math.max(1,hit-Number(guard));
-      event.damage=damage;u.hp=Math.max(0,u.hp-damage);
-      if(lost===a)f.hurt=true;
-      if(lost===a&&!f.b&&[1,2].includes(u.id)&&!f.marked[u.id]){f.rev[a.id]=true;f.marked[u.id]=true;}
-      if(has(win,'RJ-02'))leader(win).hp=Math.max(0,leader(win).hp-2);
-      desc.push((adv?'Vantagem! ':'')+unit(win).name+' causou '+damage+' de dano');
-      next();
-      if(!leader(win).hp){lose(win);if(!u.hp&&lost!==wild)lose(lost);endFight(f);return;}
-      if(u.hp)return;
-      if(win===current&&!win.won){
-        win.won=true;win.mv+=2;win.credit=Math.min(5,win.credit+3);log(g,'Primeira vitória · +2 passos e +3 créditos.');
-      }
-      if(lost===wild){
-        const text=unit(lost).reward;
+      for(const q of fallen)if(!q.hp)q.restoring=true;else lose(q);
+      if(fallen.length>1||fallen.length&&f.wild&&!f.wild.hp){endFight(f);return}
+      const lost=fallen[0],win=lost===a?other:a;
+      if(win===a&&!a.won){a.won=true;a.mv+=2;a.credit=Math.min(5,a.credit+3);log(g,'Primeira vitória · +2 passos e +3 créditos.')}
+      if(!lost){
+        const text=C[f.wild.id].reward;
         const num=re=>Number(text.match(re)?.[1]??0);
         const gold=num(/(\d+) moeda/i),pe=num(/(\d+) ponto[s]? de evolu/i),mv=num(/(\d+) (?:de )?movimento/i),pc=num(/(\d+) (?:de )?poder de compra/i);
         coins(a,gold);a.mv+=mv;a.pc+=pc;a.pe+=pe;a.prep=Math.min(3,a.prep+num(/(\d+) de preparo/i));draw(a,num(/compre (\d+) carta/i));
         log(g,'Recompensa · '+gold+' ouro · '+pe+' evolução · '+mv+' passos · '+pc+' compra');
-        f.step='capture';f.who=a.id;return;
+        f.step='capture';f.who=a.id;if(leader(a).id===0)leader(a).glow=true;return;
       }
-      lose(lost);f.loser=lost.id;
+      f.loser=lost.id;f.who=lost.id;
+      if(other&&win&&leader(win).id===17&&!win.skills?.push&&!lost.restoring){
+        const targets=adj(lost).filter(r=>!r.locked&&r.type==='rota-normal'&&at[r.to].icon==='casa-neutra');
+        if(targets.length){f.push=targets.map(r=>r.to);f.who=win.id;f.step='push';return}
+      }
       if(lost.restoring)resultFight(f);
-      else{f.step='continue';f.who=lost.id;}
+      else f.step='continue';
     }
 
     function battleAction(f){
       ok([f.a,f.b].includes(id)&&d.n===f.n&&d.step===f.step,'Confira a etapa do encontro.');
       ok(f.step==='fight'||f.who===id,'A decisão é do outro jogador.');
       const choice=d.choice;
-      if(f.step==='tier'){
+      if(f.step==='reaction'){
+        ok(d.serial===g.serial&&Number.isInteger(choice)&&choice>=0&&choice<f.question.options.length,'Decisão expirada.');
+        (f.answers??=[]).push(choice);resolve(f);
+      }else if(f.step==='double'){
+        resolve(f);
+      }else if(f.step==='push'){
+        if(choice!=='stop'){ok(f.push.includes(choice),'Casa inválida.');seat(f.loser).pos=choice;(p.skills??={}).push=true;resultFight(f)}
+        else{f.step='continue';f.who=f.loser}
+      }else if(f.step==='wall'){
+        if(choice!=='stop'){
+          ok(Number.isInteger(choice)&&p.team[choice]?.hp,'Escolha uma criatura de pé.');
+          promote(p,choice);(leader(p).b??={}).wall=true;(p.skills??={}).wall=true;
+        }
+        prepare(f);
+      }else if(f.step==='tier'){
         ok([1,2,3].includes(choice)&&(choice<3||g.evolutions>=4),'Forma indisponível.');wildDraw(f,choice);
       }else if(f.step==='refuse'){
         if(choice==='no'){log(g,'O Gorro do Saci evitou a luta.');endFight(f);}
-        else if(f.b)f.step='fight';else wildDraw(f);
+        else prepare(f);
       }else if(f.step==='continue'){
         if(choice==='stop'){resultFight(f);return;}
         ok(Number.isInteger(choice)&&p.team[choice]?.hp,'Escolha uma criatura de pé.');
@@ -396,7 +571,7 @@ const sete = (() => {
         if(choice!=='stop'){
           ok(p.team.length<3||Number.isInteger(choice)&&p.team[choice],'Escolha quem liberar.');
           const n=roll(12),rare=mythical.includes(f.wild.id);
-          const bonus=p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
+          const bonus=p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
           p.capture=0;if(!f.hurt)p.tapped.push('clean');
           f.caught=rare?n>=11:n+bonus>=9;
           const e=exchange(f,p,{name:C[f.wild.id].name,team:[f.wild]});
@@ -415,9 +590,17 @@ const sete = (() => {
         }
         endFight(f);
       }else{
-        ok(!f.moves[id] && f.stun!==id && ['hit','guard','run','charm','burst','fixed','flare','track'].includes(choice),'Escolha já registrada ou inválida.');
-        if(['flare','track'].includes(choice))ok(leader(p).id===0&&leader(p).glow&&(choice!=='track'||!f.b),'Brilho indisponível.');
-        if(choice==='charm')ok([6,8].includes(leader(p).id),'Sem encanto.');
+        if(f.sleep){
+          ok(id===f.sleep&&(choice==='nightmare'||choice==='mist'&&(p.item==null||leader(p).hp<=6)),'Decisão da Cuca.');
+          f.moves[id]=choice;resolve(f);return;
+        }
+        if(choice==='clean'){
+          const u=leader(p);
+          ok(!f.moves[id]&&u.id===76&&!u.b?.mute&&!p.skills?.clean&&status(u).includes(d.effect)&&p.hand.includes(d.card),'Não pode limpar.');
+          p.discard.push(...p.hand.splice(p.hand.indexOf(d.card),1));delete u.b[d.effect];(p.skills??={}).clean=true;return;
+        }
+        ok(!f.moves[id] && f.stun!==id && ['hit','guard','run','charm','burst','fixed'].includes(choice),'Escolha já registrada ou inválida.');
+        if(choice==='charm')ok(!leader(p).b?.mute&&!f.stun&&[6,8].includes(leader(p).id),'Sem encanto.');
         if(choice==='run'||choice==='guard')ok(!has(p,'RJ-05'),'A Fivela impede essa escolha.');
         if(choice==='run')ok(!f.b||p.item==null||!(f.flees[id]>=2),'Limite de fugas com objetivo.');
         if(choice==='fixed'){ok(has(p,'RJ-05')&&!f.fixed[id],'Fivela indisponível.');f.fixed[id]=f.n;}
@@ -428,29 +611,65 @@ const sete = (() => {
         if(f.moves[f.a]&&f.moves[f.b??'wild'])resolve(f);
       }
     }
+    p.skills??={};
+    if(g.lost?.length){
+      const q=g.lost[0];ok(q.who===id&&d.action==='return-item'&&q.sites.includes(d.to)&&d.serial===g.serial,'Aguarde a Vela dos Perdidos.');
+      const v=g.goals[d.to]==null?d.to:returns.find(i=>g.goals[i]==null);
+      g.goals[v]=q.item;g.lost.shift();log(g,'Vela dos Perdidos · '+items[q.item][0]+' voltou ao ponto '+(returns.indexOf(v)+1));g.serial++;return;
+    }
     if(g.fight){
       ok(d.action==='fight','Resolva o combate antes de continuar.');battleAction(g.fight);g.serial++;return;
     }
     ok(player.id===current.id&&d.serial===g.serial,'Espere sua vez ou atualize a mesa.');
     const icon=at[p.pos].icon;
+    if(p.decision){ok(d.action==='decide','Conclua a habilidade.');decide(d.choice);g.serial++;return}
+    if(p.peek)ok(d.action==='peek','Decida o topo do baralho.');
     if(p.pendingPact)ok(d.action==='pact'||d.action==='decline','Decida o pacto do jarro.');
     if(p.peek)ok(d.action==='peek','Decida o destino da carta do topo.');
     const ready=()=>ok(!p.hand.length,'Jogue todas as cartas da mão primeiro.');
     switch(d.action){
+      case 'ability':{
+        const option=abilities(g,p,{inspect,move,drop,draw,shuffle}).find(v=>v.key===d.key);
+        ok(option,'Habilidade indisponível.');option.fn();log(g,p.name+' usou uma habilidade de equipe.');break;
+      }
+      case 'hold':
+        ok([32,88].includes(leader(p).id)&&p.hand.length===1&&!p.saved,'Resolva as outras cartas primeiro.');
+        p.saved=p.hand.pop();finish();break;
       case 'card':use(d.card);break;
       case 'peek':ok(p.peek&&p.deck.length,'Não há carta revelada.');if(d.choice==='bottom'){p.deck.unshift(p.deck.pop());p.bottom=true;}p.peek=false;break;
-      case 'end':ready();finish();break;
+      case 'end':ready();finish(!d.leave);break;
       case 'buy':{
         const k=g.offer[d.slot];ok(Number.isInteger(d.slot)&&k,'Oferta indisponível.');
         const price=cards[k][1]+p.tax,credit=cards[k][1]>=7?Math.min(price,p.credit):0;
-        spend(price-credit);p.credit-=credit;p.tax=0;p.discard.push(k);
+        if(d.top)ok(leader(p).id===74&&!p.skills.first&&p.gold,'Não é possível priorizar a carta.');
+        spend(price-credit);p.credit-=credit;p.tax=0;
+        if(d.top){p.skills.first=true;p.gold--;p.deck.push(k)}else drop(k);
         if(has(p,'R-40')&&cards[k][1]>=8&&!p.tapped.includes('buy')){coins(p,1);p.tapped.push('buy');}
         g.offer.splice(d.slot,1,...(g.stock.length?[g.stock.pop()]:[]));log(g,p.name+' adquiriu '+cards[k][0]+'.');break;
       }
+      case 'fly':
+        ok(leader(p).id===18&&!p.skills.fly&&p.mv>=2&&flight(p).includes(d.to),'Pouso indisponível.');
+        p.skills.fly=true;closeShop(p);move(2);p.previous=null;p.steps++;arrival(d.to);break;
+      case 'remote':{
+        const path=adj(p).find(r=>r.to===d.to&&!r.locked),q=seat(d.target);
+        ok(leader(p).id===5&&!p.grab&&path&&icon!=='santuario'&&at[d.to].icon!=='santuario','Fora do alcance.');
+        if(q){
+          ok(q.pos===d.to&&!q.restoring&&!p.duels.includes(q.id),'Desafio indisponível.');spend(1);p.duels.push(q.id);
+        }else ok(at[d.to].icon===battle,'Não há encontro nessa casa.');
+        p.grab=true;startFight(q,d.to);break;
+      }
       case 'walk':{
         const r=paths(g,p).find(x=>x.to===d.to);
-        ok(r&&!r.locked&&p.mv>=r.cost,'Confira a tranca e os passos da rota.');
-        closeShop(p);p.mv-=r.cost;p.waterBonus-=r.waterUse;p.steps++;p.trail=0;p.pos=r.to;
+        ok(r&&!r.locked,'Confira a rota.');
+        if(d.cable)ok(r.cable&&p.pc>=1&&r.cost>1,'Linha de Terra indisponível.');
+        if(d.avoid)ok(at[r.to].icon===battle&&leader(p).id===69&&!p.skills.avoid,'Rastro indisponível.');
+        const cost=r.cost-Number(!!d.cable)+Number(!!d.avoid);
+        ok(p.mv>=cost,'Faltam passos.');
+        if(d.cable){spend(1);p.skills.ground=true}
+        if(d.avoid)p.skills.avoid=true;
+        for(const tag of r.discount)if(tag==='gallery')p.gallery--;else p.skills[tag]=true;
+        closeShop(p);move(cost);p.waterBonus-=r.waterUse;p.steps++;p.trail=0;p.previous=p.pos;
+        if(r.water&&leader(p).id===59&&!p.skills.shell)p.decision={kind:'shell'};
         if(r.bonus)p.chased=true;
         if(r.forest&&p.forest)p.forest--;
         if(r.water){
@@ -458,7 +677,7 @@ const sete = (() => {
           if(!p.wet&&p.item===6){draw(p,1);p.mv++;}
           if(++p.wet===2&&has(p,'R-03'))p.mv++;
         }
-        if(at[p.pos].icon===battle)startFight();
+        arrival(r.to,!!d.avoid);
         break;
       }
       case 'challenge':{
@@ -468,7 +687,7 @@ const sete = (() => {
       }
       case 'rest':
         ready();ok(icon==='descanso','Procure um descanso.');spend(1);
-        p.hp=Math.min(3,p.hp+1);p.team.forEach(u=>u.hp=maxHP(p,u));log(g,p.name+' descansou.');finish();break;
+        p.hp=Math.min(3,p.hp+1);p.team.forEach(u=>{u.hp=maxHP(p,u);delete u.b});log(g,p.name+' descansou.');finish();break;
       case 'take':
         ok(g.goals[p.pos]!=null&&p.item==null,'Este objetivo não está disponível.');spend(3);
         setItem(p,g.goals[p.pos]);delete g.goals[p.pos];p.expiry=9;
@@ -484,20 +703,28 @@ const sete = (() => {
       }
       case 'swap':
         ok(!p.changed&&!(p.item===3&&p.lock)&&Number.isInteger(d.target)&&d.target>0&&p.team[d.target]?.hp,'Troca de líder indisponível.');
+        for(const u of [leader(p),p.team[d.target]])if([14,57,94].includes(u.id)&&!p.skills['swap'+u.id]){
+          p.skills['swap'+u.id]=true;p.mv++;
+          if(u.id!==14&&(p.deck.length||p.discard.length))p.decision={kind:'swap',unit:u.id};
+        }
         promote(p,d.target);p.changed=true;if(p.item===3)p.lock=2;break;
       case 'evolve':{
-        const u=p.team[d.target];ok(icon==='santuario'&&Number.isInteger(d.target)&&u?.hp&&C[u.id].next!=null,'Evolua no santuário.');
+        const u=p.team[d.target];ok(!p.evolved&&(icon==='santuario'||living(p,91))&&Number.isInteger(d.target)&&u?.hp&&C[u.id].next!=null,'Evolua no santuário.');
         const next=C[u.id].next,cost=Number(C[next].up[1]);
-        ok(p.pe>=cost,'Faltam pontos de evolução.');spend(1);p.pe-=cost;u.id=next;u.hp=maxHP(p,u);g.evolutions++;
+        ok(p.pe>=cost,'Faltam pontos de evolução.');spend(1);p.pe-=cost;const lostHP=maxHP(p,u)-u.hp;u.id=next;u.hp=Math.max(1,maxHP(p,u)-lostHP);p.evolved=true;g.evolutions++;
         if(has(p,'R-47')&&!p.finalBonus&&C[next].next==null){coins(p,2);p.finalBonus=true;}
         log(g,p.name+' evoluiu para '+C[next].name+'!');break;
       }
       case 'open':{
         const pos=d.to,h=at[pos],remote=p.pos!==pos;
         ok(Number.isInteger(pos)&&g.loot[pos]?.length&&!p.visited.includes(pos),'Tesouro vazio ou já visitado.');
-        if(remote){const path=reach(p).find(r=>r.to===pos);ok(path&&path.cost<=p.mv,'Fora do alcance.');p.mv-=path.cost;}
+        if(remote){const path=reach(p).find(r=>r.to===pos);ok(path&&path.cost<=p.mv,'Fora do alcance.');ok(p.pc>=1,'Falta Compra.');move(path.cost);}
         spend(h.icon===camp?1:2);p.visited.push(pos);if(remote)p.grab=true;
         if(h.icon===camp&&has(p,'R-49')&&!p.tapped.includes('chest')){coins(p,1);p.tapped.push('chest');}
+        const k=leader(p).id;
+        if(!p.skills.treasure&&(k===53||k===95||k===28&&h.icon===camp)){
+          coins(p,k===53&&h.icon===jar?2:1);p.skills.treasure=true;
+        }
         if(g.pactAt[pos])p.pendingPact=g.pactAt[pos];
         const n=g.loot[pos].pop(),qty=[2,1,2,1,2,1,6,3,4,5,3,2][n];
         const key=['ouro','evolução','passos','compra','cura','carta'][n%6];
@@ -509,6 +736,8 @@ const sete = (() => {
           case 4:p.team.forEach(u=>heal(p,u,qty));break;
           case 5:draw(p,qty);break;
         }
+        if(h.icon===camp&&living(p,55)&&!p.skills.pro55){p.skills.pro55=true;provision(55,2)}
+        else if(living(p,77)&&!p.skills.pro77){p.skills.pro77=true;provision(77,2)}
         log(g,p.name+' abriu '+(h.icon===camp?'um baú':'um jarro')+' · +'+qty+' '+key);break;
       }
       case 'decline':
@@ -530,8 +759,11 @@ const sete = (() => {
         break;
       case 'trade':{
         const k=d.card,potion=k?.[0]==='P';
-        ok(p.shop?.includes(k)&&p.gold>=cards[k][1]&&(!potion||p.potions.length<3),'Confira ouro e espaço na mochila.');
-        p.gold-=cards[k][1];p.shop.splice(p.shop.indexOf(k),1);p[potion?'potions':'relics'].push(k);break;
+        ok(p.shop?.includes(k),'Mercadoria indisponível.');
+        if(d.discount)ok(leader(p).id===89&&!p.skills.discount,'Desconto indisponível.');
+        const price=Math.max(1,cards[k][1]-Number(leader(p).id===22)-(d.discount?2:0));
+        ok(p.gold>=price&&(!potion||p.potions.length<3),'Confira ouro e espaço na mochila.');
+        if(d.discount)p.skills.discount=true;p.gold-=price;p.shop.splice(p.shop.indexOf(k),1);p[potion?'potions':'relics'].push(k);break;
       }
       case 'drink':
         ok(p.potions.includes(d.card),'Poção indisponível.');

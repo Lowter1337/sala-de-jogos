@@ -16,7 +16,7 @@ let state,token,board,loading=false,focused,tab='hand',busy=false,msgTimer,prev=
 let code=(new URLSearchParams(location.search).get('sala')||'').toUpperCase();
 let pick={pawn:0,home:2,starter:7},changing=false;
 const mine=()=>seat(state.me),seat=id=>state.seats.find(p=>p.id===id),who=id=>esc(state.players.find(p=>p.id===id)?.name);
-const myTurn=()=>state.active===state.me&&!state.fight&&!state.pact&&!mine().peek&&state.phase==='expedition';
+const myTurn=()=>state.active===state.me&&!state.fight&&!state.decision&&!state.returnChoice&&!state.pact&&!mine().peek&&state.phase==='expedition';
 const pact=k=>pacts.find(x=>x[0]===k);
 function toast(s){clearTimeout(msgTimer);$('#toast').textContent=s;msgTimer=setTimeout(()=>$('#toast').textContent='',4200);}
 function show(html){modal.innerHTML='<button class="x" data-close aria-label="Fechar">×</button>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0;}
@@ -105,7 +105,7 @@ function sync(s){
     lobby();return;
   }
   if(last?.seats&&s.exchange&&s.exchange.id!==last.exchange?.id&&s.exchange.id>last.serial&&fx)playback=s.exchange;
-  if(s.fight&&!last?.fight){modal.close();if(arenaSound)sound(170);}
+  if((s.fight&&!last?.fight)||s.fight?.question||s.decision||s.returnChoice){modal.close();if(arenaSound)sound(170);}
   if(last?.fight&&!s.fight && s.phase==='expedition'){
     const events=s.log.slice(0,5).filter(v=>!last.log.includes(v));
     if(events.length)toast(events.slice(0,2).join(' · '));
@@ -139,23 +139,13 @@ function lobby(){
   <p>Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.</p>
   ${owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
 }
-const abilities={
-  0:'Após vencer uma selvagem, guarde um Brilho para ativar Clarão (+2 dano) ou Rastro (+2 captura) ao acertar.',
-  1:'Revide +1 após sofrer dano. O primeiro acerto na selvagem deixa uma marca de +1 de captura até ela revidar.',
-  2:'Brasa de Revide · ao sofrer dano de uma selvagem, seu próximo golpe causa +1 uma vez por luta.',
-  3:'Passo de Raiz · terrenos fora da água custam 1. Alcança baú a até duas casas, com 1 passo adicional para a segunda casa.',
-  4:'Mão de Cipó · abra um baú vizinho por uma rota livre, uma vez por turno.',
-  5:'Guardião · ao defender contra um ataque na mata fechada em duelo, ganhe +2 de Poder. Abre baú vizinho.',
-  6:'Ignore o custo extra da água. Encanto com 8+ na água ou 9+ fora dela.',
-  7:C[7].p,8:'Ignore o custo extra da água. Encanto com 10+ no D12.',
-  24:'+1 de Poder em Água.',26:'Ignore adicionais de terreno. +1 de captura na equipe. Chame uma selvagem por turno fora do santuário.',
-  46:'Na liderança, compre 2 ações extras.',68:'Cada ação que gera movimento dá +1 passo. Abra caminhos por um turno.',70:'Repete a primeira disputa perdida.'
-};
+const effectsNames={charge:'Cargas',weak:'Desequilibrado',mute:'Ativa bloqueada',daze:'Atordoado',bleed:'Sangramento',bound:'Preso',blind:'Ofuscado',root:'Enraizado',curse:'Agouro',wall:'Muralha',shell:'Couraça',ember:'Revide'};
+const badges=u=>Object.entries(effectsNames).filter(([k])=>u.b?.[k]).map(([k,v])=>v+(k==='charge'?' '+u.b[k]:'')).join(' · ');
 function creatureCard(u){
   const c=C[u.id];
   return `${image('c'+u.id,'land')}<small>${c.el} · ${u.hp?'EM PÉ':'DERROTADA'}</small><h2>${c.name}</h2>
     <p>Poder ${c.stats[0]} · Resistência ${u.hp} · Esquiva ${c.stats[2]}</p>
-    <p>${abilities[u.id]||'Nesta prévia, combate com os atributos e a vantagem elemental.'}</p>
+    <p><b>Passiva</b> · ${esc(c.p)}</p><p><b>Ativa</b> · ${esc(c.a)}</p><p>${badges(u)}</p>
     ${c.next!=null?`<p>Próxima forma · ${C[c.next].name} por ${C[c.next].up[1]} de Evolução e 1 de Compra no santuário.</p>`:''}`;
 }
 const itemInfo=i=>`${image('item'+i,'item')}<small>ENCANTO · ${items[i][1]} PONTOS</small><h2>${items[i][0]}</h2><p>${items[i][2]}</p><p class="warn">${items[i][3]}</p>`;
@@ -170,15 +160,20 @@ function detail(k,kind,index){
   if(kind==='offer'){
     const price=cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0);
     html+=act('buy','Adquirir · '+price+' de Compra',{slot:index},no||p.pc<price,'gold');
-  }else if(kind==='shop')html+=act('trade','Comprar · '+cost+' ouro',{card:k},no||p.gold<cost,'gold');
+    if(p.team[0].id===74&&!p.skills.first)html+=act('buy','Primeira da Fila · comprar e enviar ao topo por +1 ouro',{slot:index,top:true},no||p.pc<price||!p.gold);
+  }else if(kind==='shop'){
+    const price=Math.max(1,cost-Number(p.team[0].id===22));
+    html+=act('trade','Comprar · '+price+' ouro',{card:k},no||p.gold<price,'gold');
+    if(p.team[0].id===89&&!p.skills.discount)html+=act('trade','Faro de Carvoaria · '+Math.max(1,price-2)+' ouro',{card:k,discount:true},no||p.gold<Math.max(1,price-2));
+  }
   else if(kind==='bag'&&k.startsWith('P')){
     html+=k==='P-01'?p.team.map((u,i)=>act('drink','Curar '+C[u.id].name,{card:k,target:i},no||!u.hp)).join(''):act('drink','Beber poção',{card:k},no,'gold');
   }else if(kind==='hand'){
     function play(label,extra={}){return act('card',label,{card:k,...extra},no,'gold');}
-    if(k==='IN-10')html+=play('+1 passo',{choice:'mv'})+play('+1 de Compra',{choice:'pc'});
+    if(k==='IN-10')html+=play('+1 passo',{choice:'mv'})+play('+1 de Compra',{choice:'pc'})+(p.team[0].id===32&&!p.skills.double?play('Trança de Dois Fios · ganhar ambos',{choice:'both'}):'');
     else if(k==='OF-31')html+=p.team.map((u,i)=>u.hp?play('Curar '+C[u.id].name,{target:i}):'').join('');
     else{
-      html+=play('Jogar carta');
+      html+=play(['IN-07','IN-08'].includes(k)?'Aplicar penalidade':'Jogar carta');
       if(k==='IN-02'&&state.offer.length)html+='<p>Ou jogue e troque uma oferta</p>'+state.offer.map((x,i)=>play(cards[x][0],{swap:i})).join('');
       if(['IN-05','OF-21','OF-22'].includes(k)&&p.hand.length>1)html+='<p>Ou use a seguinte carta para ativar o efeito</p>'+p.hand.map((x,i)=>i===index?'':play(cards[x][0],{other:x})).join('');
       if(k==='OF-66'&&p.prep)html+=play('Jogar com Preparo',{choice:'prep'});
@@ -193,6 +188,16 @@ function locationPanel(){
   if(!on){
     out+=r?`<p>${terrains[r.type]} · ${r.cost} passo(s)${r.gate?' · '+(r.locked?'Exige ':'Liberada por ')+r.gate:''}</p>
       ${action('walk',r.locked?'Rota bloqueada':p.mv<r.cost?'Faltam passos':'Caminhar até aqui',0,{to:i},r.locked||p.mv<r.cost)}`:'<p>Selecione uma casa vizinha para caminhar.</p>';
+    if(s.options.length)out+=s.options.filter(o=>o.key==='treasure'+i).map(o=>action('ability',o.label,0,{key:o.key})).join('');
+    if(p.flight.includes(i))out+=action('fly','Voar até aqui · 2 passos',0,{to:i},p.mv<2);
+    if(r&&!r.locked){
+      if(r.cable&&r.cost>1)out+=action('walk','Linha de Terra · '+(r.cost-1)+' passo(s)',1,{to:i,cable:true},p.mv<r.cost-1);
+      if(icon==='batalha-obrigatoria'&&p.team[0].id===69&&!p.skills.avoid)out+=action('walk','Evitar batalha · '+(r.cost+1)+' passos',0,{to:i,avoid:true},p.mv<=r.cost);
+      if(p.team[0].id===5&&!p.grab&&house(p.pos).icon!=='santuario'&&icon!=='santuario'){
+        if(icon==='batalha-obrigatoria')out+=action('remote','Encontro à distância',0,{to:i});
+        for(const q of s.seats)if(q.pos===i&&!q.restoring)out+=action('remote','Desafiar '+esc(q.name)+' à distância',1,{to:i,target:q.id});
+      }
+    }
     const reach=s.reach.find(t=>t.to===i);
     if(reach&&s.piles[i]&&!s.visited.includes(i))out+=action('open','Mão de Cipó'+(reach.cost?' · 1 passo':''),1,{to:i},reach.cost>p.mv);
     out+='<button data-spot="'+p.pos+'">Voltar à minha casa</button>';
@@ -203,12 +208,15 @@ function locationPanel(){
   if(!on)return out;
   if(icon==='santuario'){
     out+=p.item!=null?action('deliver','Entregar encanto',1):'<p>Local seguro para evoluir e entregar encantos.</p>';
-    for(const [j,u] of p.team.entries()){
+  }
+  if(icon==='santuario'||p.team.some(u=>u.hp&&u.id===91)){
+    if(p.evolved)out+='<p>Evolução já usada neste turno.</p>';
+    else for(const [j,u] of p.team.entries()){
       const c=C[u.id];if(!u.hp||c.next==null)continue;
       const pe=+C[c.next].up[1];
       out+=action('evolve','Evoluir para '+C[c.next].name+' · '+pe+' PE',1,{target:j},p.pe<pe);
     }
-    if([27,63].every(k=>p.team.some(u=>u.id===k&&u.hp)))out+=action('fuse','Pastoreio Encantado',0);
+    if(icon==='santuario'&&[27,63].every(k=>p.team.some(u=>u.id===k&&u.hp)))out+=action('fuse','Pastoreio Encantado',0);
   }
   if(icon==='descanso')out+=action('rest','Descansar e encerrar',1,{},p.remaining>0);
   if(icon==='comerciante')out+=p.shop?'<button data-tab="bag">Ver banca</button>':action('shop','Ver mercadorias',1);
@@ -227,7 +235,7 @@ function jarDecision(k){
   return '<section class="arena"><small>PRIMEIRA VISITA · RELÍQUIA DO JARRO</small><h2>'+n+'</h2><p>'+a+'</p><p class="warn">'+z+'</p>'+act('pact','Aceitar o pacto',{},false,'gold')+act('decline','Recusar e manter a recompensa')+'</section>';
 }
 function arenaPanel(units,title,controls,desc){
-  const side=t=>`<div>${image('c'+t.id)}<div><small>${esc(t.name)}</small><h3>${C[t.id].name}</h3>${stats(t).replace('♥ '+t.hp,'♥ <span class="health">'+t.hp+'</span>')}<meter min="0" max="${Math.max(t.hp,C[t.id].stats[1])}" value="${t.hp}"></meter></div></div>`;
+  const side=t=>`<div><button data-profile="${t.id}" aria-label="Habilidades de ${C[t.id].name}">${image('c'+t.id)}</button><div><small>${esc(t.name)}</small><h3>${C[t.id].name}</h3>${stats(t).replace('♥ '+t.hp,'♥ <span class="health">'+t.hp+'</span>')}<meter min="0" max="${Math.max(t.hp,C[t.id].stats[1])}" value="${t.hp}"></meter>${badges(t)}</div></div>`;
   return `<section class="arena combat"><small>${title}</small>
     ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
     <div class="duelHeads">${side(units[0])}${side(units[1])}</div>
@@ -243,24 +251,30 @@ function combat(){
   const side=(q,t)=>`<div>${t?image('c'+t.id,'land'):image('batalha-obrigatoria','land')}<small>${q?esc(q.name):'SELVAGEM'}</small><h3>${t?C[t.id].name:'Encontro'}</h3>${t?stats(t):''}</div>`;
   const choose=(choice,label,disabled=false)=>act('fight',label,{choice},disabled);
   let controls='';
-  if(f.step==='fight'){
+  if(f.step==='fight'&&f.sleep){
+    controls=f.sleep===p.id?choose('nightmare','Pesadelo · dano direto')+choose('mist','Sumir na Névoa',p.item!=null&&p.team[0].hp>6):'Aguardando a Cuca…';
+  }else if(f.step==='fight'){
     if(![f.a,f.b].includes(p.id)||f.chosen||f.forced)controls='<p>'+(f.forced?'Sob encanto. ':'')+'Aguardando as escolhas de combate…</p>';
     else{
       controls=choose('hit','Atacar · +1 Poder')+choose('guard','Defender · +2 Esquiva',p.relics.includes('RJ-05'))+
         choose('run','Fugir · '+Math.min(12,f.n)+'/12',!f.canFlee||p.relics.includes('RJ-05'));
-      if(p.team[0].id===0&&p.team[0].glow)controls+=choose('flare','Clarão · +2 dano')+(f.b?'':choose('track','Rastro · +2 captura'));
-      if([6,8].includes(p.team[0].id))controls+=choose('charm','Enfeitiçar');
+      if(p.team[0].id===76&&!p.skills.clean&&!f.blocked)for(const [effect,label] of f.clean)for(const card of new Set(p.hand))controls+=act('fight','Remover '+label+' · descartar '+cards[card][0],{choice:'clean',effect,card});
+      if(!f.blocked&&!f.enchanted&&[6,8].includes(p.team[0].id))controls+=choose('charm','Enfeitiçar');
       if(p.prep)controls+=choose('burst','Golpe preparado · +2 dano');
       if(!f.fixed&&p.relics.includes('RJ-05'))controls+=choose('fixed','Fivela · atacar com 12');
     }
   }else if(f.who!==p.id)controls='Aguardando '+who(f.who)+'…';
+  else if(f.step==='reaction')controls='<p>'+esc(f.question.title)+'</p>'+f.question.options.map((t,i)=>choose(i,esc(t))).join('');
+  else if(f.step==='double')controls=choose('roll','Rolar Ataque Duplo');
+  else if(f.step==='wall')controls='<p>Muralha da Sumaúma · escolha quem inicia com proteção.</p>'+p.team.map((t,i)=>t.hp?choose(i,C[t.id].name):'').join('')+choose('stop','Passar');
+  else if(f.step==='push')controls=f.push.map(t=>choose(t,'Empurrar para a clareira '+t)).join('')+choose('stop','Passar');
   else if(f.step==='capture')controls='<p>Vitória! Tentar captura · '+([15,18,26,34,70].includes(v.id)?'11 ou 12 naturais':'9 ou mais no D12')+'</p>'+
     (p.team.length<3?choose('yes','Rolar D12'):p.team.map((t,i)=>choose(i,'Se capturar, liberar '+C[t.id].name)).join(''))+choose('stop','Seguir viagem');
   else if(f.step==='refuse')controls=choose('no','Evitar com o Gorro')+choose('yes','Enfrentar');
   else if(f.step==='tier')controls='<p>Você escolhe a forma da selvagem.</p>'+[1,2,3].slice(0,state.evolutions>=4?3:2).map(i=>choose(i,'Forma '+i)).join('');
   else if(f.step==='continue')controls=p.team.map((t,i)=>t.hp?choose(i,'Continuar com '+C[t.id].name):'').join('')+choose('stop','Encerrar luta');
   else if(f.step==='steal')controls=choose('yes','Roubar encanto · 1 ◈')+choose('no','Deixar com o rival');
-  if(v)return arenaPanel([{...u,name:a.name},{...v,name:b?.name||'Selvagem'}],(b?'DUELO':'ENCONTRO NA MATA')+' · TROCA '+f.n,controls,f.last||'O maior Poder com D12 define quem golpeia.');
+  if(v)return arenaPanel([{...u,name:a.name},{...v,name:b?.name||'Selvagem'}],(b?'DUELO':'ENCONTRO NA MATA')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
   return `<section class="arena"><small>${b?'DUELO':'ENCONTRO NA MATA'} · TROCA ${f.n}</small>
   <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
 }
@@ -283,7 +297,8 @@ function game(){
   board?.update(s,focused);
   $('#bar').innerHTML=`${invite()}<strong>${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
     <div class="resources">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value])=>`<span title="${name}">${i} <b>${value}</b> ${name}</span>`).join('')}</div>`;
-  $('#center').innerHTML=playback?replayPanel(playback):final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?`<section class="arena"><h3>Topo do baralho</h3><p>${cards[p.top][0]}</p>${act('peek','Manter no topo')}${act('peek','Colocar no fundo',{choice:'bottom'})}</section>`:'';
+  const decision=s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?'<section class="arena"><h3>'+esc(s.decision[0])+'</h3>'+s.decision[1].map((text,choice)=>act('decide',esc(text),{choice})).join('')+'</section>':'';
+  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?`<section class="arena"><h3>Topo do baralho</h3><p>${cards[p.top][0]}</p>${act('peek','Manter no topo')}${act('peek','Colocar no fundo',{choice:'bottom'})}</section>`:'';
   const ring=$('.ring3d'),event=playback;
   const finish=()=>{if(event&&playback===event&&$('#table')){playback=null;game()}};
   if(event)$('[data-skip]').onclick=finish;
@@ -293,8 +308,11 @@ function game(){
   $('#rail').innerHTML=`<small>ENTREGUE 3 ENCANTOS</small>
     ${s.seats.map((q,i)=>`<button class="player ${q.id===s.active?'active':''}" data-seat="${i}">${image(files[q.pawn])}<div><b>${esc(q.name)}${q.id===s.me?' · você':''}</b><span>${q.restoring?'Recuperando':C[q.team[0].id].name} · ${q.hp} ♥</span></div><b>${q.delivered.length}/3<span>${s.players[i].score} pts</span></b>${q.item!=null?image('item'+q.item):''}</button>`).join('')}
     ${p.item!=null?`<button data-item="${p.item}">${items[p.item][0]} ${p.item===1?'· '+Math.min(8,p.expiry)+' turnos':'· '+items[p.item][1]+' pts'}</button>`:''}
+    ${turn&&s.options.length?'<button data-powers class="gold">Habilidades da equipe · '+s.options.length+'</button>':''}
+    ${turn&&p.remaining===1&&[32,88].includes(p.team[0].id)?act('hold','Guardar '+cards[p.hand[0]][0]+' e encerrar'):''}
     <div id="location">${locationPanel()}</div>
     <div class="routes">${s.paths.map(r=>`<button data-spot="${r.to}" aria-pressed="${r.to===focused}">${image(house(r.to).icon)}<div>${place(r.to)}<span>${terrains[r.type]}${r.gate?' · '+r.gate:''}</span></div><strong>${r.locked?'🔒':r.cost+' ➤'}</strong></button>`).join('')}</div>
+    ${turn&&p.team[0].id===67&&!p.remaining&&p.mv&&[house(p.pos).terrain,house(p.pos).icon].includes('sombra')?act('end','Encerrar sem guardar passo',{leave:true}):''}
     ${turn?act('end',p.remaining?'Use a mão · '+p.remaining:'Encerrar turno',{},!!p.remaining,'gold'):''}`;
   let body='';
   if(tab==='hand')body=`<div class="cards">${p.hand.map((k,i)=>card(k,'hand',i)).join('')||`<p>${turn?'Mão resolvida. Use os recursos restantes ou encerre o turno.':'Suas cartas chegam no início do seu turno.'}</p>`}</div>`;
@@ -325,13 +343,17 @@ document.addEventListener('click',async e=>{
   if('change'in d){changing=true;lobby();}
   for(const attr of ['pawn','home','starter'])if(attr in d){pick[attr]=+d[attr];lobby();}
   if(d.cam)board?.control(d.cam);
+  if('powers'in d)show('<h2>Habilidades da equipe</h2><div class="row">'+state.options.map(o=>act('ability',esc(o.label),{key:o.key})).join('')+'</div>');
   if('legend'in d)show('<h2>Trilhas e casas</h2><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>O ponto de interrogação indica um dos sete encantos ocultos.</p>');
   if(d.spot){focused=+d.spot;game();if(innerWidth<931)show(locationPanel());}
   if(d.tab){tab=d.tab;game();}
   if(d.card)detail(d.card,d.kind,+d.index);
   if(d.item)show(itemInfo(+d.item));
   if(d.pact){const [,,n,a,z]=pact(d.pact);show(`<h2>${n}</h2><p>${a}</p><p class="warn">${z}</p>${state.pact===d.pact?act('pact','Aceitar para sempre',{},!myTurn(),'gold'):''}`);}
-  if(d.unit){const u=mine().team[+d.unit];show(creatureCard(u)+(+d.unit?act('swap','Assumir liderança',{target:+d.unit},!myTurn()||mine().changed||!u.hp,'gold'):''));}
+  if(d.profile!=null){
+    const c=C[Number(d.profile)];show(image('c'+d.profile,'land')+'<h2>'+esc(c.name)+'</h2><p><b>Passiva</b> · '+esc(c.p)+'</p><p><b>Ativa</b> · '+esc(c.a)+'</p>');
+  }
+  if(d.unit){const u=mine().team[+d.unit];show(creatureCard(u)+(myTurn()&&state.options.length?'<button data-powers>Habilidades da equipe</button>':'')+(+d.unit?act('swap','Assumir liderança',{target:+d.unit},!myTurn()||mine().changed||!u.hp,'gold'):''));}
   if(d.seat){const p=state.seats[+d.seat];show(`<h2>${esc(p.name)}</h2><p>${place(p.pos)} · ${p.gold} ouro · ${p.pe} PE</p>${p.item!=null?itemInfo(p.item):''}<h3>Entregas</h3>${p.delivered.map(i=>items[i][0]).join(' · ')||'Nenhuma'}${p.team.map(creatureCard).join('')}`);}
 });
 if(/^[A-Z0-9]{6}$/.test(code))token=localStorage.getItem('nota-secreta:'+code);
