@@ -572,9 +572,9 @@ function practiceInstruction() {
   const pick = (tip, field) => [tip, field, 1];
   const click = (tip, field) => [tip, field, 2];
   switch (phase) {
-    case 'guess': return pick('Leia a pista do bot, escolha a nota de 0 a 10 que ela representa e confirme.', '[data-number], [data-action="guess"]');
+    case 'guess': return pick('Leia as duas respostas do bot. Escolha a nota de 0 a 10 e confirme.', '[data-number], [data-action="guess"]');
     case 'note-questions': return write('Escreva uma pergunta curta para o bot. Por exemplo, um jogo de PS2.', '#note-question-form');
-    case 'clues': return write(gameKey === 'nota-secreta' ? 'Responda à pergunta do jogo e à pergunta do bot. Depois, leia as pistas para palpitar.' : gameKey === 'respostas-sem-perguntas' ? 'Escreva uma pergunta que combine com a resposta exibida e envie.' : 'Invente uma resposta convincente para a pergunta e envie seu blefe.', '#clue-form');
+    case 'clues': return write(gameKey === 'nota-secreta' ? 'Responda às duas perguntas com exemplos que valham a nota secreta.' : gameKey === 'respostas-sem-perguntas' ? 'Escreva uma pergunta que combine com a resposta exibida e envie.' : 'Invente uma resposta convincente para a pergunta e envie seu blefe.', '#clue-form');
     case 'vote': return pick(gameKey === 'respostas-sem-perguntas' ? 'Vote na pergunta do bot que melhor combina com a resposta.' : 'Procure a resposta verdadeira entre os blefes e confirme seu voto.', '[data-number], [data-action="vote"]');
     case 'identity': return write(round.questions.length ? 'Use a resposta do bot e a pista da carta para tentar um palpite. Você também pode fazer outra pergunta.' : 'Pergunte algo que possa ser respondido com sim ou não. Leia também a pista que o bot deixou.', '#identity-form');
     case 'word-live': return write('Leia a pista do bot, escreva a palavra que você acha que ela descreve e envie.', '#word-form');
@@ -665,7 +665,7 @@ function update(next) {
     byId('note-question-count').textContent = noteQuestionProgress(next);
     return;
   }
-  if (state?.phase === 'clues' && next.phase === 'clues' && state.number === next.number) {
+  if (state?.phase === 'clues' && next.phase === 'clues' && state.number === next.number && !next.round?.holder) {
     const ownClue = snapshot => snapshot.round.clues.find(clue => clue.id === snapshot.me);
     if (ownClue(state)?.clue === ownClue(next)?.clue && ownClue(state)?.peerClue === ownClue(next)?.peerClue) {
       state = next;
@@ -735,10 +735,12 @@ async function updateNoteQuestionWarning() {
 }
 
 function noteQuestionProgress({ round, players }) {
+  if (round.holder) return 'Depois de enviar, você também vai palpitar.';
   return `${round.questionCount} de ${players.length} perguntas enviadas`;
 }
 
 function clueCount({ round, players }) {
+  if (round.holder) return 'As duas respostas serão mostradas juntas. Não revele a nota.';
   if (round.twoQuestions) return `${round.answerCount} de ${players.length} jogadores enviaram as duas respostas`;
   return bluff ? `${round.clues.length} de ${players.length} ${creative ? 'perguntas' : 'respostas'} enviadas`
     : `${round.clues.length} de ${players.length - 1} pistas enviadas`;
@@ -2080,7 +2082,7 @@ function renderGame() {
         <option value="">Uma vez por pessoa (${players.length} rodadas)</option>
         ${state.lengths.map(length => `<option ${length === noteRounds ? 'selected' : ''}>${length}</option>`).join('')}
       </select>
-      <p class="muted" id="note-rounds-help">A vez de adivinhar passa para a próxima pessoa a cada rodada.</p></div></div>`;
+      <p class="muted" id="note-rounds-help">A nota e a vez de perguntar passam para a próxima pessoa a cada rodada. Uma rodada por pessoa dá a todos a mesma chance de responder.</p></div></div>`;
     if (owner && alibiGame) settings = `<div class="room-settings">
       <div><label for="alibi-difficulty">Dificuldade</label><select id="alibi-difficulty">
       <option value="all">Todas as dificuldades</option>${Object.entries(state.alibi.levels).map(([key, label]) =>
@@ -2222,10 +2224,19 @@ function renderGame() {
   } else if (top5) {
     content = top5Content(state, owner, nameOf);
   } else {
-    content = `<p class="eyebrow">Rodada ${number} de ${state.total}</p><h2>${escape(round.theme)}</h2>
+    const holder = round.holder === me;
+    const asking = round.asker === me;
+    content = round.holder ? `<p class="eyebrow">Rodada ${number} de ${state.total} · ${escape(round.category)}</p>
+      <h2>${phase === 'result' ? 'A nota era ' + round.note : holder ? 'Você recebeu a nota' : phase === 'guess' ? 'Qual é a nota?' : phase === 'note-questions' && asking ? 'Você faz a pergunta' : 'Aguarde as respostas'}</h2>
+      <p class="muted">Responde · <strong>${nameOf(round.holder)}</strong> &nbsp; Pergunta · <strong>${nameOf(round.asker)}</strong></p>`
+      : `<p class="eyebrow">Rodada ${number} de ${state.total}</p><h2>${escape(round.theme)}</h2>
       <p class="muted">${guessing ? 'Você adivinha nesta rodada.' : nameOf(round.guesser) + ' adivinha nesta rodada.'}</p>`;
-    if (phase === 'note-questions') {
-      content += `<p>Envie uma pergunta ou um tema para <strong>${nameOf(round.recipient)}</strong>. Depois você responde à pergunta do jogo e à de outro participante.</p>
+    if (round.holder && phase === 'note-questions' && !asking) {
+      content += `${holder ? `<span class="note">${round.note}</span>` : ''}
+        <p>Do jogo · <strong>${escape(round.theme)}</strong></p>
+        <p role="status">${nameOf(round.asker)} está preparando a segunda pergunta. ${holder ? 'Depois, responda às duas com exemplos que valham sua nota.' : 'Você poderá palpitar depois das respostas.'}</p>`;
+    } else if (phase === 'note-questions') {
+      content += `${round.holder ? `<p>Do jogo · <strong>${escape(round.theme)}</strong></p><p>Escolha outra pergunta para ${nameOf(round.holder)}.</p>` : `<p>Envie uma pergunta ou um tema para <strong>${nameOf(round.recipient)}</strong>.</p>`}
         <form id="note-question-form">
           <label for="note-question">Sua pergunta</label>
           <input id="note-question" minlength="3" maxlength="160" placeholder="Ex.: Um jogo de PS2" value="${escape(noteQuestionDraft ?? round.ownQuestion ?? '')}" required>
@@ -2236,6 +2247,10 @@ function renderGame() {
           <p class="error" id="note-repeat-warning" role="status" hidden>Essa pergunta parece com uma que já saiu. Você pode editar o texto ou pedir outra sugestão.</p>
           <p class="muted" id="note-suggestion-status" role="status">${round.suggestions?.length ? '' : 'As sugestões dos temas escolhidos já foram usadas. Você pode escrever sua pergunta.'}</p>
         </form><p class="muted" id="note-question-count" aria-live="polite">${noteQuestionProgress(state)}</p>`;
+    } else if (round.holder && phase === 'clues' && !holder) {
+      content += `<p>Do jogo · <strong>${escape(round.theme)}</strong></p>
+        <p>De ${nameOf(round.asker)} · <strong>${escape(round.peerQuestion)}</strong></p>
+        <p id="clue-count" role="status">Aguardando as duas respostas de ${nameOf(round.holder)}.</p>`;
     } else if (phase === 'clues') {
       const submitted = round.clues.some(clue => clue.id === me);
       const own = round.clues.find(clue => clue.id === me);
@@ -2258,11 +2273,22 @@ function renderGame() {
       const shownClues = round.twoQuestions && phase === 'guess' ? round.clues.filter(clue => clue.id !== round.guesser) : round.clues;
       content += `<ul class="list clues">${shownClues.map(({ id, clue, peerClue }) => `<li><strong>${nameOf(id)}</strong>
         ${round.twoQuestions ? `<div><small>Do jogo · ${escape(round.theme)}</small><p>${escape(clue)}</p>
-          <small>Do grupo · ${escape(round.answerQuestions[id])}</small><p>${escape(peerClue)}</p></div>` : escape(clue)}</li>`).join('')}</ul>`;
-      if (phase === 'guess' && guessing) {
+          <small>${round.holder ? 'De ' + nameOf(round.asker) : 'Do grupo'} · ${escape(round.holder ? round.peerQuestion : round.answerQuestions[id])}</small><p>${escape(peerClue)}</p></div>` : escape(clue)}</li>`).join('')}</ul>`;
+      if (round.holder && phase === 'guess') {
+        content += `<p class="muted" role="status">${round.guessCount} de ${players.length - 1} palpites confirmados</p>
+          <p>${holder ? 'Sua nota é ' + round.note + '. Cada acerto exato vale +1 para você.' : round.ownGuess !== undefined
+            ? 'Seu palpite foi ' + round.ownGuess + '. Aguarde os demais.' : 'Escolha em segredo. Acertar vale 5 pontos. Cada número de diferença tira 1, até zero.'}</p>`;
+      }
+      if (phase === 'guess' && (round.holder ? !holder && round.ownGuess === undefined : guessing)) {
         content += `<div class="numbers" aria-label="Escolha seu palpite">${Array.from({ length: 11 }, (_, i) =>
           `<button class="secondary" data-number="${i}" aria-pressed="${selection === i}">${i}</button>`).join('')}</div>
           <div class="actions"><button class="primary" data-action="guess" ${selection === undefined ? 'disabled' : ''}>Confirmar palpite</button></div>`;
+      } else if (round.holder) {
+        if (phase === 'result') {
+          content += `<h3>Pontos da rodada</h3><ul class="list">${round.results.map(({id, guess, points}) =>
+            `<li><div><strong>${nameOf(id)}</strong><p>${id === round.holder ? 'Respostas · ' + points + (points === 1 ? ' acerto exato' : ' acertos exatos') : 'Palpite ' + guess + (guess === round.note ? ' · Acertou!' : ' · Diferença de ' + Math.abs(guess - round.note))}</p></div><strong>+${points}</strong></li>`).join('')}</ul>
+            ${owner ? `<button class="primary" data-action="next">${number === state.total ? 'Ver resultado final' : 'Próxima rodada'}</button>` : '<p class="muted">Aguardando o anfitrião avançar.</p>'}`;
+        }
       } else if (phase === 'guess') {
         content += `<p class="actions">Nota secreta: <strong>${round.note}</strong></p><p class="muted">Aguardando o palpite.</p>`;
       } else {

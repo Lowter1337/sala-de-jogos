@@ -127,7 +127,9 @@ function startRound(room) {
   const { prompt: theme, theme: category } = drawThemedCard(room, available, randomInt);
   room.used.add(theme);
   room.round = {
-    guesser: room.players[room.index % room.players.length].id,
+    holder: room.players[room.index % room.players.length].id,
+    asker: room.players[(room.index + 1) % room.players.length].id,
+    noteGuesses: new Map(),
     note: randomInt(11),
     theme, category,
     clues: new Map(),
@@ -253,10 +255,24 @@ function gameView(room, player) {
   if (common.game === 'linha-do-tempo') return { ...common, ...timelineView(room) };
   if (common.game === 'corrida-das-pistas') return { ...common, ...raceView(room, player) };
   if (common.game === 'top-5') return { ...common, ...top5View(room, player) };
-  const questionHistory = room.phase === 'note-questions' ? noteQuestionHistory(room) : undefined;
+  const questionHistory = room.phase === 'note-questions' && (!round.holder || round.asker === player.id)
+    ? noteQuestionHistory(room) : undefined;
+  const noteState = { ...common, categories: noteCategories, lengths: noteLengths, total: room.noteRounds ?? room.players.length };
+  if (round?.holder) {
+    const { holder, asker, theme, category, noteGuesses } = round;
+    return { ...noteState, round: {
+      holder, asker, theme, category, twoQuestions: true, recipient: holder, peerAuthor: asker,
+      note: revealed || player.id === holder ? round.note : undefined,
+      questionHistory, suggestions: questionHistory ? noteSuggestions(room, player, questionHistory) : undefined,
+      peerQuestion: round.questions.get(asker),
+      clues: Array.from(round.clues, ([id, clue]) => ({ id, clue, peerClue: round.peerClues.get(id) })),
+      guessCount: noteGuesses.size, ownGuess: noteGuesses.get(player.id),
+      results: revealed ? round.results : undefined,
+    } };
+  }
+  // Uma rodada salva antes da mudança ainda pode terminar no formato antigo.
   return {
-    ...common,
-    categories: noteCategories, lengths: noteLengths, total: room.noteRounds ?? room.players.length,
+    ...noteState,
     round: round && {
       guesser: round.guesser, theme: round.theme, category: round.category,
       note: revealed || player.id !== round.guesser ? round.note : undefined,
@@ -323,6 +339,9 @@ const scoreReasons = {
 
 function baseScoreParts(state, id, action, delta) {
   if (!delta) return [];
+  if (state.game === 'nota-secreta' && state.round?.holder === id) {
+    return [{ kind: 'Bônus', reason: 'Acertos exatos do grupo nas suas respostas', delta }];
+  }
   if (state.game === 'o-intruso' && action === 'intruder-explain') {
     return [{ kind: 'Bônus', reason: 'Regra do grupo identificada', delta }];
   }
@@ -512,13 +531,15 @@ function gameAct(room, player, data) {
       break;
     case 'note-question': {
       requireGame(room.phase === 'note-questions' && data.number === room.index + 1 && round.questions, 'A rodada não está aceitando perguntas.');
+      requireGame(!round.holder || player.id === round.asker, 'Só a pessoa escolhida pode fazer a pergunta.');
       const question = typeof data.question === 'string' ? data.question.trim() : '';
       requireGame(question.length >= 3 && question.length <= 160, 'Escreva uma pergunta ou um tema de 3 a 160 caracteres.');
       round.questions.set(player.id, question);
-      if (round.questions.size === room.players.length) room.phase = 'clues';
+      if (round.holder || round.questions.size === room.players.length) room.phase = 'clues';
       break;
     }
     case 'clue': {
+      requireGame(!round?.holder || player.id === round.holder, 'Só quem recebeu a nota pode responder.');
       requireGame(room.phase === 'clues' && data.number === room.index + 1 && (round.questions || player.id !== round.guesser), 'A rodada não está aceitando pistas.');
       const clue = typeof data.clue === 'string' ? data.clue.trim() : '';
       requireGame(clue.length && clue.length <= 160, 'Escreva uma pista de até 160 caracteres.');
@@ -528,12 +549,28 @@ function gameAct(room, player, data) {
         round.peerClues.set(player.id, peerClue);
       }
       round.clues.set(player.id, clue);
-      if (round.clues.size === room.players.length - (round.questions ? 0 : 1)) room.phase = 'guess';
+      if (round.holder || round.clues.size === room.players.length - (round.questions ? 0 : 1)) room.phase = 'guess';
       break;
     }
     case 'guess':
-      requireGame(room.phase === 'guess' && data.number === room.index + 1 && player.id === round.guesser, 'Ainda não é sua vez de palpitar.');
+      requireGame(room.phase === 'guess' && data.number === room.index + 1 &&
+        (round.holder ? player.id !== round.holder : player.id === round.guesser), 'Você não pode palpitar agora.');
       requireGame(Number.isInteger(data.guess) && data.guess >= 0 && data.guess <= 10, 'Escolha uma nota de 0 a 10.');
+      if (round.holder) {
+        requireGame(!round.noteGuesses.has(player.id), 'Você já confirmou seu palpite.');
+        round.noteGuesses.set(player.id, data.guess);
+        if (round.noteGuesses.size < room.players.length - 1) break;
+        // Só pontue na revelação para que o placar não dê pistas sobre a nota.
+        const exact = [...round.noteGuesses.values()].filter(n => n === round.note).length;
+        round.results = room.players.map(member => {
+          const guess = round.noteGuesses.get(member.id);
+          const points = member.id === round.holder ? exact : Math.max(0, 5 - Math.abs(round.note - guess));
+          member.score += points;
+          return { id: member.id, guess, points };
+        });
+        room.phase = 'result';
+        break;
+      }
       round.guess = data.guess;
       round.points = Math.max(0, 5 - Math.abs(round.note - round.guess));
       player.score += round.points;

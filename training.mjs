@@ -52,8 +52,7 @@ export function startPractice(room, human, options = {}) {
   const round = room.round;
   switch (room.game) {
     case 'nota-secreta':
-      Object.assign(round, { theme: 'Uma comida de festa', note: 8 });
-      practiceDo(room, bot, 'note-question', { question: 'Um doce de aniversário' });
+      Object.assign(round, { theme: 'Uma comida de festa', note: 8, holder: bot.id, asker: human.id });
       break;
     case 'quem-sou-eu':
       Object.assign(round, { theme: 'Animais', secret: 'Capivara' });
@@ -177,12 +176,12 @@ function practiceBotStep(room, human) {
       return play(player, 'distort-submit', { value });
     }
     case 'note-questions': {
-      const author = bots.find(member => !round.questions.has(member.id));
+      const author = bots.find(member => round.holder ? member.id === round.asker : !round.questions.has(member.id));
       return author && play(author, 'note-question', { question: 'Um doce de aniversário' });
     }
     case 'clues': {
       if (room.game === 'nota-secreta' && round.questions) {
-        const author = bots.find(member => !round.clues.has(member.id));
+        const author = bots.find(member => round.holder ? member.id === round.holder : !round.clues.has(member.id));
         if (!author) return false;
         const question = (round.questions.get(human.id) ?? '').toLowerCase();
         const examples = [
