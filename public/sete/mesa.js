@@ -190,9 +190,10 @@ export async function mountMap(box,pick,canWalk,walk,describe){
         const ax=x-a.x-t*u,ay=y-a.y-t*v;
         distance=Math.min(distance,Math.sqrt(ax*ax+ay*ay));
       }
-      const level=clamp((distance-29)/19,0,1);
+      const valley=Math.min(...[[1075,379,54],[412,600,41],[1260,194,38]].map(([a,b,r])=>clamp((Math.hypot(x-a,y-b)-r)/18,0,1)));
+      const level=valley*clamp((distance-29)/19,0,1);
       const edge=clamp(Math.min(x+40,y+35,1300-x,885-y)/24,0,1);
-      return {distance,height:level*edge*clamp((bank(x,y)-27)/14,0,1)*(10+5*Math.sin(x/15)*Math.cos(y/19)+5*Math.sin((x+y)/13))};
+      return {distance,height:level*edge*clamp((bank(x,y)-27)/14,0,1)*(26+11*Math.sin(x/36)*Math.cos(y/29)+9*Math.sin((x+y)/33))};
     }
     for(let i=0;i<vertices.count;i++){
       vertices.setZ(i,ground(vertices.getX(i)+630,425-vertices.getY(i)).height);

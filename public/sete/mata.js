@@ -71,7 +71,7 @@ function trees(scene,ground,time,sites){
     dummy.rotation.set(0,az,lean,'YXZ');dummy.updateMatrix();
     batch.push([dummy.matrix.clone(),new T.Color(c)]);
   }
-  for(let i=0;i<2800;i++){
+  for(let i=0;i<7800;i++){
     let x=-24+rand()*1308,z=-19+rand()*888;
     const rim=i<320;
     if(rim){
@@ -80,11 +80,11 @@ function trees(scene,ground,time,sites){
     }
     const h=(rim?30:17)+rand()*(rim?32:34),w=h*.42;
     const {height:y,distance}=ground(x,z);
-    if(bank(x,z)<15+w*.65||distance<27+w||ground(x,z-(h+y)*.78).distance<29+w||
-      sites.some(([u,v])=>Math.hypot(x-u,z-v)<59+w)||
+    if([[1075,379,61],[412,600,43],[1260,194,39],[193,222,15],[748,348,25]].some(([a,b,r])=>Math.hypot(x-a,z-b)<r+w)||bank(x,z)<15+w*.65||distance<26+w||ground(x,z-(h+y)*.78).distance<26+w||
+      sites.some(([u,v])=>Math.hypot(x-u,z-v)<32+w)||
       centers.some(([u,v,r])=>Math.hypot(x-u,z-v)<(w+r)*.86))continue;
     centers.push([x,z,w]);
-    const palm=rand()<.24;
+    const palm=rand()<.42;
     place(wood,0x744123,x,y+h*.34-5,z,h*.071,h*.76+10,h*.071);
     if(palm){
       for(let j=0;j<9;j++){
@@ -141,12 +141,13 @@ function batch(scene,n,lit){
 }
 
 export function forest(scene,H,links,ground){
-  const time={value:0},sites=[[430,570],[750,340],[1050,350],[1181,640],[85,821]];
+  const time={value:0},sites=[[432,523],[815,308],[1104,477],[1181,640],[85,821]];
   rivers(scene,H,links,time);trees(scene,ground,time,sites);
+  const vista=landscape(scene,ground);
   const animals=batch(scene,180,true),{origin,piece}=animals;
   const trail=batch(scene,100,false);
   function wildlife(t){
-    time.value=t;
+    time.value=t;vista(t);
     for(const [i,[x,z]] of sites.entries()){
       const phase=t*.45+i*3;
       for(let j=0;j<2;j++){
@@ -212,4 +213,87 @@ export function forest(scene,H,links,ground){
     }
   }
   return {wildlife,animate,finish:trail.flush};
+}
+
+
+// Encostas e nascentes em clareiras, fora das trilhas.
+function landscape(scene,ground){
+  let seed=743;
+  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const stone=[],box=[],mist=[],moss=[],p=new T.Object3D();
+  function put(group,c,x,y,z,w,h,d,a=0,b=0){
+    p.position.set(x,y,z);p.scale.set(w,h,d);p.rotation.set(b,a,0,'YXZ');p.updateMatrix();
+    group.push([p.matrix.clone(),new T.Color(c)]);
+  }
+  const falls=[[1075,379,1],[412,600,.74],[1260,194,.71]];
+  for(const [x,z,s] of falls){
+    const piece=(g,c,u,v,q,w,h,d,a,b)=>put(g,c,x+s*u,s*v,z+s*q,s*w,s*h,s*d,a,b);
+    for(let j=0;j<36;j++){
+      const a=j*2.4,r=33+rnd()*19,u=cos(a)*r,q=sin(a)*r*.65;
+      const h=q<0?42+rnd()*30:2+rnd()*4;
+      piece(stone,[0x404548,0x6c6960,0x485653,0x384547][j%4],u,h*.46,q,11+rnd()*11,h*.68,16,a);
+      if(q<0||Math.abs(u)>28)piece(moss,j%2?0x51842f:0x387338,u,h*1.07,q,13,5,13,a);
+    }
+    for(let i=0;i<4;i++)piece(stone,[0x14464b,0x096567,0x0a9491,0x39b6ac][i],0,7+i*.7,17,49-i*7,3,27-i*4);
+    for(let j=-6;j<=6;j++){
+      const h=68-6*Math.abs(j)*.3+3*cos(j*4);
+      piece(stone,0x34423e,j*3,30,-5,10,h*.63,10);
+      piece(box,[0x9cf9ee,0x55d5e2,0x219eb9,0x8fedff][(j+6)%4],j*3,h/2+4,6+2*cos(j),4.3,h,6.3,0,-.23);
+      piece(mist,0xeaffff,j*3,8,15+sin(j)*4,7,3,6);
+      piece(mist,0xbfffff,j*3,h+3,-2,4,2,5);
+    }
+  }
+  // Semente própria para manter a distribuição da vegetação.
+  seed=4058964927;
+  for(let i=0;i<8800;i++){
+    const x=rnd()*1320-30,z=rnd()*900-25,{distance,height:y}=ground(x,z);
+    if(Math.hypot(x-193,z-222)<15||distance<26||bank(x,z)<16||falls.some(([u,v,s])=>Math.hypot(u-x,v-z)<s*51))continue;
+    const r=Math.min(distance-16,4+rnd()*10);
+    if(ground(x,z-(y+r)*.79).distance<r+22)continue;
+    const dark=x>830&&z>180&&z<600;
+    put(stone,0x14392a,x,y-4,z,r,r*.75,r);
+    for(let j=0;j<5;j++){
+      const a=j*2.4+x;
+      put(moss,(dark?[0x234754,0x27736a,0x437576,0x485974,0x62a07b]:[0x0b4e34,0x22622e,0x428233,0x74a837,0x397839])[j],x+sin(a)*r*.46,y+r*.42,z+cos(a)*r*.46,r*.32,r*.19,r*.7,a,-.58);
+    }
+    if(rnd()<.11)put(mist,dark?0xbca0ff:0xffb632,x,y+r,z,2,2,2);
+  }
+  for(const [list,geo,mat] of [[stone,new T.IcosahedronGeometry(1),new T.MeshLambertMaterial()],[box,new T.BoxGeometry(),new T.MeshLambertMaterial()],[mist,new T.IcosahedronGeometry(1),new T.MeshBasicMaterial()],[moss,new T.OctahedronGeometry(),new T.MeshLambertMaterial()]]){
+    const m=new T.InstancedMesh(geo,mat,list.length);
+    list.forEach(([pose,c],i)=>{m.setMatrixAt(i,pose);m.setColorAt(i,c)});scene.add(m);
+  }
+  const drops=batch(scene,370,false);
+  return t=>{
+    for(const [x,z,s] of falls){
+      drops.origin(x,0,z,0,s);
+      for(let i=0;i<77;i++){
+        const u=(i*.618+t*(.94+.11*sin(i)))%1;
+        if(i<45)drops.piece(i%2?0xe2fffc:0x57d9ff,17*sin(i*34),64-55*u*u,4+14*u,.8,2+4*u,1.35);
+        else drops.piece(0xcfffff,sin(i*14)*(15+11*u),8+10*sin(u*PI),13+16*u,1.6-u);
+      }
+    }
+    // Boitatá, a serpente de olhos luminosos.
+    drops.origin(748,ground(748,348).height+8,348);
+    for(let i=0;i<38;i++){
+      const u=i/37,x=-31+60*u,z=16*sin(u*8+t*1.4),y=6+23*u**5+3*cos(t+u*7);
+      drops.piece(0xd3310c,x,y,z,2+5*u);
+      drops.piece(i%3?0xff9b15:0xffe167,x,y+3+4*u,z,1+3*u,4+3*sin(i+t*5),2);
+      if(i===37){
+        drops.piece(0xe75017,x+3,y,z,11,7,8);
+        for(const q of [-1,1])drops.piece(0xfff9ae,x+6,y+4,z+q*6,2.4);
+      }
+    }
+    // Curupira behind a thicket, red hair and backward feet.
+    drops.origin(193,ground(193,222).height,222,-.4);
+    for(const q of [-1,1]){
+      drops.piece(0xad5021,q*4,7,0,3,8,3);
+      drops.piece(0xbe6829,q*4,2,-3,3,2,6);
+      drops.piece(0xd97935,q*8,20,0,3,8,3,q*.3);
+    }
+    drops.piece(0xc77436,0,20,0,8,9,6);drops.piece(0x51a02e,0,14,0,10,5,8);
+    drops.piece(0xe88940,0,31,0,10,10,9);
+    for(const q of [-1,1])drops.piece(0x211410,q*4,32,8,1.8,2.5,1.8);
+    for(let j=-3;j<=3;j++)drops.piece(j%2?0xff5a08:0xd92409,j*3,41,0,4,11-Math.abs(j)+sin(t*3+j),6,-j*.17);
+    drops.flush();
+  };
 }
