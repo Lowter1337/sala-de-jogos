@@ -5,6 +5,23 @@ const errorBox = byId('error');
 const gameKey = document.body.dataset.game ?? 'nota-secreta';
 const cover = document.querySelector('.game-illustration')?.getAttribute('src');
 salaSetupGuide(gameKey, cover);
+const ruleBook = byId('rules');
+const ruleHeading = ruleBook.querySelector('h2');
+const ruleClose = ruleBook.querySelector('form[method="dialog"]');
+if (ruleHeading && ruleClose) {
+  const bar = document.createElement('div');
+  bar.className = 'rule-bar';
+  ruleHeading.id ||= 'rules-title';
+  ruleBook.setAttribute('aria-labelledby', ruleHeading.id);
+  bar.append(ruleHeading, ruleClose);
+  ruleBook.prepend(bar);
+  ruleClose.querySelector('button').autofocus = true;
+}
+const sending = document.createElement('p');
+sending.className = 'move-progress';
+sending.setAttribute('role', 'status');
+sending.hidden = true;
+game.after(sending);
 salaSetupDepth(gameKey);
 salaSetupTurnNotice(game);
 if (!['desenha-e-distorce', 'noite-de-jogos', 'operacao-gambiarra', 'feira-da-madrugada', 'arquivo-de-alibis', 'mesa-dos-oito-naipes'].includes(gameKey)) salaSetupMatchNarration(gameKey);
@@ -73,16 +90,38 @@ let session;
 let reconnecting = false;
 let retryAt = 0;
 let retryDelay = 1200;
-const connectionNotice = document.createElement('p');
+let connectionTimer;
+let actionUncertain = false;
+const connectionNotice = document.createElement('div');
 connectionNotice.className = 'connection-notice';
-connectionNotice.setAttribute('role', 'status');
+connectionNotice.innerHTML = '<span role="status"></span><button type="button">Tentar agora</button>';
+const connectionText = connectionNotice.querySelector('span');
+const connectionRetry = connectionNotice.querySelector('button');
+connectionRetry.onclick = () => {
+  if(!reconnecting) { connectionNotice.hidden = true; return; }
+  retryAt = 0;
+  connectionRetry.disabled = true;
+  void poll().finally(() => { connectionRetry.disabled = false; });
+};
 connectionNotice.hidden = true;
 home.before(connectionNotice);
 
 function setReconnecting(pending) {
+  clearTimeout(connectionTimer);
+  const recovered = reconnecting && !pending && session && state;
   reconnecting = pending;
-  connectionNotice.hidden = !pending;
-  connectionNotice.textContent = pending ? 'Reconectando à partida…' : '';
+  connectionNotice.hidden = !pending && !recovered;
+  connectionNotice.classList.toggle('recovered', Boolean(recovered));
+  connectionRetry.hidden = pending && navigator.onLine === false;
+  connectionRetry.textContent = pending ? 'Tentar agora' : 'Fechar';
+  if (pending) {
+    const status = navigator.onLine === false ? 'Sem internet. A partida será atualizada quando a conexão voltar.' : 'Reconectando à partida…';
+    connectionText.textContent = status + (actionUncertain ? ' A última jogada está sem confirmação.' : '');
+  } else {
+    connectionText.textContent = actionUncertain ? 'Conexão restabelecida. Confira a última jogada antes de repetir.' : 'Conexão restabelecida.';
+    if (recovered) connectionTimer = setTimeout(() => { connectionNotice.hidden = true; }, actionUncertain ? 8000 : 3200);
+    actionUncertain = false;
+  }
   if (!busy) byId('entry-submit').disabled = pending && !state;
 }
 
@@ -156,7 +195,10 @@ function setMode(next) {
   showError();
 }
 
-byId('rules-button').onclick = () => byId('rules').showModal();
+byId('rules-button').onclick = () => {
+  ruleBook.showModal();
+  ruleBook.scrollTop = 0;
+};
 if (atlasGame) byId('rules').addEventListener('close', () => byId('rules').querySelector('video')?.pause());
 byId('create-tab').onclick = () => setMode('create');
 byId('join-tab').onclick = () => setMode('join');
@@ -243,11 +285,19 @@ function escape(value) {
 const practicePanel = document.createElement('aside');
 practicePanel.className = 'practice-panel';
 practicePanel.hidden = true;
-practicePanel.innerHTML = '<div class="practice-copy"><strong data-practice-heading>Modo treino</strong><p role="status"></p></div><div class="practice-actions"><button class="secondary" type="button" data-practice-jump hidden>Ir ao controle</button><button class="secondary" type="button" data-practice-audio aria-pressed="true">Narração ligada</button><button class="secondary" type="button" data-practice-replay hidden>Treinar de novo</button><a class="text-button" href="/' + gameKey + '">Sair do treino</a></div>';
+practicePanel.innerHTML = '<div class="practice-copy"><strong data-practice-heading>Modo treino</strong><p role="status"></p></div><div class="practice-actions"><button class="secondary" type="button" data-practice-jump hidden>Ir à jogada</button><button class="secondary" type="button" data-practice-audio aria-pressed="true">Narração ligada</button><button class="secondary" type="button" data-practice-replay hidden>Treinar de novo</button><a class="text-button" href="/' + gameKey + '">Sair do treino</a></div>';
 game.before(practicePanel);
 const practiceStartButton = document.createElement('button');
 practiceStartButton.className = 'secondary practice-start';
 practiceStartButton.type = 'button';
+practiceStartButton.id = 'treino';
+if (!nightHub && location.hash === '#treino') {
+  window.addEventListener('load', () => {
+    if (home.hidden) return;
+    practiceStartButton.focus();
+    practiceStartButton.scrollIntoView({ block: 'center' });
+  }, { once:true });
+}
 practiceStartButton.textContent = 'Treinar sozinho';
 if (!nightHub) byId('entry-form').after(practiceStartButton);
 let practiceAudioEnabled = localStorage.getItem('sala:practice-audio') !== 'off';
@@ -396,7 +446,9 @@ practiceStartButton.onclick = openPractice;
 practicePanel.querySelector('[data-practice-jump]').onclick = () => {
   const target = [...game.querySelectorAll('.practice-target')].find(element => element.getClientRects().length);
   target?.scrollIntoView({ block: 'center' });
-  target?.focus({ preventScroll: true });
+  const control = target?.matches('button,input,select,textarea,a') ? target :
+    target?.querySelector('input:not(:disabled),button:not(:disabled),select:not(:disabled),textarea:not(:disabled)');
+  control?.focus({ preventScroll: true });
 };
 practicePanel.querySelector('[data-practice-replay]').onclick = openPractice;
 practicePanel.querySelector('[data-practice-audio]').onclick = () => {
@@ -619,7 +671,6 @@ function showPracticeHint() {
   practicePanel.querySelector('[data-practice-heading]').textContent = guided
     ? state.practice.done ? 'Treino concluído' : cityGuided ? 'Modo treino · Ciclo ' + state.city.day + ' de ' + state.practice.cityCycles : 'Modo treino · Etapa ' + (state.practice.step + 1) + ' de ' + steps
     : state.practice.atlasFree ? 'Modo livre com bots' : 'Modo treino';
-  practicePanel.querySelector('[data-practice-jump]').hidden = !guided || !target;
   const audioToggle = practicePanel.querySelector('[data-practice-audio]');
   audioToggle.hidden = relicGuided || eightGame;
   audioToggle.textContent = practiceAudioEnabled ? 'Narração ligada' : 'Narração desligada';
@@ -633,6 +684,20 @@ function showPracticeHint() {
   if (state.practice.done) {
     for (const element of game.querySelectorAll('[data-action="next"], [data-action="reset"], [data-atlas-action], [data-city-action], [data-archive-room], [data-archive-choice], [data-action^="archive-"]')) {
       element.disabled = true;
+    }
+  }
+  practicePanel.querySelector('[data-practice-jump]').hidden = state.practice.done ||
+    ![...game.querySelectorAll('.practice-target')].some(element => element.getClientRects().length);
+  if (state.practice.done && !game.querySelector('[data-repeat-training]')) {
+    const next = game.querySelector('[data-action="next"],[data-action="reset"]');
+    if (next) {
+      const replay = document.createElement('button');
+      replay.className = 'primary';
+      replay.type = 'button';
+      replay.dataset.repeatTraining = '';
+      replay.textContent = 'Treinar de novo';
+      replay.onclick = openPractice;
+      next.replaceWith(replay);
     }
   }
   const key = state.code + ':' + (state.practice.cityCycles ? state.number : state.practice.step ?? '') + ':' + tip;
@@ -668,7 +733,7 @@ function update(next) {
     byId('note-question-count').textContent = noteQuestionProgress(next);
     return;
   }
-  if (state?.phase === 'clues' && next.phase === 'clues' && state.number === next.number && !next.round?.holder) {
+  if (state?.code === next.code && state?.phase === 'clues' && next.phase === 'clues' && state.number === next.number && !next.round?.holder) {
     const ownClue = snapshot => snapshot.round.clues.find(clue => clue.id === snapshot.me);
     if (ownClue(state)?.clue === ownClue(next)?.clue && ownClue(state)?.peerClue === ownClue(next)?.peerClue) {
       state = next;
@@ -676,7 +741,7 @@ function update(next) {
       return;
     }
   }
-  if (!state || state.phase !== next.phase || state.number !== next.number) {
+  if (!state || state.code !== next.code || state.phase !== next.phase || state.number !== next.number) {
     selection = undefined;
     draft = undefined;
     notePeerDraft = undefined;
@@ -1109,6 +1174,45 @@ function savedThemeKit() {
     return Array.isArray(data) ? roomThemeOptions().filter(name => data.includes(name)) : [];
   } catch { return []; }
 }
+function themeFinder(id, label) {
+  return `<div class="theme-finder">
+    <input type="search" autocomplete="off" id="${id}" aria-label="${label}" placeholder="Buscar tema" enterkeyhint="search">
+    <button class="secondary" type="button" hidden>Limpar busca</button>
+    <small role="status"></small></div>`;
+}
+
+function mountThemeFinders(previous) {
+  for (const box of game.querySelectorAll('.theme-finder')) {
+    const field = box.querySelector('input');
+    const reset = box.querySelector('button');
+    const status = box.querySelector('small');
+    const choices = [...box.nextElementSibling.querySelectorAll('input')];
+    const normalize = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const filter = () => {
+      const term = normalize(field.value);
+      let found = 0;
+      for (const choice of choices) {
+        const visible = normalize(choice.value).includes(term);
+        choice.closest('label').hidden = !visible;
+        if (visible) found++;
+      }
+      reset.hidden = !field.value;
+      status.textContent = !term ? '' : !found ? 'Nenhum tema encontrado. Tente outro nome.' :
+        found + (found === 1 ? ' tema encontrado' : ' temas encontrados') + ' · A busca mantém suas marcações.';
+    };
+    field.oninput = filter;
+    field.onkeydown = e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        choices.find(choice => !choice.closest('label').hidden)?.focus();
+      }
+    };
+    reset.onclick = () => { field.value = ''; filter(); field.focus(); };
+    field.value = previous.get(field.id) || '';
+    filter();
+  }
+}
+
 function themeSettings() {
   const categories = roomThemeOptions();
 
@@ -1121,6 +1225,7 @@ function themeSettings() {
       <button class="text-button" type="button" data-open-kit ${savedThemeKit().length ? '' : 'hidden'}>Usar meus temas</button>
     </div>
     <span id="kit-status" role="status"></span>
+    ${themeFinder('theme-search','Buscar nos temas da partida')}
     <div class="theme-options">${categories.map(theme => {
       const art = themeArt(theme);
       return `<label class="theme-option">
@@ -1144,6 +1249,7 @@ function lobbyThemeBallot(owner) {
       <span>${selected.length ? selected.map(escape).join(' · ') : 'Nenhum tema marcado ainda.'}</span></p>
     <form id="theme-ballot-form">
       <p class="muted">Marque os temas que você quer jogar e salve seus votos.</p>
+      ${themeFinder('vote-search','Buscar temas para votar')}
       <div class="theme-options">${roomThemeOptions().map(theme => `<label class="theme-option">
         <input type="checkbox" data-theme-vote value="${escape(theme)}" ${choices.has(theme) ? 'checked' : ''}>
         <span>${escape(theme)}${selectedNames.has(theme) ? '<small>Selecionado</small>' : ''}</span>
@@ -1183,7 +1289,11 @@ function refreshRoundClock() {
   const now = serverClock ? serverClock.time + performance.now() - serverClock.receivedAt : Date.now();
   const seconds = Math.max(0, Math.ceil((state.round.deadline - now) / 1000));
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-  if (clock.textContent !== time) clock.textContent = time;
+  if (clock.textContent !== time) {
+    clock.textContent = time;
+    clock.setAttribute('aria-label', 'Tempo restante · ' + seconds + (seconds === 1 ? ' segundo' : ' segundos'));
+    clock.dateTime = 'PT' + seconds + 'S';
+  }
   if (state.round.preparing && seconds === 0) poll();
   clock.classList.toggle('clock-ending', seconds <= 10);
 }
@@ -1269,7 +1379,9 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid, point
       content += `<form id="duel-bid-form">
         <label for="duel-count">Quantos itens você consegue citar?</label>
         <div class="duel-input-row">
+          <button type="button" class="secondary" data-bid-step="-1" aria-label="Reduzir lance" disabled>−</button>
           <input id="duel-count" type="number" inputmode="numeric" min="${minimum}" ${maxBid === undefined ? '' : `max="${maxBid}"`} step="1" value="${minimum}" required>
+          <button type="button" class="secondary" data-bid-step="1" aria-label="Aumentar lance" ${minimum === maxBid ? 'disabled' : ''}>+</button>
           <button class="primary">Dar lance</button>
         </div>
         <p class="error" id="word-feedback" role="status" hidden></p>
@@ -1283,9 +1395,9 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid, point
     ? `<p class="muted">${nameOf(last.player)} venceu o leilão e precisa ${goal}. Se não cumprir, o ponto vai para ${nameOf(round.challenger)}.</p>`
     : `<p class="muted">${nameOf(round.challenger)} desafiou ${nameOf(last.player)} a ${goal}.</p>`;
   if (round.preparing) return content + '<p>Prepare-se. A lista abre após os cinco segundos.</p>';
-  if (listing) content += `<p class="duel-progress" aria-live="polite">${round.listed} de ${last.count} itens</p>`;
+  if (listing) content += `<div class="duel-progress" aria-live="polite"><span>${round.listed} de ${last.count} ${last.count === 1 ? 'item' : 'itens'}</span><progress aria-label="Lista preenchida" value="${round.listed}" max="${last.count}"></progress></div>`;
   if (round.items?.length) {
-    content += `<ol class="duel-items">${round.items.map(item => `<li>${escape(item)}</li>`).join('')}</ol>`;
+    content += `<ol class="duel-items${listing ? ' duel-live' : ''}" ${listing ? 'reversed aria-label="Itens mais recentes primeiro"' : ''}>${(listing ? [...round.items].reverse() : round.items).map(item => `<li>${escape(item)}</li>`).join('')}</ol>`;
   }
   if (listing) {
     if (!bidder) return content + '<p class="muted">Aguarde a lista ficar pronta.</p>';
@@ -1295,7 +1407,7 @@ function duvidoContent({ phase, me, number, total, round, players, maxBid, point
       <input id="clue" maxlength="72" enterkeyhint="send" value="${escape(draft ?? '')}" required>
       <p class="error" id="word-feedback" role="status" hidden></p>
       <button class="primary">Adicionar item</button>
-    </form><button class="text-button" data-action="duel-giveup">Desistir</button>`;
+    </form><details class="duel-exit"><summary>Desistir</summary><p>Isso encerra a tentativa. O adversário ganha ${points} ${points === 1 ? 'ponto' : 'pontos'}.</p><button class="secondary" data-action="duel-giveup">Confirmar desistência</button></details>`;
   }
   if (phase === 'duel-vote') {
     const canVote = !bidder && !round.ownVote;
@@ -1411,6 +1523,8 @@ function limitContent({ phase, me, number, total, players, round }, owner, nameO
     </div><p class="limit-headline">${headline}</p>
     <ul class="limit-lousas" aria-label="Lousas reveladas">${sorted.map(({ id, value, bust, winner }) => `<li>
       <span>${nameOf(id)}${id === me ? ' (você)' : ''}</span><strong>${limitNumber.format(value)}</strong>
+      <span class="limit-gap">${value === round.target ? 'Na mosca!' :
+        limitNumber.format(Math.abs(round.target - value)) + ' ' + (bust ? 'acima' : 'abaixo')}</span>
       <small class="${bust ? 'limit-bust' : winner ? 'limit-win' : ''}">${bust ? 'Estourou' : winner ? '+1 ponto' : 'Dentro do limite'}</small>
     </li>`).join('')}</ul>`;
   return content + `<div class="actions">${owner
@@ -1421,7 +1535,7 @@ function limitContent({ phase, me, number, total, players, round }, owner, nameO
 function guessChoices(options) {
   if (!options?.length) return '';
   return `<fieldset class="guess-choices">
-    <legend>Escolha uma opção ou escreva abaixo</legend>
+    <legend>Toque para preencher ou digite seu palpite</legend>
     <div>${options.map(option => `<button type="button" class="secondary" data-guess-choice="${escape(option)}"
       aria-pressed="${draft === option}">${escape(option)}</button>`).join('')}</div>
   </fieldset>`;
@@ -1449,8 +1563,8 @@ function top5Content({ phase, number, total, round, teams, rankingMode }, owner,
     </form>` + progress;
   }
   const hits = round.rows.filter(row => row.guessed).length;
-  content += `<div class="top5-status"><strong>${hits} de 5 acertos</strong><strong>${round.misses} de 2 erros</strong></div>
-    <ol class="top5-board" aria-label="Painel das cinco respostas">${round.rows.map(({ place, label, guessed, votes }) => `<li class="${guessed ? 'top5-hit' : ''}">
+  content += `<div class="top5-status"><strong>${hits} de 5 acertos</strong><strong class="${round.misses ? 'top5-warning' : ''}">${round.misses === 1 ? '1 erro · última chance' : round.misses + ' de 2 erros'}</strong></div>
+    <ol class="top5-board ${!revealed && !hits ? 'top5-covered' : ''}" aria-label="Painel das cinco respostas">${round.rows.map(({ place, label, guessed, votes }) => `<li class="${guessed ? 'top5-hit' : ''}">
       <span class="top5-place">${place}</span><strong>${label ? escape(label) : 'Resposta escondida'}</strong>
       ${votes !== undefined ? `<small>${votes} ${votes === 1 ? 'voto' : 'votos'}</small>` : ''}
       ${guessed ? '<small class="top5-point">+1 ponto</small>' : ''}</li>`).join('')}</ol>`;
@@ -1565,6 +1679,8 @@ function raceContent({ phase, number, players, round, goal }, owner, nameOf) {
   const points = round.clueCount - round.stage + 1;
   let content = `<p class="eyebrow">Carta ${number} · ${escape(round.theme)}</p>
     <h2>${phase === 'result' ? escape(round.answer) : 'Que resposta encaixa?'}</h2>
+    ${phase !== 'result' ? `<div class="clue-meter"><span>Pista ${round.stage} de ${round.clueCount}</span>
+      <strong>Vale ${points} ${points===1?'casa':'casas'}</strong></div>` : ''}
     <ol class="race-clues">${round.clues.map(clue => `<li>${escape(clue)}</li>`).join('')}</ol>
     <p class="error" id="word-feedback" role="status" hidden></p>`;
   if (phase === 'result') {
@@ -1582,13 +1698,13 @@ function raceContent({ phase, number, players, round, goal }, owner, nameOf) {
       content += '<p class="race-status">Sua decisão foi registrada.</p>';
     } else {
       content += `<form id="race-form">${guessChoices(round.options)}
-        <label for="clue">Seu palpite secreto · vale ${points} ${points === 1 ? 'casa' : 'casas'}</label>
+        <label for="clue">Seu palpite secreto</label>
         <input id="clue" maxlength="100" value="${escape(draft ?? '')}" required autocomplete="off">
         <div class="actions"><button class="primary">Palpitar</button>
           <button type="button" class="secondary" data-action="race-pass">Passar</button></div>
       </form>`;
     }
-    content += `<p class="muted" aria-live="polite">Pista ${round.stage} de ${round.clueCount} · Faltam ${round.waiting} ${round.waiting === 1 ? 'jogador' : 'jogadores'} decidir.</p>`;
+    content += `<p class="muted" aria-live="polite">${round.waiting === 1 ? 'Falta 1 jogador decidir.' : 'Faltam ' + round.waiting + ' jogadores decidirem.'}</p>`;
   }
   return content + raceBoard(players, goal);
 }
@@ -1608,6 +1724,16 @@ function timelineTrack(board, active, latest) {
     </article>`).join('')}${slot(board.length)}</div>`;
 }
 
+function positionTimelineConfirm() {
+  const choice = game.querySelector('[data-timeline-slot][aria-pressed="true"]');
+  const confirm = game.querySelector('.timeline-confirm');
+  if (!choice || !confirm) return;
+  choice.after(confirm);
+  const button = confirm.querySelector('button');
+  button.disabled = false;
+  button.textContent = 'Confirmar · ' + choice.textContent;
+}
+
 function timelineContent({ phase, number, total, me, round, board, timelinePage }, owner, nameOf) {
   const revealed = phase === 'result';
   const playing = !revealed && me === round.turn;
@@ -1623,9 +1749,25 @@ function timelineContent({ phase, number, total, me, round, board, timelinePage 
   return story + page + timelineTrack(board, playing, revealed ? round.event : undefined) + actions;
 }
 
+function showVoteChoice() {
+  const confirm = game.querySelector('[data-action="spy-vote"],[data-action="truth-vote"],[data-action="vote"]');
+  const selected = game.querySelector('[data-suspect][aria-pressed=true],[data-truth-choice][aria-pressed=true],[data-number][aria-pressed=true]');
+  if (!confirm || !selected || confirm.disabled) return;
+  let chosen = game.querySelector('.vote-preview');
+  if (!chosen) {
+    chosen = document.createElement('p');
+    chosen.className = 'vote-preview';
+    chosen.setAttribute('role','status');
+    confirm.before(chosen);
+  }
+  chosen.textContent = 'Seu voto · ' + (selected.hasAttribute('data-truth-choice')
+    ? 'Afirmação ' + (Number(selected.dataset.truthChoice) + 1)
+    : selected.textContent.trim());
+}
+
 function intruderChoices(options, action, selected) {
-  return `<div class="intruder-options">${options.map((option, index) =>
-    `<button class="secondary" data-intruder-choice="${index}" aria-pressed="${selected === index}">${escape(option)}</button>`).join('')}</div>
+  return `<div class="intruder-options" role="group" aria-label="Escolha uma opção">${options.map((option, index) =>
+    `<button class="secondary" data-intruder-choice="${index}" aria-pressed="${selected === index}"><span class="option-index">${index + 1}</span>${escape(option)}</button>`).join('')}</div>
     <div class="actions"><button class="primary" data-action="${action}" ${selected === undefined ? 'disabled' : ''}>Confirmar escolha</button></div>`;
 }
 
@@ -1725,8 +1867,10 @@ function archiveHUD(archive, players, me, number, owner, finished, nameOf) {
     <p>${escape(mission.description)}</p>
     ${state.practice?.step === 0 ? '<button class="primary" type="button" data-action="practice-mission">Li a missão</button>' : ''}
     <dl class="archive-progress">
-      <div><dt>Documentos</dt><dd>${Math.min(mission.documents, mission.documentTarget)} / ${mission.documentTarget}</dd></div>
-      <div><dt>${escape(mission.label)}</dt><dd>${Math.min(mission.value, mission.target)} / ${mission.target}</dd></div>
+      <div><dt>Documentos</dt><dd>${Math.min(mission.documents, mission.documentTarget)} / ${mission.documentTarget}
+        <progress aria-label="Documentos reunidos" value="${mission.documents}" max="${mission.documentTarget}"></progress></dd></div>
+      <div><dt>${escape(mission.label)}</dt><dd>${Math.min(mission.value, mission.target)} / ${mission.target}
+        <progress aria-label="${escape(mission.label)}" value="${mission.value}" max="${mission.target}"></progress></dd></div>
     </dl>
     ${collection.length ? `<div class="archive-collection">${collection.map(({ answer, theme, roomName }) =>
       `<div><strong>${escape(answer)}</strong><small>${escape(theme)} · ${escape(roomName)}</small></div>`).join('')}</div>` : ''}
@@ -1837,6 +1981,31 @@ nightPanel.className = 'night-panel';
 nightPanel.hidden = true;
 game.before(nightPanel);
 let nightPicker;
+let nightSuggestion;
+function nightSuggestionScope({code, night, players}) {
+  return JSON.stringify([code, players.length, night.queue, night.revision]);
+}
+function suggestNight({night, players}) {
+  const count = Math.max(2, players.length);
+  const pool = Object.keys(night.games).filter(key => {
+    const info = night.games[key];
+    return key !== 'atlas-dos-vinculos' && count >= info.min && count <= info.max &&
+      (!info.even || count % 2 === 0) && !night.queue.includes(key);
+  });
+  const picks = [];
+  while (pool.length && picks.length < Math.min(3, night.maxGames - night.queue.length)) {
+    const [key] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+    picks.push(key);
+  }
+  return picks;
+}
+function nightThumbnail(key) {
+  if (key === 'atlas-dos-vinculos') return '';
+  return '<img width="64" height="48" alt="" src="/midia/jogos/mini-mesa-' + escape(key) + '.webp">';
+}
+function nightRange(info) {
+  return info.even ? 'grupos pares de ' + info.min + ' a ' + info.max : info.min + ' a ' + info.max + ' pessoas';
+}
 function nightScore(night, me) {
   return `<ol class="night-scores">${night.standings.map(({ id, name, score }) =>
     `<li><span>${nightHub && state.phase !== 'lobby' ? salaScoreName(id, name, escape) : escape(name)}${id === me ? ' (você)' : ''}</span><strong>${score} pts</strong></li>`).join('')}</ol>`;
@@ -1859,21 +2028,36 @@ function nightLobby({ night, players, me, host, phase, code, publicRoom }) {
         return `<li><strong>${night.games[game].name}</strong><span>${detail}</span></li>`;
       }).join('')}</ol></section>`;
   }
+  const chosen = night.games[nightPicker]?.max >= players.length ? nightPicker :
+    Object.keys(night.games).find(key => night.games[key].max >= players.length);
+  if (nightSuggestion?.scope !== nightSuggestionScope(state)) nightSuggestion = undefined;
+  const proposed = nightSuggestion?.games;
+  const suggestion = owner && night.queue.length < night.maxGames ? `<section class="night-suggest">
+    <button type="button" class="secondary" data-night-suggest>${proposed?.length ? 'Sortear outra sugestão' : 'Sugerir sequência'}</button>
+    ${proposed ? proposed.length ? `<p role="status">Para ${Math.max(2,players.length)} pessoas · sem repetir os jogos da lista</p>
+      <ol>${proposed.map(key => '<li>' + nightThumbnail(key) + '<strong>' + escape(night.games[key].name) + '</strong></li>').join('')}</ol>
+      <button type="button" class="primary" data-night-accept>Adicionar à sequência</button>`
+      : '<p role="status">Todos os jogos compatíveis já estão na sequência. Você pode repetir um pelo seletor.</p>'
+      : '<small>Prévia de até três jogos para a turma. Você decide se quer adicionar.</small>'}
+    </section>` : '';
   const entries = night.queue.map((key, index) => {
     const info = night.games[key];
     const controls = owner ? `<div class="night-order">
       <button class="secondary" type="button" data-night-move="-1" data-night-index="${index}" aria-label="Subir ${info.name}" ${index === 0 ? 'disabled' : ''}>↑</button>
       <button class="secondary" type="button" data-night-move="1" data-night-index="${index}" aria-label="Descer ${info.name}" ${index + 1 === night.queue.length ? 'disabled' : ''}>↓</button>
       <button class="text-button" type="button" data-night-remove="${index}" aria-label="Remover ${info.name}">Remover</button></div>` : '';
-    return `<li><div><strong>${info.name}</strong><small>${info.format}</small></div>${controls}</li>`;
+    return `<li><div>${nightThumbnail(key)}<strong>${info.name}</strong><small>${info.format} · ${nightRange(info)}</small></div>${controls}</li>`;
   }).join('');
   return `<section class="panel night-main"><p class="eyebrow">Sala de espera · ${publicRoom ? 'Pública' : 'Só por convite'}</p>
     <h2>Monte a sequência</h2><div class="code">${code}</div><div class="actions invite-tools"><button type="button" class="secondary" data-copy>Copiar convite</button>${salaLive.invite()}</div>
     <p>Cada jogo vale 3 pontos para quem vencer, inclusive em caso de empate. No Desenha e Distorce, cada pessoa ganha 1 ponto pela participação.</p>
     ${owner ? `<div class="night-picker"><div><label for="night-picker">Jogo da sequência</label>
-      <select id="night-picker">${Object.entries(night.games).map(([key, info]) => `<option value="${key}" ${key === nightPicker ? 'selected' : ''}>${info.name} · ${info.format}</option>`).join('')}</select></div>
+      <select id="night-picker">${Object.entries(night.games).map(([key, info]) => `<option value="${key}" ${key === chosen ? 'selected' : ''} ${players.length > info.max ? 'disabled' : ''}>${info.name}${players.length > info.max ? ' · até ' + info.max : ''}</option>`).join('')}</select>
+      <div id="night-example" aria-live="polite">${nightThumbnail(chosen)}<span>${night.games[chosen].format} · ${nightRange(night.games[chosen])}</span></div></div>
       <button type="button" class="secondary" data-night-add ${night.queue.length >= night.maxGames ? 'disabled' : ''}>Adicionar</button></div>` : ''}
-    ${entries ? '<ol class="night-queue">' + entries + '</ol>' : '<p>A sequência ainda está vazia.</p>'}
+    ${suggestion}
+    <h3>Sequência · ${night.queue.length} de ${night.maxGames}</h3>
+    ${entries ? '<ol class="night-queue">' + entries + '</ol>' : ''}
     <p role="status">${escape(night.issue || (owner ? 'Tudo pronto para começar.' : 'Aguardando o anfitrião.'))}</p>
     <div class="actions">
     ${owner ? `<button class="primary" type="button" data-night-action="night-start" ${night.issue ? 'disabled' : ''}>Começar noite</button>
@@ -1903,7 +2087,12 @@ nightPanel.addEventListener('click', event => {
 });
 
 game.addEventListener('change', event => {
-  if (event.target.id === 'night-picker') nightPicker = event.target.value;
+  if (event.target.id === 'night-picker') {
+    nightPicker = event.target.value;
+    const info = state.night.games[nightPicker];
+    byId('night-example').innerHTML = nightThumbnail(nightPicker) +
+      '<span>' + escape(info.format) + ' · ' + nightRange(info) + '</span>';
+  }
 });
 
 game.addEventListener('click', event => {
@@ -1915,7 +2104,16 @@ game.addEventListener('click', event => {
     return;
   }
   const queue = [...state.night.queue];
-  if ('nightAdd' in button.dataset) {
+  if ('nightSuggest' in button.dataset) {
+    const games = suggestNight(state);
+    nightSuggestion = { scope:nightSuggestionScope(state), games };
+    render();
+    game.querySelector('[data-night-suggest]')?.focus({preventScroll:true});
+    return;
+  }
+  if ('nightAccept' in button.dataset && nightSuggestion?.scope === nightSuggestionScope(state)) {
+    queue.push(...nightSuggestion.games);
+  } else if ('nightAdd' in button.dataset) {
     nightPicker = byId('night-picker').value;
     queue.push(nightPicker);
   } else if ('nightRemove' in button.dataset) queue.splice(Number(button.dataset.nightRemove), 1);
@@ -1928,8 +2126,45 @@ game.addEventListener('click', event => {
 });
 
 
+const tableSections = {
+  'arquivo-de-alibis': ['.alibi-hero', {
+    'Mapa':'.alibi-map-panel', 'Depoimentos':'.alibi-dossier', 'Pistas':'.alibi-found',
+    'Quadro':'.alibi-investigation', 'Equipe':'.alibi-discussion', 'Veredito':'.alibi-verdict'
+  }],
+  'operacao-gambiarra': ['.gamb-hero', {'Pistas':'.gamb-evidence','Painel':'.gamb-console','Rádio':'.gamb-chat'}],
+  'feira-da-madrugada': ['.feira-hero', {'Barracas':'.feira-market','Encomendas':'.feira-inventory','Trocas':'.feira-trades','Placar':'.feira-results'}],
+  'cidade-dorme': ['.city-hero', {'Fase':'.city-grid > .city-panel','Seu papel':'.city-role','Jogadores':'.city-roster'}],
+  'mesa-dos-oito-naipes': ['.eight-heading', {'Mesa':'.eight-table','Sua mão':'.eight-command','Ações':'.eight-controls'}]
+};
+
+function linkTableSections() {
+  const sections = tableSections[gameKey];
+  if (!sections || game.querySelector('.table-links')) return;
+  const hero = game.querySelector(sections[0]);
+  if (!hero) return;
+  const links = document.createElement('div');
+  links.className = 'table-links';
+  links.setAttribute('role','navigation');
+  links.setAttribute('aria-label','Atalhos da partida');
+  for (const [label, selector] of Object.entries(sections[1])) {
+    const target = game.querySelector(selector);
+    if (!target || target.hidden) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.onclick = () => {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block:'start' });
+    };
+    links.append(button);
+  }
+  if (links.childElementCount >= 2) hero.after(links);
+}
+
 function render() {
   renderGame();
+  linkTableSections();
   game.classList.toggle('waiting-room',state.phase==='lobby' && !state.practice);
   if(state.phase==='lobby')salaLive.updateRoster();
   if (!(state.openingAt > matchClockNow())) salaRenderScoreboard(game, state, escape);
@@ -2185,7 +2420,7 @@ function renderGame() {
         ${owner ? `<button class="primary" data-action="start" ${canStart ? '' : 'disabled'}>Começar partida</button>` : ''}
       </div>
       <input id="invite-link" aria-label="Link de convite" readonly hidden>
-      <p class="muted actions" id="lobby-status">${players.length < requiredPlayers ? `Aguardando pelo menos ${requiredPlayers} jogadores.`
+      <p class="muted actions" id="lobby-status" role="status">${players.length < requiredPlayers ? `Falta${requiredPlayers - players.length === 1 ? ' 1 jogador' : 'm ' + (requiredPlayers - players.length) + ' jogadores'} para começar · ${players.length} de ${requiredPlayers} no mínimo.`
       : eightGame && !state.eightLobby.ready ? 'Aguardando a escolha de naipes dos dois jogadores.'
       : !groupSetup.canStart ? 'Aguardando a formação dos grupos.'
       : owner ? canStart ? 'Tudo pronto para começar.' : 'Escolha pelo menos um tema.' : 'O anfitrião inicia a partida.'}</p>
@@ -2213,9 +2448,19 @@ function renderGame() {
   } else if (phase === 'finished') {
     const roster = scoresByGroup || players;
     const best = Math.max(...roster.map(member => member.score));
-    const winners = roster.filter(member => member.score === best).map(member => scoresByGroup ? member.name ?? pairName(member) : escape(member.name));
-    content = `<p class="eyebrow">Placar final</p><h2>${winners.length === 1 ? 'Vitória de ' + winners[0] : 'Empate entre ' + winners.join(', ')}</h2>
-      <p>${best} ${best === 1 ? 'ponto' : 'pontos'}</p>
+    const winners = roster.filter(member => member.score === best);
+    const mine = roster.find(member => scoresByGroup ? member.members.includes(me) : member.id === me);
+    const place = mine && 1 + roster.filter(member => member.score > mine.score).length;
+    const unit = n => race ? n === 1 ? 'casa' : 'casas' : n === 1 ? 'ponto' : 'pontos';
+    const names = winners.map(member => scoresByGroup && !member.name ? pairName(member) : escape(member.name));
+    const gap = mine && best - mine.score;
+    content = `<div class="match-final" role="status">
+      <p class="eyebrow">Placar final · ${best} ${unit(best)}</p>
+      <h2>${names.length === 1 ? 'Vitória de ' + names[0] : 'Empate entre ' + names.join(', ')}</h2>
+      ${mine ? `<p><strong>${scoresByGroup ? 'Sua equipe' : 'Você'} · ${place}º lugar</strong> · ${mine.score} ${unit(mine.score)}</p>
+      ${gap ? `<p>Diferença para a liderança · ${gap} ${unit(gap)}</p>` : ''}` : ''}
+      </div>
+      ${state.scoreboard?.history?.length ? '<button type="button" class="secondary" data-review-match>Rever pontuação</button>' : ''}
       ${owner ? '<button class="primary" data-action="reset">Jogar de novo</button>' : '<p class="muted">O anfitrião pode abrir uma revanche.</p>'}`;
     if (race) content += raceBoard(players, state.goal);
     if (timeline) content += timelineTrack(state.board, false);
@@ -2298,9 +2543,9 @@ function renderGame() {
             ? 'Seu palpite foi ' + round.ownGuess + '. Aguarde os demais.' : 'Escolha em segredo. Acertar vale 5 pontos. Cada número de diferença tira 1, até zero.'}</p>`;
       }
       if (phase === 'guess' && (round.holder ? !holder && round.ownGuess === undefined : guessing)) {
-        content += `<div class="numbers" aria-label="Escolha seu palpite">${Array.from({ length: 11 }, (_, i) =>
+        content += `<div class="numbers" role="group" aria-label="Escolha seu palpite">${Array.from({ length: 11 }, (_, i) =>
           `<button class="secondary" data-number="${i}" aria-pressed="${selection === i}">${i}</button>`).join('')}</div>
-          <div class="actions"><button class="primary" data-action="guess" ${selection === undefined ? 'disabled' : ''}>Confirmar palpite</button></div>`;
+          <div class="actions"><button class="primary" data-action="guess" ${selection === undefined ? 'disabled' : ''}>Confirmar palpite${selection === undefined ? '' : ' · ' + selection}</button></div>`;
       } else if (round.holder) {
         if (phase === 'result') {
           content += `<h3>Pontos da rodada</h3><ul class="list">${round.results.map(({id, guess, points}) =>
@@ -2316,7 +2561,10 @@ function renderGame() {
       }
     }
   }
-  const focusedClue = ['clue', 'note-question', 'note-peer'].includes(document.activeElement?.id) ? document.activeElement : null;
+  const previousFilters = phase === 'lobby' && game.dataset.lobbyCode === code
+    ? new Map([...game.querySelectorAll('.theme-finder input')].map(field => [field.id, field.value])) : new Map();
+  game.dataset.lobbyCode = phase === 'lobby' ? code : '';
+  const focusedClue = ['clue', 'note-question', 'note-peer', 'theme-search', 'vote-search'].includes(document.activeElement?.id) ? document.activeElement : null;
   const cursor = focusedClue && [focusedClue.selectionStart, focusedClue.selectionEnd];
   home.hidden = true;
   game.hidden = false;
@@ -2335,21 +2583,34 @@ function renderGame() {
   game.innerHTML = `<section class="panel game-main">${banner}<div class="game-main-content">${content}</div></section><aside class="panel game-sidebar${phase === 'lobby' ? '' : ' sala-scoreboard'}">
     <img class="sidebar-art" src="${escape(cover)}" alt="" width="384" height="384">
     <h2>${phase === 'lobby' ? 'Jogadores' : scoresByGroup ? 'Placar coletivo' : 'Placar'}</h2><ul class="list">${roster}</ul></aside>`;
+  if (phase === 'lobby') mountThemeFinders(previousFilters);
+  if (['vote','spy-vote','truth-vote'].includes(phase)) showVoteChoice();
   if (eightGame && phase === 'lobby') eightMountSuitLobby(game, state, send);
   if (intruder && phase === 'lobby' && owner) updateIntruderRoundLimit();
   if (timeline && phase === 'lobby') updateTimelineRollover();
+  if (timeline && phase === 'timeline-place') positionTimelineConfirm();
   if (archive) refreshArchiveCountdown(false);
   if (forbidden || listGame) refreshRoundClock();
   const activeField = focusedClue && byId(focusedClue.id);
   if (cursor && activeField) {
-    activeField.focus();
-    activeField.setSelectionRange(...cursor);
+    activeField.focus({ preventScroll: true });
+    if (cursor[0] !== null) activeField.setSelectionRange(...cursor);
   }
   if (phase === 'note-questions') void updateNoteQuestionWarning();
 }
 
 async function send(action, extra = {}) {
-  if (busy || reconnecting || !state || state.openingAt > matchClockNow()) return;
+  if (reconnecting) {
+    connectionText.textContent = 'Jogada não enviada. Aguarde a reconexão para tentar de novo.';
+    return;
+  }
+  if (busy || !state || state.openingAt > matchClockNow()) return;
+  const feedbackTimer = setTimeout(() => {
+    sending.hidden = false;
+    sending.textContent = 'Enviando jogada…';
+  }, 400);
+  game.setAttribute('aria-busy', 'true');
+  const sentDraft = draft;
   const activeGroupField = action.startsWith('group-') ? document.activeElement?.id : '';
   busy = true;
   revision++;
@@ -2361,23 +2622,34 @@ async function send(action, extra = {}) {
     if (action === 'alibi-event' && alibiDraft.eventText === extra.text) alibiDraft.eventText = '';
     if (action === 'alibi-link' && alibiDraft.boardComment === extra.text) alibiDraft.boardComment = '';
     if (action === 'ops-talk' && gambDraft.message === extra.text) gambDraft.message = '';
-    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action)) draft = undefined;
+    if (['ask', 'identify', 'hint', 'word-hint', 'word-guess', 'duel-item', 'spy-clue', 'spy-guess', 'limit-guess', 'top5-guess', 'truth-question', 'truth-reply', 'race-guess', 'race-pass'].includes(action) && sentDraft === draft) draft = undefined;
     update(next);
+    if (action === 'duel-item' && state.phase === 'duel-list') byId('clue')?.focus();
     return true;
   } catch (error) {
     if (action.startsWith('group-') || action.startsWith('pair-')) render();
     if (!error.status || error.status >= 500 || [401, 404, 408, 429].includes(error.status)) {
+      actionUncertain = true;
       retryConnection();
     } else {
       showError(error.message);
     }
   } finally {
+    clearTimeout(feedbackTimer);
+    sending.hidden = true;
+    sending.textContent = '';
+    game.removeAttribute('aria-busy');
     if (activeGroupField) byId(activeGroupField)?.focus({ preventScroll: true });
     busy = false;
   }
 }
 
 game.addEventListener('input', event => {
+  if (event.target.id === 'duel-count') {
+    const field = event.target;
+    field.form.querySelector('[data-bid-step="-1"]').disabled = field.valueAsNumber <= Number(field.min);
+    field.form.querySelector('[data-bid-step="1"]').disabled = !!field.max && field.valueAsNumber >= Number(field.max);
+  }
   if (event.target.id === 'note-question') {
     noteQuestionDraft = event.target.value;
     void updateNoteQuestionWarning();
@@ -2748,6 +3020,13 @@ game.addEventListener('submit', async event => {
 game.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
+  if ('bidStep' in button.dataset) {
+    const field = byId('duel-count');
+    if (button.dataset.bidStep === '1') field.stepUp();
+    else field.stepDown();
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
   if ('timelineSafeLaps' in button.dataset) {
     setTimelineSettings(Number(button.dataset.timelineSafeLaps));
     byId('timeline-laps').focus({ preventScroll: true });
@@ -2870,6 +3149,12 @@ game.addEventListener('click', async event => {
     archiveTab = button.dataset.archiveTabButton;
     game.querySelector('.archive-hud').dataset.archiveTab = archiveTab;
     for (const tab of game.querySelectorAll('[data-archive-tab-button]')) tab.setAttribute('aria-pressed', tab === button);
+    if (matchMedia('(min-width:781px)').matches) {
+      const pane = game.querySelector('[data-archive-pane="' + archiveTab + '"]');
+      pane.tabIndex = -1;
+      pane.focus({preventScroll:true});
+      pane.scrollIntoView({block:'nearest'});
+    }
     if (state.practice) showPracticeHint();
     return;
   }
@@ -2891,19 +3176,24 @@ game.addEventListener('click', async event => {
   if ('intruderChoice' in button.dataset) {
     selection = Number(button.dataset.intruderChoice);
     for (const choice of game.querySelectorAll('[data-intruder-choice]')) choice.setAttribute('aria-pressed', choice === button);
-    game.querySelector('[data-action="intruder-guess"], [data-action="intruder-explain"]').disabled = false;
+    const confirm = game.querySelector('[data-action="intruder-guess"], [data-action="intruder-explain"]');
+    confirm.disabled = false;
+    confirm.textContent = 'Confirmar opção ' + (selection + 1);
   }
   if ('timelineSlot' in button.dataset) {
     selection = Number(button.dataset.timelineSlot);
     for (const choice of game.querySelectorAll('[data-timeline-slot]')) choice.setAttribute('aria-pressed', choice === button);
-    game.querySelector('[data-action="timeline-place"]').disabled = false;
+    positionTimelineConfirm();
+    game.querySelector('.timeline-confirm').scrollIntoView({ block: 'nearest' });
   }
   if ('number' in button.dataset) {
     selection = Number(button.dataset.number);
     for (const option of game.querySelectorAll('[data-number]')) {
       option.setAttribute('aria-pressed', option === button);
     }
-    game.querySelector(bluff ? '[data-action="vote"]' : '[data-action="guess"]').disabled = false;
+    const confirm = game.querySelector(bluff ? '[data-action="vote"]' : '[data-action="guess"]');
+    confirm.disabled = false;
+    if (!bluff) confirm.textContent = 'Confirmar palpite · ' + selection;
   }
   if ('truthChoice' in button.dataset) {
     selection = Number(button.dataset.truthChoice);
@@ -2917,6 +3207,7 @@ game.addEventListener('click', async event => {
     }
     game.querySelector('[data-action="spy-vote"]').disabled = false;
   }
+  if ('suspect' in button.dataset || 'truthChoice' in button.dataset || (bluff && 'number' in button.dataset)) showVoteChoice();
   if ('saveKit' in button.dataset) {
     const status=byId('kit-status');
     if(!selectedThemes.size){status.textContent='Marque pelo menos um tema para salvar.';return;}
@@ -2984,6 +3275,7 @@ async function poll() {
     if (currentSession !== session || currentRevision !== revision) return;
     if (error.status === 401 || error.status === 404) {
       salaForgetRoom(session);
+      session = undefined;
       setReconnecting(false);
       retryAt = 0;
       retryDelay = 1200;
@@ -3017,6 +3309,7 @@ window.addEventListener('offline', () => {
   if (session) setReconnecting(true);
 });
 window.addEventListener('online', () => {
+  if (reconnecting) setReconnecting(true);
   retryAt = 0;
   void poll();
 });

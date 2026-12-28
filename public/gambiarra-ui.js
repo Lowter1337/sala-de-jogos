@@ -16,7 +16,7 @@ function gambHud(state, escape, now) {
   const elapsed = ops.success ? 'A equipe cumpriu as três etapas.' : 'O tempo acabou com ' + ops.progress + ' de ' + ops.total + ' etapas concluídas.';
   const header = `<section class="gamb-hero">
     <div><p class="eyebrow">${escape(ops.place)} · Sala ${state.code}</p>
-      <h1>${finished ? ops.success ? 'Missão cumprida' : 'Missão encerrada' : escape(ops.name)}</h1>
+      <h1 role="status">${finished ? ops.success ? 'Missão cumprida' : 'Missão encerrada' : escape(ops.name)}</h1>
       <p>${finished ? elapsed : escape(ops.objective)}</p></div>
     ${finished ? '' : `<div class="gamb-phase-controls">
       <div class="gamb-time"><span>Tempo restante</span><strong id="gamb-clock"></strong></div>
@@ -37,7 +37,8 @@ function gambHud(state, escape, now) {
     const position = sorted.indexOf(tile);
     return `<button type="button" class="secondary" data-gamb-tile="${index}" aria-pressed="${position !== -1}" ${operating ? '' : 'disabled'}>
       ${position === -1 ? '' : (position + 1) + ' · '}${escape(tile)}</button>`;
-  }).join('')}</div><p id="gamb-selection">${escape(sorted.join(' → ') || 'Escolha os controles na ordem.')}</p>`;
+  }).join('')}</div><p id="gamb-selection" role="status"></p>
+    ${operating ? '<button type="button" class="secondary" data-gamb-undo>Desfazer último</button>' : ''}`;
   if (ops.kind === 'dial') puzzle = operating ? `<label for="gamb-code">Código de três dígitos</label>
     <input id="gamb-code" type="text" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" value="${escape(gambDraft.code)}" required autocomplete="off">` : '';
   if (ops.kind === 'route') puzzle = `<div class="gamb-routes">${ops.options.map((attributes, index) => `
@@ -80,15 +81,24 @@ function gambMount(container, state, send) {
   const confirm = container.querySelector('#gamb-confirm');
   const code = container.querySelector('#gamb-code');
   const chat = container.querySelector('#gamb-chat-input');
+  const undo = container.querySelector('[data-gamb-undo]');
+  if (undo) undo.onclick = () => {
+    gambDraft.sequence.pop();
+    sync();
+    if (undo.disabled) tiles[0]?.focus({ preventScroll:true });
+  };
   function sync() {
+    if (undo) undo.disabled = !gambDraft.sequence.length;
     for (const button of tiles) {
       const tile = state.ops.tiles[Number(button.dataset.gambTile)];
       const position = gambDraft.sequence.indexOf(tile);
       button.setAttribute('aria-pressed', position !== -1);
+      if (undo) button.disabled = position < 0 && gambDraft.sequence.length >= 3;
       button.textContent = position === -1 ? tile : position + 1 + ' · ' + tile;
     }
     const label = container.querySelector('#gamb-selection');
-    if (label) label.textContent = gambDraft.sequence.join(' → ') || 'Escolha os controles na ordem.';
+    if (label) label.textContent = gambDraft.sequence.length + ' de 3 · ' +
+      (gambDraft.sequence.join(' → ') || 'Escolha os controles na ordem.');
     for (const button of routes) button.setAttribute('aria-pressed', Number(button.dataset.gambRoute) === gambDraft.route);
     if (confirm) confirm.disabled = state.ops.kind === 'sequence' ? gambDraft.sequence.length !== 3
       : state.ops.kind === 'dial' ? !/^\d{3}$/.test(gambDraft.code) : gambDraft.route === null;

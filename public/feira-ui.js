@@ -18,17 +18,23 @@ function feiraHud(state, escape) {
   const best = ranking.filter(player => player.score === ranking[0].score).map(player => name(player.id));
   const title = finished ? best.length === 1 ? best[0] + ' venceu a feira' : 'Empate na feira' : turn ? 'É a sua vez' : 'Vez de ' + name(feira.turn);
   const stock = stalls.filter(stall => mine.stock[stall.id] > 0).map(stall => `<li>${goodName(stall.id)} <strong>×${mine.stock[stall.id]}</strong></li>`).join('');
+  const missing = {};
+  for (const order of mine.orders) {
+    for (const [good, units] of Object.entries(order.needs)) missing[good] = (missing[good] || 0) + units;
+  }
+  for (const good of Object.keys(missing)) missing[good] -= mine.stock[good] ?? 0;
   const orders = mine.orders.map(order => {
     const requirements = Object.entries(order.needs);
     const ready = requirements.every(([good, units]) => mine.stock[good] >= units);
-    return `<article class="feira-order"><h3>${escape(order.name)}</h3><p>${requirements.map(([good, units]) =>
+    return `<article class="feira-order" data-ready="${ready}"><h3>${escape(order.name)}</h3>${ready && !finished ? '<strong>✓ Produtos reunidos</strong>' : ''}<p>${requirements.map(([good, units]) =>
       `<span>${goodName(good)} ${Math.min(mine.stock[good], units)}/${units}</span>`).join(' · ')}</p>
       <p>+${order.reward} pontos e 2 moedas</p>
       ${finished ? '' : button('feira-deliver', 'Entregar encomenda', order.id, ready && canAct)}</article>`;
   }).join('');
   const market = stalls.map(stall => `<article class="feira-stall" data-feira-good="${stall.id}">
     <div><span class="feira-icon" aria-hidden="true">${icon[stall.id]}</span><h3>${escape(stall.stall)}</h3></div>
-    <p><strong>${escape(stall.name)}</strong> · ${stall.stock} em estoque</p>
+    <p><strong>${escape(stall.name)}</strong> · ${stall.stock} na banca · ${mine.stock[stall.id] ?? 0} com você</p>
+    ${!finished && missing[stall.id] > 0 ? '<span class="feira-need">Encomendas · falta' + (missing[stall.id] === 1 ? ' ' : 'm ') + missing[stall.id] + '</span>' : ''}
     <small>${stall.change > 0 ? 'Demanda em alta' : stall.change < 0 ? 'Demanda em baixa' : 'Preço de referência'}</small>
     ${finished ? '' : `<div class="feira-actions">${button('feira-buy', 'Comprar · ' + stall.buy, stall.id, canAct && stall.stock > 0 && mine.coins >= stall.buy)}
       ${button('feira-sell', 'Vender · ' + stall.sell, stall.id, canAct && mine.stock[stall.id] > 0)}</div>`}</article>`).join('');
@@ -55,7 +61,7 @@ function feiraHud(state, escape) {
     : (item.kind === 'buy' ? 'comprou ' : 'vendeu ') + goodName(item.good) + ' por ' + item.price + ' moedas'}</li>`).join('');
   return `<div class="feira-hud">
     <section class="feira-hero"><div><p class="eyebrow">Feira da Madrugada · Sala ${code}</p><h1>${title}</h1>
-      <p>${finished ? 'Placar final · moeda em caixa + recompensas de encomendas' : 'Rodada ' + feira.round + ' de ' + feira.rounds + ' · ' + (turn ? feira.actions + ' ações restantes' : 'Você pode negociar enquanto espera')}</p></div>
+      <p>${finished ? 'Placar final · moeda em caixa + recompensas de encomendas' : 'Rodada ' + feira.round + ' de ' + feira.rounds + ' · ' + (turn ? feira.actions === 1 ? '1 ação restante' : feira.actions + ' ações restantes' : 'Você pode negociar enquanto espera')}</p></div>
       <div class="feira-wallet"><strong>${mine.coins}</strong> moedas</div>
       ${turn ? button('feira-end', 'Encerrar turno', '') : ''}
       ${finished && me === host && !state.practice && !state.night ? '<button class="primary" data-action="reset">Reabrir a feira</button>' : ''}</section>
@@ -63,10 +69,10 @@ function feiraHud(state, escape) {
     <div class="feira-layout">
       <section class="feira-panel feira-market"><h2>Barracas</h2><p>Compras encarecem o produto, vendas baixam a demanda. O estoque recebe reposição a cada rodada.</p>
         <div class="feira-board">${market}</div></section>
-      <section class="feira-panel"><h2>Seu estoque</h2>${stock ? '<ul class="feira-stock">' + stock + '</ul>' : '<p>Estoque vazio.</p>'}
+      <section class="feira-panel feira-inventory"><h2>Seu estoque</h2>${stock ? '<ul class="feira-stock">' + stock + '</ul>' : '<p>Estoque vazio.</p>'}
         <h2>Encomendas secretas</h2>${orders || '<p>Você completou suas encomendas.</p>'}</section>
       ${trades}
-      <section class="feira-panel"><h2>Placar da feira</h2><ol class="feira-ranking">${ranking.map(player => {
+      <section class="feira-panel feira-results"><h2>Placar da feira</h2><ol class="feira-ranking">${ranking.map(player => {
         const trader = traders.find(item => item.id === player.id);
         return `<li>${state.groupScores ? `<strong>${name(player.id)}</strong>` : salaScoreName(player.id, player.name, escape)}<small>${trader.delivered} entregas · ${trader.units} produtos</small><strong>${player.score} pts</strong></li>`;
       }).join('')}</ol>

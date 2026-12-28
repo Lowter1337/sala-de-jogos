@@ -53,6 +53,7 @@
   trigger.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6m2 3q4 1 4 6"/></svg><span>Amigos</span><b hidden></b>';
   trigger.setAttribute('aria-haspopup','dialog');
   trigger.title='Amigos e convites';
+  trigger.setAttribute('aria-label','Amigos e convites');
   nav.append(trigger);
   const entry=button('Entrar',()=>{open();screen('login')},'fr-enter');
   if(document.querySelector('.catalog-page'))nav.append(entry);
@@ -63,7 +64,8 @@
   const panel=make('dialog','friends-window');
   panel.setAttribute('aria-label','Amigos e convites');
   const head=make('div','fr-head');
-  const close=button('×',()=>{if(recovery){message('Guarde a chave e confirme abaixo.');return}panel.close()},'fr-close');
+  let authenticating=false;
+  const close=button('×',()=>{if(authenticating)return;if(recovery){message('Guarde a chave e confirme abaixo.');return}panel.close()},'fr-close');
   close.setAttribute('aria-label','Fechar amigos');
   head.append(make('h2','','Amigos'),close);
   const alert=make('p','fr-message');
@@ -76,7 +78,7 @@
   document.body.append(toast);
   const message=text=>{alert.textContent=text};
   panel.onclose=()=>{mode='';loginName='';previous='';body.replaceChildren();panel.remove();muted=noticeKey();message('');notify()};
-  panel.addEventListener('cancel',e=>{if(recovery)e.preventDefault()});
+  panel.addEventListener('cancel',e=>{if(recovery||authenticating)e.preventDefault()});
   const noticeKey=()=>JSON.stringify([data?.received.map(i=>i.ticket),data?.incoming.map(i=>i.id)]);
   function notify(){
     entry.hidden=!!account;
@@ -137,13 +139,28 @@
     pass.minLength=12;
     if(bind||reset)box.append(make('small','','Mínimo de 12 caracteres. Use uma senha exclusiva.'));
     const confirmPass=bind||reset?field('Confirmar senha','confirm','password','new-password'):null;
+    const reveal=button('Mostrar senha',()=>{
+      const visible=pass.type==='password';
+      pass.type=visible?'text':'password';
+      if(confirmPass)confirmPass.type=pass.type;
+      reveal.textContent=visible?'Ocultar senha':'Mostrar senha';
+      reveal.setAttribute('aria-pressed',String(visible));
+    },'fr-show-pass');
+    reveal.setAttribute('aria-pressed','false');
+    box.append(reveal);
     const submit=make('button','fr-ok',title);
     submit.type='submit';box.append(submit);
     if(mode==='login')box.append(button('Esqueci a senha',()=>{loginName=user.value;screen('recover')}));
     box.append(button('Voltar',()=>screen(reset?'login':'')));
     box.onsubmit=e=>{
       e.preventDefault();
-      if(confirmPass&&confirmPass.value!==pass.value){message('As senhas não coincidem.');return}
+      if(confirmPass&&confirmPass.value!==pass.value){
+        message('As senhas não coincidem. Confira a confirmação.');
+        confirmPass.setAttribute('aria-invalid','true');
+        confirmPass.focus();
+        confirmPass.oninput=()=>confirmPass.removeAttribute('aria-invalid');
+        return;
+      }
       loginName=user.value.trim().toLowerCase();
       authenticate(mode,{username:loginName,password:pass.value,recovery:rescue?.value});
     };
@@ -163,7 +180,10 @@
   }
   async function authenticate(op,values={}){
     if(busy)return;
-    busy=true;version++;message('');
+    busy=true;authenticating=true;version++;
+    const controls=[...panel.querySelectorAll('button:not(:disabled)')];
+    controls.forEach(control=>control.disabled=true);
+    message(op==='logout'?'Saindo…':op==='login'?'Entrando…':'Salvando o acesso…');
     try{
       const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json',
         'X-Sala-Account':'1',...(op==='bind'?{'X-Friend-Key':account}:{})},
@@ -181,10 +201,13 @@
       else localStorage.removeItem(key);
       recovery=result.recovery||'';
       data=null;muted='';screen('');
-      busy=false;
+      authenticating=false;close.disabled=false;busy=false;
       if(account)await sync();
     }catch(err){message(err.message||'Não foi possível entrar. Tente novamente.')}
-    finally{busy=false}
+    finally{
+      controls.forEach(control=>control.disabled=false);
+      authenticating=false;busy=false;
+    }
   }
 
   function render(){

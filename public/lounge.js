@@ -115,7 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const nav = document.querySelector('.site-nav');
   if (!nav) return;
   document.querySelectorAll('#home h1 br').forEach(br => br.before(' '));
-  const controls = nav.querySelectorAll('.sala-turn-toggle,.sala-match-toggle,#city-narrator');
+  const controls = nav.querySelectorAll('.sala-turn-toggle,.turn-preview,.sala-match-toggle,#city-narrator');
   if (!controls.length) return;
   const menu = document.createElement('details');
   menu.className = 'live-audio';
@@ -148,6 +148,23 @@ document.addEventListener('click', async e => {
   const field=dialog.querySelector('input');
   field.value=url.href;
   field.onclick=()=>field.select();
+  const copy = document.createElement('button');
+  copy.type='button';
+  copy.className='copy-link';
+  copy.textContent='Copiar link da sala';
+  const feedback = document.createElement('p');
+  feedback.setAttribute('role','status');
+  copy.onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(url.href);
+      feedback.textContent='Link copiado. Envie para quem vai jogar.';
+    } catch {
+      field.focus();
+      field.select();
+      feedback.textContent='Link selecionado. Use a opção Copiar do aparelho.';
+    }
+  };
+  dialog.append(copy,feedback);
   dialog.onclose=()=>dialog.remove();
   document.body.append(dialog);
   dialog.showModal();
@@ -158,6 +175,8 @@ document.addEventListener('click', async e => {
     matrix.make();
     const canvas = document.createElement('canvas');
     const n = matrix.getModuleCount();
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label','QR Code para entrar na sala ' + code);
     canvas.width = canvas.height = 8*(n+8);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle='#fff';

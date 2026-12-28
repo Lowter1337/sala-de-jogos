@@ -88,11 +88,12 @@
       <button class="outline" id="random-saved" hidden>Sortear favorito</button>
       <div class="filters">
         <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo"></label>
-        <select id="size" aria-label="Quantidade de jogadores"><option value="">Jogadores</option></select>
+        <select id="size" aria-label="Quantidade de jogadores"><option value="">Jogadores</option><option value="solo">Treino solo</option></select>
         <select id="kind" aria-label="Categoria"><option value="">Categorias</option></select>
       </div>
     </div>
-    <div id="empty" hidden><p></p><button class="outline">Limpar filtros</button></div>
+    <div id="active-filters" hidden><span></span><button class="outline" type="button">Limpar filtros</button></div>
+    <div id="empty" role="status" hidden><p></p><button class="outline">Limpar filtros</button></div>
     <div class="catalog-grid">
       <article class="panel game-card" data-game-card="sete-encantos">
         <img class="game-cover" src="/sete/c0.webp" alt="" width="384" height="384">

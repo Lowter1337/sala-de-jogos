@@ -79,5 +79,10 @@ for(const input of panel.querySelectorAll('input')){
 }
 document.addEventListener('visibilitychange',sync);
 document.addEventListener('pointerdown',e=>{if(!panel.contains(e.target))panel.open=false});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')panel.open=false});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape' && panel.open){
+   panel.open=false;
+   panel.querySelector('summary').focus({preventScroll:true});
+ }
+});
 document.addEventListener('keydown',unlockSound,true);

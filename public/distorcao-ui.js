@@ -4,6 +4,8 @@ const distortColorNames = ['Grafite', 'Vermelho', 'Azul', 'Verde', 'Amarelo', 'R
 const distortMax = 3600;
 let distortDraftKey;
 let distortLines = [];
+let distortRedo = [];
+let distortCleared = null;
 let distortText = '';
 let distortColor = 0;
 let distortSize = 1;
@@ -17,6 +19,8 @@ function distortClearDraft() {
     try { sessionStorage.removeItem(distortDraftKey); } catch { /* Optional storage. */ }
   }
   distortDraftKey = undefined;
+  distortRedo = [];
+  distortCleared = null;
 }
 
 function distortLoadDraft(code, number) {
@@ -90,7 +94,9 @@ function distortHud(state, escape) {
         `<option value="${index}" ${index === distortSize ? 'selected' : ''}>${size}</option>`).join('')}</select></label></div>
       ${distortCanvas('Área de desenho', 'id="distort-board"')}
       <p class="muted" id="distort-limit" role="status" hidden>O desenho atingiu o limite de traços. Você pode desfazer ou enviar.</p>
+      <div class="ink-meter"><label for="distort-ink">Espaço para desenhar</label><progress id="distort-ink" max="${distortMax}" value="${distortMax}"></progress></div>
       <div class="distort-tools"><button class="secondary" type="button" data-distort-edit="undo">Desfazer</button>
+      <button class="secondary" type="button" data-distort-edit="redo">Refazer</button>
       <button class="secondary" type="button" data-distort-edit="clear">Limpar</button>
       <button class="primary" id="distort-submit-drawing" ${distortLines.length ? '' : 'disabled'}>Enviar desenho</button></div></form>`;
   } else {
@@ -127,11 +133,22 @@ function distortMount(container, state, send) {
   const submit = container.querySelector('#distort-submit-drawing');
   const limit = container.querySelector('#distort-limit');
   const colors = [...container.querySelectorAll('[data-distort-color]')];
+  const undo = container.querySelector('[data-distort-edit=undo]');
+  const redo = container.querySelector('[data-distort-edit=redo]');
+  const clear = container.querySelector('[data-distort-edit=clear]');
+  const ink = container.querySelector('#distort-ink');
   let pointer;
   let lastPoint;
+  let frame;
+  let used = distortLines.join('.').length;
   const redraw = () => {
     distortPaint(canvas, distortLines);
-    submit.disabled = !distortLines.length;
+    submit.disabled = clear.disabled = !distortLines.length;
+    undo.disabled = !distortLines.length && !distortCleared;
+    undo.textContent = !distortLines.length && distortCleared ? 'Restaurar desenho' : 'Desfazer';
+    redo.disabled = !distortRedo.length;
+    ink.value = Math.max(0, distortMax - used);
+    frame = undefined;
   };
   function addPoint(event, newLine) {
     const rect = canvas.getBoundingClientRect();
@@ -139,20 +156,22 @@ function distortMount(container, state, send) {
     const y = Math.max(0, Math.min(255, Math.round((event.clientY - rect.top) / rect.height * 255)));
     if (!newLine && lastPoint && Math.hypot(x - lastPoint.x, y - lastPoint.y) < 2) return;
     const point = x.toString(16).padStart(2, '0') + y.toString(16).padStart(2, '0');
-    if (distortLines.join('.').length + (newLine ? 7 : 4) > distortMax) {
+    if (used + (newLine ? 7 : 4) > distortMax) {
       limit.hidden = false;
       return;
     }
     if (newLine) distortLines.push('' + distortColor + distortSize + point);
     else distortLines[distortLines.length - 1] += point;
+    used += newLine ? (distortLines.length === 1 ? 6 : 7) : 4;
     lastPoint = { x, y };
-    redraw();
+    if (frame === undefined) frame = requestAnimationFrame(redraw);
   }
   canvas.onpointerdown = event => {
     if (pointer !== undefined || event.button !== 0 || distortLines.join('.').length + 7 > distortMax) {
       if (distortLines.join('.').length + 7 > distortMax) limit.hidden = false;
       return;
     }
+    distortRedo = [];
     pointer = event.pointerId;
     canvas.setPointerCapture(pointer);
     addPoint(event, true);
@@ -168,12 +187,31 @@ function distortMount(container, state, send) {
     for (const item of colors) item.setAttribute('aria-pressed', item === color);
   };
   container.querySelector('#distort-size').onchange = event => { distortSize = Number(event.target.value); };
-  for (const button of container.querySelectorAll('[data-distort-edit]')) button.onclick = () => {
-    if (button.dataset.distortEdit === 'undo') distortLines.pop();
-    else distortLines = [];
-    limit.hidden = true;
+  function edit(action) {
+    if (pointer !== undefined) return;
+    if (action === 'undo' && distortLines.length) distortRedo.push(distortLines.pop());
+    else if (action === 'undo' && distortCleared) {
+      distortLines = distortCleared;
+      distortCleared = null;
+      distortRedo = [];
+    } else if (action === 'redo' && distortRedo.length) distortLines.push(distortRedo.pop());
+    else if (action === 'clear' && distortLines.length) {
+      distortCleared = distortLines;
+      distortLines = [];
+      distortRedo = [];
+    } else return;
+    used = distortLines.join('.').length;
+    limit.hidden = used + 7 <= distortMax;
     distortRemember();
+    if (frame !== undefined) cancelAnimationFrame(frame);
     redraw();
+  }
+  for (const button of [undo,redo,clear]) button.onclick = () => edit(button.dataset.distortEdit);
+  const form = container.querySelector('#distort-draw-form');
+  form.onkeydown = event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || !['z','y'].includes(event.key.toLowerCase())) return;
+    event.preventDefault();
+    edit(event.shiftKey || event.key.toLowerCase() === 'y' ? 'redo' : 'undo');
   };
   container.querySelector('#distort-draw-form').onsubmit = event => {
     event.preventDefault();

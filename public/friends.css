@@ -49,7 +49,7 @@ dialog.friends-window::backdrop { background:#0c0417bc }
 @media(max-width:510px){
  .catalog-page header nav { justify-content:center;gap:3px }
  .catalog-page header nav a { font-size:13px;padding:9px 4px }
- .catalog-page header nav button.friends-trigger { padding:6px;min-height:32px }
+ .catalog-page header nav button.friends-trigger { padding:6px;min-height:44px }
  .friends-window .fr-body { padding:12px 14px 18px }
  .friends-window button { font-size:13px;padding-inline:9px }
  .fr-row { gap:6px }
@@ -75,3 +75,17 @@ dialog.friends-window::backdrop { background:#0c0417bc }
   .catalog-page nav .fr-enter { position:absolute; right:0; top:16px; font-size:13px; padding:7px 10px }
   .catalog-page .brand { align-self:flex-start }
 }
+
+header nav button.friends-trigger,.friends-window button,.friends-toast button { min-height:44px; min-width:44px }
+:where(a,button,summary,input,textarea,select,[tabindex]):focus-visible {
+ outline:3px solid #ffe16c; outline-offset:2px; box-shadow:0 0 0 6px #291742
+}
+@media(prefers-reduced-motion:reduce) {
+ html:focus-within,body * { scroll-behavior:auto!important }
+ body *,body *::after,body *::before { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important }
+}
+
+.friends-window .fr-auth .fr-show-pass { justify-self:start; width:auto; background:none; text-decoration:underline; border:0; text-underline-offset:4px; color:#dcff90 }
+.friends-window input[aria-invalid=true] { border-color:#ff998d; box-shadow:0 0 0 2px #ff998d55 }
+.friends-window button:disabled { opacity:.65; cursor:wait }
+.friends-window .fr-auth input { font-size:16px; min-height:46px }

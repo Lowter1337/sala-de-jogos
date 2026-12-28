@@ -24,6 +24,8 @@ export const nightGames = {
   'cidade-dorme': { name: 'Cidade Dorme', min: 4, format: 'Partida completa' },
 };
 const nightLimit = 8;
+const nightCatalog = Object.fromEntries(Object.entries(nightGames).map(([game, info]) =>
+  [game, { ...info, max: roomCapacity({ game }) }]));
 
 export function initializeNight(room) {
   room.night = { queue: [], index: 0, revision: 0, results: [], capacity: 10 };
@@ -104,7 +106,7 @@ export function viewNight(room, player) {
   return { ...state, night: {
     queue, index, results, revision, maxGames: nightLimit, labels: queue.map(game => nightGames[game].name),
     ready: active && nightLegReady(leg, state),
-    ...(active ? {} : { games: nightGames, issue: nightIssue(queue, room.players.length) }),
+    ...(active ? {} : { games: nightCatalog, issue: nightIssue(queue, room.players.length) }),
     standings: room.players.map(({ id, name, score }) => ({ id, name, score })).sort((a, b) => b.score - a.score),
   } };
 }

@@ -542,7 +542,10 @@ let salaScoreboardPanel;
 function salaRenderScoreboard(game, snapshot, escapeText) {
   const key = snapshot.game;
   const board = key === 'noite-de-jogos' ? salaNightScoreboard(snapshot) : snapshot.scoreboard;
-  if (!board || !salaScoringRules[key]) return;
+  if (!board || !salaScoringRules[key]) {
+    if (salaScoreboardPanel) salaScoreboardPanel.panel.hidden = true;
+    return;
+  }
   if (!salaScoreboardPanel) {
     const panel = document.createElement('details');
     panel.className = 'sala-hud';
@@ -580,6 +583,14 @@ function salaRenderScoreboard(game, snapshot, escapeText) {
       controller.paint();
     });
     game.addEventListener('click', openPlayer);
+    game.addEventListener('click', event => {
+      if (!event.target.closest('[data-review-match]')) return;
+      panel.open = true;
+      const history = panel.querySelector('[data-hud-tab="historico"]');
+      history.click();
+      history.focus();
+      panel.scrollIntoView({ block: 'start' });
+    });
     salaScoreboardPanel = controller;
     game.before(panel);
   }
@@ -587,8 +598,13 @@ function salaRenderScoreboard(game, snapshot, escapeText) {
   hud.panel.hidden = false;
   const scope = snapshot.code + '/' + key + '/' + (snapshot.night?.index ?? '');
   const before = scope === hud.key && snapshot.phase !== 'lobby' ? hud.board : null;
-  if (scope !== hud.key || snapshot.phase === 'lobby') hud.selected = null;
-  if (scope !== hud.key) hud.pair = [];
+  if (scope !== hud.key || (snapshot.phase === 'lobby' && hud.phase !== 'lobby')) {
+    hud.selected = null;
+    hud.tab = 'placar';
+    hud.pair = [];
+    hud.panel.open = false;
+  }
+  hud.phase = snapshot.phase;
   const allowed = board.rows.map(row => row.id);
   hud.pair = hud.pair.filter(id => allowed.includes(id));
   for (const id of allowed) if (hud.pair.length < 2 && !hud.pair.includes(id)) hud.pair.push(id);
@@ -782,7 +798,8 @@ function salaSetupTurnNotice(game) {
   const countdownCue = 'contagem-retomada';
   const cues = ['sua-vez', 'votacao-aberta', countdownCue];
   let mode = 'tone';
-  let audio;
+  let audio, output;
+  let level = 100;
   let key;
   let speech;
   let version = 0;
@@ -792,6 +809,8 @@ function salaSetupTurnNotice(game) {
   let countdownVersion = 0;
   const buffers = new Map();
   try {
+    const value = Number.parseInt(localStorage.getItem('sala:turn-volume'), 10);
+    if (value >= 0 && value <= 100) level = value;
     const saved = localStorage.getItem('sala:turn-sound');
     mode = saved === 'voice' ? 'voice' : saved === 'off' || saved === 'mute' ? 'mute' : 'tone';
   } catch { /* Optional preference. */ }
@@ -825,7 +844,7 @@ function salaSetupTurnNotice(game) {
     envelope.gain.setValueAtTime(.001, start);
     envelope.gain.exponentialRampToValueAtTime(.075, start + .016);
     envelope.gain.exponentialRampToValueAtTime(.001, start + .16);
-    oscillator.connect(envelope).connect(audio.destination);
+    oscillator.connect(envelope).connect(output);
     oscillator.start(start);
     oscillator.stop(start + .17);
   };
@@ -835,6 +854,11 @@ function salaSetupTurnNotice(game) {
     if (!Context) return;
     try {
       audio ??= new Context();
+      if (!output) {
+        output = audio.createGain();
+        output.gain.value = level / 100;
+        output.connect(audio.destination);
+      }
       if (audio.state !== 'running') audio.resume().catch(() => {});
       if (mode === 'voice') for (const cue of cues) loadCue(cue).catch(() => {});
     } catch { /* Keep the written notification available. */ }
@@ -854,11 +878,64 @@ function salaSetupTurnNotice(game) {
     stopSpeech();
     stopCountdown();
     mode = select.value;
+    syncPreview();
     unlock();
     try { localStorage.setItem('sala:turn-sound', mode); } catch { /* Optional preference. */ }
   });
   label.append(select);
   nav.insertBefore(label, document.getElementById('rules-button'));
+
+  const test = document.createElement('div');
+  test.className = 'turn-preview';
+  test.innerHTML = '<label for="turn-volume">Volume dos avisos <span></span></label>' +
+    '<input type="range" id="turn-volume" min="0" max="100" step="5">' +
+    '<button type="button">Testar aviso</button><small role="status"></small>';
+  const range = test.querySelector('input');
+  const preview = test.querySelector('button');
+  const feedback = test.querySelector('small');
+  function syncPreview() {
+    test.querySelector('span').textContent = level + '%';
+    range.setAttribute('aria-valuetext', level + '%');
+    range.disabled = mode === 'mute';
+    preview.disabled = mode === 'mute' || !level;
+    feedback.textContent = preview.disabled ? 'Só os avisos na tela estão ativos. A locução é independente.' : '';
+  }
+  range.value = level;
+  range.oninput = () => {
+    level = Number(range.value);
+    if (output) output.gain.setTargetAtTime(level / 100, audio.currentTime, .015);
+    syncPreview();
+    try { localStorage.setItem('sala:turn-volume', String(level)); } catch {}
+  };
+  preview.onclick = async () => {
+    stopSpeech();
+    const request = version;
+    unlock();
+    try {
+      if (!audio || !output) throw Error();
+      if (audio.state !== 'running') await audio.resume();
+      if (mode === 'tone' && request === version) {
+        playTone();
+        feedback.textContent = 'Teste de toque';
+      } else if (mode === 'voice') {
+        const buffer = await loadCue('sua-vez');
+        if (request !== version || !test.closest('details')?.open) return;
+        const source = audio.createBufferSource();
+        source.buffer = buffer;
+        const gain = audio.createGain();
+        gain.gain.value = .75;
+        source.connect(gain).connect(output);
+        speech = source;
+        source.onended = () => { if (speech === source) speech = undefined; };
+        source.start();
+        feedback.textContent = 'Teste de voz · É a sua vez';
+      }
+    } catch {
+      feedback.textContent = 'Som indisponível. Os avisos na tela continuam ativos.';
+    }
+  };
+  syncPreview();
+  label.after(test);
 
   const status = document.createElement('p');
   status.className = 'sala-turn-notice';
@@ -889,7 +966,7 @@ function salaSetupTurnNotice(game) {
       const volume = audio.createGain();
       volume.gain.value = .75;
       source.buffer = buffer;
-      source.connect(volume).connect(audio.destination);
+      source.connect(volume).connect(output);
       source.onended = () => { if (countdownSpeech === source) countdownSpeech = undefined; };
       countdownSpeech = source;
       source.start(0, 5 - second, .94);
@@ -930,7 +1007,7 @@ function salaSetupTurnNotice(game) {
         const volume = audio.createGain();
         volume.gain.value = .75;
         source.buffer = buffer;
-        source.connect(volume).connect(audio.destination);
+        source.connect(volume).connect(output);
         source.onended = () => { if (speech === source) speech = undefined; };
         speech = source;
         source.start();

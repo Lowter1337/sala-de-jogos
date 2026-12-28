@@ -44,8 +44,8 @@ const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\
 const games = [...document.querySelectorAll('[data-game-card]')].map(el => {
   const key = el.dataset.gameCard;
   const tag = el.querySelector('.eyebrow');
-  const numbers = tag.textContent.match(/\d+/g)?.map(Number) || [2,10];
   const range = tag.textContent.split('·')[0].trim();
+  const numbers = range.match(/\d+/g)?.map(Number) || [2,10];
   const labels = Object.keys(groups).filter(g => groups[g].split(' ').includes(key));
   const keywords = normalize(el.textContent+' '+labels.join(' '));
   tag.textContent = key === 'noite-de-jogos' ? '2–10 pessoas' : range;
@@ -66,21 +66,30 @@ const games = [...document.querySelectorAll('[data-game-card]')].map(el => {
   const link = el.querySelector('.play-link');
   link.setAttribute('aria-label','Jogar '+gameNames.get(key));
   link.textContent = 'Jogar  →';
-  return {key,el,btn,seats,labels,keywords,accept:n=>numbers.length===3?numbers.includes(n):n>=numbers[0] && n<=numbers.at(-1)};
+  return {key,el,btn,seats,labels,keywords,link,solo:!['sete-encantos','noite-de-jogos'].includes(key),
+    accept:n=>range.includes(' ou ')?numbers.includes(n):n>=numbers[0] && n<=numbers.at(-1)};
 });
 let visibleGames, picked;
 function filterGames() {
   const onlySaved = location.hash === '#favoritos';
   const term = normalize(search.value);
-  visibleGames = games.filter(({key,el,btn,labels,keywords,accept})=>{
+  const training = size.value === 'solo';
+  visibleGames = games.filter(({key,el,btn,labels,keywords,accept,link,solo})=>{
+    const practice = training && solo;
+    link.href = '/' + key + (practice ? '#treino' : '');
+    link.textContent = practice ? 'Treinar →' : 'Jogar  →';
+    link.setAttribute('aria-label', (practice ? 'Treinar ' : 'Jogar ') + gameNames.get(key));
     const fav = saved.has(key);
     btn.setAttribute('aria-pressed',fav);
     btn.title = (fav?'Remover dos favoritos · ':'Favoritar · ')+gameNames.get(key);
     btn.setAttribute('aria-label',btn.title);
     el.hidden = (onlySaved&&!fav) || !keywords.includes(term) ||
-      (category.value && !labels.includes(category.value)) || (size.value && !accept(+size.value));
+      (category.value && !labels.includes(category.value)) || (training ? !solo : size.value && !accept(+size.value));
     return !el.hidden;
   });
+  const filters = [size.value && size.selectedOptions[0].textContent, category.value, search.value.trim()].filter(Boolean);
+  find('#active-filters').hidden = !filters.length || !visibleGames.length;
+  find('#active-filters span').textContent = filters.join(' · ');
   find('#total').textContent = visibleGames.length;
   find('#games-title').textContent = onlySaved ? 'Meus favoritos' : 'Todos os jogos';
   find('#empty').hidden = visibleGames.length>0;
@@ -89,10 +98,11 @@ function filterGames() {
   find('#random').disabled = !visibleGames.length;
   find('#random-saved').hidden = !onlySaved || !visibleGames.length;
 }
-find('#empty button').onclick = () => {
+find('#active-filters button').onclick = find('#empty button').onclick = () => {
   size.value = category.value = search.value = '';
   if(location.hash==='#favoritos'&&!saved.size) location.hash='jogos';
   filterGames();
+  search.focus();
 };
 for(const el of [search,category,size]) el.addEventListener('input',filterGames);
 window.addEventListener('storage',()=>{saved=favorites();filterGames();});
@@ -150,6 +160,7 @@ function renderPeople(online) {
       join.className = 'secondary';
       join.href = '/'+p.game+'?sala='+encodeURIComponent(p.code);
       join.textContent = 'Entrar';
+      join.setAttribute('aria-label', 'Entrar com ' + p.name + ' em ' + gameNames.get(p.game));
       li.append(join);
     }
     return li;
@@ -181,7 +192,8 @@ function renderRooms() {
     const title = document.createElement('strong');
     title.textContent = 'Sala de ' + room.host;
     const label = document.createElement('span');
-    label.textContent = game + ' · ' + room.players + '/' + room.capacity + ' jogadores';
+    const free = room.capacity - room.players;
+    label.textContent = game + ' · ' + room.players + '/' + room.capacity + ' jogadores · ' + free + (free === 1 ? ' vaga' : ' vagas');
     const places = document.createElement('div');
     places.className='places';
     places.setAttribute('aria-hidden','true');

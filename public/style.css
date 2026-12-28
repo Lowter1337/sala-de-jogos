@@ -675,8 +675,7 @@ body[data-game="linha-do-tempo"] { --accent: #f4cc86; --stage: #19344a; }
 
 body[data-game="linha-do-tempo"] .game-main { overflow: clip; }
 .timeline-confirm {
-  position: sticky;
-  bottom: 0;
+  position: relative;
   z-index: 1;
   padding: .55rem;
   border: 1px solid var(--line);

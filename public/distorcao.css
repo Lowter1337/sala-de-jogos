@@ -98,3 +98,14 @@
 .game.distort-active:not([hidden]) { display: block; }
 .distort-hud form { margin-block: 1rem 0; }
 .distort-hud #distort-text-form button { margin-top: .65rem; }
+
+#game .distort-swatch { width:44px; height:44px; border:2px solid #0002 }
+#game .distort-swatch[aria-pressed=true] { outline:3px solid #352754; box-shadow:inset 0 0 0 3px #fff }
+.ink-meter { display:flex; gap:14px; align-items:center; margin-bottom:12px }
+.ink-meter label { margin:0; font-size:14px }
+.ink-meter progress { accent-color:#336750; flex:1; width:0; height:12px }
+#distort-draw-form .distort-tools button.secondary { min-height:44px; padding:8px 11px }
+@media(max-width:550px) {
+ #game .distort-swatches { display:grid; grid-template-columns:repeat(4,1fr); gap:10px }
+ #game .distort-swatch { width:46px; height:46px }
+}

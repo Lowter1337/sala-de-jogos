@@ -186,10 +186,10 @@ function alibiHud(state, escape) {
   const header = `<section class="alibi-hero"><div><p class="eyebrow">${escape(alibi.place)} · Sala ${code}</p>
     <h1>${escape(alibi.title)}</h1><p>${escape(alibi.brief)}</p></div>
     <div class="alibi-badge">${escape(alibi.difficulty)} · Equipe ${alibi.team + 1}</div></section>`;
-  const dossier = `<section class="alibi-panel"><h2>Depoimentos</h2><div class="alibi-suspects">
+  const dossier = `<section class="alibi-panel alibi-dossier"><h2>Depoimentos</h2><div class="alibi-suspects">
     ${alibi.suspects.map(([suspect, statement]) =>
       `<article><strong>${escape(suspect)}</strong><blockquote>${escape(statement)}</blockquote></article>`).join('')}</div></section>`;
-  const board = `<section class="alibi-panel"><h2>Mapa de investigação</h2>
+  const board = `<section class="alibi-panel alibi-map-panel"><h2>Mapa de investigação</h2>
     <p>A equipe está em <strong>${escape(room.name)}</strong>. Selecione um local vizinho para procurar pistas.</p>
     <div class="alibi-map">${alibi.rooms.map(({ name, links }, index) => {
       const visited = alibi.clues.some(clue => clue.id === index);
@@ -198,7 +198,7 @@ function alibiHud(state, escape) {
         <small>${index === alibi.position ? 'Vocês estão aqui' : visited ? 'Pista coletada' : 'A investigar'}</small>
         <small>Vizinhos · ${links.map(id => escape(alibi.rooms[id].name)).join(', ')}</small></button>`;
     }).join('')}</div></section>`;
-  const clues = `<section class="alibi-panel"><h2>${done ? 'Todas as pistas' : 'Pistas da sua equipe'}</h2>
+  const clues = `<section class="alibi-panel alibi-found"><h2>${done ? 'Todas as pistas' : 'Pistas da sua equipe'}</h2>
     <div class="alibi-evidence">${alibi.clues.map(clue => `<article data-alibi-evidence="${clue.id}">
       <small>${escape(clue.room)}</small><h3>${escape(clue.title)}</h3><p>${escape(clue.text)}</p></article>`).join('')}</div></section>`;
   const proofSelect = (field, id, label) => `<label for="${id}">${label}</label><select id="${id}" name="${field}" required>
@@ -216,7 +216,7 @@ function alibiHud(state, escape) {
       ${alibi.proofCount === 2 ? proofSelect('evidence2', 'alibi-clue-2', 'Segunda evidência') : ''}
       <button class="primary" ${allowed ? '' : 'disabled'}>Confirmar veredito</button>
     </form></section>`;
-  const notes = `<section class="alibi-panel"><h2>${state.practice ? 'Discussão com o parceiro' : 'Notas da equipe'}</h2><p class="muted">${state.practice && !done ? 'Cite um suspeito, uma pista encontrada ou um horário para testar sua hipótese com o bot.' : 'Visíveis só para seus parceiros.'}</p>
+  const notes = `<section class="alibi-panel alibi-discussion"><h2>${state.practice ? 'Discussão com o parceiro' : 'Notas da equipe'}</h2><p class="muted">${state.practice && !done ? 'Cite um suspeito, uma pista encontrada ou um horário para testar sua hipótese com o bot.' : 'Visíveis só para seus parceiros.'}</p>
     <div id="alibi-notes" class="alibi-notes" role="log" aria-label="Notas da equipe">
     ${alibi.notes.map(note => `<p><strong>${name(note.player)}</strong> ${escape(note.text)}</p>`).join('') || '<p>Nenhuma nota por enquanto.</p>'}</div>
     ${state.practice && !done ? `<div class="actions"><button type="button" class="secondary" data-action="alibi-hint"

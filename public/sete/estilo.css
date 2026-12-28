@@ -462,3 +462,24 @@ dialog:has(.book){width:min(840px,96vw);padding:24px;max-height:94dvh}
 .marketFooter{position:sticky;bottom:0;background:#071b1ef7;padding:5px;border-radius:12px}
 .marketFooter button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 @media(max-width:540px){.marketGrid{gap:5px}.marketGrid label{padding:6px}.marketGrid .detail img{float:none;display:block;width:60%;margin:0 auto 5px}.marketGrid .detail small{padding:0}.marketGrid .detail h2{font-size:.91rem}.marketGrid .detail{font-size:.8rem}.marketFooter button{margin:2px}}
+
+#bar .browseRoutes { color:var(--gold); margin:0; min-height:44px; padding:7px 12px }
+#modal .journeys { clear:both; text-align:left }
+.journeys select { display:block; width:100%; min-height:46px; padding:8px; border:1px solid #ddbe7e88; border-radius:12px; background:#132e2b; color:white; font-size:16px; margin:8px 0 }
+.journeys button { display:flex; width:100%; text-align:left; align-items:center; gap:12px; padding:8px; margin:6px 0; border-radius:14px; background:#0a2928 }
+.journeys img { flex:none; width:48px; height:48px; object-fit:contain }
+.journeys small { display:block; text-transform:none; letter-spacing:0; font-size:14px; line-height:1.35; margin-top:4px }
+.journeys b { font:700 17px Georgia; color:#fff7e1 }
+header nav button,.tools button,.tabs button,#modal button,.lobby .row button { min-height:44px }
+.tools button { min-width:40px }
+#map { bottom:60px }
+@media(max-width:480px) {
+ .tools { width:calc(100% - 10px); gap:1px; padding:2px }
+ .tools button { min-width:0; flex:1 1 auto; font-size:12px; padding:4px 3px }
+ .tools button:is([data-cam="+"],[data-cam="-"]) { min-width:30px; font-size:17px }
+ #bar .browseRoutes { font-size:13px; padding-inline:7px }
+}
+
+#modal .routeBack { width:calc(100% - 54px); min-height:44px; margin-right:54px }
+#modal .journeys h2 { padding-right:46px; margin-top:0 }
+#modal .journeys { clear:none }
