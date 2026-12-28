@@ -267,8 +267,8 @@ export async function mountMap(box,pick,canWalk,walk,describe){
       !trip?(r?.locked?'Tranca · '+r.gate:'Sem rota aberta'):
       fly&&p.mv>=2&&p.mv<segment.needed?'Voo · 2 passos':
       (valid?'':'Faltam passos · ')+segment.cost+(segment.cost===1?' passo':' passos')+
-      (stop?(stop.fight?' até a batalha':' até a decisão'):cable?' · desconto disponível':'')+
-      (stop&&stop.to!==n.id?' · parada obrigatória':'');
+      (stop?(stop.action?' até a interação':stop.fight?' até a batalha':' até a decisão'):cable?' · desconto disponível':'')+
+      (stop&&stop.to!==n.id&&!stop.action?' · parada obrigatória':'');
   }
   const tip=document.createElement('aside'),trail=document.createElement('canvas');
   tip.className='houseTip';tip.hidden=true;tip.setAttribute('role','tooltip');
@@ -299,7 +299,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
     pen.arc(w/2+(n.x-dx)*scale,h/2+(n.y-dy)*scale*tiltFactor(),clamp(32*scale,10,42),0,TAU);pen.stroke();
   }
   function readHouse(e){
-    if(e.pointerType!=='mouse'||!state||state.fight||state.lossChoice||state.decision||state.returnChoice||state.pact||mine().peek||state.phase!=='expedition')return hideTip();
+    if(e.pointerType!=='mouse'||!state||state.fight||state.waypoint||state.lossChoice||state.decision||state.returnChoice||state.pact||mine().peek||state.phase!=='expedition')return hideTip();
     const n=target(...position(e));
     if(!n)return hideTip();
     if(reading===n.id)return;

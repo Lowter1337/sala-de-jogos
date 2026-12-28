@@ -414,3 +414,12 @@ dialog:has(.book){width:min(840px,96vw);padding:24px;max-height:94dvh}
 .resumePanel h3{margin:6px 0}
 .resumePanel p{margin:6px 0 12px}
 .resumePanel .row button{margin:0;min-height:40px}
+
+#center .waypoint{width:min(100%,610px);max-width:610px}
+.waypoint .spot{justify-content:center;text-align:left;margin:7px auto}
+.waypoint .spot p{margin:3px 0;font-size:.85rem}
+.waypoint .cards{gap:6px;padding:6px 2px}
+.waypoint .cards .card{width:86px;height:110px}
+.waypoint .card b{font-size:.75rem}
+.waypoint .card span{font-size:.66rem}
+@media(max-width:690px){#center:has(.waypoint){padding:6px}#center .waypoint{padding:10px}.waypoint .cards .card{height:96px}.waypoint p{font-size:.8rem}}

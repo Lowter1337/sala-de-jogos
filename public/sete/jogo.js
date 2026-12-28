@@ -46,7 +46,7 @@ let state,token,board,loading=false,focused,tab='hand',busy=false,msgTimer,prev=
 let code=(new URLSearchParams(location.search).get('sala')||'').toUpperCase();
 let pick={pawn:0,home:2,starter:7},changing=false;
 const mine=()=>seat(state.me),seat=id=>state.seats.find(p=>p.id===id),who=id=>esc(state.players.find(p=>p.id===id)?.name);
-const myTurn=()=>state.active===state.me&&!state.fight&&!state.decision&&!state.lossChoice&&!state.returnChoice&&!state.pact&&!mine().peek&&state.phase==='expedition';
+const myTurn=()=>state.active===state.me&&!state.fight&&!state.waypoint&&!state.decision&&!state.lossChoice&&!state.returnChoice&&!state.pact&&!mine().peek&&state.phase==='expedition';
 const pact=k=>pacts.find(x=>x[0]===k);
 function toast(s){clearTimeout(msgTimer);$('#toast').textContent=s;msgTimer=setTimeout(()=>$('#toast').textContent='',4200);}
 function show(html){stopDrag();modal.innerHTML='<button class="x" data-close aria-label="Fechar">×</button>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0;}
@@ -123,11 +123,11 @@ async function send(action,data={}){
     modal.close();if(action==='pick')changing=false;
     if(action==='walk')focused=data.to;
     if(action==='lose-creature')focused=undefined;
-    if(action==='shop')tab='bag';
+    if(action==='shop'&&!s.waypoint)tab='bag';
     if(['end','rest','start','reset'].includes(action))tab='hand';
     if(action==='evolve')sound(660);else if(action!=='fight')sound(320);
     await receive(s);
-    if((s.decision||s.fight)&&innerWidth<931)$('#center')?.scrollIntoView({block:'nearest'});
+    if((s.waypoint||s.decision||s.fight)&&innerWidth<931)$('#center')?.scrollIntoView({block:'nearest'});
     if(action==='walk'&&innerWidth<700)board?.control('focus');
   }catch(e){if(modal.open)modal.close();toast(e.message);}finally{busy=false;}
 }
@@ -283,7 +283,7 @@ function card(k,kind,index=0){
   return `<button class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
 }
 function detail(k,kind,index){
-  const p=mine(),cost=cards[k][1],no=!myTurn();
+  const p=mine(),cost=cards[k][1],no=!myTurn()&&!(kind==='shop'&&state.waypoint&&p.shop);
   let html=cardFace(k,kind);
   if(kind==='offer'){
     if(p.effects.noBuy)return show(html+'<p>O Pote de Ouro impede compras de ações neste turno.</p>');
@@ -322,7 +322,7 @@ function houseInfo(i,highlighted=false){
   if(r&&!r.locked)lines.push(terrains[r.type]+' · travessia direta de '+steps(r.cost)+'.');
   if(route.length>1)lines.push(route.length+' travessias'+(highlighted?' pela rota destacada':'')+', com os efeitos atuais.');
   const needed=(trip?.stop??trip)?.needed??cost;
-  if(trip?.stop&&trip.stop.to!==i)lines.push('Parada obrigatória após '+steps(trip.stop.cost)+(trip.stop.fight?' para batalha.':' para escolher uma habilidade.'));
+  if(trip?.stop&&trip.stop.to!==i)lines.push('Parada após '+steps(trip.stop.cost)+(trip.stop.action?' · '+place(trip.stop.to):trip.stop.fight?' para batalha.':' para escolher uma habilidade.'));
   if(needed<(trip?.stop??trip)?.cost)lines.push('Com o bônus de Água, bastam '+steps(needed)+' para começar.');
   if(r?.cable&&!r.locked)lines.push('Linha de Terra · '+steps(r.cost-1)+' e 1 de Compra.');
   if(p.flight.includes(i))lines.push('Voo direto disponível por 2 passos.');
@@ -532,10 +532,26 @@ function openBook(index,tab){
   show('<section class="book" data-index="'+index+'" data-section="'+tab+'"><small>Consulta da mesa</small><h2>Baralhos e itens</h2><nav class="readers">'+nav+'</nav>'+
     '<p><b>'+esc(q.name)+'</b> · '+place(q.pos)+' · '+q.hp+' ♥ · '+q.gold+' ouro · '+q.pe+' PE</p><nav class="shelves">'+tabs+'</nav><article>'+body+'</article></section>');
 }
+function waypointPanel(s,p){
+  const {action,plan,to}=s.waypoint,h=house(p.pos),jar=h.icon==='altar-garrafa-do-saci';
+  const cost=action==='take'?3:jar?2:1;
+  const title=action==='take'?'Encanto escondido':place(p.pos);
+  const label=action==='take'?'Recolher encanto':action==='shop'?'Visitar comerciante':jar?'Abrir jarro':'Abrir baú';
+  const disabled=!plan||p.mv<plan.needed;
+  const next=plan?.stop&&plan.stop.to!==to?'até '+place(plan.stop.to):'até o destino';
+  const info=plan?plan.cost+' passo(s) '+esc(next)+' · Saldo de '+p.mv+' passo(s)':'A próxima passagem está bloqueada.';
+  const notice=action?(action==='open'?s.piles[p.pos]+' recompensa(s) disponíveis. ':'')+'Você tem '+p.pc+' de Compra.':
+    p.shop?'Sua banca · '+p.gold+' de ouro':esc(s.log[0]||'');
+  const stocks=p.shop?'<div class="cards">'+(p.shop.map(k=>card(k,'shop')).join('')||'<p>Banca esgotada.</p>')+'</div>':'';
+  return '<section class="arena resumePanel waypoint"><small>Rota para '+esc(place(to))+'</small>'+
+    '<div class="spot">'+image(h.icon)+'<div><h3>'+esc(title)+'</h3><p>'+notice+'</p></div></div>'+stocks+
+    (action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'')+
+    '<p class="'+(disabled?'warn':'')+'">'+info+'</p><div class="row">'+act('route-next','Continuar rota',{},disabled,action?'':'gold')+act('route-stop','Parar aqui')+'</div></section>';
+}
 function resumePanel(s,p){
   const {to,cost,needed,stop,victory}=s.resume;
   const steps=n=>n+(n===1?' passo':' passos');
-  const pause=stop&&stop.to!==to?(stop.fight?'até a próxima batalha':'até a próxima decisão'):'até o destino';
+  const pause=stop&&stop.to!==to?(stop.action?'até '+place(stop.to):stop.fight?'até a próxima batalha':'até a próxima decisão'):'até o destino';
   return '<section class="arena resumePanel"><small>'+(victory?'Vitória · ':'')+'Rota interrompida</small>'+
     '<h3>Continuar até '+esc(place(to))+'?</h3>'+
     '<p>'+steps(cost)+' '+pause+' · Você tem '+steps(p.mv)+'.</p>'+
@@ -584,7 +600,7 @@ function game(){
   board?.update(s,focused);
   $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
     <div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
-  const decision=s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?'<section class="arena"><h3>'+esc(s.decision[0])+'</h3>'+s.decision[1].map((text,choice)=>act('decide',esc(text),{choice})).join('')+'</section>':'';
+  const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?'<section class="arena"><h3>'+esc(s.decision[0])+'</h3>'+s.decision[1].map((text,choice)=>act('decide',esc(text),{choice})).join('')+'</section>':'';
   $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>Vitória de ${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?`<section class="arena"><h3>Topo do baralho</h3><p>${cards[p.top][0]}</p>${act('peek','Manter no topo')}${act('peek','Colocar no fundo',{choice:'bottom'})}</section>`:'';
   const ring=$('.ring3d'),event=playback;
   const finish=()=>{if(event&&playback===event&&$('#table')){playback=null;game()}};
@@ -684,7 +700,7 @@ function inspectCard(b){
     preview.style.left=x+'px';preview.style.top=y+'px';
   },160);
 }
-const previewSelector='.combat [data-battle],#tray [data-card],#table [data-unit],#tray [data-pact],#rail [data-item]';
+const previewSelector='.waypoint [data-card],.combat [data-battle],#tray [data-card],#table [data-unit],#tray [data-pact],#rail [data-item]';
 document.addEventListener('pointerover',e=>{
   const b=e.target.closest(previewSelector);
   if(e.pointerType==='mouse'&&b&&hovered!==b)inspectCard(b);

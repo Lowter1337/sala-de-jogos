@@ -559,9 +559,56 @@ test('Vitória · sem saldo encerra a caminhada, com saldo para na batalha segui
     win();if(!enough)p.mv=0;
     play('fight',{choice:'stop'});
     if(!enough){assert.equal(state().resume,undefined);assert.equal(p.pos,trip.stop.to);continue}
-    assert.ok(state().resume.stop.fight);
-    play('decide',{choice:0});assert.ok(g.fight);assert.notEqual(p.pos,trip.route.at(-1));
+    const next=state().resume.stop;
+    assert.ok(next.fight||next.action);
+    play('decide',{choice:0});
+    while(p.waypoint)play('route-next');
+    assert.ok(g.fight);assert.notEqual(p.pos,trip.route.at(-1));
     win();play('fight',{choice:'stop'});assert.ok(state().resume);
-    play('decide',{choice:0});assert.equal(p.pos,trip.route.at(-1));
+    play('decide',{choice:0});while(p.waypoint)play('route-next');assert.equal(p.pos,trip.route.at(-1));
   }
+});
+
+function crossing(from,to,via,setup=()=>{}){
+  const t=start(),p=t.current();p.pos=from;p.pc=10;p.mv=30;p.team=[{id:7,hp:4}];
+  setup(t.g,p);
+  assert.deepEqual(t.state().travel[to].route,[via,to]);
+  t.play('travel',{to});
+  return {...t,p};
+}
+test('Baú no caminho · passar é grátis, abrir custa 1 e a visita persiste',()=>{
+  for(const open of [false,true]){
+    const {p,g,play,state}=crossing(7,26,11,g=>g.loot[11]=[0]);
+    assert.equal(p.pos,11);assert.equal(state().waypoint.action,'open');
+    assert.equal(state(g.seats.find(q=>q!==p)).waypoint,undefined);
+    assert.throws(()=>play('end'));assert.throws(()=>play('open',{to:26}));
+    if(open){
+      play('open',{to:11});assert.equal(p.gold,2);
+      assert.throws(()=>play('open',{to:11}));
+    }
+    p.waypoint=deserialize(serialize(p.waypoint));
+    play('route-next',{to:1});
+    assert.equal(p.pc,open?9:10);assert.equal(p.pos,26);assert.equal(p.waypoint,undefined);
+    assert.equal(g.loot[11].length,open?0:1);
+  }
+  assert.equal(crossing(7,26,11,g=>g.loot[11]=[]).p.pos,26);
+});
+test('Jarro no caminho · resolver o pacto antes de retomar',()=>{
+  const {p,play,state}=crossing(11,27,26,g=>g.loot[26]=[6]);
+  play('open',{to:26});assert.equal(p.pc,8);assert.ok(state().pact);
+  assert.throws(()=>play('route-next'));assert.throws(()=>play('route-stop'));
+  play('decline');play('route-next');assert.equal(p.pos,27);
+});
+test('Comerciante no caminho · conserva a banca até seguir e cobra uma visita',()=>{
+  const {p,play}=crossing(34,36,35,(_,p)=>p.gold=100);
+  play('shop');assert.equal(p.pc,9);assert.equal(p.shop.length,6);
+  const card=p.shop[0];play('trade',{card});assert.ok(p.potions.includes(card));
+  assert.throws(()=>play('shop'));play('route-next');assert.equal(p.pos,36);assert.equal(p.shop,null);
+});
+test('Encanto no caminho · pegar recalcula o trecho e parar conserva os passos',()=>{
+  const {p,play,state}=crossing(25,23,24,g=>g.goals[24]=0);
+  assert.equal(state().waypoint.action,'take');
+  const mv=p.mv;play('take');assert.equal(p.pc,7);assert.equal(p.item,0);
+  assert.equal(state().waypoint.plan.cost,state().paths.find(r=>r.to===23).cost);
+  play('route-stop');assert.equal(p.pos,24);assert.equal(p.mv,mv);assert.equal(p.waypoint,undefined);
 });
