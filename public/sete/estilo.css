@@ -349,3 +349,46 @@ body:has(.intro){background:linear-gradient(0deg,#011515fa,transparent 50%),line
 .battleStats b{background:#04181988;border:1px solid var(--line);border-radius:7px;font-size:.83rem;padding:5px 8px}
 #cardPreview .battleSheet img.land{height:auto}
 #cardPreview.compact .battleSheet img.land{width:29%}
+
+.tabs .bookOpen{color:#f7d592;background:#18423b;border:1px solid #edc88061}
+dialog:has(.book){width:min(840px,96vw);padding:24px;max-height:94dvh}
+.book{display:flex;flex-direction:column;max-height:calc(93dvh - 50px)}
+.book h2{margin:4px 0 14px;font-size:1.7rem}
+.book>small{text-transform:uppercase}
+.book nav{display:flex;flex-wrap:wrap;gap:5px}
+.book button{padding:7px 12px;margin:0;font-size:.82rem}
+.book button[aria-pressed=true]{color:#112b28;background:var(--gold)}
+.readers button{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:#081d1e}
+.readers b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.readers img{width:27px;height:32px;object-fit:contain}
+.book>p,.book article>p{color:#c6d9cc;font-size:.88rem}
+.book article{min-height:0;overflow:auto;overscroll-behavior:contain;margin-top:10px;border-top:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#c7ad7c77 transparent}
+.book article h3{font-size:1.13rem;margin:16px 0 8px}
+.book article details{background:#041b1f99;border:1px solid #d4b37d44;border-radius:10px;overflow:hidden;padding:10px}
+.book article>details{margin:8px 0}
+.book summary{color:var(--pale);cursor:pointer;font-size:.93rem}
+.book summary:hover,.book details[open] summary{color:var(--gold)}
+.archiveCards{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;padding:0 4px 8px 0}
+.book .archiveCards details{padding:0}
+.archiveCards summary{display:flex;align-items:center;gap:11px;list-style:none;padding:7px}
+.archiveCards summary img{width:48px;height:60px;object-fit:cover;border-radius:6px}
+.archiveCards summary strong{margin-left:auto;padding:4px 8px;border-radius:7px;background:#154239;color:#a0edca}
+.archiveCards summary span{display:block;font-size:.77rem;margin-top:3px}
+.archiveCards summary:after{content:'＋';color:var(--gold)}
+.archiveCards details[open] summary:after{content:'−'}
+.bookRule{padding:8px 12px 14px;border-top:1px solid var(--line);display:flow-root}
+.bookRule img{width:38%;float:left;border-radius:8px;margin:4px 12px 8px 0}
+.bookRule .gloss{clear:both}
+.book article img.item{max-width:110px}
+@media(max-width:1100px){.tabs span{display:none}}
+@media(max-width:690px){
+  .tabs .bookOpen{order:-1}
+  dialog:has(.book){padding:18px 13px}
+  .book h2{font-size:1.35rem;margin-bottom:9px}
+  .book .readers button{flex-direction:column;gap:2px}
+  .readers b{max-width:100%}
+  .book button{font-size:.76rem;padding:6px 7px}
+  .book>p{font-size:.78rem;margin:7px 0}
+  .archiveCards{grid-template-columns:1fr}
+  dialog:has(.book) .x{margin:-8px -4px -34px 0}
+}

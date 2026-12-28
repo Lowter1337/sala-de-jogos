@@ -182,6 +182,24 @@ const sete = (() => {
 
   const penalty=k=>k==='IN-07'||k==='IN-08';
   const mythical = [15,18,26,34,70];
+  // Build counts from sorted copies only. Even the order of unique keys must
+  // not depend on hand positions, the top card or the shuffle.
+  function counts(list){
+    const result={};
+    for(const k of [...list].sort())result[k]=(result[k]||0)+1;
+    return result;
+  }
+  function collection(p){
+    const all=[...p.deck,...p.hand,...p.discard,...p.played];
+    if(p.saved)all.push(p.saved);
+    if(p.buried)all.push(p.buried.card);
+    const m=p.decision;
+    if(['leap','wind','top'].includes(m?.kind))all.push(...m.choices);
+    // During an inspection the cards have already left the draw pile.
+    const step=m?.kind==='offer'&&m.opts[0]?.steps[0];
+    if(step&&['pick','bury'].includes(step[0]))all.push(...step[1]);
+    return counts(all);
+  }
   function view(room,player) {
     const g=room.seven;
     const id=player.id;
@@ -194,14 +212,14 @@ const sete = (() => {
     return {...state,options,lossChoice:g.losses?.[0],decision:menu(me),returnChoice:returnChoice&&{who:returnChoice.who,sites:returnChoice.who===id?returnChoice.sites:undefined},
       turn:g.turn,serial:g.serial,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
-      pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,evolutions:g.evolutions,paths:paths(g,me),reach:reach(me),drops:g.drops,
+      pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),reach:reach(me),drops:g.drops,
       fight:f && {hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
         team:p.team,item:p.item,expiry:p.expiry,pc:p.pc,mv:p.mv,prep:p.prep,credit:p.credit,relics:p.relics,
-        potions:p.potions,deck:p.deck.length,discard:p.discard.length,remaining:p.hand.length,restoring:p.restoring,
-        ...(id===p.id&&{hand:p.hand,effects:p.effects||{},river:p.river,forest:p.forest,capture:p.capture,def:p.def,bought:p.bought||0,skills:p.skills||{},flight:leader(p).id===18&&!p.skills?.fly?flight(p):[],evolved:!!p.evolved,shop:p.shop,changed:p.changed,used:p.used,tax:p.tax,trail:p.trail,peek:p.peek,
+        collection:collection(p),potions:p.potions,deck:p.deck.length,discard:p.discard.length,remaining:p.hand.length,restoring:p.restoring,
+        ...(id===p.id&&{hand:p.hand,drawCounts:counts(p.deck),discardCounts:counts(p.discard),effects:p.effects||{},river:p.river,forest:p.forest,capture:p.capture,def:p.def,bought:p.bought||0,skills:p.skills||{},flight:leader(p).id===18&&!p.skills?.fly?flight(p):[],evolved:!!p.evolved,shop:p.shop,changed:p.changed,used:p.used,tax:p.tax,trail:p.trail,peek:p.peek,
           top:p.peek?p.deck.at(-1):undefined,grab:p.grab,waterBonus:p.waterBonus,lock:p.lock})
       }))};
   }

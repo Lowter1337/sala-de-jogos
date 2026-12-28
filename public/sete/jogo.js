@@ -154,6 +154,15 @@ function sync(s){
   }
   if(last?.serial!==s.serial&&last?.log?.[0]!==s.log[0]&&last?.turn===s.turn&&!s.fight&&!last?.fight)toast(s.log[0]);
   game();
+  const open=modal.open&&modal.querySelector('.book');
+  if(open&&last?.serial!==s.serial){
+    const scroll=open.querySelector('article').scrollTop;
+    const index=+open.dataset.index,page=open.dataset.section;
+    const expanded=[...open.querySelectorAll('details[open] summary')].map(n=>n.textContent);
+    openBook(index,page);
+    for(const el of modal.querySelectorAll('details'))el.open=expanded.includes(el.querySelector('summary').textContent);
+    modal.querySelector('article').scrollTop=scroll;
+  }
   if(fx&&last?.turn===s.turn&&last.seats&&s.serial!==last.serial){
     const before=last.seats.find(q=>q.id===s.me),now=mine();
     if(before)for(const [i,key] of ['hp','mv','pc','pe','gold','prep','credit'].entries()){
@@ -399,6 +408,47 @@ function combat(){
   return `<section class="arena"><small>${b?'DUELO':'ENCONTRO NA MATA'} · TROCA ${f.n}</small>
   <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
 }
+const sumCards=counts=>Object.values(counts).reduce((total,n)=>total+n,0);
+function cardList(counts,empty){
+  const label=k=>cards[k]?.[0]??pact(k)[2];
+  const keys=Object.keys(counts).sort((a,b)=>label(a).localeCompare(label(b),'pt-BR'));
+  if(!keys.length)return '<p class="blank">'+empty+'</p>';
+  return '<div class="archiveCards">'+keys.map(k=>{
+    const jar=k.startsWith('RJ-'),item=jar||/^[PR]-/.test(k);
+    const [name,cost,pc,,rule]=cards[k]??[label(k),0,0,0,pact(k)[3]];
+    const note=jar?'Relíquia do jarro':item?(k[0]==='P'?'Poção':'Relíquia')+' · '+cost+' ouro':(cost?'Custo '+cost+' ◈':'Inicial')+(pc?' · +'+pc+' Compra':'');
+    return '<details><summary>'+(jar?image('altar-garrafa-do-saci'):image(k))+'<div><b>'+esc(name)+'</b><span>'+note+'</span></div><strong>×'+counts[k]+'</strong></summary>'+
+      '<div class="bookRule">'+(jar?'':image(k))+'<p>'+esc(rule)+'</p>'+(jar?'<p class="warn">'+esc(pact(k)[4])+'</p>':'')+gloss(rule)+'</div></details>';
+  }).join('')+'</div>';
+}
+function inventory(p){
+  const group=list=>list.reduce((all,k)=>{all[k]=(all[k]||0)+1;return all},{});
+  return '<h3>Encanto em transporte</h3>'+(p.item==null?'<p>Nenhum encanto em transporte.</p>':'<details><summary>'+esc(items[p.item][0])+'</summary>'+itemInfo(p.item)+'</details>')+
+    '<h3>Poções · '+p.potions.length+'/3</h3>'+cardList(group(p.potions),'Nenhuma poção.')+
+    '<h3>Relíquias · '+p.relics.length+'</h3>'+cardList(group(p.relics),'Nenhuma relíquia.')+
+    '<h3>Entregas · '+p.delivered.length+'/3</h3>'+p.delivered.map(i=>'<details><summary>'+esc(items[i][0])+' · '+items[i][1]+' pts</summary>'+itemInfo(i)+'</details>').join('');
+}
+function openBook(index,tab){
+  const s=state,q=s.seats[index],self=q.id===s.me;
+  const pages={...(self?{draw:'Compra · '+q.deck,discard:'Descarte · '+q.discard}:{}),all:'Baralho · '+sumCards(q.collection),items:'Itens',team:'Equipe',...(self?{market:'Estoque · '+s.stock}:{})};
+  if(!pages[tab])tab=self?'draw':'all';
+  const nav=s.seats.map((u,i)=>'<button data-book="'+i+'" data-page="'+tab+'" aria-pressed="'+(i===index)+'">'+image(files[u.pawn])+'<b>'+esc(u.id===s.me?'Você':u.name)+'</b></button>').join('');
+  const tabs=Object.entries(pages).map(([key,label])=>'<button data-book="'+index+'" data-page="'+key+'" aria-pressed="'+(key===tab)+'">'+label+'</button>').join('');
+  let body;
+  if(tab==='team')body=q.team.map((u,i)=>'<details><summary>'+(i?'Reserva':'Líder')+' · '+esc(C[u.id].name)+' · '+u.hp+' ♥</summary>'+creatureCard(u)+'</details>').join('');
+  else if(tab==='items')body=inventory(q);
+  else{
+    const [counts,note,empty]={
+      draw:[q.drawCounts,'Cartas que ainda estão na sua pilha de compra, em ordem alfabética.','A pilha será reposta com o descarte quando você precisar comprar.'],
+      discard:[q.discardCounts,'Cartas descartadas. As ações jogadas neste turno vão para cá ao encerrar.','O descarte está vazio.'],
+      all:[q.collection,'Todas as ações de '+(self?'seu baralho':'quem você selecionou')+', sem revelar a mão ou a ordem de compra.','Sem cartas.'],
+      market:[s.stockCounts,'Cartas que ainda podem entrar na oferta. As cartas expostas na mesa ficam fora desta lista.','Estoque esgotado.']
+    }[tab];
+    body='<p>'+note+'</p>'+cardList(counts,empty);
+  }
+  show('<section class="book" data-index="'+index+'" data-section="'+tab+'"><small>Consulta da mesa</small><h2>Baralhos e itens</h2><nav class="readers">'+nav+'</nav>'+
+    '<p><b>'+esc(q.name)+'</b> · '+place(q.pos)+' · '+q.hp+' ♥ · '+q.gold+' ouro · '+q.pe+' PE</p><nav class="shelves">'+tabs+'</nav><article>'+body+'</article></section>');
+}
 function lossPanel(s,p){
   const owner=s.lossChoice===s.me;
   if(!owner)return '<section class="arena"><small>Retorno ao santuário</small><h3>'+who(s.lossChoice)+' está escolhendo qual criatura perder.</h3></section>';
@@ -461,7 +511,7 @@ function game(){
   if(tab==='bag')body=`${p.shop?'<h3>Na banca · pague em ouro</h3><div class="cards">'+p.shop.map(k=>card(k,'shop')).join('')+'</div>':''}
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
-  $('#tray').innerHTML=`<div class="tabs">${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<span>Baralho ${p.deck} · Descarte ${p.discard}</span></div>
+  $('#tray').innerHTML=`<div class="tabs">${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><span>Compra ${p.deck} · Descarte ${p.discard}</span></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
 }
 document.addEventListener('click',async e=>{
@@ -498,7 +548,8 @@ document.addEventListener('click',async e=>{
   if(d.pact){const [,,n,a,z]=pact(d.pact);show(`<h2>${n}</h2><p>${a}</p><p class="warn">${z}</p>${state.pact===d.pact?act('pact','Aceitar para sempre',{},!myTurn(),'gold'):''}`);}
   if(d.battle!=null)show(battleCard(Number(d.battle)));
   if(d.unit){const u=mine().team[+d.unit];show(creatureCard(u)+(myTurn()&&state.options.length?'<button data-powers>Habilidades da equipe</button>':'')+(+d.unit?act('swap','Assumir liderança',{target:+d.unit},!myTurn()||mine().changed||!u.hp,'gold'):''));}
-  if(d.seat){const p=state.seats[+d.seat];show(`<h2>${esc(p.name)}</h2><p>${place(p.pos)} · ${p.gold} ouro · ${p.pe} PE</p>${p.item!=null?itemInfo(p.item):''}<h3>Entregas</h3>${p.delivered.map(i=>items[i][0]).join(' · ')||'Nenhuma'}${p.team.map(creatureCard).join('')}`);}
+  if(d.seat!=null)openBook(+d.seat,'all');
+  if(d.book!=null)openBook(+d.book,d.page);
 });
 const preview=document.createElement('aside'),ghost=document.createElement('div');
 preview.id='cardPreview';preview.hidden=true;preview.setAttribute('aria-hidden','true');

@@ -431,3 +431,25 @@ test('Brasa do Boitatá · espera a escolha antes de avançar, preserva a últim
     assert.equal(g.turn,2);assert.notEqual(current(),p);assert.equal(state().lossChoice,undefined);
   }
 });
+
+test('Consulta não revela ordem, mão ou zonas do rival durante compra e inspeção',()=>{
+  const {g,current,state,play}=start(4),p=current(),other=g.seats.find(q=>q!==p);
+  const rival=()=>state(other).seats.find(q=>q.id===p.id);
+  const self=()=>state().seats.find(q=>q.id===p.id);
+  p.hand=['OF-14','OF-11'];p.deck=['IN-08','IN-02','IN-02'];p.discard=['IN-05'];
+  const totals=rival().collection;
+  assert.equal(rival().hand,undefined);assert.equal(rival().drawCounts,undefined);
+  assert.equal(rival().discardCounts,undefined);
+  assert.deepEqual(self().discardCounts,{'IN-05':1});
+  const expected=JSON.stringify(self().drawCounts);
+  assert.equal(expected,'{"IN-02":2,"IN-08":1}');
+  p.deck.reverse();assert.equal(JSON.stringify(self().drawCounts),expected);
+  play('card',{card:'OF-11'});assert.deepEqual(rival().collection,totals);
+  play('card',{card:'OF-14'});assert.ok(p.decision);
+  assert.deepEqual(rival().collection,totals);
+  play('decide',{choice:0});assert.deepEqual(rival().collection,totals);
+  assert.equal(Object.values(state().stockCounts).reduce((a,b)=>a+b),235);
+  p.pc=90;const k=g.offer[0];play('buy',{slot:0});
+  assert.equal(rival().collection[k],(totals[k]||0)+1);
+  assert.equal(self().discardCounts[k],1);
+});
