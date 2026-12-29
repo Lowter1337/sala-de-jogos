@@ -236,7 +236,7 @@ function boardChoices(s,owner){
       m.houses.map(h=>'<circle cx="'+h.x+'" cy="'+h.y+'" r="'+(h.id<=2?38:17)+'" fill="'+(h.id<=2?'#ffdc8d':'#a6e9d3')+'"/>').join('')+'</svg>';
     const selected=m.id===mapFor(s.mapId).id;
     return '<button data-board="'+m.id+'" aria-pressed="'+selected+'" '+(!owner||selected?'disabled':'')+'>'+mini+'<span><b>'+m.name+(selected?' ✓':'')+'</b>'+
-      (m.id==='sertao'?'Expansão I · Dia e noite, fontes, seca e caravana.':m.id==='lua'?'Cheia e vazante · canoas, buscas nas margens e atalhos.':'Mapa original · trilhas pela floresta entre dois santuários.')+'</span></button>';
+      (m.id==='sertao'?'Expansão I · Dia e noite, fontes, seca e caravana.':m.id==='lua'?'Cheia e vazante · canoas, buscas nas margens e atalhos.':'Explore a mata com 1 passo extra a cada turno.')+'</span></button>';
   }).join('')+'<p>'+(owner?'Sua escolha vale para toda a sala.':'O anfitrião escolhe o mapa.')+'</p>'+
     '<button class="worldToggle" data-events aria-pressed="'+s.events+'" '+(!owner?'disabled':'')+'>✦ Eventos da jornada · '+(s.events?'Ligados':'Desligados')+'</button>'+
     (s.mapId==='sertao'?'<p>30 eventos, sendo 12 exclusivos. A partir da segunda rodada, sai um a cada rodada.</p>':'<p>A cada três rodadas, uma carta muda as regras por uma rodada. Cada mapa tem 24 eventos.</p>')+
@@ -440,6 +440,9 @@ function manual(section='elementos'){
       '<h3>Prepare o próximo golpe</h3><p>O Golpe preparado custa 1 de Preparo mesmo se errar. Se precisar de uma reação ou de ajuda na captura, guarde o recurso.</p>'+
       '<h3>Leia antes de jogar</h3><p>Passe o mouse sobre a carta para ampliar. Arraste da mão até a faixa dourada e solte para jogar. Solte fora para cancelar. No celular, deslize a mão para os lados e arraste para cima para jogar. Também dá para tocar ou usar Enter.</p>';
   }else body=$('#rules').innerHTML;
+  if(state?.mapId==='mata'&&(section==='dicas'||section==='regras'))body=
+    '<h3>Mata dos Encantos</h3><p>Você começa cada turno com 1 passo extra. Os passos não usados expiram ao encerrar o turno.</p>'+
+    '<p>O botão Ritmo alterna a duração das animações neste dispositivo. Ele não muda os dados nem o tempo para decidir.</p>'+body;
   show('<div class="guide"><small>SETE ENCANTOS</small><h2>Manual rápido</h2><nav>'+Object.entries(tabs).map(([k,v])=>'<button data-guide="'+k+'" aria-pressed="'+(k===section)+'">'+v+'</button>').join('')+'</nav>'+body+'</div>');
 }
 function offerPrice(cost,p){
@@ -771,6 +774,7 @@ function combatEffects(t){
     return `<span class="${positive?'boost':'ailment'}">${positive?'↑':'↓'} ${label}${key==='charge'?' ×'+t.b[key]:''}</span>`;
   }).join('')||'<em>Sem efeitos</em>';
 }
+const quickForest=()=>state.mapId==='mata'&&localStorage.getItem('sete-mata-speed')!=='normal';
 function arenaPanel(units,title,controls,desc){
   const side=(t,i)=>{
     const c=battleForm(t),max=Math.max(t.hp,t.maxHP??c.stats[1]);
@@ -790,6 +794,7 @@ function arenaPanel(units,title,controls,desc){
   const edges=units.map((t,i)=>matchup(t,units[1-i])).filter(Boolean);
   return `<section class="arena combat ${boss?'moonDuel':''}"><div class="combatTop"><small>${title} <span data-biome></span></small>
     ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
+    ${!playback&&state.mapId==='mata'?'<button class="duelStyle" data-speed aria-pressed="'+quickForest()+'" title="Alternar duração das animações">Ritmo '+(quickForest()?'rápido':'normal')+'</button>':''}
     ${playback||boss?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}</div>
     <div class="duelHeads">${units.map(side).join('')}</div>
     ${(playback||state.fight)?.blood?'<div class="bloomRule">Lua de sangue · +2 de Poder para a selvagem</div>':''}
@@ -1090,7 +1095,7 @@ function game(){
   $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
     ${!final&&!s.fight&&!s.decision&&!s.pact&&!playback&&!s.lossChoice&&!s.returnChoice&&!s.waypoint&&!s.resume&&!p.peek?'<button class="browseRoutes" data-trails="all">Destinos</button>':''}
     ${turn&&!s.resume&&!playback?'<button data-roads aria-pressed="'+planning+'">Rotas</button>':'<button data-here>Minha casa</button>'}`;
-  $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
+  $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}${j===1&&s.mapId==='mata'?' · +1 passo no início do turno':''}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
   const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
   $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
   renderMoon(s);
@@ -1111,7 +1116,7 @@ function game(){
       if(!ring.isConnected)return;
       duel=module;
       try{
-        duel.arena(ring,units,event,finish,battleAudio,event?.house??s.fight?.house,terrainMap().houses);
+        duel.arena(ring,units,event,finish,battleAudio,event?.house??s.fight?.house,terrainMap().houses,quickForest());
         if(!fx&&s.exchange&&s.exchange.id===s.serial&&$('.combat .blow')){
           $('.combat .blow').textContent=s.exchange.rolls.map(r=>duel.rollText(r,s.exchange)).join(' · ')+' · '+duel.outcome(s.exchange);
         }
@@ -1160,6 +1165,10 @@ document.addEventListener('click',async e=>{
   }
   const d=b.dataset;
   if('exchange'in d)return send('decide',{choice:Number(d.exchange)});
+  if('speed'in d){
+    localStorage.setItem('sete-mata-speed',quickForest()?'normal':'fast');
+    b.textContent='Ritmo '+(quickForest()?'rápido':'normal');b.setAttribute('aria-pressed',String(quickForest()));return;
+  }
   if('duel'in d){localStorage.setItem('sete-duel',localStorage.getItem('sete-duel')==='figure'?'card':'figure');game();return}
   if('effects'===b.id){fx=!fx;localStorage.setItem('sete-fx',fx?'on':'off');effects();if(!fx){silence();playback=null;}if($('#table'))game();}
   if('journal'in d){

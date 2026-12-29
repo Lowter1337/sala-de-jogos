@@ -781,10 +781,11 @@ function createGame(board,low=false,phase=0){
       if(has(q,'RJ-04'))q.pe+=2;
       if(q.item===1)q.expiry--;
       if(q.saved){q.hand.push(q.saved);delete q.saved}
+      if(board.id==='mata')q.mv++;
       q.mv+=(q.nextMove||0)+Number(leader(q).id===40&&terrain(at[q.pos])==='mata-fechada');q.nextMove=0;
       const opening=5+Number(q.weather==='via')+(q.nest||0)+2*has(q,'RJ-09')-2*has(q,'RJ-01')-Number(!!q.minus)+2*Number(leader(q).id===46);
       draw(q,opening+Number(owns(q,28)&&opening<=3),{opening:true});q.minus=false;q.nest=0;
-      log(g,'Turno '+g.turn+' · '+q.name);
+      log(g,'Turno '+g.turn+' · '+q.name+(board.id==='mata'?' · +1 passo da Mata':''));
     }
     function returnItem(q){
       const free=returns.filter(v=>g.goals[v]==null&&!g.lost?.some(x=>x.sites.includes(v)));

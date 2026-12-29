@@ -1074,3 +1074,6 @@ body:has([data-sert]) header :is(button,summary),#table[data-sert] .mapRose,#tab
  #rail .localActions p{min-width:80px}
 }
 .sandNotice{position:absolute;top:15%;left:50%;transform:translateX(-50%);background:#351606ef;color:#ffe5a2;pointer-events:none;z-index:8;border:1px solid #fbbc67;border-radius:12px;padding:9px 15px;font:700 15px Georgia;text-align:center}
+
+.combatTop [data-speed][aria-pressed=true]{background:#194539;color:#c6ffdf;border-color:#8cdbb2}
+@media(max-width:650px){.combatTop [data-speed]{padding-inline:6px}}

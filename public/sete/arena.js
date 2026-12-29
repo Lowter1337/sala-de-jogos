@@ -346,7 +346,7 @@ export function closeArena(){
   refresh=null;scene=null;attach=null;
   if(renderer){renderer.dispose();renderer.forceContextLoss();renderer=null;}
 }
-export function arena(box,units,e,done,getAudio,house,houses){
+export function arena(box,units,e,done,getAudio,house,houses,fast=false){
   if(!box){if(scene)closeArena();return}
   const quiet=document.body.classList.contains('still');
   const guardian=units[1].id===NAIA,city=units[1].id===97,cards=guardian||city||localStorage.getItem('sete-duel')!=='figure',k=city?5:guardian?4:terrainIndex(house,houses);
@@ -367,7 +367,7 @@ export function arena(box,units,e,done,getAudio,house,houses){
       for(const [i,u] of units.entries()){const img=new Image();img.dataset.battle=i;img.src='/sete/c'+u.id+'.webp';img.alt=C[u.id].name;box.append(img)}
       if(e){
         box.parentElement.querySelector('.blow').textContent=e.rolls.map(r=>rollText(r,e)).join(' · ')+' · '+outcome(e);
-        setTimeout(done,1700);
+        setTimeout(done,fast?1000:1700);
       }else box.parentElement.querySelector('.duelStyle').hidden=true;
       return;
     }
@@ -393,7 +393,7 @@ export function arena(box,units,e,done,getAudio,house,houses){
   const projected=new T.Vector3();
   attach=node=>{box=node;box.replaceChildren(renderer.domElement,...targets,text)};
   attach(box);
-  const rolls=e?.rolls||[],period=Math.min(965,3700/Math.max(1,rolls.length)),start=performance.now();
+  const rolls=e?.rolls||[],period=Math.min(fast?520:965,(fast?2150:3700)/Math.max(1,rolls.length)),start=performance.now();
   function cue(kind,options){
     if(quiet||document.hidden||!e)return;
     const ctx=getAudio?.();
@@ -435,7 +435,7 @@ export function arena(box,units,e,done,getAudio,house,houses){
     }
     const progress=clamp((ms%period)/(period*.47));
     dice.forEach((roll,i)=>roll(progress,(i-(dice.length-1)/2)*1.42));
-    const p=clamp((ms-period*rolls.length)/860),strike=attacker!=null;
+    const p=clamp((ms-period*rolls.length)/(fast?560:860)),strike=attacker!=null;
     if(r&&progress>.94){
       const readout=box.parentElement.querySelector('.blow');
       readout.textContent=rolls.slice(0,index+1).map(r=>rollText(r,e)).join('  •  ');
@@ -488,7 +488,7 @@ export function arena(box,units,e,done,getAudio,house,houses){
       targets[i].style.left=(50+projected.x*50)+'%';
       targets[i].style.top=(50-projected.y*50)+'%';
     });
-    if(e&&ms>=period*rolls.length+1180){cancelAnimationFrame(raf);setTimeout(done,quiet?650:0);}
+    if(e&&ms>=period*rolls.length+(fast?800:1180)){cancelAnimationFrame(raf);setTimeout(done,quiet?650:0);}
   }
   raf=requestAnimationFrame(draw);
 }

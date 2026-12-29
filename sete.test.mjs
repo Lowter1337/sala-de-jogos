@@ -204,7 +204,7 @@ test('reação privada do Boitatá persiste sem sortear outro dado',()=>{
 test('efeitos da reserva, recompra, cura e troca de líder',()=>{
   const {current,play,state}=start(),p=current();
   p.team=[form(14),form(94),form(77)];p.team[0].hp=1;p.deck=['IN-01','IN-07'];
-  play('swap',{target:1});assert.equal(p.mv,2);play('decide',{choice:0});play('decide',{choice:0});
+  const beforeSwap=p.mv;play('swap',{target:1});assert.equal(p.mv,beforeSwap+2);play('decide',{choice:0});play('decide',{choice:0});
   assert.equal(p.hand.at(-1),'IN-07');assert.equal(p.trail,0);
   const option=state().options.find(o=>o.key.startsWith('sap'));assert.ok(option);
   play('ability',{key:option.key});assert.equal(p.team[1].hp,2);
@@ -749,8 +749,8 @@ test('30 poções · oferta completa, compra, cura, limpeza, recursos e uso úni
   play('drink',{card:'P-01',target:0});assert.equal(p.team[0].hp,3);
   play('drink',{card:'P-02',target:0,effect:'weak'});assert.ok(!p.team[0].b.weak);
   p.shop=['P-06'];p.gold=1;play('trade',{card:'P-06',tonic:true});assert.equal(p.gold,0);
-  p.potions.push('P-20','P-24');for(const card of [...p.potions])play('drink',{card});
-  assert.deepEqual([p.mv,p.pc,p.pe],[2,3,2]);assert.throws(()=>play('drink',{card:'P-06'}));
+  const beforePotions=p.mv;p.potions.push('P-20','P-24');for(const card of [...p.potions])play('drink',{card});
+  assert.deepEqual([p.mv-beforePotions,p.pc,p.pe],[2,3,2]);assert.throws(()=>play('drink',{card:'P-06'}));
 });
 test('Bálsamo da Rede · distribui três pontos sem reanimar derrotadas',()=>{
   const {current,play}=start(),p=current();p.pos=21;p.hand=[];p.potions=['P-04'];
@@ -769,8 +769,8 @@ test('Veredas · terrenos, retorno gratuito, descontos de objetivo e chegada',()
     p.mv=0;play('drink',{card:'P-10'});assert.equal(p.pos,r.a);assert.equal(p.mv,0);
   }
   const {current,play,state}=start(),p=current();p.potions=['P-29'];p.pos=1;p.team=[form(7)];
-  assert.throws(()=>play('drink',{card:'P-29'}));p.item=4;play('drink',{card:'P-29'});
-  assert.equal(p.mv,2);assert.equal(state().paths.find(r=>r.to===77).cost,1);
+  assert.throws(()=>play('drink',{card:'P-29'}));p.item=4;const beforeDrink=p.mv;play('drink',{card:'P-29'});
+  assert.equal(p.mv,beforeDrink+2);assert.equal(state().paths.find(r=>r.to===77).cost,1);
   play('walk',{to:77});assert.ok(!p.effects.carrier);
 });
 test('Poções de baralho · fundo opcional, descarte elegível, troca de mão e duas ofertas',()=>{
@@ -881,8 +881,8 @@ test('Turnos · cofre, mapa, poção marcada, broche e redução da compra',()=>
   p.relics.push('RJ-01');p.pos=3;p.mv=4;p.gold=5;p.potions=['P-06','P-20'];p.hand=[];p.item=4;
   play('walk',{to:4});play('walk',{to:7});play('end');assert.equal(p.decision.kind,'coffer');decide(1);
   assert.deepEqual(state().reveal.keys,p.potions);decide(0);q.hand=[];play('end');
-  assert.equal(p.hand.length,4);assert.equal(p.mv,4);assert.equal(p.pc,2);
-  decide(1);assert.ok(p.effects.noBuy);play('drink',{card:'P-06'});assert.equal(p.gold,5);assert.equal(p.mv,9);
+  assert.equal(p.hand.length,4);assert.equal(p.mv,4+1);assert.equal(p.pc,2);
+  decide(1);assert.ok(p.effects.noBuy);play('drink',{card:'P-06'});assert.equal(p.gold,5);assert.equal(p.mv,9+1);
 });
 test('Ações · preparo, dois ofícios, Figa, atributos da reserva e Roda',()=>{
   const {p,card,play,decide}=withRelics(8,21,27,58,59);
@@ -911,7 +911,7 @@ test('Retalhos · descarte de duas fontes, recuperação e remoção permanente'
 test('Poção e recuperação · Algibeira, Pente, descanso, evolução e jarros',()=>{
   const {p,g,play}=withRelics(19,20,22,46,49,50,53);
   p.hand=[];p.potions=['P-01'];p.team[0].hp=1;p.team[0].b={bleed:1};
-  play('drink',{card:'P-01',target:0});assert.equal(p.team[0].hp,4);assert.equal(p.mv,1);
+  const beforeHeal=p.mv;play('drink',{card:'P-01',target:0});assert.equal(p.team[0].hp,4);assert.equal(p.mv,beforeHeal+1);
   p.pc=8;p.pe=20;p.pos=1;play('evolve',{target:0});assert.equal(p.prep,1);
   const pe=p.pe;for(const to of [11,23]){p.pos=to;delete g.pactAt[to];g.loot[to]=[to===23?6:0];play('open',{to})}
   assert.equal(p.pe,pe+1);assert.equal(p.pc,5);assert.equal(p.gold,9);
@@ -952,7 +952,7 @@ test('Rastros, persistência, captura e preparo de poção em encontro',()=>{
 test('Carretel, fita e selo · fundos e custo impresso da reposição',()=>{
   const {p,g,card,decide,play}=withRelics(26,29,39);
   p.hand=['OF-14','OF-22','IN-02'];p.deck=['IN-03','IN-06','IN-04'];
-  card('OF-14');decide(0);assert.equal(p.mv,1);
+  const beforeCard=p.mv;card('OF-14');decide(0);assert.equal(p.mv,beforeCard+1);
   const pc=p.pc;play('card',{card:'OF-22',other:'IN-04'});assert.equal(p.pc,pc+D.cards['OF-22'][2]+1);
   g.offer[0]='OF-01';g.stock.push('OF-30');const before=p.pc;
   play('card',{card:'IN-02',swap:0});assert.equal(p.pc,before+1);
@@ -1437,4 +1437,17 @@ test('Dunas · cidade sorteada na seca, guardião exclusivo, Sino e chuva',()=>{
   p.pc=0;play('dig');assert.equal(state().desert.dug,true);
   p.pc=4;assert.throws(()=>play('city'));
   g.turn=12;advanceMoon(t);assert.equal(state().desert.city,undefined);
+});
+
+test('Mata · o passo inicial renova sem acumular e não afeta os outros mapas',()=>{
+  for(const map of ['mata','lua','sertao']){
+    const t=start(3,map),p=t.current(),bonus=map==='mata'?1:0;
+    assert.equal(p.mv,bonus);
+    p.mv+=6;
+    for(let i=0;i<3;i++)advanceMoon(t);
+    assert.equal(t.current(),p);assert.equal(p.mv,bonus);
+  }
+});
+test('Mata · o dano de um ataque comum independe do número da troca',()=>{
+  for(const n of [1,3,5,7])assert.equal(exchange([7],[7],[12,1,1,1],{n,mata:true}).b.team[0].hp,3);
 });
