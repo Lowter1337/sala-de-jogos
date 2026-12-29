@@ -2,14 +2,16 @@ import {seteAct,seteView} from './sete.mjs';
 
 export const localKey='sete-encantos:mesa-local:1';
 const rules={
-  requireGame(ok,message){if(!ok)throw Error(message)},
+  requireGame(ok,message){if(!ok)throw new InvalidMove(message)},
   randomInt:n=>Math.floor(Math.random()*n)
 };
-export function createTable(names){
+class InvalidMove extends Error {}
+export function createTable(names,bots=[]){
   names=names.map(n=>n.trim());
   if(names.length<2||names.length>4||names.some(n=>!n||n.length>24))throw Error('Informe de 2 a 4 nomes de até 24 caracteres.');
   if(new Set(names.map(n=>n.toLocaleLowerCase('pt-BR'))).size!==names.length)throw Error('Use um nome diferente para cada pessoa.');
-  const players=names.map((name,i)=>({id:'local-'+i,name,score:0}));
+  rules.requireGame(!bots[0],'O primeiro lugar é de uma pessoa.');
+  const players=names.map((name,i)=>({id:'local-'+i,name,score:0,bot:!!bots[i]}));
   return {room:{game:'sete-encantos',phase:'lobby',publicRoom:false,players},who:players[0].id};
 }
 
@@ -28,19 +30,51 @@ export function tableView(table){
   const {room,who}=table;
   const player=room.players.find(p=>p.id===who);
   if(!player)throw Error('O perfil desta mesa não está disponível.');
-  return structuredClone(seteView(room,player));
+  const view=structuredClone(seteView(room,player));
+  view.players.forEach((q,i)=>q.bot=!!room.players[i].bot);
+  return view;
 }
 export function playLocal(table,data){
   // A failed action must not partially mutate the saved room or an earlier view.
   const {room,who}=structuredClone(table),host=room.players[0];
   const player=room.players.find(p=>p.id===who);
   if(data.action==='seat'){
-    rules.requireGame(room.phase==='lobby'&&room.players.some(p=>p.id===data.target),'Troca de jogador indisponível.');
+    rules.requireGame(room.phase==='lobby'&&room.players.some(p=>p.id===data.target&&!p.bot),'Troca de jogador indisponível.');
     return {room,who:data.target,version:table.version};
   }
   if(room.phase==='expedition')rules.requireGame(who===nextSeat(room),'Passe a vez à pessoa indicada.');
   seteAct(room,data.action==='start'?host:player,data,rules);
+  if(room.phase==='lobby'&&room.players.every(q=>q.bot||room.setePicks?.[q.id])){
+    for(const bot of room.players.filter(q=>q.bot)){
+      if(!room.setePicks[bot.id]){
+        const pawn=[0,1,2,3].find(i=>!Object.values(room.setePicks).some(v=>v.pawn===i));
+        seteAct(room,bot,{action:'pick',pawn,starter:[7,4,2][rules.randomInt(3)],home:1+rules.randomInt(2)},rules);
+      }
+      if(room.quests&&!room.questChoice?.[bot.id]){
+        const choices=room.questDraw[bot.id];
+        seteAct(room,bot,{action:'mission',key:choices[rules.randomInt(choices.length)].key},rules);
+      }
+    }
+  }
   return {room,version:table.version,who:room.phase==='lobby'?who:nextSeat(room)};
+}
+import {intentions} from './bots.mjs';
+export function botTurn(t){
+  return t?.room.phase==='expedition'&&t.room.players.some(q=>q.id===t.who&&q.bot);
+}
+export function playBot(table){
+  rules.requireGame(botTurn(table),'É a vez de uma pessoa.');
+  const s=tableView(table);
+  let reason;
+  for(const move of intentions(s)){
+    try{
+      return playLocal(table,{...move,serial:s.serial,turn:s.turn,n:s.fight?.n,step:s.fight?.step});
+    }catch(err){
+      if(!(err instanceof InvalidMove))throw err;
+      reason=err;
+    }
+  }
+  throw reason??Error('Sem jogada disponível para o bot.');
 }
 export function readLocal(){
   const table=JSON.parse(localStorage.getItem(localKey)||'null');

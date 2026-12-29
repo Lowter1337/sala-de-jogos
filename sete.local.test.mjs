@@ -60,3 +60,48 @@ test('Mesa local · nomes distintos e prioridades de decisão',()=>{
   room.seven.losses=[];
   assert.equal(nextSeat(room),'a');
 });
+
+import {playBot,botTurn} from './public/sete/local.mjs';
+
+test('Mesa mista · humanos escolhem antes dos bots e os bots recebem missões',()=>{
+  let t=createTable(['A','Bot Jaci','B','Bot Guará'],[false,true,false,true]);
+  assert.throws(()=>play(t,'seat',{target:'local-1'}));
+  t=play(t,'quests',{enabled:true});
+  t=play(t,'pick',{pawn:3,starter:2,home:1});
+  assert.equal(tableView(t).players[1].pawn,undefined);
+  t=play(t,'mission',{key:tableView(t).choices[0].key});
+  t=play(t,'seat',{target:'local-2'});
+  t=play(t,'pick',{pawn:1,starter:4,home:1});
+  t=play(t,'mission',{key:tableView(t).choices[0].key});
+  const s=tableView(t);
+  assert.ok(s.players.every(q=>q.questReady));
+  assert.equal(new Set(s.players.map(q=>q.pawn)).size,4);
+  assert.equal(play(t,'start').room.phase,'expedition');
+});
+for(const mapId of ['mata','lua','sertao']){
+  test('Bot · entrega e devolve o controle em '+mapId,()=>{
+    let t=start(2,mapId);
+    const g=t.room.seven,p=g.seats[g.index];
+    t.room.players.find(q=>q.id===p.id).bot=true;
+    p.hand=['IN-03','IN-10'];p.item=0;p.pos=1;
+    assert.ok(botTurn(t));
+    for(let n=0;botTurn(t)&&n<40;n++)t=playBot(JSON.parse(JSON.stringify(t)));
+    assert.ok(!botTurn(t));
+    assert.ok(t.room.seven.seats.find(q=>q.id===p.id).delivered.includes(0));
+    assert.throws(()=>playBot(t));
+  });
+}
+test('Bot · o defensor escolhe em duelo e respeita a próxima decisão humana',()=>{
+  let t=start(2,'mata');
+  const g=t.room.seven,p=g.seats[g.index],q=g.seats.find(a=>a!==p);
+  p.pos=q.pos=3;p.pc=2;p.team=[{id:7,hp:20}];q.team=[{id:7,hp:20}];
+  t.room.players.find(a=>a.id===q.id).bot=true;
+  t=play(t,'challenge',{target:q.id});
+  assert.ok(!botTurn(t));
+  t=play(t,'fight',{choice:'hit'});
+  assert.ok(botTurn(t));
+  t=playBot(t);
+  assert.ok(!botTurn(t));
+  assert.equal(t.who,p.id);
+  assert.ok(tableView(t).exchange);
+});

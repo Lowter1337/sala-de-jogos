@@ -89,7 +89,7 @@ let state,token,board,loading=false,focused,tab='hand',busy=false,msgTimer,prev=
 let code=(new URLSearchParams(location.search).get('sala')||'').toUpperCase();
 let pick={pawn:0,home:2,starter:7},changing=false;
 const mine=()=>seat(state.me),seat=id=>state.seats.find(p=>p.id===id),who=id=>esc(state.players.find(p=>p.id===id)?.name);
-const myTurn=()=>state.active===state.me&&!state.fight&&!state.waypoint&&!state.decision&&!state.lossChoice&&!state.returnChoice&&!state.pact&&!mine().peek&&state.phase==='expedition';
+const myTurn=()=>!isBot()&&state.active===state.me&&!state.fight&&!state.waypoint&&!state.decision&&!state.lossChoice&&!state.returnChoice&&!state.pact&&!mine().peek&&state.phase==='expedition';
 const pact=k=>pacts.find(x=>x[0]===k);
 function toast(s){clearTimeout(msgTimer);$('#toast').textContent=s;msgTimer=setTimeout(()=>$('#toast').textContent='',4200);}
 function show(html){stopDrag();modal.innerHTML='<button class="x" data-close aria-label="Fechar">×</button>'+html;modal.setAttribute('aria-label',modal.querySelector('h2,h3')?.textContent.trim()||'Detalhes da partida');if(!modal.open)modal.showModal();modal.scrollTop=0;}
@@ -125,7 +125,7 @@ function home(){
       <label>Seu nome<input name="name" maxlength="24" required placeholder="Como quer ser chamado?" value="${esc(localStorage.getItem('sete-name'))}"></label>
       <label>Convite <span>· opcional</span><input name="code" maxlength="6" placeholder="Código da sala" value="${esc(code)}"></label>
       <label class="check"><input type="checkbox" name="public" checked> Mostrar sala e meu nome no catálogo</label>
-      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-local>Jogar neste computador · 2 a 4</button><button type="button" data-how>Conhecer as regras</button><button type="button" data-journal>✦ Meu bestiário e títulos</button>
+      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-local>Jogar neste computador · Amigos e bots</button><button type="button" data-how>Conhecer as regras</button><button type="button" data-journal>✦ Meu bestiário e títulos</button>
     </form></section>`;
   const form=$('#login');
   salaLive.entry(form);
@@ -162,13 +162,25 @@ async function receive(s){
   if(j?.who===s.me)focused=j.legs.at(-1).to;
   sync(s);
 }
-async function send(action,data={}){
+let botTimer,botPaused=false,botFast=false;
+const isBot=()=>!!localTable&&engine.botTurn(localTable);
+function scheduleBot(){
+  clearTimeout(botTimer);
+  if(!isBot()||botPaused)return;
+  botTimer=setTimeout(()=>{
+    if(!isBot()||botPaused)return;
+    if(document.hidden||playback||busy||modal.open)return scheduleBot();
+    send('bot',{},true);
+  },(state.fight?1050:540)/(botFast?3:1));
+}
+async function send(action,data={},automatic=false){
+  if(isBot()!==automatic)return;
   if(busy)return;busy=true;revision++;
   try{
     const payload={action,...data,serial:state.serial,turn:state.turn,n:state.fight?.n,step:state.fight?.step};
     let s;
     if(localTable){
-      const next=engine.playLocal(localTable,payload);
+      const next=automatic?engine.playBot(localTable):engine.playLocal(localTable,payload);
       const switched=next.who!==localTable.who;
       s=engine.tableView(next);engine.saveLocal(next);localTable=next;
       if(switched){
@@ -187,7 +199,11 @@ async function send(action,data={}){
     await receive(s);
     if(s.seats&&innerWidth<931&&(s.waypoint||s.decision||s.fight||mine()?.peek))$('#center')?.scrollIntoView({block:'nearest'});
     if(action==='walk'&&innerWidth<700)board?.control('focus');
-  }catch(e){if(modal.open)modal.close();toast(e.message);}finally{busy=false;}
+  }catch(e){
+    if(modal.open)modal.close();
+    if(automatic){botPaused=true;game();console.error(e)}
+    toast(e.message);
+  }finally{busy=false;scheduleBot()}
 }
 async function poll(){
   if(localTable||!token||busy||polling||document.hidden)return;
@@ -435,7 +451,7 @@ function lobby(){
   const taken=i=>s.players.some(q=>q.id!==s.me&&q.pawn===i);
   if(taken(pick.pawn))pick.pawn=files.findIndex((_,i)=>!taken(i));
   const ready=me.pawn!=null&&!changing;
-  const next=s.players.find(q=>q.pawn==null||s.quests&&!q.questReady);
+  const next=s.players.find(q=>!q.bot&&(q.pawn==null||s.quests&&!q.questReady));
   screen.innerHTML=`<div class="lobby"><section class="panel"><small>ANTES DA JORNADA${localTable?' · '+who(s.me):''}</small><h2>Escolha seu guardião</h2>
   <div class="choices">${files.map((f,i)=>`<button data-pawn="${i}" aria-pressed="${pick.pawn===i}" ${taken(i)||ready?'disabled':''}>${image(f)}${titles[i]}</button>`).join('')}</div>
   <h3>Seu primeiro vínculo</h3><div class="choices starters">${[7,4,2].map(i=>`<button data-starter="${i}" aria-pressed="${pick.starter===i}" ${ready?'disabled':''}>${image('c'+i)}<b>${C[i].name}</b><span>${C[i].el}</span></button>`).join('')}</div>
@@ -446,7 +462,7 @@ function lobby(){
   ${localTable&&ready&&next&&next.id!==s.me?act('seat','Passar para '+esc(next.name)+' →',{target:next.id},false,'gold'):''}
   ${localTable&&ready&&!next?act('start','Rolar D12 e começar',{},false,'gold'):''}</section>
   <aside class="panel party"><button data-journal>✦ Meu bestiário</button>${boardChoices(s,owner)}${invite()}<div class="invite-tools">${localTable?'':salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
-  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div>${localTable?(q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
+  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:q.bot?'Aguarda suas escolhas':'Escolhendo…'}</span></div>${localTable?(q.bot?'<small>BOT</small>':q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
   <p>${localTable?'Cada pessoa confirma suas escolhas. Para mudar o mapa, passe o controle para '+esc(s.players[0].name)+'.':'Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.'}</p>
   ${s.quests?'<p>Missões escolhidas · '+s.players.filter(q=>q.questReady).length+' de '+s.players.length+'</p>':''}
   ${localTable?'':owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null||s.quests&&!q.questReady),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
@@ -1169,8 +1185,9 @@ function game(){
   legend.innerHTML='<b>Passos · '+p.mv+'</b><span class="free">● Livre</span><span class="action">◆ Interação</span><span class="fight">▲ Batalha</span>';
   board?.update(s,focused,roadMarks());
   $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(localTable?(s.fight?'Decisão de ':'Vez de ')+who(s.me):s.active===p.id?'Sua vez':who(s.active))}</strong>
-    ${!final&&!s.fight&&!s.decision&&!s.pact&&!playback&&!s.lossChoice&&!s.returnChoice&&!s.waypoint&&!s.resume&&!p.peek?'<button class="browseRoutes" data-trails="all">Destinos</button>':''}
-    ${turn&&!s.resume&&!playback?'<button data-roads aria-pressed="'+planning+'">Rotas</button>':'<button data-here>Minha casa</button>'}`;
+    ${isBot()&&!playback?`<button data-bot-pause>${botPaused?'Retomar bot':'Pausar bot'}</button><button data-bot-speed aria-pressed="${botFast}">${botFast?'Ritmo 3×':'Ritmo 1×'}</button>`:''}
+    ${!isBot()&&!final&&!s.fight&&!s.decision&&!s.pact&&!playback&&!s.lossChoice&&!s.returnChoice&&!s.waypoint&&!s.resume&&!p.peek?'<button class="browseRoutes" data-trails="all">Destinos</button>':''}
+    ${isBot()?'':turn&&!s.resume&&!playback?'<button data-roads aria-pressed="'+planning+'">Rotas</button>':'<button data-here>Minha casa</button>'}`;
   $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}${j===1&&s.mapId==='mata'?' · +1 passo no início do turno':''}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
   const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
   $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
@@ -1226,6 +1243,10 @@ function game(){
   $('#tray').classList.toggle('inHand',tab==='hand');
   $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal>✦ Bestiário</button><button data-visitors>Viajantes</button></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
+  if(isBot()){
+    for(const button of document.querySelectorAll('#table [data-do]'))button.disabled=true;
+    $('#finish').innerHTML='<strong role="status">'+who(s.me)+(botPaused?' · em pausa':' está jogando…')+'</strong>';
+  }
   const hand=[...document.querySelectorAll('.fan .card')];
   hand.forEach((b,i)=>b.style.setProperty('--tilt',hand.length>5?0:i-(hand.length-1)/2));
 }
@@ -1241,6 +1262,10 @@ document.addEventListener('click',async e=>{
   }
   const d=b.dataset;
   if('local'in d)return setupLocal();
+  if('botPause'in d||'botSpeed'in d){
+    if('botPause'in d)botPaused=!botPaused;else botFast=!botFast;
+    game();scheduleBot();return;
+  }
   if('localMenu'in d)return show(`<section class="localPanel"><small>Mesa local</small><h2>${who(state.me)}</h2><p>Partida salva neste navegador. Para continuar depois, escolha Jogar neste computador.</p><button class="gold" data-close>Voltar ao jogo</button><button data-local-exit>Salvar e sair</button></section>`);
   if('localExit'in d)return location.assign(location.href.split('?')[0]);
   if('exchange'in d)return send('decide',{choice:Number(d.exchange)});
@@ -1383,7 +1408,7 @@ function overZone(e){
 document.addEventListener('pointerdown',e=>{
   blockedClick=null;hideCard();
   const b=e.target.closest('#tray [data-kind="hand"]'),zone=$('#playZone');
-  if(!b||!zone||drag||e.button!==0||!e.isPrimary||!myTurn()||busy)return;
+  if(isBot()||!b||!zone||drag||e.button!==0||!e.isPrimary||!myTurn()||busy)return;
   drag={b,id:e.pointerId,x:e.clientX,y:e.clientY,serial:state.serial,zone};
   b.setPointerCapture(e.pointerId);
 });
@@ -1425,22 +1450,34 @@ async function setupLocal(resume=false){
     const saved=engine.readLocal();
     if(saved&&resume)return enterLocal(saved);
     show(`<section class="localPanel"><small>Multijogador local · 2 a 4 pessoas</small><h2>Um computador, uma aventura</h2>
-      <p>Joguem na mesma tela. O nome no topo indica quem joga ou decide em cada momento.</p>
+      <p>Jogue sozinho contra bots ou divida a tela com amigos. Os bots escolhem peão e criatura depois de vocês.</p>
       ${saved?`<button id="resumeLocal" class="gold">Continuar · ${saved.room.phase==='lobby'?'Preparação':saved.room.phase==='finished'?'Resultado':'Turno '+saved.room.seven.turn}<br>${saved.room.players.map(q=>esc(q.name)).join(' · ')}</button>`:''}
-      <form id="localNames"><h3>Nova partida</h3><div class="row">${[2,3,4].map(n=>`<button type="button" data-count="${n}" aria-pressed="${n===2}">${n} pessoas</button>`).join('')}</div>
-      ${[1,2,3,4].map(i=>`<input name="player" aria-label="Nome do jogador ${i}" placeholder="Jogador ${i}" maxlength="24" required ${i>2?'disabled hidden':''}>`).join('')}
+      <form id="localNames"><h3>Nova partida</h3><div class="row">${[2,3,4].map(n=>`<button type="button" data-count="${n}" aria-pressed="${n===2}">${n} lugares</button>`).join('')}</div>
+      ${[1,2,3,4].map(i=>`<div class="localSeat" ${i>2?'hidden':''}>
+        <label>Lugar ${i}<select aria-label="Controle do lugar ${i}" ${i===1?'disabled':''}><option value="human">Pessoa</option><option value="bot">Bot</option></select></label>
+        <input name="player" aria-label="Nome do jogador ${i}" placeholder="Nome do jogador ${i}" maxlength="24" required ${i>2?'disabled':''}></div>`).join('')}
       <p role="alert"></p><button class="gold" type="submit">Preparar a mesa</button></form>
       <p>Uma partida salva automaticamente neste navegador. O progresso local fica separado do perfil online.</p></section>`);
     const form=$('#localNames'),buttons=form.querySelectorAll('[data-count]');
+    const seats=[...form.querySelectorAll('.localSeat')];
+    function updateSeat(row,i){
+      const input=row.querySelector('input'),bot=row.querySelector('select').value==='bot';
+      input.disabled=row.hidden||bot;
+      input.placeholder=bot?['','Bot Jaci','Bot Tupã','Bot Guará'][i]:'Nome do jogador '+(i+1);
+      if(bot&&input.value){input.dataset.name=input.value;input.value=''}
+      if(!bot&&input.dataset.name){input.value=input.dataset.name;delete input.dataset.name}
+    }
+    seats.forEach((row,i)=>row.querySelector('select').onchange=()=>updateSeat(row,i));
     for(const b of buttons)b.onclick=()=>{
       buttons.forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
-      form.querySelectorAll('input').forEach((el,i)=>el.disabled=el.hidden=i>=Number(b.dataset.count));
+      seats.forEach((row,i)=>{row.hidden=i>=Number(b.dataset.count);updateSeat(row,i)});
     };
     if(saved)$('#resumeLocal').onclick=()=>enterLocal(engine.readLocal());
     form.onsubmit=e=>{
       e.preventDefault();
       try{
-        const table=engine.createTable(new FormData(form).getAll('player'));
+        const inputs=seats.filter(row=>!row.hidden).map(row=>row.querySelector('input'));
+        const table=engine.createTable(inputs.map(el=>el.disabled?el.placeholder:el.value),inputs.map(el=>el.disabled));
         if(engine.readLocal()&&!confirm('Substituir a partida local salva? A partida anterior será perdida.'))return;
         engine.saveLocal(table);enterLocal(table);
       }catch(err){form.querySelector('[role=alert]').textContent=err.message}
@@ -1453,7 +1490,7 @@ function enterLocal(table){
   document.body.classList.add('localPlay');
   if(location.protocol!=='file:')history.replaceState(null,'','?local=1');
   modal.close();modal.innerHTML='';
-  sync(s);
+  sync(s);scheduleBot();
 }
 
 if(/^[A-Z0-9]{6}$/.test(code))token=localStorage.getItem('nota-secreta:'+code);
