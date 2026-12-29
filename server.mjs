@@ -1,5 +1,6 @@
 import {sessionToken,setSession} from './accounts.mjs';
 import { createFriends } from './friends.mjs';
+import {createJournal} from './bestiario-sete.mjs';
 import {
   GameError, requireGame, addPlayer, view, act, roomGame, roomCapacity,
   publicRoomSummary, roomHeartbeatInterval, roomListLifetime,
@@ -118,6 +119,8 @@ async function joinRoom(code,game,name,validate=()=>{}) {
   throw new GameError('A sala mudou. Tente entrar novamente.');
 }
 const friends=createFriends({db:rooms.db,rooms,join:joinRoom});
+const journal=createJournal(rooms.db);
+const currentProfile=req=>friends.profile(req.headers['x-friend-key'],sessionToken(req));
 setInterval(friends.prune,30000).unref();
 
 const server = createServer(async (req, res) => {
@@ -131,6 +134,11 @@ const server = createServer(async (req, res) => {
   }
   if (await serveStatic(req, res, path)) return;
   try {
+    if(path==='/api/sete-book'&&req.method==='POST'){
+      const data=await readBody(req),profile=await currentProfile(req);
+      const book=data.op==='equip'?await journal.equip(profile,data.key):await journal.read(profile);
+      return json(res,200,{...book,linked:!!profile,account:!!profile&&req.headers['x-friend-key']==='session'});
+    }
     if(req.method==='POST' && path==='/api/account'){
       requireGame(req.headers['x-sala-account']==='1'&&(!req.headers['sec-fetch-site']||req.headers['sec-fetch-site']==='same-origin'),'Origem inválida.');
       requireGame(!process.env.RENDER||rooms.db,'Banco de perfis indisponível.');
@@ -177,11 +185,22 @@ const server = createServer(async (req, res) => {
         const { room } = entry;
         const player = room.players.find(member => member.token === req.headers['x-player']);
         if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
+        const records=[];
         if (room.night) actNight(room, player, data);
         else if (room.practice) actPractice(room, player, data);
-        else act(room, player, data);
+        else if(room.game==='sete-encantos'){
+          act(room,player,data,(seat,form,kind)=>{
+            const profile=room.seteOwners?.[seat];
+            if(profile)records.push({profile,form,kind});
+          });
+          if(data.action==='pick'){
+            const profile=await currentProfile(req);
+            (room.seteOwners??={})[player.id]=profile;
+            room.setePicks[player.id].style=(await journal.read(profile)).style;
+          }
+        }else act(room, player, data);
         const snapshot = roomState(room, player);
-        if (await rooms.save(room, entry.revision)) {
+        if (await rooms.save(room, entry.revision, records.length?await journal.writer(records):undefined)) {
           mark(req, res, room, player, true);
           return json(res, 200, snapshot);
         }

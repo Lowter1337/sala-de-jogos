@@ -299,8 +299,8 @@ function gameView(room, player) {
   };
 }
 
-export function act(room, player, data) {
-  if (room.game === 'sete-encantos') return seteAct(room, player, data, { requireGame, randomInt });
+export function act(room, player, data, record) {
+  if (room.game === 'sete-encantos') return seteAct(room, player, data, { requireGame, randomInt,record });
   const before = room.phase === 'lobby' ? null : view(room, player);
   // Duel views can project a timeout award before an action commits it.
   const beforeBoard = before && committedScoreboard(room, before, player);

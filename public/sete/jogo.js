@@ -30,7 +30,8 @@ function travelers(s,self=false){
   return s.seats.map((q,i)=>{
     if((q.id===s.me)!==self)return "";
     const count=q.delivered.length,unit=q.team[0];
-    return '<button class="player '+(q.id===s.active?'active':'')+'" data-seat="'+i+'">'+image(files[q.pawn])+
+    const style=s.players[i].style;
+    return '<button title="'+esc(style?.title||q.name)+'" data-frame="'+(style?.frame||'')+'" class="player '+(q.id===s.active?'active':'')+'" data-seat="'+i+'">'+image(files[q.pawn])+
       '<div><b>'+esc(q.name)+(q.id===s.me?' · você':'')+'</b><span>'+(q.restoring?'Recuperando':C[unit.id].name)+'</span>'+hearts(q.hp)+'</div>'+
       (q.item!=null?image('item'+q.item):'')+'<b><i class="gems" aria-label="'+count+' de 3 encantos">'+[1,2,3].map(j=>'<i class="'+(j<=count?'found':'')+'"></i>').join('')+'</i><span>'+s.players[i].score+' pts</span></b></button>';
   }).join('');
@@ -95,7 +96,7 @@ function home(){
       <label>Seu nome<input name="name" maxlength="24" required placeholder="Como quer ser chamado?" value="${esc(localStorage.getItem('sete-name'))}"></label>
       <label>Convite <span>· opcional</span><input name="code" maxlength="6" placeholder="Código da sala" value="${esc(code)}"></label>
       <label class="check"><input type="checkbox" name="public" checked> Mostrar sala e meu nome no catálogo</label>
-      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-how>Conhecer as regras</button>
+      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-how>Conhecer as regras</button><button type="button" data-journal>✦ Meu bestiário e títulos</button>
     </form></section>`;
   const form=$('#login');
   salaLive.entry(form);
@@ -186,18 +187,14 @@ function sync(s){
     const events=s.log.slice(0,5).filter(v=>!last.log.includes(v));
     if(events.length)toast(events.slice(0,2).join(' · '));
   }
-  if(last?.seats && last.turn===s.turn && !s.fight && s.phase==='expedition'){
-    const evolved=s.seats.find((q,i)=>q.team.some(u=>last.seats[i].team.some(old=>C[old.id].next===u.id)));
-    if(evolved&&fx){
-      const after=evolved.team.find(u=>last.seats.find(q=>q.id===evolved.id).team.some(old=>C[old.id].next===u.id));
-      const burst=document.createElement('div');burst.className='evolution';
-      burst.innerHTML=image('c'+after.id,'land')+'<small>EVOLUÇÃO NO SANTUÁRIO</small><h2>'+C[after.id].name+'</h2>';
-      document.body.append(burst);setTimeout(()=>burst.remove(),2200);
-    }
+  if(last?.seats&&s.transition?.serial>last.serial&&s.phase==='expedition'&&!s.fight){
+    showEvolution(s.transition);
   }
   if(last?.serial!==s.serial&&last?.log?.[0]!==s.log[0]&&last?.turn===s.turn&&!s.fight&&!last?.fight)toast(s.log[0]);
   game();
   announceMoon(s,last);
+  if(s.mission?.done&&last?.mission&&!last.mission.done)toast('Missão concluída · '+s.mission.name+' · +2 de evolução');
+  if(last?.seats&&s.world&&s.world.round!==last.world?.round&&s.phase==='expedition')announceEvent(s);
   if(modal.open&&modal.querySelector('.moonPanel'))moonPanel();
   const open=modal.open&&modal.querySelector('.book');
   if(open&&last?.serial!==s.serial){
@@ -222,6 +219,16 @@ function sync(s){
   }
 }
 const invite=()=>`<button data-copy class="code" title="Copiar convite">Sala ${esc(code)} ⧉</button>`;
+function showMission(){
+  const s=state,t=s.mission;
+  if(t){
+    show('<article class="questDetail"><small>MISSÃO SECRETA · SÓ VOCÊ VÊ</small><h2>'+t.name+'</h2>'+image('c'+t.art)+'<p>'+t.rule+'</p><progress max="'+t.target+'" value="'+t.count+'" aria-label="Progresso da missão"></progress><b>'+t.count+' / '+t.target+(t.done?' · Concluída! Você recebeu 2 de evolução.':' · Recompensa de 2 pontos de evolução')+'</b></article>');
+    return;
+  }
+  if(!s.choices?.length)return;
+  show('<article class="questDetail"><small>SÓ VOCÊ VÊ</small><h2>Escolha sua missão</h2><p>Ganhe 2 pontos de evolução ao concluir. Você pode mudar a escolha até a partida começar.</p><div class="questCards">'+s.choices.map(t=>
+    act('mission',image('c'+t.art)+'<b>'+t.name+'</b><span>'+t.rule+'</span><strong>'+(s.chosen===t.key?'✓ Selecionada':'Escolher')+'</strong>',{key:t.key},false,s.chosen===t.key?'chosenQuest':'')).join('')+'</div></article>');
+}
 function boardChoices(s,owner){
   return '<section class="atlasChoice"><small>Tabuleiro da partida</small>'+maps.map(m=>{
     const points=Object.fromEntries(m.houses.map(h=>[h.id,h]));
@@ -230,7 +237,46 @@ function boardChoices(s,owner){
     const selected=m.id===mapFor(s.mapId).id;
     return '<button data-board="'+m.id+'" aria-pressed="'+selected+'" '+(!owner||selected?'disabled':'')+'>'+mini+'<span><b>'+m.name+(selected?' ✓':'')+'</b>'+
       (m.id==='lua'?'Cheia e vazante · canoas, buscas nas margens e atalhos.':'Mapa original · trilhas pela floresta entre dois santuários.')+'</span></button>';
-  }).join('')+'<p>'+(owner?'Sua escolha vale para toda a sala.':'O anfitrião escolhe o mapa.')+'</p></section>';
+  }).join('')+'<p>'+(owner?'Sua escolha vale para toda a sala.':'O anfitrião escolhe o mapa.')+'</p>'+
+    '<button class="worldToggle" data-events aria-pressed="'+s.events+'" '+(!owner?'disabled':'')+'>✦ Eventos da jornada · '+(s.events?'Ligados':'Desligados')+'</button>'+
+    '<p>A cada três rodadas, uma carta muda as regras por uma rodada. Cada mapa tem 24 eventos.</p>'+
+    '<button class="worldToggle" data-quests aria-pressed="'+s.quests+'" '+(!owner?'disabled':'')+'>◇ Missões secretas · '+(s.quests?'Ligadas':'Desligadas')+'</button>'+
+    (s.quests?'<p>Cada pessoa escolhe uma missão privada. Conclua a sua para ganhar 2 de evolução.</p>':'')+'</section>';
+}
+const evolutionPrice=id=>Math.max(1,+C[id].up[1]-Number(state.world?.id==='noite'));
+function eventButton(s){
+  if(!s.events||s.phase!=='expedition')return '';
+  const label=s.world?s.world.name:'Evento · R'+(s.round+3-s.round%3);
+  return '<button data-weather class="'+(s.world?'liveEvent':'')+'" aria-haspopup="dialog" title="Ver evento e histórico">✦ '+label+'</button>';
+}
+function eventDetails(){
+  const {world,round,history}=state;
+  const next=round+3-round%3;
+  show('<article class="eventBook"><small>EVENTOS DA JORNADA · RODADA '+round+'</small>'+
+    (world?'<h2>'+world.name+'</h2>'+image('c'+world.art)+'<p>'+world.rule+'</p><b>Até o fim da rodada '+round+'.</b>':
+      '<h2>Intervalo entre eventos</h2><p>Nenhuma regra temporária nesta rodada.</p>')+
+    '<p>Próximo sorteio na rodada <b>'+next+'</b>. A carta vale por um turno de cada viajante. São 18 eventos comuns e 6 exclusivos deste mapa, sem repetição até esgotar a pilha.</p>'+
+    '<h3>Últimos eventos</h3>'+(history.length?history.map(c=>'<details><summary>Rodada '+c.round+' · '+c.name+'</summary><p>'+c.rule+'</p></details>').join(''):'<p>O primeiro evento ainda não saiu.</p>')+'</article>');
+}
+function announceEvent(s){
+  const card=s.world;
+  if(!fx){toast(card.name+' · '+card.rule);return}
+  const banner=document.createElement('aside');
+  banner.className='weatherCard';banner.setAttribute('role','status');
+  banner.innerHTML=image('c'+card.art)+'<div><small>EVENTO · RODADA '+s.round+'</small><strong>'+card.name+'</strong>'+card.rule+'</div>';
+  document.body.append(banner);
+  setTimeout(()=>banner.remove(),4500);
+}
+function showEvolution({from,to,who:id,cost}){
+  const old=C[from],next=C[to];
+  if(!fx){toast(old.name+' evoluiu para '+next.name);return}
+  const el=document.createElement('div');
+  el.className='evolution ascension';el.setAttribute('role','status');
+  el.dataset.element=next.el;
+  el.innerHTML='<small>'+who(id)+' · '+cost+' PE · '+next.el+'</small><div class="shiftArt">'+image('c'+from)+image('c'+to)+'</div>'+
+    '<h2>'+old.name+' → '+next.name+'</h2><div class="shiftStats">'+['Poder','Resistência','Esquiva'].map((stat,i)=>
+      '<span>'+stat+'<b>'+old.stats[i]+' → '+next.stats[i]+'</b></span>').join('')+'</div>';
+  document.body.append(el);setTimeout(()=>el.remove(),3400);
 }
 function tideRules(){
   return '<h2>Lago da Lua</h2><p>A água muda depois que todos jogam uma vez. A primeira rodada começa na cheia. Você pode usar uma ação de porto por turno.</p>'+
@@ -312,11 +358,13 @@ function lobby(){
   <h3>Seu primeiro vínculo</h3><div class="choices starters">${[7,4,2].map(i=>`<button data-starter="${i}" aria-pressed="${pick.starter===i}" ${ready?'disabled':''}>${image('c'+i)}<b>${C[i].name}</b><span>${C[i].el}</span></button>`).join('')}</div>
   <p class="sub">${esc(pick.starter===4?C[4].a:C[pick.starter].p)}</p>
   <h3>Santuário de partida</h3><div class="row">${[2,1].map(n=>`<button data-home="${n}" aria-pressed="${pick.home===n}" ${ready?'disabled':''}>${terrainMap().homes[n-1]}</button>`).join('')}</div>
-  ${ready?'<button data-change>Alterar escolhas</button>':act('pick','Confirmar escolhas',pick,false,'gold')}</section>
-  <aside class="panel party">${boardChoices(s,owner)}${invite()}<div class="invite-tools">${salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
-  ${s.players.map(q=>`<div class="entry">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div><small data-live-seat="${esc(q.id)}"></small></div>`).join('')}
+  ${ready?'<button data-change>Alterar escolhas</button>':act('pick','Confirmar escolhas',pick,false,'gold')}
+  ${s.quests&&ready?'<button class="gold" data-objective>'+(s.chosen?'✓ Rever missão secreta':'Escolher missão secreta')+'</button>':''}</section>
+  <aside class="panel party"><button data-journal>✦ Meu bestiário</button>${boardChoices(s,owner)}${invite()}<div class="invite-tools">${salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
+  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div><small data-live-seat="${esc(q.id)}"></small></div>`).join('')}
   <p>Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.</p>
-  ${owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
+  ${s.quests?'<p>Missões escolhidas · '+s.players.filter(q=>q.questReady).length+' de '+s.players.length+'</p>':''}
+  ${owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null||s.quests&&!q.questReady),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
   salaLive.updateRoster();
 }
 const circle=['Fogo','Planta','Elétrico','Água','Vento'];
@@ -362,7 +410,7 @@ function offerPrice(cost,p){
   return cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0);
 }
 function shopPrice(cost,p){
-  return Math.max(1,cost-Number(p.team[0].id===22)-(p.effects.discount||0));
+  return Math.max(1,cost-Number(state.world?.id==='feira')-Number(p.team[0].id===22)-(p.effects.discount||0));
 }
 function cardFace(k,kind,caption){
   const [name,cost,pc,,rule]=cards[k],p=mine();
@@ -379,7 +427,7 @@ function creatureCard(u){
   return `${image('c'+u.id,'land')}<small>${c.el} · ${u.hp?'EM PÉ':'DERROTADA'}</small><h2>${c.name}</h2>
     <p>Poder ${c.stats[0]} · Resistência ${u.hp} · Esquiva ${c.stats[2]}</p>
     <p><b>Passiva</b> · ${esc(c.p)}</p><p><b>Ativa</b> · ${esc(c.a)}</p><p>${badges(u)}</p><p class="affinity">${affinity(c.el)}</p>${gloss(c.a+" "+c.p)}
-    ${c.next!=null?`<p>Próxima forma · ${C[c.next].name} por ${C[c.next].up[1]} de Evolução e 1 de Compra no santuário.</p>`:''}`;
+    ${c.next!=null?`<p>Próxima forma · ${C[c.next].name} por ${evolutionPrice(c.next)} de Evolução e 1 de Compra no santuário.</p>`:''}`;
 }
 const itemInfo=i=>`${image('item'+i,'item')}<small>ENCANTO · ${items[i][1]} PONTOS</small><h2>${items[i][0]}</h2><p>${items[i][2]}</p><p class="warn">${items[i][3]}</p>`;
 function activeOffers(p){
@@ -488,7 +536,7 @@ function houseInfo(i,highlighted=false,actionsOnly=false){
     if(enabled.some(u=>u.id===27)&&enabled.some(u=>u.id===63))action('Fusão do Pastoreio',0);
   }
   if(h.icon==='santuario'||enabled.some(u=>u.id===91)){
-    const upgrades=enabled.filter(u=>C[u.id].next!=null).map(u=>C[u.id].name+' · '+C[C[u.id].next].up[1]+' PE');
+    const upgrades=enabled.filter(u=>C[u.id].next!=null).map(u=>C[u.id].name+' · '+evolutionPrice(C[u.id].next)+' PE');
     action('Evoluir uma criatura',1);
     lines.push(p.evolved?'Você já evoluiu neste turno.':upgrades.length?upgrades.join(' / '):'Exige pontos de evolução e uma criatura apta.');
   }
@@ -608,7 +656,7 @@ function locationPanel(){
     if(p.evolved)out+='<p>Evolução já usada neste turno.</p>';
     else for(const [j,u] of p.team.entries()){
       const c=C[u.id];if(!u.hp||c.next==null)continue;
-      const pe=+C[c.next].up[1];
+      const pe=evolutionPrice(c.next);
       out+=action('evolve','Evoluir para '+C[c.next].name+' · '+pe+' PE',1,{target:j},p.pe<pe);
     }
     if(icon==='santuario'&&[27,63].every(k=>p.team.some(u=>u.id===k&&u.hp)))out+=action('fuse','Pastoreio Encantado',0);
@@ -665,7 +713,7 @@ function arenaPanel(units,title,controls,desc){
       <div class="identity"><small>${esc(t.name)}</small><h3>${esc(c.name)}</h3></div>
       <div class="lifeLine"><meter aria-label="Vida de ${esc(c.name)}" min="0" max="${max}" value="${t.hp}" low="${max*.34}" high="${max*.66}" optimum="${max}"></meter>
       <b>${iconOf('life')} <span class="health">${t.hp}</span>/${max}</b></div>
-      <div class="attributes"><strong>${esc(c.el)}</strong><span>Poder ${c.stats[0]}${i===0&&blessing?' + 1':''}</span><span>Esquiva ${c.stats[2]}</span></div>
+      <div class="attributes"><strong>${esc(c.el)}</strong><span>Poder ${c.stats[0]}${i===0&&blessing?' + 1':i===1&&(playback||state.fight)?.blood?' + 2':''}</span><span>Esquiva ${c.stats[2]}</span></div>
       <div class="conditions">${combatEffects(t)}</div>
       <div class="edge ${edge?'favored':risk?'exposed':''}">${edge?'▲ Vantagem':risk?'▼ Desvantagem':'◆ Neutro'}</div>
     </div>`;
@@ -677,6 +725,7 @@ function arenaPanel(units,title,controls,desc){
     ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
     ${playback||boss?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}</div>
     <div class="duelHeads">${units.map(side).join('')}</div>
+    ${(playback||state.fight)?.blood?'<div class="bloomRule">Lua de sangue · +2 de Poder para a selvagem</div>':''}
     ${blessing?`<div class="forestGrace">${iconOf('steps')}<b>Bênção da Mata · ${blessing===2?'1º de 2 encontros':'2º de 2 encontros'}</b><span>+1 Poder ${blessing===2?'· −1 dano recebido por golpe ':''}· +${blessing} Captura</span></div>`:''}
     ${boss?`<div class="bloomRule">${boss.low?'Vazante · +3 Esquiva':'Cheia · +2 Poder'}${boss.eclipse?' · Eclipse (+1 dano e −2 Esquiva)':''} &nbsp; ✦ &nbsp; Florescer em ${3-boss.exchanges%3} ${boss.exchanges%3===2?'troca':'trocas'} · cura 3</div>`:''}
     <div class="matchRule">${edges.length?'<b>'+edges.join(' · ')+'</b> &nbsp; Dano com vantagem · maior de 2D4 + 1':'Sem vantagem elemental · dano de 1D4'}</div>
@@ -774,7 +823,7 @@ function openBook(index,tab){
     body='<p>'+note+'</p>'+cardList(counts,empty);
   }
   show('<section class="book" data-index="'+index+'" data-section="'+tab+'"><small>Consulta da mesa</small><h2>Baralhos e itens</h2><nav class="readers">'+nav+'</nav>'+
-    '<p><b>'+esc(q.name)+'</b> · '+place(q.pos)+' · '+q.hp+' ♥ · '+q.gold+' ouro · '+q.pe+' PE</p><nav class="shelves">'+tabs+'</nav><article>'+body+'</article></section>');
+    '<p><b>'+esc(q.name)+'</b>'+(s.players[index].style?' · ✦ '+esc(s.players[index].style.title):'')+' · '+place(q.pos)+' · '+q.hp+' ♥ · '+q.gold+' ouro · '+q.pe+' PE</p><nav class="shelves">'+tabs+'</nav><article>'+body+'</article></section>');
 }
 function marketPanel(market,p){
   const pairs=market.filter(Boolean),skip=market.indexOf(null);
@@ -934,7 +983,7 @@ function game(){
     screen.innerHTML=`<section id="table"><div id="bar"></div><aside id="crew" class="rail panel"></aside><div id="wallet"></div><div id="piles" class="panel"></div><div id="finish" class="panel"></div>
       <section class="surface"><button class="mapRose" type="button" aria-label="Ampliar a área do mapa" aria-pressed="false" data-map-wide>${iconOf('compass')}<span>Expandir</span></button><div id="map" role="region" aria-label="Mapa da jornada. Use Destinos para explorar pelo teclado.">Abrindo a mata…</div>
       <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste o peão até o destino para seguir a rota">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt" aria-pressed="false">Vista aérea</button><button data-legend>Legenda</button></div>
-      <button id="moonBar" data-naia hidden></button><button id="tide" data-tide hidden></button><div id="roadKey" hidden></div><div id="center"></div></section><aside class="panel rail" id="rail"></aside>
+      <div id="atmosphere" aria-hidden="true"></div><button id="moonBar" data-naia hidden></button><button id="tide" data-tide hidden></button><div id="roadKey" hidden></div><div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;
       const map=$('#map');
@@ -946,6 +995,8 @@ function game(){
       }).catch(e=>{loading=false;console.error(e);map.textContent='Não foi possível abrir o mapa. Recarregue a página.';});
     }
   }
+  const sky=$('#atmosphere');
+  sky.dataset.theme=s.world&&!s.fight&&!playback&&!final?s.world.theme:'';
   $('#tide').hidden=!s.lake;
   if(s.lake){
     $('#table').dataset.lunar=s.lake.low?'low':'high';
@@ -1012,7 +1063,7 @@ function game(){
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
   $('#tray').classList.toggle('inHand',tab==='hand');
-  $('#tray').innerHTML=`<div class="tabs">${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-visitors>Viajantes</button></div>
+  $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal>✦ Bestiário</button><button data-visitors>Viajantes</button></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
   const hand=[...document.querySelectorAll('.fan .card')];
   hand.forEach((b,i)=>b.style.setProperty('--tilt',hand.length>5?0:i-(hand.length-1)/2));
@@ -1031,6 +1082,13 @@ document.addEventListener('click',async e=>{
   if('exchange'in d)return send('decide',{choice:Number(d.exchange)});
   if('duel'in d){localStorage.setItem('sete-duel',localStorage.getItem('sete-duel')==='figure'?'card':'figure');game();return}
   if('effects'===b.id){fx=!fx;localStorage.setItem('sete-fx',fx?'on':'off');effects();if(!fx){silence();playback=null;}if($('#table'))game();}
+  if('journal'in d){
+    try{
+      const {openJournal}=await import('./bestiario.js');
+      return openJournal({show,modal,api,C,esc,state});
+    }catch{toast('Não foi possível abrir o bestiário. Tente novamente.')}
+    return;
+  }
   if('how'in d)manual();
   if(d.guide)manual(d.guide);
   if('close'in d)modal.close();
@@ -1040,6 +1098,10 @@ document.addEventListener('click',async e=>{
     show('<small>Confirmar escolha</small><h2>Perder '+esc(c.name)+'?</h2>'+image('c'+u.id,'land')+'<p>Você seguirá com '+mine().team.filter((_,i)=>i!==target).map(t=>esc(C[t.id].name)).join(' e ')+'.</p>'+act('lose-creature','Confirmar perda de '+esc(c.name),{target},false,'gold')+'<button data-close>Escolher outra</button>');
     return;
   }
+  if('quests'in d)return send('quests',{enabled:!state.quests});
+  if('objective'in d)return showMission();
+  if('events'in d)return send('events',{enabled:!state.events});
+  if('weather'in d)return eventDetails();
   if(d.board)return send('map',{mapId:d.board});
   if('naia'in d)return moonPanel();
   if('tide'in d)return show(tideRules());

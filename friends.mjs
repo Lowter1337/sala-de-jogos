@@ -146,5 +146,10 @@ export function createFriends({db,rooms,join,now=Date.now}) {
     await load();
     return accounts.run(data,identify(secret),session,address);
   }
-  return {handle,prune,noteSeat,account};
+  async function profile(secret,session){
+    if(!secret)return;
+    await load();
+    return identify(secret,session);
+  }
+  return {handle,prune,noteSeat,account,profile};
 }

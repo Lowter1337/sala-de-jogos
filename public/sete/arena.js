@@ -396,6 +396,14 @@ export function arena(box,units,e,done,getAudio,house,houses){
     try{bank??=soundBank(ctx);bank.play(kind,options)}catch{silence()}
   }
   let launched=false,evaded=false;
+  function combatLabel(label,side,kind){
+    if(quiet)return;
+    const badge=document.createElement('strong');
+    badge.className='combatLabel '+kind;
+    badge.textContent=label;badge.style.left=side?'76%':'24%';
+    box.append(badge);
+    setTimeout(()=>badge.remove(),850);
+  }
   const side=attacker===0?-.42:.42;
   let impact=false,last=-100,round=-1,dice=[],width=0,height=0;
   function draw(now){
@@ -432,12 +440,14 @@ export function arena(box,units,e,done,getAudio,house,houses){
       cue('attack',{side});cue('spell',{side,element});
     }
     if(e?.dodge&&!evaded&&p>.35&&p<.9){
+      combatLabel('Esquiva!',1-attacker,'evaded');
       evaded=true;cue('dodge',{side:-side});
     }
     if(!impact&&p>.69&&e?.damage){
       if(p<1)cue('impact',{side:-side,adv:e.adv});
       impact=true;
       const target=1-attacker,panel=box.parentElement.querySelectorAll('.duelHeads>div')[target];
+      if(!e.reserve)combatLabel('−'+e.damage+(e.adv?' ✦':''),target,'wound');
       const hp=e.after?.[target]??Math.max(0,units[target].hp-e.damage);
       panel.querySelector('meter').value=hp;
       panel.querySelector('.health').textContent=hp;
@@ -463,6 +473,10 @@ export function arena(box,units,e,done,getAudio,house,houses){
       if(e?.capture&&i===1)m.scale.setScalar(1-p*.98);
     });
     scene.userData.tick(quiet?0:now*.001,strike&&!e.dodge?sin(pi*clamp((p-.58)/.42)):0);
+    if(strike&&!quiet){
+      cam.zoom=1+.075*sin(pi*p);
+      cam.updateProjectionMatrix();
+    }
     renderer.render(scene,cam);
     if(e||!targets[0].style.left)figures.forEach((m,i)=>{
       projected.set(0,1.36,0).applyMatrix4(m.matrixWorld).project(cam);

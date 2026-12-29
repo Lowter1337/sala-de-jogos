@@ -366,6 +366,7 @@ export function battle(original,left,right,terrain,serial,random){
           once(q,11);spendPrep(q,1);v++;evadeBonus[index(q)]++;
         }
         if(wild&&q===a&&f.blessing)v++;
+        if(wild&&q===b&&f.blood)v+=2;
         if(q===a&&!f.disputed)v+=(buffs.power||0)+(buffs.wildPower||0);
         if(q===a&&round===1&&guard(q)&&buffs.straw&&!f.second){
           const limit=Math.min(2,a.prep);

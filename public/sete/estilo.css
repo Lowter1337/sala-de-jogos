@@ -878,3 +878,111 @@ body:has(#table[data-lunar]) header :is(button,summary){
 #table[data-lunar] #map .portPin:not(.spent){border-color:var(--shore);box-shadow:0 0 9px var(--mist),0 1px 4px #010513}
 #table[data-lunar] #wallet .tokens b{color:var(--shore)}
 #table[data-lunar] #playZone span{color:#f8e9ff;text-shadow:0 1px 4px #000}
+
+/* A mesma previsão vale para todos os viajantes da rodada. */
+.atlasChoice button.worldToggle{justify-content:center;min-height:44px;color:#fff5dc}
+#table #tray .tabs{overflow-x:auto}
+#table #tray [data-weather]{flex:none;color:#b5d9df;border:1px solid #8bb3c052;background:#091d2b}
+#table #tray .liveEvent{background:linear-gradient(110deg,#552d4a,#382552);color:#ffebaf;border-color:#e5b76b}
+.eventBook img{float:right;width:34%;max-height:195px;object-fit:cover;border:1px solid #d9be83;border-radius:13px;margin:0 0 12px 12px}
+.eventBook h3{clear:both}.eventBook summary{padding:10px 0;cursor:pointer}
+#atmosphere{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+#atmosphere:not([data-theme=""]){box-shadow:inset 0 0 45px var(--glint)}
+#atmosphere:before{content:"";position:absolute;inset:-80px;background:radial-gradient(circle,var(--glint) 1px,transparent 2px) 0 0/96px 89px,radial-gradient(circle,var(--glint) 1.5px,transparent 3px) 0 0/143px 187px;animation:driftWorld 5s ease-in-out infinite alternate}
+#atmosphere[data-theme=""]:before,.still #atmosphere:before{display:none}
+#atmosphere[data-theme=star]{--glint:#c3a1ffaa}
+#atmosphere[data-theme=leaf]{--glint:#aeff7f9c}
+#atmosphere[data-theme=gold]{--glint:#ffcd5bac}
+#atmosphere[data-theme=mist]{--glint:#addae697}
+#atmosphere[data-theme=mist]:before{background:radial-gradient(ellipse at 60% 95%,#b6deea55,transparent 45%),radial-gradient(ellipse at 10% 20%,#b6deea33,transparent 38%)}
+#atmosphere[data-theme=ember]{--glint:#ff783fbd}
+#atmosphere[data-theme=rain]{--glint:#589cff9c}
+#atmosphere[data-theme=rain]:before{background:linear-gradient(105deg,transparent 41%,#a5edff70 42% 43%,transparent 44%) 0 0/43px 54px;animation:rainWorld .73s linear infinite}
+@keyframes rainWorld{to{transform:translate(-43px,54px)}}
+@keyframes driftWorld{to{transform:translate(52px,-63px);opacity:.48}}
+.weatherCard{display:flex;align-items:center;gap:15px;pointer-events:none;position:fixed;left:50%;top:15%;transform:translateX(-50%);z-index:69;width:min(438px,94vw);box-sizing:border-box;background:linear-gradient(125deg,#112635,#281931);border:1px solid #ffe4a5;box-shadow:0 8px 40px #020514c9,inset 0 0 0 4px #ecc47625;border-radius:18px;padding:12px;color:#fff8e7;font:14px/1.4 system-ui;animation:arrivalWorld 4.5s both}
+.weatherCard img{width:27%;height:122px;border-radius:10px;object-fit:cover}
+.weatherCard strong{display:block;color:#ffe2a3;font:700 23px Georgia;margin:5px 0}
+.weatherCard small,.ascension small{letter-spacing:1.6px;color:#c5e8ff}
+@keyframes arrivalWorld{0%,100%{opacity:0;transform:translate(-50%,-14px)}10%,90%{opacity:1;transform:translate(-50%,0)}}
+.ascension{--spark:#8deab8;background:radial-gradient(ellipse at center,var(--spark),#10152c 64%);animation-duration:3.4s;box-shadow:0 0 60px var(--spark);z-index:74}
+.ascension[data-element=Água]{--spark:#4fb6ff}.ascension[data-element=Fogo]{--spark:#ff782b}.ascension[data-element=Elétrico]{--spark:#efc860}.ascension[data-element=Vento]{--spark:#c4a3ff}
+.shiftArt{display:grid;place-items:center;margin-top:10px}
+.shiftArt img{grid-area:1/1;height:min(34vh,245px);max-width:100%;object-fit:contain;border-radius:14px;animation:changeForm 3.4s both}
+.shiftArt img:first-child{animation-name:oldForm}
+@keyframes oldForm{0%,23%{opacity:1}40%,100%{opacity:0;transform:rotateY(90deg) scale(1.12);filter:brightness(3)}}
+@keyframes changeForm{0%,36%{opacity:0;transform:rotateY(-90deg) scale(.85);filter:brightness(4)}51%,100%{opacity:1;transform:none;filter:none}}
+.ascension h2{margin:9px 0;color:#ffefc7;font:700 clamp(18px,4vw,24px) Georgia}
+.shiftStats{display:flex;justify-content:space-around;color:#e2e9fa;font-size:13px}.shiftStats b{display:block;color:var(--spark);font-size:18px}
+.combatLabel{position:absolute;pointer-events:none;top:40%;z-index:6;white-space:nowrap;color:#ffe6a5;font:900 clamp(20px,4vw,38px) Georgia;text-shadow:0 2px 4px #000,0 0 12px #ff4100;animation:combatRise .85s both}
+.combatLabel.evaded{color:#c9ffff;text-shadow:0 2px 5px #021326,0 0 12px #19affe;font-size:clamp(17px,3vw,26px)}
+@keyframes combatRise{from{transform:translate(-50%,0) scale(.8)}35%{transform:translate(-50%,-22px) scale(1.12)}to{opacity:0;transform:translate(-50%,-60px)}}
+@media(prefers-reduced-motion:reduce){#atmosphere:before,.weatherCard,.ascension,.combatLabel{display:none}}
+
+/* Caderno de campo */
+#modal:has(.fieldBook){width:min(950px,96vw);max-height:92dvh;padding:18px;background:#081d24;color:#eff7ed;text-align:left}
+#modal:has(.fieldBook)>.x{position:sticky;top:0;float:right;margin:0 0 -48px;z-index:4;background:#09272f}
+.fieldBook h2{font:700 clamp(26px,4vw,40px) Georgia;margin:6px 0;color:#ffe6ac;outline:none}
+.fieldBook h3{font:700 19px Georgia;color:#edd5a3;margin-bottom:4px}
+.fieldBook p{font:14px/1.55 system-ui;color:#cadfdf;margin:8px 0 14px}
+.fieldBook [role=alert]{color:#ffe4a1}
+.fieldBook small{display:block;color:#b1d7ca;font-size:12px;line-height:1.45}
+.journalHero{border:1px solid #ab995e;border-radius:14px;background:linear-gradient(90deg,#02141dfa 5%,#031724d9 43%,#10152640),url(lago-lunar.webp) center 45%/cover;padding:20px 24px;display:grid;gap:3px;text-shadow:0 2px 6px #000}
+.journalHero small,.fieldDetail small{letter-spacing:2px;color:#ffdd9f}
+.journalHero span{font-size:13px}
+.fieldBook progress{width:min(380px,100%);height:11px;accent-color:#6beacf;display:block;margin:6px 0}
+.fieldBook nav,.journalFilters,.lineage{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.fieldBook button{margin:0}
+.journalFilters>*{flex:1;min-width:125px;min-height:44px;border:1px solid #497270;background:#0c2b32;border-radius:10px;color:#f3f8f6;padding:8px;font-size:14px}
+.journalFilters input{flex:2}
+.formsGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;padding:10px 0}
+.formsGrid>*,.awardRows button{border:1px solid #8b8053;border-radius:13px;background:linear-gradient(150deg,#153c43,#0d202d);overflow:hidden;padding:0 0 9px}
+#modal .formsGrid button{padding:0 0 9px;text-align:left}
+.formsGrid img,.formsGrid .unseen>div{display:block;width:100%;height:105px;object-fit:cover}
+.formsGrid .unseen{border-color:#29454a;color:#88a6ae;background:#0c252b}
+.formsGrid .unseen>div{display:grid;place-items:center;background:radial-gradient(ellipse,color-mix(in srgb,currentColor 20%,#03101a),#091924);color:#9fc9de}
+[data-seal=Fogo]{color:#ed9864!important}[data-seal=Planta]{color:#88d1a8!important}[data-seal=Elétrico]{color:#f5d87f!important}[data-seal=Água]{color:#6ccdea!important}[data-seal=lua]{color:#caaff3!important}
+.unseen svg{width:74px;height:74px;fill:currentColor;opacity:.8}
+.unseen circle{stroke:currentColor;stroke-width:1;fill:none;opacity:.7}
+.formsGrid b,.formsGrid small{display:block;margin:6px 10px 0;text-wrap:balance}
+.formsGrid b{font:700 15px Georgia}
+.formsGrid button:hover,.fieldBook button:focus-visible{outline:2px solid #ffda83;outline-offset:1px}
+.fieldDetail{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:20px}
+.fieldDetail img{display:block;width:100%;max-height:50vh;object-fit:contain;border:1px solid #baa163;border-radius:14px}
+.fieldDetail blockquote{margin:18px 0;padding-left:14px;border-left:2px solid #baa163;font:italic 17px/1.45 Georgia;color:#f0e1bd}
+.fieldBook summary{cursor:pointer;padding:10px 0}
+.awardRows{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+[data-frame=jade]{--ribbon:#6be8b3}[data-frame=amber]{--ribbon:#ffca62}[data-frame=azure]{--ribbon:#75daff}
+[data-frame=ember]{--ribbon:#ff976c}[data-frame=moon]{--ribbon:#cba8ff}
+.awardRows button{display:flex;justify-content:space-between;align-items:center;padding:15px;text-align:left;gap:8px;border-left:4px solid var(--ribbon)}
+.awardRows button:disabled{opacity:.72;filter:saturate(.58)}
+.awardRows button b{font:700 17px Georgia;color:var(--ribbon)}.awardRows small{margin-top:4px}.awardRows strong{font-size:12px}
+#table .player[data-frame]:not([data-frame=""])>img:first-child,.entry[data-frame]:not([data-frame=""])>img{border-radius:50%;box-shadow:0 0 0 2px var(--ribbon),0 0 12px var(--ribbon)}
+.entry[data-frame] div small{display:block;color:var(--ribbon)}
+@media(max-width:660px){
+ #modal:has(.fieldBook){padding:10px}
+ .journalHero{padding:16px 12px}.journalHero small{max-width:78%;font-size:10px}
+ .journalHero span{max-width:90%;line-height:1.55}
+ .fieldDetail,.awardRows{grid-template-columns:1fr}
+ .formsGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fieldBook nav button{font-size:12px;padding:6px 9px}
+ .journalFilters>*{font-size:16px;min-width:43%}
+}
+
+#modal:has(.questDetail){width:min(780px,95vw);background:linear-gradient(135deg,#0b2729,#14192e)}
+.questDetail>img{display:block;width:100%;max-height:36vh;object-fit:cover;border-radius:15px}
+.questDetail progress{display:block;accent-color:#76eac5;width:100%;margin:12px 0}
+.questCards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#modal .questCards button{display:flex;flex-direction:column;text-align:left;margin:0;padding:0;overflow:hidden;background:#102e31;white-space:normal}
+.questCards img{height:145px;width:100%;object-fit:cover}
+.questCards :is(span,strong,b){padding:10px 12px}
+.questCards b{font:700 20px Georgia;color:#ffdfa3}
+.questCards span{padding-top:0;font:14px/1.5 system-ui;color:#d3e7e2}
+.questCards strong{margin-top:auto;color:#94f3dc}
+#modal .questCards .chosenQuest{border-color:#ffdf8f;background:#23443d}
+@media(max-width:620px){
+ .questCards{grid-template-columns:1fr}
+ #modal .questCards button{display:grid;grid-template-columns:30% 1fr}
+ .questCards img{grid-row:1/4;height:100%;min-height:120px}
+ .questCards strong{padding-top:0}
+}

@@ -1,3 +1,16 @@
+import {nextEvent,openingEvent} from './eventos-sete.mjs';
+const questPools=[
+  [['chests','Trilha do tesouro','Abra baús pequenos em 3 casas diferentes.',3,89],
+   ['jars','O riso do Saci','Abra 2 jarros do Saci em casas diferentes.',2,85],
+   ['roads','Cartógrafo da mata','Visite 12 casas diferentes percorrendo rotas.',12,5]],
+  [['won','Caçada na mata','Derrote 3 criaturas selvagens comuns ou míticas, sem contar Naiá.',3,26],
+   ['duel','Duelo de lendas','Derrube 2 criaturas em batalhas contra jogadores.',2,52],
+   ['captured','Novos vínculos','Capture 2 criaturas selvagens.',2,19]],
+  [['evolved','Despertar dos dons','Evolua suas criaturas 2 vezes.',2,6],
+   ['shop','Feira de encantos','Compre 3 itens com comerciantes.',3,22],
+   ['cards','Memórias do caminho','Compre 5 cartas do baralho de ofertas.',5,42]]
+];
+const questInfo=([key,name,rule,target,art])=>({key,name,rule,target,art});
 import {NAIA,approaches,fighters as C,roundOf,awaken,awake} from './public/sete/naia.mjs';
 import { seteData } from './public/sete/dados.mjs';
 
@@ -40,8 +53,9 @@ function createGame(board,low=false){
       const locked=gate && !p.unlocked && !p.team.some(u=>u.hp && (C[u.id].el===gate || (u.id===68 && ['Elétrico','Vento'].includes(gate))));
       const water=l.type==='rota-agua', forest=l.type==='rota-mata-fechada', id=leader(p).id;
       const free=p.effects?.bridge>0||p.item===2 || p.free || id===26 || (water ? [6,7,8].includes(id)||p.effects?.waterTerrain||p.effects?.igapo : [3,5].includes(id)||[0,1,2].includes(id)&&l.type==='rota-escuridao'||p.effects?.lamp&&l.type==='rota-escuridao');
-      const extraTerrain=l.type!=='rota-normal'&&!free;
-      const base=(extraTerrain?2:1)+p.trail+Number(p.item===0&&!water)+(!p.steps&&has(p,'RJ-09')?2:0)+Number(has(p,'RJ-04'));
+      const exempt=p.weather==='chuva'&&water||p.weather==='bruma'&&l.type==='rota-escuridao'||p.weather==='atalho'&&forest;
+      const extraTerrain=!exempt&&l.type!=='rota-normal'&&!free;
+      const base=(extraTerrain?(forest&&p.weather==='fogo'?3:2):1)+p.trail+Number(p.item===0&&!water)+(!p.steps&&has(p,'RJ-09')?2:0)+Number(has(p,'RJ-04'));
       const cost=Math.max(1,base-Number(!!(water&&p.river||forest&&p.forest)));
       return {to:l.a===from?l.b:l.a,type:l.type,gate,locked:!!locked,cost,water,forest,extraTerrain};
     });
@@ -366,13 +380,25 @@ function createGame(board,low=false){
     const id=player.id;
     const state={mapId:board.id,game:room.game,phase:room.phase,code:room.code,publicRoom:room.publicRoom,me:id,host:room.players[0].id,
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
+    state.events=g?!!g.events:room.worldEvents!==false;
+    state.quests=!!room.quests;
+    if(!g&&room.quests){
+      state.choices=room.questDraw?.[id]||[];
+      state.chosen=room.questChoice?.[id];
+      for(const q of state.players)q.questReady=!!room.questChoice?.[q.id];
+    }
     if(!g) return state;
+    if(g.events){state.world=g.world;state.history=g.history||[];state.round=roundOf(g)}
     if(lake)state.lake={low,round:Math.ceil(g.turn/g.seats.length),searched:g.searched??[],used:g.seats.find(q=>q.id===id).lakeTurn===g.turn};
     if(lake){
       state.lake.guardian={...g.naia,awake:awake(g),next:g.naia?g.naia.cycle+7:5,
         challenged:g.seats.find(q=>q.id===id).challengeTurn===g.turn};
     }
     const f=g.fight,me=g.seats.find(p=>p.id===id);
+    if(me.mission){
+      const {sites,...mine}=me.mission;
+      state.mission=mine;
+    }
     const options=!me.waypoint&&!g.losses?.length&&!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label,faces})=>({key,label,faces})):[];
     const returnChoice=g.lost?.[0];
     const waypoint=me.waypoint&&!g.losses?.length&&!returnChoice?{
@@ -381,10 +407,10 @@ function createGame(board,low=false){
       plan:remainingTrip(g,me,me.waypoint)
     }:undefined;
     return {...state,options,waypoint,lossChoice:g.losses?.[0],decision:menu(me),reveal:revealed(me),resume:me.decision?.kind==='resume'?me.decision.info:undefined,returnChoice:returnChoice&&{who:returnChoice.who,candle:returnChoice.candle,sites:returnChoice.who===id?returnChoice.sites:undefined},
-      turn:g.turn,serial:g.serial,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
+      journal:me.journal??{},turn:g.turn,serial:g.serial,transition:g.transition,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
-      fight:f && {guardian:f.guardian,blessing:f.blessing,house:f.target??g.seats.find(p=>p.id===f.a)?.pos,scout:f.step==='arrange'&&f.who===id?encounterSlots(g.wild[f.pile],f.blessing).map(i=>g.wild[f.pile][i]):undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
+      fight:f && {blood:f.blood,guardian:f.guardian,blessing:f.blessing,house:f.target??g.seats.find(p=>p.id===f.a)?.pos,scout:f.step==='arrange'&&f.who===id?encounterSlots(g.wild[f.pile],f.blessing).map(i=>g.wild[f.pile][i]):undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
@@ -435,7 +461,28 @@ function createGame(board,low=false){
       if(m.kind!=='relicPeek'||p.deck.length)p.decision=m;
     }
   }
-  function apply(room,player,d,{requireGame:ok,randomInt:rnd}) {
+  function apply(room,player,d,{requireGame:ok,randomInt:rnd,record}) {
+    function deal(q){
+      (room.questDraw??={})[q.id]??=questPools.map(pool=>questInfo(pool[rnd(pool.length)]));
+    }
+    function stepQuest(q,key,site){
+      const task=q?.mission;
+      if(!task||task.key!==key||task.done)return;
+      if(site!=null){
+        if(task.sites.includes(site))return;
+        task.sites.push(site);
+      }
+      if(++task.count===task.target){
+        task.done=true;q.pe+=2;
+        log(room.seven,q.name+' concluiu a missão secreta e ganhou 2 pontos de evolução.');
+      }
+    }
+    function discover(q,form,kind){
+      if(form!==NAIA)stepQuest(q,kind);
+      const entry=(q.journal??={})[form]??={};
+      entry[kind]=(entry[kind]||0)+1;
+      record?.(q.id,form,kind);
+    }
     const roll=n=>rnd(n)+1;
     function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[j],a[i]]=[a[i],a[j]];}return a;}
     const host=player===room.players[0],id=player.id;
@@ -443,10 +490,26 @@ function createGame(board,low=false){
     let g=room.seven;
     if(d.action==='reset'){
       ok(host&&room.phase==='finished','A partida ainda está em curso.');
-      delete room.seven;room.phase='lobby';for(const q of room.players)q.score=0;
+      delete room.seven;delete room.questChoice;delete room.questDraw;
+      if(room.quests)room.players.forEach(deal);
+      room.phase='lobby';for(const q of room.players)q.score=0;
       return;
     }
     if(room.phase==='lobby'){
+      if(d.action==='quests'){
+        ok(host&&typeof d.enabled==='boolean','Só o anfitrião pode alterar as missões.');
+        room.quests=d.enabled;
+        if(room.quests)room.players.forEach(deal);
+        return;
+      }
+      if(d.action==='mission'){
+        ok(room.quests&&room.questDraw?.[id]?.some(q=>q.key===d.key),'Escolha uma das suas três missões.');
+        (room.questChoice??={})[id]=d.key;return;
+      }
+      if(d.action==='events'){
+        ok(host&&typeof d.enabled==='boolean','Só o anfitrião pode alterar os eventos.');
+        room.worldEvents=d.enabled;return;
+      }
       if(d.action==='map'){
         ok(host&&maps.some(m=>m.id===d.mapId),'Somente o anfitrião pode escolher um mapa disponível.');
         room.seteMap=d.mapId;return;
@@ -454,11 +517,13 @@ function createGame(board,low=false){
       if(d.action==='pick'){
         ok([0,1,2,3].includes(d.pawn)&&[2,4,7].includes(d.starter)&&[1,2].includes(d.home),'Escolha peão, criatura e santuário.');
         ok(!Object.entries(picks).some(([k,v])=>k!==id&&v.pawn===d.pawn),'Esse peão já tem dono.');
+        if(room.quests)deal(player);
         picks[id]={pawn:d.pawn,starter:d.starter,home:d.home};return;
       }
       ok(d.action==='start'&&host&&room.players.length>=2&&room.players.length<=4&&room.players.every(q=>picks[q.id]),'Aguarde de 2 a 4 viajantes prontos.');
+      ok(!room.quests||room.players.every(q=>room.questChoice?.[q.id]),'Aguarde as escolhas das missões secretas.');
       const stock=shuffle(Object.keys(cards).filter(k=>k.startsWith('OF')).flatMap(k=>Array(cards[k][3]).fill(k)));
-      g=room.seven={mapId:board.id,seats:room.players.map(q=>({id:q.id,name:q.name,pawn:picks[q.id].pawn,home:picks[q.id].home,pos:picks[q.id].home,
+      g=room.seven={events:room.worldEvents!==false,mapId:board.id,seats:room.players.map(q=>({id:q.id,name:q.name,pawn:picks[q.id].pawn,home:picks[q.id].home,pos:picks[q.id].home,
         team:[creature(picks[q.id].starter)],gold:0,hp:3,pe:0,credit:0,deck:shuffle(Object.keys(cards).filter(k=>k.startsWith('IN'))),
         discard:[],hand:[],played:[],delivered:[],item:null,pc:0,mv:0,prep:0,trail:0,tax:0,steps:0,waterBonus:0,potions:[],relics:[],lock:0})),
         goals:{},loot:{},pactAt:{},drops:{},turn:0,serial:0,log:[],stock,offer:stock.splice(0,5),evolutions:0,encounters:0,
@@ -476,6 +541,10 @@ function createGame(board,low=false){
         const rolls=tied.map(()=>roll(12)),high=Math.max(...rolls);
         log(g,'D12 inicial · '+tied.map((j,i)=>g.seats[j].name+' '+rolls[i]).join(' · '));
         tied=tied.filter((_,i)=>rolls[i]===high);
+      }
+      for(const q of g.seats){
+        if(room.quests)q.mission={...room.questDraw[q.id].find(t=>t.key===room.questChoice[q.id]),count:0,sites:[]};
+        discover(q,leader(q).id,'starter');
       }
       g.index=tied[0];room.phase='expedition';begin();return;
     }
@@ -639,6 +708,11 @@ function createGame(board,low=false){
 
     function begin(){
       const q=g.seats[g.index];g.turn++;
+      if(g.events&&(g.turn-1)%g.seats.length===0){
+        g.world=nextEvent(g,roundOf(g),shuffle);
+        for(const traveler of g.seats)traveler.weather=g.world?.id;
+        if(g.world)log(g,'Rodada '+roundOf(g)+' · '+g.world.name+' · '+g.world.rule);
+      }
       if(lake&&(g.turn-1)%g.seats.length===0){
         g.searched=[];
         log(g,lowWater(g.turn,g.seats.length)?'Vazante · passagens abertas e margens para explorar.':'Cheia · canoas disponíveis nos quatro portos.');
@@ -659,6 +733,8 @@ function createGame(board,low=false){
       if(lake&&q.tear&&terrain(at[q.pos])==='agua'){
         for(const u of q.team)if(u.hp&&u.hp<maxHP(q,u))u.hp++;
       }
+      if(g.world)openingEvent(q,g.world.id,{heal,coins,port:lake&&!!docks[q.pos],wet:terrain(at[q.pos])==='agua',
+        water:C[leader(q).id].el==='Água',sanctuary:at[q.pos].icon==='santuario',low:lowWater(g.turn,g.seats.length)});
       if(q.nextCredit){q.pc+=q.nextCredit;delete q.nextCredit}
       if(q.item!=null&&owns(q,60))q.nextDecisions.push({kind:'brooch'});
       if(q.item===4)q.pe++;
@@ -666,7 +742,7 @@ function createGame(board,low=false){
       if(q.item===1)q.expiry--;
       if(q.saved){q.hand.push(q.saved);delete q.saved}
       q.mv+=(q.nextMove||0)+Number(leader(q).id===40&&terrain(at[q.pos])==='mata-fechada');q.nextMove=0;
-      const opening=5+(q.nest||0)+2*has(q,'RJ-09')-2*has(q,'RJ-01')-Number(!!q.minus)+2*Number(leader(q).id===46);
+      const opening=5+Number(q.weather==='via')+(q.nest||0)+2*has(q,'RJ-09')-2*has(q,'RJ-01')-Number(!!q.minus)+2*Number(leader(q).id===46);
       draw(q,opening+Number(owns(q,28)&&opening<=3),{opening:true});q.minus=false;q.nest=0;
       log(g,'Turno '+g.turn+' · '+q.name);
     }
@@ -788,7 +864,7 @@ function createGame(board,low=false){
       const f=g.fight={target,a:id,b:other?.id,moves:{},flees:{},n:1,step:'fight',who:id,marked:{},rev:{},fixed:{},mirror:{},hurt:false};
       if(guardian){
         f.guardian={eclipse:g.naia.eclipse,low,exchanges:g.naia.exchanges};
-        f.wild={id:NAIA,hp:g.naia.hp};prepare(f);return;
+        discover(p,NAIA,'met');f.wild={id:NAIA,hp:g.naia.hp};prepare(f);return;
       }
       if(other){
         if(other.item===1){f.step='refuse';f.who=other.id;}
@@ -821,6 +897,14 @@ function createGame(board,low=false){
     }
     function wildDraw(f,choice){
       f.blessing??=Math.max(0,2-(current.wildEncounters??0));
+      if(!f.blessing&&!f.scouted&&current.weather==='mito'&&!current.skills.ancestral){
+        current.skills.ancestral=true;
+        const base=g.wild[0];
+        if(!base.length)base.push(...shuffle(g.spent[0].splice(0)));
+        const index=base.findLastIndex(k=>mythical.includes(k));
+        if(index>=0){base.push(...base.splice(index,1));choice=1}
+      }
+      f.blood=current.weather==='sangue'&&!f.blessing;
       const max=f.blessing?1:g.evolutions>=4?3:g.evolutions?2:1;
       let t=choice??(max===1?1:roll(4));
       while(t===3&&max===2)t=roll(4);
@@ -837,7 +921,7 @@ function createGame(board,low=false){
         const [slot]=encounterSlots(pile,f.blessing);
         if(slot==null)continue;
         if(!f.scouted&&current.potions.includes('P-21')){f.step='scout';f.pile=k;return}
-        f.wild=creature(pile.splice(slot,1)[0]);
+        f.wild=creature(pile.splice(slot,1)[0]);discover(current,f.wild.id,'met');
         current.wildEncounters=(current.wildEncounters??0)+1;
         bindOffers(f);f.step='fight';
         log(g,'Encontro · '+C[f.wild.id].name+' · forma '+(k+1));return;
@@ -893,16 +977,16 @@ function createGame(board,low=false){
       Object.assign(a,result.a);
       if(other)Object.assign(other,result.b);
       g.fight=f=result.f;if(!other)f.wild=result.b.team[0];
-      g.exchange={...result.event,guardian:f.guardian,blessing:f.blessing,house:where.id};log(g,f.last);
+      g.exchange={...result.event,blood:f.blood,guardian:f.guardian,blessing:f.blessing,house:where.id};log(g,f.last);
       if(f.guardian){
         const n=g.naia;
         n.hp=f.wild.hp;n.eclipse=f.guardian.eclipse;n.exchanges=f.guardian.exchanges;
         n.damage[a.id]=(n.damage[a.id]||0)+(result.event.guardianDamage||0);
         if(!n.hp){
-          n.winner=a.id;
+          n.winner=a.id;discover(a,NAIA,'won');
           a.tear=true;coins(a,5);a.pe+=3;a.pc+=3;
           n.helpers=g.seats.filter(q=>q!==a&&n.damage[q.id]>=5).map(q=>{
-            coins(q,2);q.pe++;return q.id;
+            discover(q,NAIA,'assisted');coins(q,2);q.pe++;return q.id;
           });
           log(g,a.name+' venceu Naiá e recebeu a Lágrima de Naiá.');
           if(!leader(a).hp)lose(a);
@@ -916,6 +1000,7 @@ function createGame(board,low=false){
         if(f.second){f.step='double';f.who=f.a;}
         return;
       }
+      if(other&&fallen.length===1&&!leader(fallen[0]).hp)stepQuest(fallen[0]===a?other:a,'duel');
       for(const q of fallen)if(!q.hp)q.restoring=true;else lose(q);
       if(fallen.length>1||fallen.length&&f.wild&&!f.wild.hp){endFight(f);return}
       const lost=fallen[0],win=lost===a?other:a;
@@ -926,7 +1011,8 @@ function createGame(board,low=false){
         const gold=num(/(\d+) moeda/i),pe=num(/(\d+) ponto[s]? de evolu/i),mv=num(/(\d+) (?:de )?movimento/i),pc=num(/(\d+) (?:de )?poder de compra/i);
         coins(a,gold);a.mv+=mv;a.pc+=pc;a.pe+=pe;a.prep=Math.min(3,a.prep+num(/(\d+) de preparo/i));draw(a,num(/compre (\d+) carta/i));
         log(g,'Recompensa · '+gold+' ouro · '+pe+' evolução · '+mv+' passos · '+pc+' compra');
-        f.defeated=true;a.wildWins=(a.wildWins||0)+1;
+        if(a.weather==='cacada'&&!a.wildWins){a.pe++;log(g,'Caçada de Anhangá · +1 evolução')}
+        discover(a,f.wild.id,'won');f.defeated=true;a.wildWins=(a.wildWins||0)+1;
         const hunt=a.effects?.hunt||0;delete a.effects?.hunt;
         if(hunt){a.pe+=hunt;log(g,'Fôlego da Caçada · +'+hunt+' evolução')}
         f.hunt=Math.min(a.prep,hunt);
@@ -1008,7 +1094,9 @@ function createGame(board,low=false){
             if(d.aroma){ok(!rare,'A captura mítica não aceita bônus.');consume(p,'P-22')}
             p.prep-=bait;delete p.effects.bait;if(bait>=2&&once(p,7))heal(p,leader(p),1);
             n=roll(12);
-            bonus=(rare?0:f.blessing||0)+(d.aroma?2:0)+bait+p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
+            const tracking=!rare&&p.weather==='trilha'&&!p.skills.eventTrail;
+            if(tracking)p.skills.eventTrail=true;
+            bonus=(tracking?2:0)+(rare?0:f.blessing||0)+(d.aroma?2:0)+bait+p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
             p.capture=0;if(!rare&&!f.hurt)p.tapped.push('clean');
             p.attempts=(p.attempts||0)+1;
             const tracker=!!p.effects.tracker&&p.attempts===1&&p.gold>=2;
@@ -1025,7 +1113,7 @@ function createGame(board,low=false){
             if(p.team.length===3){
               const old=p.team.splice(release,1)[0];if(C[old.id].reward)g.spent[tier(old.id)-1].push(old.id);
             }
-            p.team.push(creature(f.wild.id));
+            p.team.push(creature(f.wild.id));discover(p,f.wild.id,'captured');
             if(!leader(p).hp)promote(p,p.team.length-1);
           }
           log(g,'Captura · D12 '+n+(rare?'':' + '+bonus)+' · '+(f.caught?'sucesso!':'escapou.'));
@@ -1154,7 +1242,7 @@ function createGame(board,low=false){
           if(!p.wet&&p.item===6){draw(p,1);p.mv++;}
           if(++p.wet===2&&has(p,'R-03'))p.mv++;
         }
-        arrival(r.to,!!avoid);
+        stepQuest(p,'roads',r.to);arrival(r.to,!!avoid);
     }
     const ready=()=>ok(!p.hand.length,'Jogue todas as cartas da mão primeiro.');
     switch(d.action){
@@ -1178,7 +1266,7 @@ function createGame(board,low=false){
         ok(!p.effects.noBuy,'A compra de ações está bloqueada neste turno.');
         if(d.mail)ok(!d.top&&p.effects.mail&&(p.bought||p.gold),'Correio indisponível.');
         if(d.top)ok(leader(p).id===74&&!p.skills.first&&p.gold,'Não é possível priorizar a carta.');
-        spend(price-credit);p.credit-=credit;p.tax=0;
+        spend(price-credit);stepQuest(p,'cards');p.credit-=credit;p.tax=0;
         if(d.top||d.mail){
           if(d.top)p.skills.first=true;
           if(d.top||!p.bought)spendGold(p,1);p.deck.push(k);
@@ -1235,6 +1323,8 @@ function createGame(board,low=false){
           if(d.choice==='pe')p.pe++;else coins(p,2);
           log(g,p.name+' encontrou '+(d.choice==='pe'?'1 ponto de evolução':'2 moedas')+' no porto '+portNames[from]+'.');
         }
+        if(p.weather==='perola')coins(p,2);
+        if(p.weather==='remo'){p.mv+=2;if(g.journey?.serial===g.serial+1)g.journey.legs.at(-1).mv=p.mv}
         p.lakeTurn=g.turn;break;
       }
       case 'walk':walk(d.to,d.cable,d.avoid);break;
@@ -1281,8 +1371,8 @@ function createGame(board,low=false){
         promote(p,d.target);p.changed=true;if(p.item===3)p.lock=2;break;
       case 'evolve':{
         const u=p.team[d.target];ok(!p.evolved&&(icon==='santuario'||living(p,91))&&Number.isInteger(d.target)&&u?.hp&&C[u.id].next!=null,'Evolua no santuário.');
-        const next=C[u.id].next,cost=Number(C[next].up[1]);
-        ok(p.pe>=cost,'Faltam pontos de evolução.');spend(1);p.pe-=cost;const lostHP=maxHP(p,u)-u.hp;u.id=next;u.hp=Math.max(1,maxHP(p,u)-lostHP);p.evolved=true;g.evolutions++;if(once(p,46))p.prep=Math.min(3,p.prep+1);
+        const next=C[u.id].next,cost=Math.max(1,Number(C[next].up[1])-Number(p.weather==='noite'));
+        ok(p.pe>=cost,'Faltam pontos de evolução.');spend(1);p.pe-=cost;discover(p,next,'evolved');g.transition={serial:g.serial+1,who:p.id,from:u.id,to:next,cost};const lostHP=maxHP(p,u)-u.hp;u.id=next;u.hp=Math.max(1,maxHP(p,u)-lostHP);p.evolved=true;g.evolutions++;if(once(p,46))p.prep=Math.min(3,p.prep+1);
         if(has(p,'R-47')&&!p.finalBonus&&C[next].next==null){coins(p,2);p.finalBonus=true;}
         if(p.effects.learn&&p.prep&&u.hp<maxHP(p,u))p.decision={kind:'learn',target:d.target};
         log(g,p.name+' evoluiu para '+C[next].name+'!');break;
@@ -1295,6 +1385,13 @@ function createGame(board,low=false){
           consume(p,'P-27');
         }else if(remote){const path=reach(p).find(r=>r.to===pos);ok(path&&path.cost<=p.mv,'Fora do alcance.');ok(p.pc>=1,'Falta Compra.');move(path.cost);}
         spend(h.icon===camp?1:2);p.visited.push(pos);if(remote&&!d.oil)p.grab=true;
+        stepQuest(p,h.icon===jar?'jars':'chests',pos);
+        if(h.icon===jar&&!p.jarOpened&&p.weather==='jarro')p.pc+=2;
+        if(h.icon===camp&&!p.skills.eventChest){
+          p.skills.eventChest=true;
+          if(p.weather==='bau')p.pc+=2;
+          if(p.weather==='ouro')coins(p,3);
+        }
         if(h.icon===jar){p.jarOpened=true;if(once(p,50))p.pc++}
         if(h.icon===camp)p.effects.chest=true;
         if(p.jarOpened&&p.effects.chest&&once(p,53))p.pe++;
@@ -1340,11 +1437,11 @@ function createGame(board,low=false){
         ok(p.shop?.includes(k),'Mercadoria indisponível.');
         if(d.discount)ok(leader(p).id===89&&!p.skills.discount,'Desconto indisponível.');
         if(d.tonic)ok(p.potions.includes('P-26'),'Falta Gole do Troco.');
-        const price=Math.max(1,marketPrice(p,k,d.discount)-(d.tonic?2:0));
+        const price=Math.max(1,marketPrice(p,k,d.discount)-Number(p.weather==='feira')-(d.tonic?2:0));
         ok(p.gold>=price&&(!potion||d.tonic||p.potions.length<3),'Confira ouro e espaço na mochila.');
         if(d.tonic)consume(p,'P-26');
         if(!p.effects.boughtItem&&once(p,38))p.pc++;
-        p.effects.boughtItem=true;
+        stepQuest(p,'shop');p.effects.boughtItem=true;
         (p.visit??={})[potion?'pot':'rel']=true;
         if(p.visit.pot&&p.visit.rel&&once(p,41))coins(p,1);
         if(d.discount)p.skills.discount=true;spendGold(p,price);delete p.effects.discount;p.shop.splice(p.shop.indexOf(k),1);p[potion?'potions':'relics'].push(k);break;
@@ -1391,7 +1488,7 @@ function createGame(board,low=false){
         ok(!p.used&&icon!=='santuario'&&leader(p).id===26,'Chamado indisponível.');p.used=true;startFight();break;
       case 'fuse':{
         ok(icon==='santuario'&&[27,63].every(k=>p.team.some(u=>u.hp&&u.id===k)),'Reúna os dois parceiros no santuário.');
-        p.team=p.team.filter(u=>![27,63].includes(u.id));p.team.unshift(creature(68));break;
+        p.team=p.team.filter(u=>![27,63].includes(u.id));p.team.unshift(creature(68));discover(p,68,'fused');break;
       }
       case 'open-path':
         ok(leader(p).id===68&&!p.used,'Caminho indisponível.');p.used=p.free=p.unlocked=true;break;

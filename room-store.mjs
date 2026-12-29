@@ -31,11 +31,12 @@ function memoryStore() {
       rooms.set(room.code, { room, revision: randomUUID(), seenAt: now, listedAt: now });
       return true;
     },
-    async save(room, revision) {
+    async save(room, revision, writeJournal) {
       const current = rooms.get(room.code);
       if (current?.revision !== revision || current.seenAt <= Date.now() - memoryLifetime) return false;
       const now = Date.now();
       rooms.set(room.code, { room, revision: randomUUID(), seenAt: now, listedAt: now });
+      if(writeJournal)await writeJournal();
       return true;
     },
     async touch(entry, list) {
@@ -113,14 +114,27 @@ export function postgresRoomStore(db) {
       `, [room.code, randomUUID(), serialize(room), now, publicRoomSummary(room), recent, capacity]);
       return rowCount === 1;
     },
-    async save(room, revision) {
+    async save(room, revision, writeJournal) {
       const now = Date.now();
-      const { rowCount } = await query(`
+      const sql=`
         UPDATE sala_saved_rooms
         SET revision = $2, state = $3, seen_at = $4, listed_at = $4, public_summary = $5
         WHERE code = $1 AND revision = $6 AND seen_at > $7
-      `, [room.code, randomUUID(), serialize(room), now, publicRoomSummary(room), revision, now - savedLifetime]);
-      return rowCount === 1;
+      `;
+      const args=[room.code,randomUUID(),serialize(room),now,publicRoomSummary(room),revision,now-savedLifetime];
+      if(!writeJournal)return (await query(sql,args)).rowCount===1;
+      // A sala já foi lida. Somente a revisão vencedora pode pontuar no bestiário.
+      const client=await db.connect();
+      try{
+        await client.query('BEGIN');
+        const {rowCount}=await client.query(sql,args);
+        if(rowCount===1)await writeJournal(client);
+        await client.query('COMMIT');
+        return rowCount===1;
+      }catch(err){
+        await client.query('ROLLBACK');
+        throw err;
+      }finally{client.release()}
     },
     async touch(entry, list) {
       const now = Date.now();

@@ -6,7 +6,7 @@ import {view,act,addPlayer,roomGame,roomCapacity} from './game.mjs';
 import {seteData as D} from './public/sete/dados.mjs';
 import {serialize,deserialize} from 'node:v8';
 function start(n=2,mapId) {
-  const room={game:roomGame('sete-encantos'),phase:'lobby',code:'TESTE1',players:[],index:0,used:new Set()};
+  const room={worldEvents:false,game:roomGame('sete-encantos'),phase:'lobby',code:'TESTE1',players:[],index:0,used:new Set()};
   assert.equal(roomCapacity(room),4);
   for(let i=0;i<n;i++){
     const q=addPlayer(room,'Pessoa '+i);
@@ -1167,4 +1167,184 @@ test('Naiá · vida compartilhada, restauração, apoio, golpe final e Lágrima'
   for(let i=0;i<28;i++)advanceMoon(t);
   assert.equal(state().lake.guardian.awake,false);
   assert.equal(g.naia.winner,q.id);
+});
+
+import {deckFor,nextEvent} from './eventos-sete.mjs';
+function atEvent(id,map='mata',n=2){
+  const t=start(n,map);
+  t.g.events=true;t.g.turn=2*n;t.g.eventDeck=[id];
+  advanceMoon(t);
+  return {...t,p:t.current()};
+}
+test('Eventos · 30 cartas, 24 por cenário, esgotamento sem repetir e artes disponíveis',()=>{
+  const seen=new Set();
+  for(const mapId of ['mata','lua']){
+    const g={mapId,events:true};
+    const pool=deckFor(mapId);
+    assert.equal(pool.length,24);
+    for(const [id,name,art] of pool){
+      assert.ok(D.creatures[art],name);seen.add(id);
+    }
+    const ids=Array.from({length:25},(_,i)=>nextEvent(g,3*(i+1),a=>a).id);
+    assert.equal(new Set(ids.slice(0,24)).size,24);assert.notEqual(ids[23],ids[24]);
+    assert.equal(g.history.length,6);
+  }
+  assert.equal(seen.size,30);
+});
+test('Eventos · anfitrião, privacidade e partida clássica',()=>{
+  const room={game:roomGame('sete-encantos'),phase:'lobby',code:'CARTAS',players:[],index:0,used:new Set()};
+  const host=addPlayer(room,'Um'),guest=addPlayer(room,'Dois');
+  assert.ok(view(room,guest).events);
+  assert.throws(()=>act(room,guest,{action:'events',enabled:false}));
+  act(room,host,{action:'events',enabled:false});
+  assert.equal(view(room,guest).events,false);
+  const t=start();for(let i=0;i<6;i++)advanceMoon(t);
+  assert.ok(!t.state().events&&!t.state().world);
+  assert.throws(()=>t.play('events',{enabled:true}));
+});
+test('Eventos · para 2 a 4 viajantes dura uma rodada completa, sobrevive ao salvamento e expira',()=>{
+  for(const n of [2,3,4]){
+    const t=atEvent('vento','lua',n);
+    for(let i=0;i<n;i++){
+      assert.equal(t.current().mv,2);
+      assert.equal(t.state(t.p).world.id,'vento');
+      assert.ok(!('eventDeck' in t.state()));
+      assert.equal(deserialize(serialize(t.room)).seven.world.round,3);
+      advanceMoon(t);
+    }
+    assert.equal(t.state().world,null);assert.equal(t.current().mv,0);
+    assert.ok(t.g.seats.every(q=>!q.weather));
+    for(let j=0;j<2*n;j++)advanceMoon(t);
+    assert.equal(t.state().world.round,6);
+  }
+});
+test('Eventos · abertura válida para as 30 cartas, nos dois mapas',()=>{
+  for(const map of maps)for(const [id] of deckFor(map.id)){
+    const {state,p}=atEvent(id,map.id);
+    assert.equal(state().world.id,id);
+    if(id==='via')assert.equal(p.hand.length,6);
+    if(id==='treino')assert.equal(p.prep,2);
+    if(id==='festa')assert.equal(p.pc,2);
+    if(id==='sorte')assert.equal(p.gold,2);
+    if(id==='reflexo'||id==='eco')assert.equal(p.pe,1);
+  }
+});
+test('Eventos · custo de evolução e registro da transição real',()=>{
+  const {play,p,state}=atEvent('noite'),from=p.team[0].id,to=D.creatures[from].next;
+  const cost=D.creatures[to].up[1]-1;
+  p.pc=1;p.pe=cost;play('evolve',{target:0});
+  assert.equal(p.pe,0);assert.equal(p.team[0].id,to);
+  assert.deepEqual(state().transition,{from,to,who:p.id,serial:state().serial,cost});
+});
+test('Eventos · porto, trocas no comércio e rotas especiais',()=>{
+  const lake=atEvent('remo','lua');lake.p.pos=66;lake.p.mv=1;lake.p.pc=1;
+  lake.play('lake',{choice:'canoe'});assert.equal(lake.p.mv,2);assert.equal(lake.state().journey.legs[0].mv,2);
+  const t=atEvent('feira');t.p.shop=['P-06'];t.p.gold=20;
+  t.play('trade',{card:'P-06'});assert.equal(t.p.gold,20-Math.max(1,D.cards['P-06'][1]-1));
+  for(const [id,type,cost] of [['chuva','rota-agua',1],['fogo','rota-mata-fechada',3],['bruma','rota-escuridao',1],['atalho','rota-mata-fechada',1]]){
+    const {p,state}=atEvent(id);
+    p.team=[{id:24,hp:4}];
+    const link=maps[0].links.find(l=>l.type===type);
+    p.pos=link.a;
+    assert.equal(state().paths.find(l=>l.to===link.b).cost,cost,id);
+  }
+});
+
+test('Eventos · Lua de sangue e Despertar ancestral preservam a Bênção da Mata',()=>{
+  for(const id of ['sangue','mito'])for(const rookie of [true,false]){
+    const {g,p,play,state}=atEvent(id);
+    p.wildEncounters=rookie?0:2;p.pos=3;p.mv=40;
+    g.wild[0]=[15,24];
+    play('travel',{to:10});
+    assert.equal(state().fight.wild.id,id==='mito'&&!rookie?15:24);
+    assert.equal(state().fight.blood,id==='sangue'&&!rookie);
+    if(id==='sangue'&&!rookie){
+      g.fight.tape=[12,1,1,1];
+      play('fight',{choice:'hit'});
+      assert.equal(state().exchange.blood,true);
+    }
+  }
+});
+test('Eventos · escavação na vazante e primeiros baús',()=>{
+  const t=start(2,'lua');t.g.turn=10;t.g.events=true;t.g.eventDeck=['perola'];
+  advanceMoon(t);t.current().pos=66;t.current().pc=2;
+  t.play('lake',{choice:'pe'});assert.equal(t.current().gold,2);assert.equal(t.current().pe,1);
+  assert.throws(()=>t.play('lake',{choice:'gold'}));
+  const {p,g,play}=atEvent('ouro');p.pc=5;
+  const camps=maps[0].houses.filter(h=>h.icon==='acampamento-abandonado').slice(0,2);
+  assert.equal(camps.length,2);
+  for(const h of camps){
+    p.pos=h.id;g.loot[h.id]=[1];play('open',{to:h.id});
+    assert.equal(p.gold,3);
+  }
+});
+
+import {createJournal,progress} from './bestiario-sete.mjs';
+import {createRoomStore} from './room-store.mjs';
+test('Bestiário · perfis isolados, experiência por descoberta e títulos autorizados',async()=>{
+  const book=createJournal(),rooms=await createRoomStore();
+  const room={code:'LIVRO1',game:'sete-encantos'};
+  await rooms.create(room);
+  const {revision}=await rooms.get(room.code);
+  const write=await book.writer([7,8,6].map((form,i)=>({profile:'a',form,kind:i?'evolved':'starter'})));
+  const results=await Promise.all([rooms.save(room,revision,write),rooms.save(room,revision,write)]);
+  assert.equal(results.filter(Boolean).length,1);
+  const data=await book.read('a');
+  assert.equal(data.entries[7].starter,1);assert.equal(data.xp,70);
+  assert.deepEqual((await book.read('b')).entries,{});
+  await assert.rejects(book.equip('b','agua'));
+  assert.equal((await book.equip('a','agua')).style.frame,'azure');
+  assert.equal((await book.read('a')).style.title,'Voz das Águas');
+  assert.equal((await book.equip('a','')).style,null);
+  assert.equal(progress({7:{starter:10}}).xp,10);
+  assert.equal(progress({96:{assisted:1}},'lua').style.frame,'moon');
+});
+test('Bestiário · encontro, vitória, captura, evolução e fusão usam somente fatos do servidor',()=>{
+  const t=start(),p=t.current(),other=t.g.seats.find(s=>s!==p);
+  p.team=[form(7)];p.mv=40;p.pos=3;t.g.wild[0]=[24];
+  t.play('travel',{to:10});
+  assert.equal(t.state().journal[24].met,1);
+  moonRoll(t,[12,1,1,4]);
+  assert.equal(t.g.fight.step,'capture');
+  // A captura usa o D12 de exploração, independente dos dados da disputa.
+  p.capture=8;t.play('fight',{choice:'yes'});
+  assert.deepEqual(t.state().journal[24],{met:1,won:1,captured:1});
+  assert.equal(t.state(other).journal[24],undefined);
+  assert.ok(!t.state(other).seats.some(q=>q.journal));
+  if(t.state().resume)t.play('decide',{choice:1});
+  p.pos=2;p.pc=3;p.pe=5;t.play('evolve',{target:0});
+  assert.equal(t.state().journal[8].evolved,1);
+  p.team=[form(27),form(63)];t.play('fuse');assert.equal(t.state().journal[68].fused,1);
+});
+test('Missões · escolhas privadas, autorização, sorteio estável e início bloqueado até a escolha',()=>{
+  const room={game:'sete-encantos',phase:'lobby',code:'MISSAO',players:[],used:new Set()};
+  const a=addPlayer(room,'Sol'),b=addPlayer(room,'Lua');
+  assert.throws(()=>act(room,b,{action:'quests',enabled:true}));
+  act(room,a,{action:'quests',enabled:true});
+  const choices=view(room,a).choices;
+  assert.equal(new Set(choices.map(c=>c.key)).size,3);
+  act(room,a,{action:'quests',enabled:false});
+  act(room,a,{action:'quests',enabled:true});assert.deepEqual(view(room,a).choices,choices);
+  for(const [i,q] of room.players.entries())act(room,q,{action:'pick',starter:7,home:2,pawn:i});
+  assert.throws(()=>act(room,a,{action:'mission',key:'inventada'}));
+  act(room,a,{action:'mission',key:choices[0].key});
+  assert.equal(view(room,b).chosen,undefined);assert.ok(view(room,b).players[0].questReady);
+  assert.throws(()=>act(room,a,{action:'start'}));
+  act(room,b,{action:'mission',key:view(room,b).choices[1].key});
+  act(room,a,{action:'start'});
+  assert.equal(view(room,a).mission.key,choices[0].key);
+  assert.notEqual(view(room,b).mission.key,choices[0].key);
+  assert.ok(view(room,b).seats.every(q=>!q.mission));
+  assert.equal(view(room,b).choices,undefined);
+});
+test('Missões · baús distintos, pagamento único e privacidade do diário público',()=>{
+  const {current,play,state,g}=start(),p=current();
+  p.mission={key:'chests',name:'Trilha do tesouro',count:0,target:3,sites:[]};p.pc=8;
+  const ids=maps[0].houses.filter(h=>h.icon==='acampamento-abandonado').map(h=>h.id);
+  for(const i of [0,0,1,2,3]){
+    p.visited=[];p.pos=ids[i];g.loot[p.pos]=[0];play('open',{to:p.pos});
+    assert.equal(p.pe,i>=2?2:0);
+  }
+  assert.ok(state().mission.done);assert.equal(state().mission.count,3);
+  assert.ok(!state().log.join(' ').includes('Trilha do tesouro'));
 });
