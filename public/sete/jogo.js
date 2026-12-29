@@ -170,7 +170,13 @@ function sync(s){
     }
     lobby();return;
   }
-  if(last?.seats&&s.exchange&&s.exchange.id!==last.exchange?.id&&s.exchange.id>last.serial&&fx)playback=s.exchange;
+  if(last?.seats&&s.exchange&&s.exchange.id!==last.exchange?.id&&s.exchange.id>last.serial&&fx){
+    const prevSides=[last.fight?.a,last.fight?.b].map(id=>last.seats.find(q=>q.id===id));
+    playback={...s.exchange,units:s.exchange.units.map((t,i)=>{
+      const prior=prevSides[i]?.team[0]??last.fight?.wild;
+      return arenaUnit({...t,b:prior?.id===t.id?prior.b:t.b},prevSides[i]);
+    })};
+  }
   if((s.fight&&!last?.fight)||s.fight?.question||s.decision||s.lossChoice||s.returnChoice){modal.close();if(arenaSound)sound(170);}
   if(last?.fight&&!s.fight && s.phase==='expedition'){
     const events=s.log.slice(0,5).filter(v=>!last.log.includes(v));
@@ -537,15 +543,46 @@ function battleCard(index){
     (effects?'<p class="warn">'+esc(effects)+'</p>':'')+
     '<p><b>Passiva</b> · '+esc(c.p)+'</p><p><b>Ativa</b> · '+esc(c.a)+'</p><p class="affinity">'+affinity(c.el)+'</p></div>';
 }
-function arenaPanel(units,title,controls,desc){
-  const side=t=>`<div><button data-battle="${units.indexOf(t)}" data-profile="${t.id}" aria-label="Habilidades de ${C[t.id].name}">${image('c'+t.id)}</button><div><small>${esc(t.name)}</small><h3>${C[t.id].name}</h3>${stats(t).replace('♥ '+t.hp,'♥ <span class="health">'+t.hp+'</span>')}<meter min="0" max="${Math.max(t.hp,C[t.id].stats[1])}" value="${t.hp}"></meter>${badges(t)}</div></div>`;
-  return `<section class="arena combat"><small>${title} <span data-biome></span></small>
-    ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
-    <div class="duelHeads">${side(units[0])}${side(units[1])}</div>
-    <div class="ring3d"></div>
-    ${playback?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}
-    <p class="blow">${esc(desc)}</p><div class="row">${controls}</div></section>`;
+function arenaUnit(t,player){
+  return {...t,maxHP:C[t.id].stats[1]+(player?.item===0?2:0)};
 }
+function matchup(unit,other){
+  const versus=C[other.id].el.split('·');
+  for(const element of C[unit.id].el.split('·')){
+    const target=versus.find(el=>targets(element).includes(el));
+    if(target)return element+' supera '+target;
+  }
+}
+function combatEffects(t){
+  return Object.entries(effectsNames).filter(([key])=>t.b?.[key]).map(([key,label])=>{
+    const positive=['wall','shell','ember','charge'].includes(key);
+    return `<span class="${positive?'boost':'ailment'}">${positive?'↑':'↓'} ${label}${key==='charge'?' ×'+t.b[key]:''}</span>`;
+  }).join('')||'<em>Sem efeitos</em>';
+}
+function arenaPanel(units,title,controls,desc){
+  const side=(t,i)=>{
+    const c=C[t.id],max=Math.max(t.hp,t.maxHP??c.stats[1]);
+    const edge=matchup(t,units[1-i]),risk=matchup(units[1-i],t);
+    return `<div class="fighter" data-element="${c.el.split('·')[0]}">
+      <button data-battle="${i}" data-profile="${t.id}" aria-label="Habilidades de ${esc(c.name)}">${image('c'+t.id)}</button>
+      <div class="identity"><small>${esc(t.name)}</small><h3>${esc(c.name)}</h3></div>
+      <div class="lifeLine"><meter aria-label="Vida de ${esc(c.name)}" min="0" max="${max}" value="${t.hp}" low="${max*.34}" high="${max*.66}" optimum="${max}"></meter>
+      <b>${iconOf('life')} <span class="health">${t.hp}</span>/${max}</b></div>
+      <div class="attributes"><strong>${esc(c.el)}</strong><span>Poder ${c.stats[0]}</span><span>Esquiva ${c.stats[2]}</span></div>
+      <div class="conditions">${combatEffects(t)}</div>
+      <div class="edge ${edge?'favored':risk?'exposed':''}">${edge?'▲ Vantagem':risk?'▼ Desvantagem':'◆ Neutro'}</div>
+    </div>`;
+  };
+  const edges=units.map((t,i)=>matchup(t,units[1-i])).filter(Boolean);
+  return `<section class="arena combat"><div class="combatTop"><small>${title} <span data-biome></span></small>
+    ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
+    ${playback?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}</div>
+    <div class="duelHeads">${units.map(side).join('')}</div>
+    <div class="matchRule">${edges.length?'<b>'+edges.join(' · ')+'</b> &nbsp; Dano com vantagem · maior de 2D4 + 1':'Sem vantagem elemental · dano de 1D4'}</div>
+    <div class="ring3d"></div>
+    <p class="blow" aria-live="polite">${esc(desc)}</p><div class="row">${controls}</div></section>`;
+}
+
 function replayPanel(e){
   return arenaPanel(e.units,'TROCA '+e.n,'<button data-skip>Pular animação</button>','Resolvendo a jogada…');
 }
@@ -593,7 +630,7 @@ function combat(){
   else if(f.step==='tier')controls='<p>Você escolhe a forma da selvagem.</p>'+[1,2,3].slice(0,state.evolutions>=4?3:2).map(i=>choose(i,'Forma '+i)).join('');
   else if(f.step==='continue')controls=p.team.map((t,i)=>t.hp?choose(i,'Continuar com '+C[t.id].name):'').join('')+choose('stop','Encerrar luta');
   else if(f.step==='steal')controls=choose('yes','Roubar encanto · 1 ◈')+choose('no','Deixar com o rival');
-  if(v)return arenaPanel([{...u,name:a.name},{...v,name:b?.name||'Selvagem'}],(b?'DUELO':'ENCONTRO SELVAGEM')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
+  if(v)return arenaPanel([arenaUnit({...u,name:a.name},a),arenaUnit({...v,name:b?.name||'Selvagem'},b)],(b?'DUELO':'ENCONTRO SELVAGEM')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
   return `<section class="arena"><small>${b?'DUELO':'ENCONTRO SELVAGEM'} · TROCA ${f.n}</small>
   <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
 }

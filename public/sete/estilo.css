@@ -644,3 +644,104 @@ header nav button,.tools button,.tabs button,#modal button,.lobby .row button { 
  #table #tray .fan{height:calc(var(--dock) - 66px)}
  #table #tray:has(>small) .fan{height:calc(var(--dock) - 89px)}
 }
+/* Arena · fichas de combate */
+#table:has(.combat){grid-template-rows:auto max(650px,calc(100dvh - var(--header-h,62px) - 62px)) 48px var(--dock)}
+#table .arena.combat{width:min(100%,1050px);padding:8px 14px 12px;background:linear-gradient(155deg,#102c2b,#03191b 64%,#0b2826);border:1px solid #ae9156;border-radius:18px;box-shadow:0 15px 70px #0008}
+.combatTop,.matchRule,.fighter .lifeLine,.fighter .attributes,.fighter .conditions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.combatTop small{margin-right:auto}
+.combatTop .duelStyle{margin:0;min-height:30px;text-decoration:none;border:1px solid #dec48346;border-radius:15px}
+.combat .duelHeads{gap:14px;align-items:stretch;margin:5px 0 0}
+.combat .duelHeads .fighter{position:relative;display:grid;grid-template-columns:54px 1fr;align-content:start;gap:5px 10px;padding:9px 12px;min-width:0;text-align:left;border:1px solid #d7d69838;border-top:2px solid var(--accent);border-radius:13px;background:linear-gradient(110deg,#163637,#071d20)}
+.combat .fighter:last-child{direction:rtl}
+.fighter>*{direction:ltr}
+.fighter .identity,.fighter .edge,.fighter .attributes,.fighter .conditions{grid-column:2}
+.fighter .lifeLine{grid-column:1/-1;flex-wrap:nowrap}
+.fighter .identity{grid-row:1}
+.combat .fighter .identity h3{font:700 21px Georgia;margin:0;color:#fff3d3;overflow-wrap:anywhere}
+.fighter .identity small{color:#b9d7c8;letter-spacing:.07em;font-size:11px}
+.combat .fighter button[data-profile]{grid-row:1/3;grid-column:1;margin:0;align-self:center}
+.fighter button img{width:54px;height:54px;border:2px solid var(--accent);box-shadow:0 0 15px #0006}
+.fighter .attributes{grid-row:2;color:#eee4cb;font:500 12px system-ui;gap:4px 12px}
+.attributes strong{color:var(--accent)}
+.fighter .lifeLine b{display:flex;align-items:center;color:#fff8df;font:700 14px system-ui;white-space:nowrap}
+.lifeLine svg{width:14px;height:14px;fill:#ec715e;color:#f5816d;margin-right:5px}
+.combat .lifeLine meter{height:18px;min-width:0;flex:1}
+.lifeLine meter::-webkit-meter-bar{background:#020e11;border:1px solid #719997;border-radius:10px}
+.lifeLine meter::-webkit-meter-optimum-value,.lifeLine meter::-webkit-meter-suboptimum-value,.lifeLine meter::-webkit-meter-even-less-good-value{transition:width .45s}
+.lifeLine meter::-webkit-meter-suboptimum-value{background:linear-gradient(90deg,#dd8839,#ffdc7b)}
+.lifeLine meter::-webkit-meter-even-less-good-value{background:linear-gradient(90deg,#d43b31,#ff917e)}
+.fighter .conditions{grid-column:1/-1;gap:5px}
+.fighter .conditions span,.fighter .edge,.fighter .conditions em{font:600 12px system-ui;padding:3px 8px;border-radius:6px}
+.fighter .conditions em{color:#a7bcb8}
+.fighter .boost{background:#123f34;color:#a4f6b2}
+.fighter .ailment,.fighter .exposed{background:#47272a;color:#ffbcac}
+.fighter .edge{position:absolute;right:8px;top:8px;color:#e9d6ad}
+.fighter .favored{background:#54431e;color:#ffe7a0}
+.fighter:last-child .edge{right:auto;left:8px}
+.fighter:last-child .identity{text-align:right}
+.fighter:last-child :is(.attributes,.conditions){justify-content:flex-end}
+.fighter:last-child .lifeLine{flex-direction:row-reverse}
+.fighter:last-child meter{direction:rtl}
+.matchRule{justify-content:center;font:500 13px system-ui;color:#d6eae2;margin:7px auto}
+.matchRule b{color:#ffe09e}
+.combat .ring3d{width:100%;height:clamp(230px,calc(100dvh - 484px),390px);aspect-ratio:auto}
+.combat .row button{margin:0;min-height:44px;background:linear-gradient(#224941,#102e2d);border:1px solid #c8ac72ab}
+.combat .row button:first-child{background:linear-gradient(#f6db99,#d8ae61);color:#1b241c;font-weight:700}
+.combat .row button:hover:not(:disabled){filter:brightness(1.2)}
+@media(max-width:820px){
+ #table .arena.combat{padding:6px}
+ .combatTop{justify-content:center;gap:3px}
+ .combatTop small{width:100%;font-size:10px}
+ .combatTop .duelStyle{min-height:32px}
+ .combat .duelHeads{gap:5px}
+ .combat .duelHeads .fighter{padding:6px;grid-template-columns:34px 1fr;gap:4px}
+ .combat .fighter .identity h3{font-size:14px}
+ .fighter .identity small{font-size:10px}
+ .combat .fighter button[data-profile]{grid-row:1}
+ .fighter button img{width:34px;height:34px}
+ .fighter .attributes{grid-column:1/-1;font-size:10px;gap:3px 6px}
+ .fighter .edge,.fighter:last-child .edge{position:static;grid-column:1/-1;text-align:center}
+ .fighter .conditions span,.fighter .edge,.fighter .conditions em{font-size:10px;padding:3px 4px}
+ .fighter .lifeLine b{font-size:11px}
+ .fighter .lifeLine svg{display:none}
+ .matchRule{font-size:11px;gap:1px}
+ .matchRule b{width:100%}
+ .combat .ring3d{height:clamp(165px,48vw,265px)}
+ .combat .row{gap:5px}
+ .combat .row button{font-size:12px;flex:1;padding:6px}
+}
+@media(min-width:931px){
+ #table:not(.wideMap):not(:has(.combat)){--dock:clamp(169px,22vh,245px);--edge:clamp(175px,14.5vw,248px);gap:4px 7px;padding:0 7px 4px}
+ #table:not(.wideMap) .surface:not(:has(#center:not(:empty))){overflow:visible}
+ #table:not(.wideMap) .surface:not(:has(#center:not(:empty))) #map{inset:0;border-radius:16px;overflow:hidden}
+ #table:not(.wideMap) .surface:not(:has(#center:not(:empty))) .tools{bottom:100%;margin-bottom:4px;left:0;transform:none;padding:0 3px;gap:1px}
+ #table .tools button{min-height:35px;padding:3px 6px;font-size:12px}
+ #table:not(.wideMap) .surface .mapRose{top:6px;left:5px;min-width:38px;padding:6px}
+ #table:not(.wideMap) .surface .mapRose span{display:none}
+ #table:not(.wideMap) #bar .turnBadge{margin-left:0;font-size:15px}
+ #table:not(.wideMap) #bar{justify-content:flex-end}
+ #table:not(.wideMap) #bar .code{order:4}
+ #table:not(.wideMap) #bar .turnBadge{margin-right:auto;max-width:var(--edge)}
+}
+@media(max-width:930px){
+ #table:not(.wideMap):not(:has(.combat)){--dock:clamp(176px,22vh,210px)}
+ #table:not(.wideMap) .surface:not(:has(#center:not(:empty))) #map{bottom:47px}
+ #table:not(.wideMap) .surface .tools{bottom:1px;padding:0}
+}
+
+.fighter[data-element="Fogo"]{--accent:#ff9969}
+.fighter[data-element="Planta"]{--accent:#a4e991}
+.fighter[data-element="Elétrico"]{--accent:#fee27a}
+.fighter[data-element="Água"]{--accent:#76dfff}
+.fighter[data-element="Vento"]{--accent:#d1bbff}
+.combat .fighter button img{border-color:var(--accent)}
+.combat .lifeLine meter{height:24px}
+@media(min-width:931px){
+ .fighter .identity{padding-right:108px}
+ .fighter:last-child .identity{padding:0 0 0 108px}
+ #table:not(.wideMap) .surface:not(:has(#center:not(:empty))) .mapRose{left:355px;bottom:100%;top:auto;min-height:36px;margin-bottom:5px}
+}
+@media(min-width:931px) and (max-width:1080px){
+ #table:not(.wideMap) .tools button{padding-inline:3px;min-width:31px}
+ #table:not(.wideMap) .surface:not(:has(#center:not(:empty))) .mapRose{left:308px}
+}
