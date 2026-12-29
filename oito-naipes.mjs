@@ -7,490 +7,298 @@ const eightAbilities = {
 };
 export const eightDeck = eightSuits.flatMap(suit => eightRanks.map(rank => suit + '-' + rank));
 
-function eightCard(id) {
-  const [suit, rank] = id.split('-');
-  const jester = suit === 'osso' && rank === 'a';
-  const value = rank === 'a' ? (jester ? 2 : 11) : Number(rank) || 10;
-  const skill = suit === 'osso' || eightAbilities[suit]?.includes(rank) ? suit : undefined;
-  const values = jester ? [2, 3, 4] : skill === 'sangue' ? [value, value / 2] : undefined;
-  return { id, rank, value, skill, values };
+function card(id) {
+  const [suit,rank]=id.split('-'), jester=id==='osso-a';
+  const skill=suit==='osso'&&!jester?'osso':eightAbilities[suit]?.includes(rank)?suit:null;
+  const value=rank==='a'?(jester?2:11):Number(rank)||10;
+  return {id,skill,value,ace:rank==='a'&&!jester,values:jester?[2,3,4]:skill==='sangue'?[value,value/2]:null};
 }
-
-function eightShuffle(cards, randomInt) {
-  for (let i = cards.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [cards[i], cards[j]] = [cards[j], cards[i]];
+function shuffle(deck,rnd){
+  for(let i=deck.length-1;i>0;i--){
+    const j=rnd(i+1);
+    [deck[i],deck[j]]=[deck[j],deck[i]];
   }
+  return deck;
 }
+const slots=()=>Array.from({length:5},()=>[]);
+const full=s=>s.slots.every(l=>l.length);
+const valid=(s,i)=>Number.isInteger(i)&&i>=0&&i<5&&!full(s)&&
+  (s.slots[i].length?s.slots[i].some(c=>card(c.id).skill==='dente'):i<3||s.coins>=1);
+const targets=s=>s.slots.map((_,i)=>valid(s,i));
+const potential=s=>s.deck.length+s.discard.length;
+const largest=s=>Math.max(0,...s.hand.map(id=>card(id).value));
 
-function eightAllowed(table, seat, id) {
-  return !table.seats[seat].suits || table.seats[seat].suits.includes(id.split('-')[0]);
+// Track effective values separately from permanent cuts and declarations.
+// An ace can be capped or cut, so switching it to 11 is not always a +10.
+function score(s){
+  const lanes=s.slots.map(l=>l.map(c=>{
+    const spec=card(c.id);
+    const base=c.declared??spec.value;
+    const calc=v=>Math.min(c.lock?7:Infinity,Math.ceil((v+(c.bonus||0))/2**(c.cuts||0)));
+    const low=calc(spec.ace?1:base);
+    return {...c,value:low,raise:spec.ace?calc(11)-low:0};
+  }));
+  const all=lanes.flat();
+  let total=all.reduce((n,c)=>n+c.value,0);
+  const options=new Map([[0,[]]]);
+  for(const c of all)if(c.raise)for(const [v,list] of [...options]){
+    const next=v+c.raise;
+    if(total+next<=21&&!options.has(next))options.set(next,[...list,c]);
+  }
+  const add=Math.max(...options.keys());
+  for(const c of options.get(add))c.value+=c.raise;
+  return {slots:lanes,total:total+add};
 }
-
-function eightCanDraw(table, seat) {
-  return table.deck.some(id => eightAllowed(table, seat, id)) ||
-    table.discard.some(id => eightAllowed(table, seat, id));
-}
-
-function eightRefill(table, seat, randomInt) {
-  if (table.deck.some(id => eightAllowed(table, seat, id))) return;
-  const eligible = [];
-  table.discard = table.discard.filter(id => {
-    if (!eightAllowed(table, seat, id)) return true;
-    eligible.push(id);
-    return false;
+function round(room){
+  const t=room.eight,bet=Math.min(2,...t.seats.map(s=>s.coins));
+  t.turn=room.index%2;t.result=null;t.effect=null;t.events=[];t.rev++;
+  t.seats.forEach(s=>{
+    s.coins-=bet;
+    Object.assign(s,{bet,stopped:false,slots:slots(),drawn:false,forced:false});
   });
-  eightShuffle(eligible, randomInt);
-  table.deck.push(...eligible);
+  t.events.push({type:'bet',amount:bet});
+  room.phase='eight-play';
 }
-
-function eightDraw(table, seat, randomInt) {
-  eightRefill(table, seat, randomInt);
-  const index = table.deck.findLastIndex(id => eightAllowed(table, seat, id));
-  if (index >= 0) return table.deck.splice(index, 1)[0];
+function settle(room){
+  const t=room.eight,ss=t.seats,[a,b]=ss.map(s=>score(s).total),both=a>21&&b>21;
+  const diff=a===b?largest(ss[0])-largest(ss[1]):a>21?-1:b>21?1:a-b;
+  const winner=both||!diff?null:diff>0?0:1;
+  const bets=ss.map(s=>s.bet);
+  const gain=winner===null?0:Math.floor(bets[1-winner]/2);
+  const paid=ss.map((s,i)=>both?0:winner===null?s.bet:winner===i?s.bet+gain:0);
+  t.result={winner,both,bets,paid,totals:[a,b],tiebreak:a===b&&!both,burned:bets[0]+bets[1]-paid[0]-paid[1]};
+  ss.forEach((s,i)=>{
+    s.coins+=paid[i];s.bet=0;
+    for(const c of s.slots.flat())ss[c.origin].discard.push(c.id);
+    s.slots=slots();room.players[i].score=s.coins;
+  });
+  t.events.push({type:'settle'});
+  room.phase=ss.some(s=>!s.coins)?'finished':'result';
 }
-
-function eightPeek(table, seat) {
-  const cards = [];
-  for (let index = table.deck.length - 1; index >= 0 && cards.length < 3; index--) {
-    if (eightAllowed(table, seat, table.deck[index])) cards.push(...table.deck.splice(index, 1));
+function finish(room){
+  const t=room.eight,ss=t.seats,i=t.turn;
+  for(const c of ss[i].slots.flat())if(c.lock<t.expire)delete c.lock;
+  ss[i].drawn=false;
+  for(const [j,s] of ss.entries()){
+    const total=score(s).total;
+    if(full(s))s.forced=true;
+    if(s.forced||total>21)s.stopped=true;
+    else if(s.stopped&&t.before[j]!==total)s.stopped=false;
+  }
+  const bust=ss.findIndex(s=>score(s).total>21);
+  if(ss.every(s=>s.stopped)||bust>=0&&ss[1-bust].slots.some(l=>l.length))return settle(room);
+  if(!ss[1-i].stopped)t.turn=1-i;
+}
+function take(t,i,count,rnd){
+  const s=t.seats[i],cards=[];
+  while(cards.length<count&&potential(s)){
+    if(!s.deck.length){
+      s.deck=shuffle(s.discard.splice(0),rnd);
+      t.events.push({type:'shuffle',owner:i});
+    }
+    cards.push(s.deck.pop());
   }
   return cards;
 }
-
-function eightStartWager(room, first) {
-  room.eight.wagers = [null, null];
-  room.eight.wagerFirst = first;
-  room.eight.wagerTurn = first;
-  room.phase = 'eight-wager';
-}
-
-function eightSpendable(table, index) {
-  return table.seats[index].life - (table.wagers?.[index] ?? 0);
-}
-
-function eightDeal(table, leader, randomInt) {
-  for (const seat of table.seats) {
-    table.discard.push(...seat.hand, ...seat.slots.flatMap(slot => slot.map(card => card.id)));
-    seat.hand = [];
-    seat.slots = Array.from({ length: 6 }, () => []);
-    seat.stopped = false;
-  }
-  for (let i = 0; i < 2; i++) for (const index of [leader, 1 - leader]) {
-    const card = eightDraw(table, index, randomInt);
-    if (card) table.seats[index].hand.push(card);
-  }
-  table.turn = leader;
-  delete table.finalTurn;
-  delete table.extraTurnOffer;
-  table.drawn = null;
-  table.effect = null;
-  table.result = null;
-  table.lastPlayed = null;
-  delete table.exchangeBlocked;
-}
-
-function eightSlotValues(slot, opposite) {
-  const locked = opposite.some(card => eightCard(card.id).skill === 'cadeado');
-  let guarded = 0;
-  let values = new Set([0]);
-  for (const card of slot) {
-    const meta = eightCard(card.id);
-    const possible = meta.rank === 'a' && meta.skill !== 'osso' ? [1, 11] : [card.value];
-    const adjusted = possible.map(value => {
-      const full = value + (card.bonus ?? 0);
-      return card.cut ? Math.ceil(full / 2) : full;
-    });
-    if (meta.skill === 'osso') guarded += adjusted[0];
-    else values = new Set([...values].flatMap(total => adjusted.map(value => total + value)));
-  }
-  return [...values].map(value => guarded + (locked ? Math.min(7, value) : value));
-}
-
-function eightScore(table, index) {
-  const seat = table.seats[index];
-  const other = table.seats[1 - index];
-  let options = new Map([[0, []]]);
-  for (const [i, slot] of seat.slots.entries()) {
-    const next = new Map();
-    for (const [total, parts] of options) for (const value of eightSlotValues(slot, other.slots[i])) {
-      next.set(total + value, [...parts, value]);
+function trigger(room,i,lane,id,rnd){
+  const t=room.eight,s=t.seats[i],other=t.seats[1-i],target=other.slots[lane].at(-1);
+  const spec=card(id),c={id,origin:i};
+  s.slots[lane].push(c);
+  const ask=(kind,extra={})=>{t.effect={kind,owner:i,lane,...extra}};
+  if(spec.values)return ask('value',{values:spec.values});
+  if(spec.skill==='olho'&&potential(s))return ask('olho',{cards:take(t,i,3,rnd)});
+  if(spec.skill==='cova'&&s.discard.length)return ask('cova');
+  if(target){
+    if(spec.skill==='pendulo'||spec.skill==='faca')return ask(spec.skill);
+    if(spec.skill==='cadeado'){
+      const shield=card(target.id).skill==='osso';
+      if(!shield)target.lock=t.rev;
+      t.events.push({type:shield?'shield':'lock',owner:1-i,lane});
     }
-    options = next;
   }
-  const ascending = [...options.keys()].sort((a, b) => a - b);
-  const total = ascending.findLast(value => value <= 21) ?? ascending[0];
-  return { total, slots: options.get(total) };
+  finish(room);
 }
-
-function eightTiebreak(seats) {
-  const priorities = seats.map(seat => seat.hand.some(id => {
-    const { rank, skill } = eightCard(id);
-    return rank === '10' || (rank === 'a' && skill !== 'osso');
-  }));
-  if (priorities[0] || priorities[1]) return priorities[0] === priorities[1] ? null : priorities[0] ? 0 : 1;
-  const high = seats.map(seat => Math.max(0, ...seat.hand.map(id => eightCard(id).value)));
-  return high[0] === high[1] ? null : high[0] > high[1] ? 0 : 1;
-}
-
-function eightFinishTurn(room, otherBefore, closeRound = false) {
-  const table = room.eight;
-  const player = table.turn;
-  const rival = 1 - player;
-  const scores = [eightScore(table, 0), eightScore(table, 1)];
-  const totals = scores.map(score => score.total);
-  const rivalScore = scores[rival];
-  const finishingLastTurn = table.finalTurn === player;
-  if (finishingLastTurn) {
-    const canContinue = table.seats[player].hand.length || eightCanDraw(table, player);
-    if (!closeRound && totals[player] <= 21 && eightSpendable(table, player) >= 1 && canContinue) {
-      table.extraTurnOffer = true;
-      return;
-    }
-    table.seats[player].stopped = true;
-  } else if (otherBefore !== undefined && otherBefore.some((value, slot) => value !== rivalScore.slots[slot])) {
-    table.seats[rival].stopped = false;
-  }
-  if (totals[player] > 21) table.seats[player].stopped = true;
-  if (!table.seats.every(seat => seat.stopped)) {
-    if (!table.seats[rival].stopped) table.turn = rival;
-    return;
-  }
-
-  const busted = totals.map(value => value > 21);
-  const bothBusted = busted.every(Boolean);
-  let winner = null;
-  if (!bothBusted) {
-    if (busted.some(Boolean)) winner = busted[0] ? 1 : 0;
-    else if (totals[0] !== totals[1]) winner = totals[0] > totals[1] ? 0 : 1;
-    else if (totals[0] === 21) winner = eightTiebreak(table.seats);
-  }
-  const losses = table.seats.map((seat, index) =>
-    bothBusted || (winner !== null && index !== winner) ? (table.wagers?.[index] ?? 1) : 0);
-  const reward = table.wagers && winner !== null ? losses[1 - winner] / 2 : 0;
-  for (const [index, seat] of table.seats.entries()) {
-    seat.life = Math.max(0, seat.life - losses[index]) + (winner === index ? reward : 0);
-  }
-  table.result = { totals, winner, bothBusted, losses, reward };
-  room.phase = table.seats.some(seat => !seat.life) ? 'finished' : 'result';
-}
-
-function eightAfterEffect(room, otherBefore) {
-  const table = room.eight;
-  const overflow = table.seats.findIndex(seat => seat.hand.length > 2);
-  if (overflow !== -1) {
-    table.effect = { kind: 'trim', owner: overflow, otherBefore };
-    return;
-  }
-  table.effect = null;
-  eightFinishTurn(room, otherBefore);
-}
-
-function eightApplyEffect(room, player, data, { requireGame, randomInt }) {
-  const table = room.eight;
-  const effect = table.effect;
-  requireGame(player === effect.owner, 'Aguarde a decisão do outro jogador.');
-  const seat = table.seats[player];
-  const card = table.seats[table.turn].slots[effect.slot]?.at(-1);
-  if (effect.kind === 'trim') {
-    const index = seat.hand.indexOf(data.card);
-    requireGame(index >= 0, 'Escolha uma carta da sua mão para descartar.');
-    table.discard.push(...seat.hand.splice(index, 1));
-  } else if (effect.kind === 'olho') {
-    requireGame(Array.isArray(data.order) && Number.isInteger(data.bottom) && data.bottom >= 0 &&
-      data.bottom <= effect.peek.length && data.order.length === effect.peek.length &&
-      new Set(data.order).size === effect.peek.length && data.order.every(id => effect.peek.includes(id)),
-    'Reordene todas as cartas que você viu.');
-    const upper = data.order.slice(0, data.order.length - data.bottom);
-    const lower = data.order.slice(upper.length);
-    table.deck.push(...upper.reverse());
-    table.deck.unshift(...lower.reverse());
-  } else if (effect.kind === 'cova') {
-    const id = data.card;
-    requireGame(table.discard.includes(id), 'Escolha uma carta do descarte.');
-    card.bonus = eightCard(id).value;
-  } else if (effect.kind === 'pendulo') {
-    const rival = table.seats[1 - player];
-    requireGame(Number.isInteger(data.target) && data.target >= 0 && data.target < rival.hand.length,
-      'Escolha uma carta virada do adversário.');
-    const chosen = rival.hand[data.target];
-    if (eightAllowed(table, player, chosen) && eightCard(chosen).skill !== 'osso') {
-      seat.hand.push(...rival.hand.splice(data.target, 1));
-      for (let i = 0; i < 2; i++) {
-        const replacement = eightDraw(table, 1 - player, randomInt);
-        if (replacement) rival.hand.push(replacement);
+function resolve(room,data,{requireGame:ok,randomInt:rnd}){
+  const t=room.eight,e=t.effect,{owner:i,lane,kind}=e;
+  const s=t.seats[i],other=t.seats[1-i],l=s.slots[lane],c=l.at(-1),opposite=other.slots[lane],target=opposite.at(-1);
+  const choice=data.choice;
+  if(kind==='value'){
+    ok(e.values.includes(choice),'Escolha um dos valores da carta.');
+    c.declared=choice;t.events.push({type:'stamp',owner:i,lane});
+  }else if(kind==='olho'){
+    const {top,bottom}=data;
+    ok(Array.isArray(top)&&Array.isArray(bottom)&&top.length+bottom.length===e.cards.length&&
+      e.cards.every((_,j)=>[...top,...bottom].includes(j)),'Confira a ordem das cartas.');
+    s.deck.unshift(...bottom.map(j=>e.cards[j]).reverse());
+    s.deck.push(...top.map(j=>e.cards[j]).reverse());
+  }else if(kind==='cova'){
+    ok(Number.isInteger(choice)&&s.discard[choice],'Escolha uma carta do seu descarte.');
+    c.bonus=card(s.discard[choice]).value;
+    t.events.push({type:'revive',owner:i,lane,value:c.bonus});
+  }else if(kind==='replace'){
+    ok(Number.isInteger(choice)&&e.cards[choice]&&['deck','discard'].includes(data.destination),'Escolha o destino da outra carta.');
+    if(e.cards.length===2)s[data.destination][data.destination==='deck'?'unshift':'push'](e.cards[1-choice]);
+    t.effect=null;t.events.push({type:'replace',owner:i,lane});
+    return trigger(room,i,lane,e.cards[choice],rnd);
+  }else{
+    ok(typeof choice==='boolean','Confirme a habilidade.');
+    if(choice){
+      if(card(target.id).skill==='osso')t.events.push({type:'shield',owner:1-i,lane});
+      else if(kind==='faca'){
+        target.cuts=(target.cuts||0)+1;
+        t.events.push({type:'cut',owner:1-i,lane});
+      }else{
+        c.declared=0;l.push(opposite.pop());
+        const cards=take(t,1-i,2,rnd);
+        t.events.push({type:'steal',owner:i,lane});
+        if(cards.length){t.effect={kind:'replace',owner:1-i,lane,cards};return}
       }
-    } else table.exchangeBlocked = player;
-  }
-  eightAfterEffect(room, effect.otherBefore);
-}
-
-export function eightView(room, player) {
-  const table = room.eight;
-  if (room.phase === 'lobby') {
-    const selections = room.eightChoices ?? {};
-    const choices = room.players.map(member => ({ id: member.id, suits: selections[member.id] ?? [] }));
-    return { eightLobby: { options: eightSuits, choices, ready: choices.length === 2 && choices.every(choice => choice.suits.length) } };
-  }
-  if (!table) return {};
-  const me = room.players.indexOf(player);
-  const seat = table.seats[me];
-  if (room.phase === 'eight-wager') return {
-    eight: {
-      me, wagers: table.wagers, wagerTurn: table.wagerTurn,
-      seats: table.seats.map((member, index) => ({ id: room.players[index].id, life: member.life })),
-    },
-  };
-  const effect = table.effect;
-  return {
-    eight: {
-      me, match: room.eightMatch ?? 1, turn: table.turn, finalTurn: table.finalTurn, extraTurnOffer: Boolean(table.extraTurnOffer),
-      deck: table.deck.length, discard: table.discard.length,
-      canDraw: eightCanDraw(table, me),
-      eligibleDeck: table.deck.filter(id => eightAllowed(table, me, id)).length,
-      hand: seat.hand.map(eightCard), drawn: table.turn === me && table.drawn ? eightCard(table.drawn) : null,
-      effect: effect && { owner: effect.owner, kind: effect.kind, cards: effect.owner !== me ? undefined
-        : effect.kind === 'olho' ? effect.peek.map(eightCard) : effect.kind === 'cova' ? [...new Set(table.discard)].map(eightCard) : undefined },
-      seats: table.seats.map((member, index) => ({
-        id: room.players[index].id, life: member.life, spendable: eightSpendable(table, index),
-        wager: table.wagers?.[index], stopped: member.stopped, suits: member.suits,
-        handCount: member.hand.length, cards: member.slots.map(slot => slot.map(({ id }) => id)),
-        stackable: member.slots.map(slot => slot.some(({ id }) => eightCard(id).skill === 'dente')),
-        revealedHand: table.result ? member.hand.map(eightCard) : undefined,
-        ...eightScore(table, index),
-      })),
-      result: table.result, lastPlayed: table.lastPlayed, exchangeBlocked: table.exchangeBlocked === me,
-    },
-  };
-}
-
-export function eightAct(room, player, data, tools) {
-  const { requireGame, randomInt } = tools;
-  const host = player === room.players[0];
-  if (data.action === 'eight-choose-suits') {
-    requireGame(room.phase === 'lobby' && !room.practice, 'Escolha seus naipes antes da partida.');
-    requireGame(Array.isArray(data.suits) && data.suits.length <= 2 &&
-      new Set(data.suits).size === data.suits.length && data.suits.every(suit => eightSuits.includes(suit)),
-      'Escolha até dois naipes disponíveis.');
-    room.eightChoices ??= {};
-    room.eightChoices[player.id] = [...data.suits];
-    return;
-  }
-  if (data.action === 'start') {
-    requireGame(host && room.phase === 'lobby' && room.players.length === 2, 'São necessárias duas pessoas para o duelo.');
-    const choices = room.players.map(member => room.eightChoices?.[member.id] ?? []);
-    requireGame(room.practice || choices.every(suits => suits.length >= 1 && suits.length <= 2),
-      'Os dois jogadores precisam escolher pelo menos um naipe.');
-    const chosen = new Set(choices.flat());
-    const table = {
-      deck: eightDeck.filter(id => room.practice || chosen.has(id.split('-')[0])),
-      discard: [],
-      seats: choices.map(suits => ({ life: 10, hand: [], slots: [], suits: room.practice ? undefined : [...suits] })),
-    };
-    eightShuffle(table.deck, randomInt);
-    room.eight = table;
-    room.eightMatch = (room.eightMatch ?? 0) + 1;
-    room.index = 0;
-    for (const member of room.players) member.score = 0;
-    return eightStartWager(room, 0);
-  }
-  const table = room.eight;
-  if (data.action === 'reset') {
-    requireGame(host && room.phase === 'finished', 'A partida ainda está em andamento.');
-    room.phase = 'lobby';
-    room.index = 0;
-    delete room.eight;
-    return;
-  }
-  requireGame(table && data.number === room.index + 1, 'Esta rodada já terminou.');
-  if (data.action === 'next') {
-    requireGame(host && room.phase === 'result', 'Aguarde o fim da rodada.');
-    const first = table.result.winner === null ? 1 - (table.wagerFirst ?? room.index % 2) : 1 - table.result.winner;
-    room.index++;
-    return eightStartWager(room, first);
-  }
-  const index = room.players.indexOf(player);
-  if (room.phase === 'eight-wager') {
-    requireGame(data.action === 'eight-wager' && index === table.wagerTurn, 'Aguarde a sua vez de apostar.');
-    const amount = data.amount;
-    const life = table.seats[index].life;
-    const valid = Number.isFinite(amount) && amount > 0 && amount <= life && (Number.isInteger(amount) || amount === life);
-    requireGame(valid, 'Escolha uma quantidade válida de corações.');
-    table.wagers[index] = amount;
-    if (table.wagers.includes(null)) table.wagerTurn = 1 - index;
-    else {
-      delete table.wagerTurn;
-      eightDeal(table, room.index % 2, randomInt);
-      room.phase = 'eight-play';
     }
-    return;
   }
-  requireGame(room.phase === 'eight-play', 'A rodada já terminou.');
-  if (table.effect) {
-    requireGame(data.action === 'eight-resolve', 'Resolva a habilidade ou o descarte antes de continuar.');
-    return eightApplyEffect(room, index, data, tools);
-  }
-  requireGame(index === table.turn, 'Aguarde o seu turno.');
-  const seat = table.seats[index];
-  const rival = table.seats[1 - index];
-  if (table.extraTurnOffer) {
-    requireGame(['eight-extra-turn', 'eight-end-round'].includes(data.action), 'Escolha se quer encerrar ou pagar por outro turno.');
-    if (data.action === 'eight-extra-turn') requireGame(eightSpendable(table, index) >= 1, 'Você não tem uma vida livre para pagar outro turno.');
-    delete table.extraTurnOffer;
-    if (data.action === 'eight-end-round') return eightFinishTurn(room, undefined, true);
-    seat.life--;
-    return;
-  }
-  if (data.action === 'eight-stop') {
-    requireGame(!table.drawn, 'Baixe ou guarde a carta comprada antes de parar.');
-    requireGame(seat.slots.some(slot => slot.length) || (!seat.hand.length && !eightCanDraw(table, index)),
-      'Jogue pelo menos uma carta na mesa antes de parar.');
-    seat.stopped = true;
-    if (table.finalTurn === index) return eightFinishTurn(room, undefined, true);
-    if (!rival.stopped) table.finalTurn = 1 - index;
-    return eightFinishTurn(room);
-  }
-  if (data.action === 'eight-draw') {
-    requireGame(!table.drawn, 'Você já comprou uma carta neste turno.');
-    delete table.exchangeBlocked;
-    table.drawn = eightDraw(table, index, randomInt);
-    requireGame(table.drawn, 'O baralho e o descarte estão vazios.');
-    return;
-  }
-  if (data.action === 'eight-keep') {
-    requireGame(table.drawn, 'Compre uma carta primeiro.');
-    if (seat.hand.length >= 2) {
-      const discard = seat.hand.indexOf(data.card);
-      requireGame(discard >= 0, 'Escolha uma das suas duas cartas para descartar.');
-      table.discard.push(...seat.hand.splice(discard, 1));
-    }
-    seat.hand.push(table.drawn);
-    table.drawn = null;
-    return eightFinishTurn(room);
-  }
-
-  requireGame(data.action === 'eight-play', 'Ação inválida.');
-  const cardId = data.card;
-  const fromHand = seat.hand.indexOf(cardId);
-  requireGame(cardId && (cardId === table.drawn || fromHand >= 0), 'Essa carta não está com você.');
-  requireGame(eightAllowed(table, index, cardId), 'Você só pode jogar cartas dos seus naipes.');
-  requireGame(table.drawn || !eightCanDraw(table, index), 'Compre uma carta antes de jogar.');
-  const slot = seat.slots[data.slot];
-  requireGame(Number.isInteger(data.slot) && slot, 'Escolha um espaço disponível.');
-  const card = eightCard(cardId);
-  requireGame(!slot.length || slot.some(({ id }) => eightCard(id).skill === 'dente'), 'Jogue um Dente com Sobrepor no espaço antes de empilhar outras cartas.');
-  requireGame(!card.values || card.values.includes(data.value), 'Escolha um valor válido para a carta.');
-  const extra = data.slot >= 4 && !slot.length;
-  requireGame(!extra || eightSpendable(table, index) >= 1, 'Você não tem uma vida livre para abrir esse espaço.');
-  if (extra) seat.life--;
-
-  const otherBefore = eightScore(table, 1 - index).slots;
-  if (table.drawn !== cardId) {
-    seat.hand.splice(fromHand, 1);
-    if (table.drawn) seat.hand.push(table.drawn);
-  }
-  table.drawn = null;
-  slot.push({ id: cardId, value: card.values ? data.value : card.value });
-  table.lastPlayed = cardId;
-  const opposite = rival.slots[data.slot].at(-1);
-  if (card.skill === 'faca' && opposite && eightCard(opposite.id).skill !== 'osso') opposite.cut = true;
-  const effect = { kind: card.skill, owner: index, slot: data.slot, otherBefore };
-  if (card.skill === 'olho' && table.deck.some(id => eightAllowed(table, index, id))) {
-    effect.peek = eightPeek(table, index);
-    table.effect = effect;
-  } else if ((card.skill === 'cova' && table.discard.length) || (card.skill === 'pendulo' && rival.hand.length)) {
-    table.effect = effect;
-  } else eightAfterEffect(room, otherBefore);
+  t.effect=null;finish(room);
 }
 
-const eightLessons = [
-  { name: 'Olho · Vigia', draw: 'olho-2', slot: 0, tip: 'Jogue o Olho no espaço 1. Depois, organize as três cartas do topo e escolha quantas vão para o fundo.', result: 'Você definiu a ordem das próximas cartas do baralho.' },
-  { name: 'Dente · Sobrepor', draw: 'cova-7', slot: 0, mine: ['dente-2', 2], tip: 'Já há um Dente no espaço 1. Empilhe a carta comprada nesse espaço para somar os valores.', result: 'O espaço 1 agora vale 9. O Dente permite continuar empilhando ali.' },
-  { name: 'Faca · Corte', draw: 'faca-2', slot: 0, rival: ['cova-9', 9], tip: 'Jogue a Faca no espaço 1, de frente para o 9 do bot. Compare o valor antes e depois.', result: 'O 9 do bot virou 5. O corte divide por dois e arredonda para cima.' },
-  { name: 'Cadeado · Trancafiado', draw: 'cadeado-5', slot: 0, rival: ['cova-10', 10], tip: 'Jogue o Cadeado no espaço 1 para limitar a carta oposta do bot a 7.', result: 'O espaço oposto, que valia 10, ficou limitado a 7.' },
-  { name: 'Cova · Reviver', draw: 'cova-2', slot: 0, discard: 'olho-6', tip: 'Jogue a Cova no espaço 1 e escolha uma carta do descarte para somar seu valor.', result: 'A carta da Cova somou o valor escolhido, sem retirar a carta do descarte.' },
-  { name: 'Sangue · Escolha de valor', draw: 'sangue-8', slot: 1, mine: ['cova-k', 10], tip: 'Jogue o 8 de Sangue no espaço 2 e escolha 4 ou 8. Confira a diferença no seu total.', result: 'Você escolheu entre o valor cheio e a metade. A mesa mostra o total efetivo.' },
-  { name: 'Osso · Defesa Absoluta', draw: 'osso-a', slot: 0, tip: 'Jogue o Bobo da Corte no espaço 1, com valor 2, 3 ou 4. O bot vai tentar cortá-lo com uma Faca.', result: 'A Faca do bot foi bloqueada. O Bobo preservou seu valor e não conta como ás.' },
-  { name: 'Pêndulo · Troca Justa', draw: 'pendulo-7', slot: 0, tip: 'Jogue o Pêndulo no espaço 1, escolha uma carta virada da mão do bot e resolva o descarte se ficar com três cartas.', result: 'Você pegou uma carta, o bot comprou duas e as duas mãos voltaram ao limite.' },
-  { name: 'Espaço extra · Uma vida', draw: 'cova-8', slot: 4, tip: 'Jogue a carta comprada no espaço 5, marcado com 1 vida. Compare seu saldo antes e depois.', result: 'Você abriu o quinto espaço e ficou com 9 vidas.' },
+
+function available(s){
+  const lanes=targets(s);
+  return {lanes,canDraw:!!potential(s)&&s.hand.length<3&&(s.hand.length<2||lanes.some(Boolean)),
+    canPlay:s.drawn||!potential(s),canStop:s.hand.length<3,canDiscard:s.hand.length<3&&s.coins>0};
+}
+export function eightView(room,player){
+  if(room.phase==='lobby'){
+    const choices=room.players.map(p=>({id:p.id,suits:room.eightChoices?.[p.id]??[]}));
+    return {eightLobby:{options:eightSuits,choices,ready:choices.length===2&&choices.every(p=>p.suits.length===2)}};
+  }
+  const t=room.eight,me=room.players.indexOf(player);
+  if(!t?.v)return {eight:{legacy:true,seats:room.players.map(p=>({id:p.id,coins:0})),turn:0}};
+  const s=t.seats[me],e=t.effect;
+  const seats=t.seats.map((q,i)=>({id:room.players[i].id,coins:q.coins,bet:q.bet,stopped:q.stopped,
+    count:q.hand.length,stock:q.deck.length,discard:q.discard,suits:q.suits,...score(q)}));
+  return {eight:{seats,me,turn:t.turn,rev:t.rev,events:t.events,result:t.result,hand:s.hand.map(card),
+    ...available(s),effect:e&& (e.owner===me?e:{owner:e.owner,kind:e.kind,lane:e.lane})}};
+}
+function seat(suits,rnd){
+  return {suits,deck:shuffle(eightDeck.filter(id=>suits.includes(id.split('-')[0])),rnd),coins:15,hand:[],discard:[]};
+}
+export function eightAct(room,player,d,tools){
+  const {requireGame:ok,randomInt:rnd}=tools;
+  const i=room.players.indexOf(player),host=i===0;
+  ok(i===0||i===1,'Você não está nessa mesa.');
+  if(d.action==='eight-choose-suits'){
+    ok(room.phase==='lobby'&&!room.practice,'Escolha antes de começar.');
+    ok(Array.isArray(d.suits)&&d.suits.length===2&&new Set(d.suits).size===2&&d.suits.every(n=>eightSuits.includes(n)),'Marque dois naipes diferentes.');
+    (room.eightChoices??={})[player.id]=d.suits.slice();return;
+  }
+  if(d.action==='start'){
+    ok(host&&room.phase==='lobby'&&room.players.length===2,'Aguarde os dois jogadores.');
+    const choices=room.players.map(p=>room.eightChoices?.[p.id]??[]);
+    ok(room.practice||choices.every(a=>a.length===2),'Cada jogador deve escolher dois naipes.');
+    room.eightMatch=(room.eightMatch||0)+1;
+    room.index=0;room.players.forEach(p=>p.score=15);
+    room.eight={v:2,rev:0,seats:choices.map(a=>seat(a,rnd))};
+    round(room);return;
+  }
+  const t=room.eight;
+  if(d.action==='reset'){
+    ok(host&&(room.phase==='finished'||!t?.v),'A partida está em andamento.');
+    room.phase='lobby';delete room.eight;room.index=0;return;
+  }
+  ok(t?.v&&d.number===room.index+1&&d.rev===t.rev,'A mesa mudou. Confira a jogada.');
+  if(d.action==='next'){
+    ok(host&&room.phase==='result','Aguarde o fim da rodada.');
+    room.index++;round(room);return;
+  }
+  ok(room.phase==='eight-play'&&(t.effect?.owner??t.turn)===i,'Aguarde sua vez.');
+  const s=t.seats[i],other=t.seats[1-i],options=available(s);
+  const update=()=>{t.rev++;t.events=[]};
+  if(t.effect){
+    ok(d.action==='eight-resolve','Resolva primeiro a carta.');
+    const prev=t.events;update();
+    try{return resolve(room,d,tools)}catch(err){t.rev--;t.events=prev;throw err}
+  }
+  if(d.action==='eight-draw'){
+    ok(options.canDraw,'Não é possível comprar outra carta.');update();
+    s.hand.push(...take(t,i,1,rnd));s.drawn=true;
+    t.events.push({type:'draw',owner:i});return;
+  }
+  const index=s.hand.indexOf(d.card);
+  if(d.action==='eight-discard'){
+    ok(index>=0&&options.canDiscard&&d.confirm===true,'Descarte indisponível.');update();
+    s.coins--;s.discard.push(s.hand.splice(index,1)[0]);
+    t.events.push({type:'discard',owner:i,index});return;
+  }
+  const stop=d.action==='eight-stop';
+  if(stop)ok(options.canStop,'Jogue uma das três cartas.');
+  else{
+    ok(d.action==='eight-play'&&index>=0&&options.canPlay&&valid(s,d.slot),'Compre antes de jogar em uma reta disponível.');
+    if(d.slot>=3&&!s.slots[d.slot].length)ok(d.confirm===true,'Confirme a aposta extra.');
+  }
+  update();t.before=t.seats.map(q=>score(q).total);t.expire=t.rev;
+  if(stop){s.stopped=true;t.events.push({type:'stop',owner:i});return finish(room)}
+  const lane=d.slot;
+  if(lane>=3&&!s.slots[lane].length){
+    for(const q of [s,other])if(q.coins){q.coins--;q.bet++}
+    t.events.push({type:'bet',owner:i});
+  }
+  s.hand.splice(index,1);
+  t.events.push({type:'play',owner:i,lane,index,id:d.card});
+  trigger(room,i,lane,d.card,rnd);
+}
+
+const lessons=[
+  ['Olho · Vigia','olho-2',0,'Reordene as cartas ou arraste uma para o fundo e confirme.'],
+  ['Dente · Sobrepor','dente-7',0,'Empilhe sobre o Dente de valor 2.'],
+  ['Faca · Corte','faca-2',0,'Corte o 9 da mesma reta. A metade arredondada é 5.'],
+  ['Cadeado · Trancafiado','cadeado-5',0,'O 9 fica limitado a 7 até o fim do próximo turno do rival.'],
+  ['Cova · Reviver','cova-3',0,'Escolha no descarte o valor que quer somar.'],
+  ['Sangue · Valor duplo','sangue-10',0,'Escolha 10 ou 5 depois de soltar.'],
+  ['Osso · Defesa absoluta','osso-6',0,'Observe a defesa contra a Faca do bot.'],
+  ['Osso · Bobo da corte','osso-a',0,'Declare 2, 3 ou 4. O bobo não tem defesa.'],
+  ['Pêndulo · Troca justa','pendulo-8',0,'Roube o 9 e veja a reposição do bot.'],
+  ['Espaço extra','cova-8',4,'Confirme o custo de uma moeda para cada jogador.']
 ];
-
-export function startEightPractice(room, step = 0) {
-  const lesson = eightLessons[step];
-  const table = room.eight;
-  const mine = table.seats[0];
-  const bot = table.seats[1];
-  const peek = lesson.draw === 'olho-2' ? ['olho-8', 'cova-j', 'faca-4'] : [];
-  const reply = lesson.draw === 'osso-a' ? ['faca-2'] : [];
-  const positions = [...peek, ...reply, lesson.draw];
-  room.practice.step = step;
-  room.practice.eightPassed = false;
-  room.index = step;
-  room.phase = 'eight-play';
-  mine.hand = ['faca-k', 'olho-j'];
-  bot.hand = ['cova-3', 'cadeado-3'];
-  for (const seat of table.seats) {
-    seat.life = 10;
-    seat.stopped = false;
-    seat.slots = Array.from({ length: 6 }, () => []);
-  }
-  table.discard = lesson.discard ? [lesson.discard] : [];
-  for (const [seat, preset] of [[mine, lesson.mine], [bot, lesson.rival]]) {
-    if (preset) seat.slots[0].push({ id: preset[0], value: preset[1] });
-  }
-  const used = new Set([...mine.hand, ...bot.hand, ...table.discard, ...positions,
-    ...[lesson.mine?.[0], lesson.rival?.[0]].filter(Boolean)]);
-  table.deck = [...eightDeck.filter(id => !used.has(id)), ...positions];
-  table.turn = 0;
-  delete table.finalTurn;
-  delete table.extraTurnOffer;
-  table.drawn = null;
-  table.effect = null;
-  table.result = null;
-  table.lastPlayed = null;
-  delete table.exchangeBlocked;
+export function startEightPractice(room,step=0){
+  room.practice.step=step;room.practice.eightPassed=false;
+  const [,id]=lessons[step],suit=id.split('-')[0];
+  const fixed=(a,b)=>seat([a,b],n=>n-1);
+  const t=room.eight={v:2,rev:(room.eight?.rev||0)+1,seats:[fixed(suit,suit==='olho'?'dente':'olho'),fixed('faca','cova')]};
+  room.index=0;round(room);
+  const [s,b]=t.seats;
+  const pull=(q,k)=>q.deck.splice(q.deck.indexOf(k),1)[0];
+  if(step===1)s.slots[0].push({id:pull(s,'dente-2'),origin:0});
+  if([2,3,8].includes(step))b.slots[0].push({id:pull(b,'cova-9'),origin:1});
+  if(step===4)s.discard.push(pull(s,'cova-7'),pull(s,'cova-9'));
+  if(step===6)b.deck.push(pull(b,'faca-2'));
+  s.deck.push(pull(s,id));
 }
-
-export function eightPracticeView(room) {
-  const lesson = eightLessons[room.practice.step];
-  return { name: lesson.name, tip: room.practice.eightPassed ? lesson.result : lesson.tip,
-    slot: lesson.slot, passed: room.practice.eightPassed, total: eightLessons.length };
+export function eightPracticeView(room){
+  const [name,,slot,tip]=lessons[room.practice.step];
+  const passed=room.practice.eightPassed;
+  return {name,tip:passed?'Etapa concluída. Confira o resultado na mesa.':
+    (room.eight.seats[0].hand.length||room.eight.effect?'':'Compre no deck. ')+
+    (room.eight.effect?'':'Arraste para a reta '+(slot+1)+'. ')+tip,slot,passed,total:lessons.length};
 }
-
-export function actEightPractice(room, human, data, act, requireGame) {
-  const { step, eightPassed } = room.practice;
-  requireGame(data.number === room.index + 1, 'Esta etapa já terminou.');
-  if (eightPassed) {
-    requireGame(data.action === 'eight-lesson-next', 'Avance para a próxima etapa.');
-    if (step + 1 === eightLessons.length) room.practice.done = true;
-    else startEightPractice(room, step + 1);
+export function actEightPractice(room,human,d,act,ok){
+  const {step,eightPassed}=room.practice,t=room.eight;
+  ok(d.rev===t.rev&&room.index+1===d.number,'A etapa mudou.');
+  if(eightPassed){
+    ok(d.action==='eight-lesson-next','Avance para a próxima etapa.');
+    if(step===lessons.length-1)room.practice.done=true;
+    else startEightPractice(room,step+1);
     return;
   }
-
-  const table = room.eight;
-  const lesson = eightLessons[step];
-  const bot = room.players[1];
-  const botAction = (action, extra = {}) => act(room, bot, { action, number: data.number, ...extra });
-  if (!table.effect) {
-    if (!table.drawn) {
-      requireGame(data.action === 'eight-draw', 'Compre a carta preparada para esta etapa.');
-      act(room, human, data);
-      return;
+  if(!t.effect){
+    if(!t.seats[0].drawn){
+      ok(d.action==='eight-draw','Compre uma carta.');return act(room,human,d);
     }
-    requireGame(data.action === 'eight-play' && data.card === table.drawn && data.slot === lesson.slot,
-      'Jogue a carta comprada no espaço ' + (lesson.slot + 1) + '.');
+    ok(d.action==='eight-play'&&d.slot===lessons[step][2],'Use a reta indicada no treino.');
   }
-  act(room, human, data);
-
-  while (table.effect?.owner === 1 && table.effect.kind === 'trim') {
-    botAction('eight-resolve', { card: table.seats[1].hand[0] });
+  act(room,human,d);
+  const bot=(action,extras={})=>act(room,room.players[1],{action,number:1,rev:t.rev,...extras});
+  if(t.effect?.owner===1)bot('eight-resolve',{choice:0,destination:'discard'});
+  if(t.effect)return;
+  if(step===6){
+    bot('eight-draw');bot('eight-play',{card:'faca-2',slot:0});bot('eight-resolve',{choice:true});
   }
-  if (table.effect) return;
-
-  if (table.turn === 1) {
-    botAction('eight-draw');
-    if (lesson.draw === 'osso-a') botAction('eight-play', { card: table.drawn, slot: 0 });
-    else botAction('eight-keep', { card: table.seats[1].hand[0] });
-  }
-  room.practice.eightPassed = true;
+  room.practice.eightPassed=true;
 }

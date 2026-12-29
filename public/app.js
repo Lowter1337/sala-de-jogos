@@ -549,11 +549,10 @@ function practiceInstruction() {
   const { phase, practice, round } = state;
   if (eightGame) {
     const lesson = practice.eight;
-    if (practice.done) return ['Você praticou os oito naipes e o uso de uma vida no espaço extra.', ''];
+    if (practice.done) return ['Você praticou os oito naipes e a aposta nos espaços extras.', ''];
     if (lesson.passed) return [lesson.tip, '[data-eight-action="eight-lesson-next"]'];
-    if (state.eight.effect?.kind === 'trim') return ['Sua mão ficou com três cartas. Escolha uma para voltar ao limite de duas.', '#eight-effect button'];
-    if (state.eight.effect) return [lesson.tip, '#eight-effect select, #eight-effect button'];
-    return [lesson.tip, state.eight.drawn ? '#eight-play [name="slot"], #eight-play button' : '[data-eight-action="eight-draw"]'];
+    if (state.eight.effect) return [lesson.tip, '#eight-effect button'];
+    return [lesson.tip, state.eight.hand.length ? '.nx-held' : '[data-eight-action="eight-draw"]'];
   }
   if (practice.cityCycles) return cityPracticeInstruction(state);
   if (practice.atlasStarterLesson && state.atlas.starter) {

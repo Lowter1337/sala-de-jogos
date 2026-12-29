@@ -50,7 +50,7 @@ export const assets = [
   ['/oito-naipes-ui.js', 'oito-naipes-ui.js', 'text/javascript'],
   ['/oito-naipes.css', 'oito-naipes.css', 'text/css'],
   ['/oito-naipes.js', 'oito-naipes.js', 'text/javascript'],
-  ...['verso', ...oitoNaipesCards].map(card => {
+  ...['verso','fundo-tabuleiro-taverna', ...oitoNaipesCards].map(card => {
     const file = 'midia/oito-naipes/' + card + '.webp';
     return ['/' + file, file, 'image/webp'];
   }),

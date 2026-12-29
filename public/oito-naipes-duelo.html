@@ -28,7 +28,7 @@
       <div class="intro">
         <p class="eyebrow">Duelo online · 2 jogadores</p>
         <h1>Mesa dos<br><em>Oito Naipes</em></h1>
-        <p class="subtitle">Chegue perto de 21 e use as habilidades dos naipes para mudar o jogo. Cada jogador começa com 10 vidas.</p><p><a class="text-button" href="/mesa-dos-oito-naipes-previa">Ver baralho</a></p>
+        <p class="subtitle">Chegue perto de 21 e use as habilidades dos naipes para mudar o jogo. Escolha dois naipes e proteja suas 15 moedas.</p><p><a class="text-button" href="/mesa-dos-oito-naipes-previa">Ver baralho</a></p>
         <img class="game-illustration wide-art" src="/midia/jogos/mesa-mesa-dos-oito-naipes.webp" alt="" width="880" height="496" fetchpriority="high">
       </div>
       <div class="panel entry">
@@ -55,12 +55,16 @@
   <dialog id="rules">
     <h2>Como jogar</h2>
     <ol>
-      <li>Antes da partida, escolha um ou dois naipes. Você só pode comprar, jogar ou receber por troca cartas desses naipes.</li>
-      <li>Comece com duas cartas na mão e 10 vidas. No seu turno, compre uma carta. Baixe uma carta ou guarde a que comprou e passe a vez. Se a mão estiver cheia, descarte uma das duas que já tinha.</li>
-      <li>A mesa tem quatro espaços livres e dois extras que custam uma vida cada. O Dente com Sobrepor permite empilhar mais cartas naquele espaço, somando seus valores.</li>
-      <li>Objetivo: chegar o mais perto de 21 sem passar. Empates em 21 são decididos pela mão. Ás e 10 têm a mesma prioridade. Sem eles, vale a maior carta; se continuar empatado, ninguém perde vida.</li>
-      <li>O perdedor da rodada perde uma vida. Se os dois estourarem, ambos perdem uma. Se uma habilidade alterar suas cartas depois que você parou, sua vez volta a ficar disponível.</li>
-      <li>Quando o baralho acabar, embaralhe o descarte. Cartas que ainda estão na mão ou na mesa permanecem onde estão.</li>
+      <li>Cada pessoa escolhe dois naipes e recebe um deck pessoal de 26 cartas e 15 moedas. A mão começa vazia. A primeira jogada alterna a cada rodada.</li>
+      <li>Ambos apostam 2 moedas. Se alguém tiver só uma, cada um aposta 1. O objetivo é chegar mais perto de 21 sem estourar.</li>
+      <li>Clique no deck ou arraste a carta até a mão. Compre pelo menos uma vez por turno. Você pode comprar até ter três cartas. Nesse caso, precisa jogar uma delas. Antes da terceira, arraste uma carta ao descarte para descartá-la por 1 moeda.</li>
+      <li>Arraste da mão para uma das cinco retas. As três primeiras são livres. As duas da direita custam 1 moeda cada ao abrir. O rival paga junto se puder. Outra opção é focar a carta pelo teclado e usar 1 a 5 ou Delete.</li>
+      <li>Ao jogar, resolva a escolha sobre a carta. Efeitos adversários só atingem a carta do topo na mesma reta. Dente permite empilhar sem pagar de novo. Faca corta pela metade, arredondando para cima. Cadeado limita a carta a 7 até o fim do próximo turno de quem recebeu o efeito.</li>
+      <li>Olho permite reorganizar o topo e mandar cartas ao fundo. Cova soma só o valor de uma carta do próprio descarte. Sangue e bobo têm valores à escolha. Osso se protege, exceto o bobo.</li>
+      <li>Se roubar, o Pêndulo vale zero. A vítima compra duas, escolhe uma para a mesma reta e manda a outra ao descarte ou ao fundo. A reposição ativa sua habilidade. A carta roubada volta ao descarte original no fim.</li>
+      <li>Ás vale 1 ou 11. Figuras valem 10. O 21 com Osso vale como 21 comum. Jogar passa a vez. Se parar, você volta se sua soma mudar, exceto se já ocupou as cinco retas.</li>
+      <li>Se as somas empatarem, vence a maior carta guardada na mão. Persistindo o empate, as apostas voltam. Se ambos estourarem, ambos perdem as apostas.</li>
+      <li>O vencedor recupera sua aposta e metade da aposta rival, arredondada para baixo. O restante sai do jogo. Sem moedas após o acerto, você perde. A mão passa para a próxima rodada. Quando o deck acaba, o descarte é embaralhado para repor o deck.</li>
     </ol>
     <form method="dialog"><button class="primary">Fechar</button></form>
   </dialog>

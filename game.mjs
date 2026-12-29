@@ -203,7 +203,7 @@ function scoreboardSnapshot(state) {
     members: team.members.map(name), memberIds: team.members, score: score(team, index),
   }));
   if (state.phase === 'lobby') return board([], 'pontos', false);
-  if (state.eight) return board(state.eight.seats.map(seat => ({ id: seat.id, name: name(seat.id), score: seat.life })), 'vidas');
+  if (state.eight) return board(state.eight.seats.map(seat => ({ id: seat.id, name: name(seat.id), score: seat.coins })), 'moedas');
   if (state.city) return progress('Pessoas na cidade', state.city.alive.length, 'sobreviventes',
     { cidade: 'A cidade venceu', mafia: 'A máfia venceu', jester: 'O Bobo da Corte venceu' }[state.city.winner]);
   if (state.ops) return progress('Progresso da missão', state.ops.progress, 'etapas',
