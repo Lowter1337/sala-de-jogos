@@ -1,18 +1,18 @@
 import { figurine } from './peoes.js';
 import * as T from './three.js';
-import { seteData as D } from './dados.mjs';
+import {mapFor,docks,portNames} from './mapas.mjs';
 
 import { forest,bank } from './mata.js';
 
 const color=['#fd5142','#4fd9ff','#9ceb6b','#ffac36'];
 const pathColor={'rota-normal':'#f8d794','rota-mata-fechada':'#80d568','rota-agua':'#54dafa','rota-escuridao':'#ca9afa'};
-const H=Object.fromEntries(D.houses.map(h=>[h.id,h]));
+
 const art={};
 const TAU=2*Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // Peças de latão sobre o relevo. A posição lógica continua no plano das trilhas.
-function ornaments(scene){
+function ornaments(scene,D,H){
   const dummy=new T.Object3D();
   const batch=(geometry,material,rows)=>{
     const mesh=new T.InstancedMesh(geometry,material,rows.length);
@@ -107,7 +107,8 @@ function ornaments(scene){
   };
 }
 
-export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMarks){
+export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMarks,D=mapFor()){
+  const H=Object.fromEntries(D.houses.map(h=>[h.id,h])),lake=D.id==='lua';
   let marks=null;
   const files=new Set(['mapa','saci','iara','boitata','caipora',...D.houses.map(h=>h.icon),...D.links.map(l=>l.gate).filter(k=>k.startsWith('bloqueio'))]);
   await Promise.all([...files].map(async k=>{const img=new Image();img.src='/sete/'+k+'.webp';await img.decode();art[k]=img;}));
@@ -130,7 +131,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     // Keep the route surfaces flat while lifting the forest between paths.
     const land=new T.PlaneGeometry(1340,920,186,126);
     const vertices=land.attributes.position;
-    const segments=D.links.map(({a,b})=>[H[a],H[b]]);
+    const segments=[...D.links,...(D.crossings||[])].map(({a,b})=>[H[a],H[b]]);
     function ground(x,y){
       let distance=150;
       for(const [a,b] of segments){
@@ -140,7 +141,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         distance=Math.min(distance,Math.sqrt(ax*ax+ay*ay));
       }
       const valley=Math.min(...[[1075,379,54],[412,600,41],[1260,194,38]].map(([a,b,r])=>clamp((Math.hypot(x-a,y-b)-r)/18,0,1)));
-      const level=valley*clamp((distance-29)/19,0,1);
+      const level=lake&&Math.hypot((x-630)/258,(y-425)/135)<1?0:valley*clamp((distance-29)/19,0,1);
       const edge=clamp(Math.min(x+40,y+35,1300-x,885-y)/24,0,1);
       return {distance,height:level*edge*clamp((bank(x,y)-27)/14,0,1)*(26+11*Math.sin(x/36)*Math.cos(y/29)+9*Math.sin((x+y)/33))};
     }
@@ -162,8 +163,8 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         landmark.position.set(h.x,12,h.y-4);landmark.scale.set(size,size,1);scene.add(landmark);
       }
     }
-    nature=forest(scene,H,D.links,ground);
-    decor=ornaments(scene);
+    nature=forest(scene,H,D.links,ground,lake);
+    decor=ornaments(scene,D,H);
   }else flat=canvas.getContext('2d');
   box.replaceChildren(canvas);
   const disk=(x,y,r,fill,stroke,l=3)=>{
@@ -192,12 +193,38 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
       el.textContent=(tag.kind==='fight'?'▲ ':tag.kind==='action'?'◆ ':'')+tag.cost+(tag.special?'*':'');
       labels.append(el);pins.push([el,H[id]]);
     }
+    if(lake)for(const id of Object.keys(docks)){
+      const el=document.createElement('b'),n=H[id];
+      const used=state.lake.searched.includes(+id);
+      el.className='portPin '+(used?'spent':state.lake.low?'sand':'');
+      el.textContent=(used?'– ':state.lake.low?'✦ ':'⚓ ')+portNames[id];
+      labels.append(el);pins.push([el,{x:n.x,y:n.y-66}]);
+    }
     placeLabels();
     decor?.update(state);
+    const paths=lake&&state.lake?.low?[...D.links,...D.crossings]:D.links;
     ctx.drawImage(art.mapa,-40,-35,1340,920);
     ctx.fillStyle='#031c2099';ctx.fillRect(-40,-35,1340,920);
+    if(lake){
+      const low=state.lake?.low;
+      ctx.fillStyle='#07214277';ctx.fillRect(-40,-35,1340,920);
+      ctx.save();ctx.translate(630,425);ctx.scale(1.75,1);
+      const water=ctx.createRadialGradient(0,0,6,0,0,205);
+      water.addColorStop(0,'#2cb4c9');water.addColorStop(.38,'#0b5374');
+      water.addColorStop(.65,low?'#967951':'#126784');water.addColorStop(1,'#07214100');
+      disk(0,0,205,water);
+      for(let j=0;j<65;j++){
+        const r=28+j*1.9,t=j*2.4;
+        ctx.beginPath();ctx.arc(0,0,r,t,t+.34);ctx.lineWidth=2;
+        ctx.strokeStyle=low?'#ffe4a44a':'#74ebff59';ctx.stroke();
+      }
+      ctx.restore();
+      ctx.save();ctx.shadowColor='#bcfdff';ctx.shadowBlur=20;
+      disk(630,425,34,'#fff0ac','#e3ffff',2);disk(642,416,29,'#176d87');
+      ctx.restore();
+    }
     ctx.save();
-    for(const l of D.links){
+    for(const l of paths){
       if(l.type==='rota-normal')continue;
       const a=H[l.a],b=H[l.b],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
       const pool=ctx.createRadialGradient(x,y,0,x,y,82);
@@ -208,14 +235,15 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     ctx.restore();
     const here=state.seats.find(q=>q.id===state.me)?.pos;
     ctx.lineCap='round';
-    for(const l of D.links){
+    for(const l of paths){
       const a=H[l.a],b=H[l.b],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
       const nearby=l.a===here||l.b===here;
+      if(l.ford)ctx.setLineDash([11,5]);
       if(nearby){ctx.shadowColor='#7affd5';ctx.shadowBlur=14}
       for(const [c,t] of [['#10160e',nearby?16:12],[pathColor[l.type],nearby?10:6],...(nearby?[['#ffffda',3]]:[])]){
         ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineWidth=t;ctx.strokeStyle=c;ctx.stroke();
       }
-      ctx.shadowBlur=0;
+      ctx.shadowBlur=0;ctx.setLineDash([]);
       if(l.gate!=='sem-bloqueio'){
         disk(x,y,18,'#16161b','#ffc55e',2);ctx.drawImage(art[l.gate],x-17,y-17,34,34);
       }else if(!nearby&&l.type!=='rota-normal'){

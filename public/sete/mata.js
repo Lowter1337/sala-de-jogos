@@ -62,7 +62,7 @@ function rivers(scene,H,links,time){
 }
 
 // Build the canopy once. All foliage shares one wind uniform.
-function trees(scene,ground,time,sites){
+function trees(scene,ground,time,sites,lake){
   let seed=171;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const dummy=new T.Object3D(),wood=[],leaves=[],fronds=[],centers=[];
@@ -80,6 +80,7 @@ function trees(scene,ground,time,sites){
     }
     const h=(rim?30:17)+rand()*(rim?32:34),w=h*.42;
     const {height:y,distance}=ground(x,z);
+    if(lake&&Math.hypot((x-630)/266,(z-425)/143)<1)continue;
     if([[1075,379,61],[412,600,43],[1260,194,39],[193,222,15],[748,348,25]].some(([a,b,r])=>Math.hypot(x-a,z-b)<r+w)||bank(x,z)<15+w*.65||distance<26+w||ground(x,z-(h+y)*.78).distance<26+w||
       sites.some(([u,v])=>Math.hypot(x-u,z-v)<32+w)||
       centers.some(([u,v,r])=>Math.hypot(x-u,z-v)<(w+r)*.86))continue;
@@ -95,7 +96,7 @@ function trees(scene,ground,time,sites){
         }
       }
     }else{
-      const palette=[[0x084233,0x147357,0x4fac64],[0x164626,0x388538,0x92bc42],[0x0d493d,0x187d6b,0x55ad77],[0x7c3420,0xeb8624,0xffcb37],[0x702b4b,0xc24b76,0xff8caa]];
+      const palette=lake?[[0x053f50,0x166c76,0x42b69d],[0x172e4f,0x345e8b,0x6299bd],[0x1a3656,0x285f69,0x72bf9b],[0x723268,0xc95bb5,0xf8b2ce],[0x533488,0x9464d2,0xcda9fe]]:[[0x084233,0x147357,0x4fac64],[0x164626,0x388538,0x92bc42],[0x0d493d,0x187d6b,0x55ad77],[0x7c3420,0xeb8624,0xffcb37],[0x702b4b,0xc24b76,0xff8caa]];
       const colors=palette[rand()<.095?3+Math.floor(rand()*2):Math.floor(rand()*3)];
       place(leaves,colors[0],x,y+.53*h,z,w,w*.73,w);
       for(let j=0;j<5;j++){
@@ -140,10 +141,10 @@ function batch(scene,n,lit){
   };
 }
 
-export function forest(scene,H,links,ground){
-  const time={value:0},sites=[[432,523],[815,308],[1104,477],[1181,640],[85,821]];
-  rivers(scene,H,links,time);trees(scene,ground,time,sites);
-  const vista=landscape(scene,ground);
+export function forest(scene,H,links,ground,lake=false){
+  const time={value:0},sites=lake?[[132,126],[237,732],[1131,765],[1028,95],[88,672]]:[[432,523],[815,308],[1104,477],[1181,640],[85,821]];
+  rivers(scene,H,links,time);trees(scene,ground,time,sites,lake);
+  const vista=landscape(scene,ground,lake);
   const animals=batch(scene,180,true),{origin,piece}=animals;
   const trail=batch(scene,100,false);
   function wildlife(t){
@@ -218,7 +219,7 @@ export function forest(scene,H,links,ground){
 
 
 // Encostas e nascentes em clareiras, fora das trilhas.
-function landscape(scene,ground){
+function landscape(scene,ground,lake){
   let seed=743;
   const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   const stone=[],box=[],mist=[],moss=[],p=new T.Object3D();
@@ -226,7 +227,7 @@ function landscape(scene,ground){
     p.position.set(x,y,z);p.scale.set(w,h,d);p.rotation.set(b,a,0,'YXZ');p.updateMatrix();
     group.push([p.matrix.clone(),new T.Color(c)]);
   }
-  const falls=[[1075,379,1],[412,600,.74],[1260,194,.71]];
+  const falls=lake?[[81,103,.86],[1177,704,.87],[1135,93,.7]]:[[1075,379,1],[412,600,.74],[1260,194,.71]];
   for(const [x,z,s] of falls){
     const piece=(g,c,u,v,q,w,h,d,a,b)=>put(g,c,x+s*u,s*v,z+s*q,s*w,s*h,s*d,a,b);
     for(let j=0;j<36;j++){

@@ -3,8 +3,11 @@ import { seteData } from './public/sete/dados.mjs';
 import {battle as battleRound,status,conditions,owns,once,restored,removed,source} from './duelo-sete.mjs';
 import {offers,takeDiscard,price as marketPrice,spendGold} from './ofertas-sete.mjs';
 const terrain=h=>h.terrain==='sem-ambiente'?h.icon:h.terrain;
-const sete = (() => {
-  const { houses, links, creatures: C, cards, items, pacts } = seteData;
+import {maps,mapFor,docks,portNames,lowWater} from './public/sete/mapas.mjs';
+function createGame(board,low=false){
+  const {creatures:C,cards,items,pacts}=seteData;
+  const {houses}=board,lake=board.id==='lua';
+  const links=low?[...board.links,...board.crossings]:board.links;
   const at = Object.fromEntries(houses.map(h => [h.id,h]));
   const elements = ['Fogo','Planta','Elétrico','Água','Vento'];
   const gates = ['fogo','planta','eletrico','agua','vento'];
@@ -122,6 +125,7 @@ const sete = (() => {
   // as distinct states when comparing paths to the same intersection.
   function interaction(g,p,to){
     const icon=at[to].icon;
+    if(lake&&docks[to]&&p.lakeTurn!==g.turn&&(!low||!g.searched.includes(to)))return 'lake';
     if(icon==='comerciante')return 'shop';
     if((icon===camp||icon===jar)&&g.loot[to]?.length&&!p.visited?.includes(to))return 'open';
     if(g.goals[to]!=null&&p.item==null)return 'take';
@@ -359,9 +363,10 @@ const sete = (() => {
   function view(room,player) {
     const g=room.seven;
     const id=player.id;
-    const state={game:room.game,phase:room.phase,code:room.code,publicRoom:room.publicRoom,me:id,host:room.players[0].id,
+    const state={mapId:board.id,game:room.game,phase:room.phase,code:room.code,publicRoom:room.publicRoom,me:id,host:room.players[0].id,
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
     if(!g) return state;
+    if(lake)state.lake={low,round:Math.ceil(g.turn/g.seats.length),searched:g.searched??[],used:g.seats.find(q=>q.id===id).lakeTurn===g.turn};
     const f=g.fight,me=g.seats.find(p=>p.id===id);
     const options=!me.waypoint&&!g.losses?.length&&!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label,faces})=>({key,label,faces})):[];
     const returnChoice=g.lost?.[0];
@@ -437,6 +442,10 @@ const sete = (() => {
       return;
     }
     if(room.phase==='lobby'){
+      if(d.action==='map'){
+        ok(host&&maps.some(m=>m.id===d.mapId),'Somente o anfitrião pode escolher um mapa disponível.');
+        room.seteMap=d.mapId;return;
+      }
       if(d.action==='pick'){
         ok([0,1,2,3].includes(d.pawn)&&[2,4,7].includes(d.starter)&&[1,2].includes(d.home),'Escolha peão, criatura e santuário.');
         ok(!Object.entries(picks).some(([k,v])=>k!==id&&v.pawn===d.pawn),'Esse peão já tem dono.');
@@ -444,7 +453,7 @@ const sete = (() => {
       }
       ok(d.action==='start'&&host&&room.players.length>=2&&room.players.length<=4&&room.players.every(q=>picks[q.id]),'Aguarde de 2 a 4 viajantes prontos.');
       const stock=shuffle(Object.keys(cards).filter(k=>k.startsWith('OF')).flatMap(k=>Array(cards[k][3]).fill(k)));
-      g=room.seven={seats:room.players.map(q=>({id:q.id,name:q.name,pawn:picks[q.id].pawn,home:picks[q.id].home,pos:picks[q.id].home,
+      g=room.seven={mapId:board.id,seats:room.players.map(q=>({id:q.id,name:q.name,pawn:picks[q.id].pawn,home:picks[q.id].home,pos:picks[q.id].home,
         team:[creature(picks[q.id].starter)],gold:0,hp:3,pe:0,credit:0,deck:shuffle(Object.keys(cards).filter(k=>k.startsWith('IN'))),
         discard:[],hand:[],played:[],delivered:[],item:null,pc:0,mv:0,prep:0,trail:0,tax:0,steps:0,waterBonus:0,potions:[],relics:[],lock:0})),
         goals:{},loot:{},pactAt:{},drops:{},turn:0,serial:0,log:[],stock,offer:stock.splice(0,5),evolutions:0,encounters:0,
@@ -625,6 +634,10 @@ const sete = (() => {
 
     function begin(){
       const q=g.seats[g.index];g.turn++;
+      if(lake&&(g.turn-1)%g.seats.length===0){
+        g.searched=[];
+        log(g,lowWater(g.turn,g.seats.length)?'Vazante · passagens abertas e margens para explorar.':'Cheia · canoas disponíveis nos quatro portos.');
+      }
       for(const player of g.seats)player.relTurn={};
       q.nextDecisions=[];
       q.markedPotion=q.nextPotion;delete q.nextPotion;
@@ -1160,6 +1173,23 @@ const sete = (() => {
         ok(plan&&p.mv>=plan.needed,'Confira o caminho e os passos disponíveis.');
         delete p.waypoint;travel(route);break;
       }
+      case 'lake':{
+        ok(lake&&docks[p.pos]&&p.lakeTurn!==g.turn,'Ação do lago indisponível.');
+        const from=p.pos,to=docks[from];
+        if(!low){
+          ok(d.choice==='canoe'&&p.mv>=1,'A canoa exige 1 passo.');
+          spend(1);delete p.waypoint;closeShop(p);move(1);p.previous=null;p.steps++;arrival(to);
+          g.journey={serial:g.serial+1,who:p.id,from,legs:[{to,mv:p.mv}]};
+          log(g,p.name+' cruzou de canoa até o porto '+portNames[to]+'.');
+        }else{
+          ok(!g.searched.includes(from),'Esta margem já foi explorada nesta vazante.');
+          ok(d.choice==='pe'||d.choice==='gold'&&!has(p,'RJ-06'),'Escolha uma recompensa disponível.');
+          spend(1);g.searched.push(from);
+          if(d.choice==='pe')p.pe++;else coins(p,2);
+          log(g,p.name+' encontrou '+(d.choice==='pe'?'1 ponto de evolução':'2 moedas')+' no porto '+portNames[from]+'.');
+        }
+        p.lakeTurn=g.turn;break;
+      }
       case 'walk':walk(d.to,d.cable,d.avoid);break;
       case 'travel':{
         const trip=Number.isInteger(d.to)&&itinerary(g,p)[d.to];
@@ -1323,6 +1353,12 @@ const sete = (() => {
     g.serial++;
   }
   return {view,act};
-})();
-export const seteView = sete.view;
-export const seteAct = sete.act;
+}
+const games=new Map(maps.map(board=>[board.id,createGame(board)]));
+const dryLake=createGame(mapFor('lua'),true);
+function gameFor(room){
+  const g=room.seven,id=mapFor(g?g.mapId:room.seteMap).id;
+  return id==='lua'&&g&&lowWater(g.turn,g.seats.length)?dryLake:games.get(id);
+}
+export const seteView=(room,player)=>gameFor(room).view(room,player);
+export const seteAct=(room,...args)=>gameFor(room).act(room,...args);

@@ -783,3 +783,22 @@ header nav button,.tools button,.tabs button,#modal button,.lobby .row button { 
 .stepLabels .fight{background:#541e20;color:#ffbeb1}
 .stepLabels .action{background:#3a2911;color:#ffdd74}
 @media(max-width:1100px){.stepLabels b{font-size:10px;padding:1px 3px;min-width:15px}}
+/* Tabuleiros */
+.atlasChoice{margin-bottom:15px}
+.atlasChoice>button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:9px;margin:6px 0;background:#0a2725;opacity:1}
+.atlasChoice>button[data-board="lua"]{background:linear-gradient(110deg,#0e3b50,#151e3d)}
+.atlasChoice>button[aria-pressed="true"]{border-color:#ffdc93;box-shadow:inset 3px 0 #ffdc93;color:#fff4d8}
+.atlasChoice button b{display:block;font:700 18px Georgia;color:#ffe3a6;margin-bottom:3px}
+.atlasChoice button span,.atlasChoice p{font:13px/1.4 system-ui;color:#d0e3df}
+.atlasChoice button svg{width:32%;height:auto;flex:none;background:#03161566;border-radius:8px}
+.atlasChoice path{stroke:#54a99e;stroke-width:10;fill:none}
+.atlasChoice p{margin:2px 0}
+#tide:not([hidden]){display:block;position:absolute;right:7px;top:6px;margin:0;font:700 13px system-ui;border-radius:20px;background:#081d36eb;color:#fff0bc;border-color:#cba76f;padding:8px 12px;z-index:2}
+#table .surface:has(#center:not(:empty)) #tide{display:none}
+#table .surface:has(#tide:not([hidden])):before{display:none}
+@media(max-width:700px){#tide:not([hidden]){font-size:11px;min-height:40px}.lobby:has(.atlasChoice){flex-direction:column-reverse}.lobby .party{width:100%}}
+
+.stepLabels .portPin{background:#062848ed;color:#bcf6ff;font-size:11px;border-color:#89d9e7;box-shadow:0 1px 6px #001525}
+.stepLabels .portPin.sand{background:#533408;color:#fff1ba;border-color:#ffcd73}
+.stepLabels .portPin.spent{background:#203132;color:#e1e3d9;border-color:#687979}
+@media(max-width:780px){.stepLabels .portPin{font-size:9px;padding-inline:2px}}

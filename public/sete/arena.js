@@ -161,8 +161,8 @@ export const realms=[
  {key:'agua',title:'Água',sub:'Cachoeiras, névoa e ondas no rio',sun:0xfff6e7,sky:0xc5efff,glow:0x5cdeff,stone:0x0d3954,trim:0x90f8ff},
  {key:'sombra',title:'Escuridão',sub:'Brumas e luzes errantes sob a lua',sun:0xe3d0ff,sky:0xae9bff,glow:0xcf88ff,stone:0x241438,trim:0xddadff}
 ];
-function terrainIndex(house){
- const node=D.houses.find(h=>h.id===house);
+function terrainIndex(house,houses=D.houses){
+ const node=houses.find(h=>h.id===house);
  const key=node?.terrain==='sem-ambiente'?node.icon:node?.terrain;
  return Math.max(0,realms.findIndex(r=>r.key===key));
 }
@@ -334,10 +334,10 @@ export function closeArena(){
   refresh=null;scene=null;attach=null;
   if(renderer){renderer.dispose();renderer.forceContextLoss();renderer=null;}
 }
-export function arena(box,units,e,done,getAudio,house){
+export function arena(box,units,e,done,getAudio,house,houses){
   if(!box){if(scene)closeArena();return}
   const quiet=document.body.classList.contains('still');
-  const cards=localStorage.getItem('sete-duel')!=='figure',k=terrainIndex(house);
+  const cards=localStorage.getItem('sete-duel')!=='figure',k=terrainIndex(house,houses);
   const panel=box.closest('.combat');
   if(panel){
     const label=panel.querySelector('[data-biome]');

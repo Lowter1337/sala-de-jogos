@@ -1,10 +1,11 @@
+import {maps} from './public/sete/mapas.mjs';
 import {seteAct} from './sete.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {view,act,addPlayer,roomGame,roomCapacity} from './game.mjs';
 import {seteData as D} from './public/sete/dados.mjs';
 import {serialize,deserialize} from 'node:v8';
-function start(n=2) {
+function start(n=2,mapId) {
   const room={game:roomGame('sete-encantos'),phase:'lobby',code:'TESTE1',players:[],index:0,used:new Set()};
   assert.equal(roomCapacity(room),4);
   for(let i=0;i<n;i++){
@@ -12,6 +13,7 @@ function start(n=2) {
     if(i)assert.throws(()=>act(room,q,{action:'pick',pawn:0,starter:7,home:1}));
     act(room,q,{action:'pick',pawn:i,starter:[7,4,2,7][i],home:2});
   }
+  if(mapId)act(room,room.players[0],{action:'map',mapId});
   act(room,room.players[0],{action:'start'});
   const g=room.seven;
   const current=()=>g.seats[g.index];
@@ -1015,4 +1017,65 @@ test('Captura · limites de 6, 7 e 8, repetição só na falha e míticas sem b�
       assert.equal(g.fight?.step==='tracker',!rare&&n<target);
     }
   }
+});
+test('Mapa · seleção privada do anfitrião compartilhada antes de iniciar',()=>{
+  const room={game:roomGame('sete-encantos'),phase:'lobby',code:'LAGO12',players:[],index:0,used:new Set()};
+  const host=addPlayer(room,'Um'),guest=addPlayer(room,'Dois');
+  assert.equal(view(room,guest).mapId,'mata');
+  assert.throws(()=>act(room,guest,{action:'map',mapId:'lua'}));
+  assert.throws(()=>act(room,host,{action:'map',mapId:'inexistente'}));
+  act(room,host,{action:'map',mapId:'lua'});
+  assert.equal(view(room,guest).mapId,'lua');
+  act(room,host,{action:'map',mapId:'mata'});
+  assert.equal(view(room,guest).mapId,'mata');
+});
+test('Lago da Lua · 80 casas conectadas sem chaves, loot e santuários próprios',()=>{
+  const {room,g,state,play,current}=start(4,'lua');
+  assert.equal(state().mapId,'lua');
+  assert.throws(()=>play('map',{mapId:'mata'}));
+  const board=maps[1],all=new Set([1]);
+  for(const id of all)for(const edge of board.links){
+    if(edge.gate!=='sem-bloqueio')continue;
+    if(edge.a===id)all.add(edge.b);if(edge.b===id)all.add(edge.a);
+  }
+  assert.equal(all.size,80);assert.equal(board.houses.length,80);
+  for(const h of board.houses){
+    assert.equal(!!g.loot[h.id],['acampamento-abandonado','altar-garrafa-do-saci'].includes(h.icon));
+    if(g.goals[h.id]!=null)assert.match(h.icon,/^retorno/);
+  }
+  assert.equal(Object.keys(g.goals).length,7);
+  const restored=deserialize(serialize(room));
+  const p=restored.players.find(q=>q.id===current().id);
+  assert.deepEqual(view(restored,p).lake,state().lake);
+  assert.equal(start().state().mapId,'mata');
+});
+test('Lago · ciclo a cada volta completa, custo da canoa e busca compartilhada',()=>{
+  for(const n of [2,3,4]){
+    const session=start(n,'lua'),{current,play,state,g}=session;
+    function end(){useAll(session);play('end')}
+    const p=current();p.pos=66;p.pc=1;p.mv=0;
+    assert.throws(()=>play('lake',{choice:'canoe'}));assert.equal(p.pc,1);
+    p.mv=3;p.pc=3;
+    assert.equal(state().paths.some(r=>r.to===77),false);
+    play('lake',{choice:'canoe'});
+    assert.deepEqual([p.pos,p.mv,p.pc],[73,2,2]);
+    assert.throws(()=>play('lake',{choice:'canoe'}));
+    for(let i=0;i<n;i++){assert.equal(state().lake.low,false);end()}
+    assert.equal(state().lake.low,true);assert.equal(state().lake.round,2);
+    p.pc=3;p.mv=2;
+    assert.ok(state().paths.some(r=>r.to===79&&r.cost===1));
+    assert.throws(()=>play('lake',{choice:'canoe'}));
+    play('lake',{choice:'gold'});assert.equal(p.gold,2);assert.equal(p.pc,2);
+    end();const q=current();q.pos=73;q.pc=2;
+    assert.throws(()=>play('lake',{choice:'pe'}));
+    q.pos=68;const before=q.pe;play('lake',{choice:'pe'});assert.equal(q.pe,before+1);
+    for(let i=1;i<n;i++)end();
+    assert.equal(state().lake.low,false);assert.deepEqual(g.searched,[]);
+    assert.equal(state().paths.some(r=>r.to===79),false);
+  }
+});
+test('Mapa original não permite ações de porto',()=>{
+  const {current,play,state}=start();const p=current();p.pos=66;p.pc=p.mv=4;
+  assert.equal(state().lake,undefined);
+  assert.throws(()=>play('lake',{choice:'canoe'}));assert.equal(p.pos,66);
 });

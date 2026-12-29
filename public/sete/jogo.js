@@ -4,6 +4,7 @@ const closeArena = () => duel?.closeArena();
 const silence = () => duel?.silence();
 import {music,unlockSound,output} from './musica.js';
 let playback;
+import {maps,mapFor,docks,portNames} from './mapas.mjs';
 import { seteData as D } from './dados.mjs';
 const {creatures:C,cards,items,pacts}=D;
 const glyphs={
@@ -49,7 +50,8 @@ const image=(src,cls='')=>`<img class="${cls}" src="/sete/${src}.webp" alt="">`;
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const names={santuario:'Santuário','casa-neutra':'Clareira',agua:'Água',sombra:'Escuridão','mata-fechada':'Mata fechada','batalha-obrigatoria':'Batalha selvagem','acampamento-abandonado':'Baú da mata','altar-garrafa-do-saci':'Jarro do Saci',comerciante:'Comerciante',descanso:'Descanso'};
 const terrains={'rota-agua':'Água','rota-normal':'Trilha','rota-mata-fechada':'Mata fechada','rota-escuridao':'Escuridão'};
-const house=i=>D.houses.find(h=>h.id===i),place=i=>names[house(i).icon]||'Ponto '+Number(house(i).icon.slice(-2));
+const terrainMap=()=>mapFor(state?.mapId);
+const house=i=>terrainMap().houses.find(h=>h.id===i),place=i=>state?.lake&&docks[i]?'Porto '+portNames[i]:names[house(i).icon]||'Ponto '+Number(house(i).icon.slice(-2));
 const stats=u=>`${C[u.id].el} · ⚔ ${C[u.id].stats[0]} &nbsp; ♥ ${u.hp} &nbsp; ◇ ${C[u.id].stats[2]}`;
 const act=(action,label,data={},disabled=false,cls='')=>`<button class="${cls}" data-do="${action}" data-info="${esc(JSON.stringify(data))}" ${disabled?'disabled':''}>${label}</button>`;
 let state,token,board,loading=false,focused,tab='hand',busy=false,msgTimer,prev='',polling=false,revision=0;
@@ -135,6 +137,7 @@ async function send(action,data={}){
     const s=await api('action',{action,...data,serial:state.serial,turn:state.turn,n:state.fight?.n,step:state.fight?.step});
     modal.close();if(action==='pick')changing=false;
     if(action==='walk')focused=data.to;
+    if(action==='lake')focused=undefined;
     if(action==='lose-creature')focused=undefined;
     if(action==='shop'&&!s.waypoint)tab='bag';
     if(['end','rest','start','reset'].includes(action))tab='hand';
@@ -216,6 +219,33 @@ function sync(s){
   }
 }
 const invite=()=>`<button data-copy class="code" title="Copiar convite">Sala ${esc(code)} ⧉</button>`;
+function boardChoices(s,owner){
+  return '<section class="atlasChoice"><small>Tabuleiro da partida</small>'+maps.map(m=>{
+    const points=Object.fromEntries(m.houses.map(h=>[h.id,h]));
+    const mini='<svg viewBox="0 0 1260 850" aria-hidden="true">'+m.links.map(({a,b})=>'<path d="M'+points[a].x+' '+points[a].y+'L'+points[b].x+' '+points[b].y+'"/>').join('')+
+      m.houses.map(h=>'<circle cx="'+h.x+'" cy="'+h.y+'" r="'+(h.id<=2?38:17)+'" fill="'+(h.id<=2?'#ffdc8d':'#a6e9d3')+'"/>').join('')+'</svg>';
+    const selected=m.id===mapFor(s.mapId).id;
+    return '<button data-board="'+m.id+'" aria-pressed="'+selected+'" '+(!owner||selected?'disabled':'')+'>'+mini+'<span><b>'+m.name+(selected?' ✓':'')+'</b>'+
+      (m.id==='lua'?'Cheia e vazante · canoas, buscas nas margens e atalhos.':'Mapa original · trilhas pela floresta entre dois santuários.')+'</span></button>';
+  }).join('')+'<p>'+(owner?'Sua escolha vale para toda a sala.':'O anfitrião escolhe o mapa.')+'</p></section>';
+}
+function tideRules(){
+  return '<h2>Lago da Lua</h2><p>A água muda depois que todos jogam uma vez. A primeira rodada começa na cheia. Você pode usar uma ação de porto por turno.</p>'+
+    '<h3>⚓ Cheia</h3><p>Nos portos azuis, gaste 1 passo e 1 de Compra para cruzar de canoa até a margem oposta. O salto encerra a rota atual. Junco liga-se a Garça, e Vitória-régia a Boto.</p>'+
+    '<h3>✦ Vazante</h3><p>Quatro atalhos tracejados ficam disponíveis a pé. Em um porto dourado, gaste 1 de Compra para ganhar 2 moedas ou 1 ponto de evolução. Só o primeiro a explorar cada porto recebe a recompensa. As buscas voltam na próxima vazante.</p>';
+}
+function portActions(p,blocked){
+  const l=state.lake,to=docks[p.pos];
+  if(!l||!to)return '';
+  if(l.used)return '<p>Você já usou uma ação de porto neste turno.</p>';
+  if(!l.low)return act('lake','Canoa até '+portNames[to]+' · 1 passo e 1 de Compra',{choice:'canoe'},blocked||p.pc<1||p.mv<1,'gold');
+  if(l.searched.includes(p.pos))return '<p>Margem já explorada nesta vazante.</p>';
+  return '<p>Buscar na margem · escolha uma recompensa por 1 de Compra.</p>'+
+    act('lake','Ganhar 2 moedas',{choice:'gold'},blocked||p.pc<1||p.relics.includes('RJ-06'),'gold')+
+    act('lake','Ganhar 1 de evolução',{choice:'pe'},blocked||p.pc<1,'gold');
+}
+
+
 function lobby(){
   const s=state,me=s.players.find(q=>q.id===s.me),owner=s.host===s.me;
   const taken=i=>s.players.some(q=>q.id!==s.me&&q.pawn===i);
@@ -225,9 +255,9 @@ function lobby(){
   <div class="choices">${files.map((f,i)=>`<button data-pawn="${i}" aria-pressed="${pick.pawn===i}" ${taken(i)||ready?'disabled':''}>${image(f)}${titles[i]}</button>`).join('')}</div>
   <h3>Seu primeiro vínculo</h3><div class="choices starters">${[7,4,2].map(i=>`<button data-starter="${i}" aria-pressed="${pick.starter===i}" ${ready?'disabled':''}>${image('c'+i)}<b>${C[i].name}</b><span>${C[i].el}</span></button>`).join('')}</div>
   <p class="sub">${esc(pick.starter===4?C[4].a:C[pick.starter].p)}</p>
-  <h3>Santuário de partida</h3><div class="row">${[2,1].map(n=>`<button data-home="${n}" aria-pressed="${pick.home===n}" ${ready?'disabled':''}>${n===2?'Noroeste':'Sudeste'}</button>`).join('')}</div>
+  <h3>Santuário de partida</h3><div class="row">${[2,1].map(n=>`<button data-home="${n}" aria-pressed="${pick.home===n}" ${ready?'disabled':''}>${terrainMap().homes[n-1]}</button>`).join('')}</div>
   ${ready?'<button data-change>Alterar escolhas</button>':act('pick','Confirmar escolhas',pick,false,'gold')}</section>
-  <aside class="panel party">${image('portal','portal')}${invite()}<div class="invite-tools">${salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
+  <aside class="panel party">${boardChoices(s,owner)}${invite()}<div class="invite-tools">${salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
   ${s.players.map(q=>`<div class="entry">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div><small data-live-seat="${esc(q.id)}"></small></div>`).join('')}
   <p>Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.</p>
   ${owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
@@ -406,6 +436,13 @@ function houseInfo(i,highlighted=false,actionsOnly=false){
     action('Evoluir uma criatura',1);
     lines.push(p.evolved?'Você já evoluiu neste turno.':upgrades.length?upgrades.join(' / '):'Exige pontos de evolução e uma criatura apta.');
   }
+  if(s.lake&&docks[i]){
+    const l=s.lake;
+    if(l.used)lines.push('Ação de porto já usada neste turno.');
+    else if(!l.low)action('Canoa até '+portNames[docks[i]]+' · 1 passo',1);
+    else if(l.searched.includes(i))lines.push('Margem já explorada.');
+    else action('Buscar 2 moedas ou 1 de evolução',1);
+  }
   if(h.icon==='descanso'){
     action('Descansar',1);lines.push('Cura a equipe, recupera até 1 coração e encerra o turno. Resolva a mão antes.');
   }
@@ -446,7 +483,7 @@ function houseInfo(i,highlighted=false,actionsOnly=false){
 function destinations(filter='all'){
   const p=mine(),s=state;
   const groups={all:'Todas as casas',goal:'Encantos',safe:'Santuários e descanso',gifts:'Baús e jarros',shop:'Comerciantes',battle:'Batalhas'};
-  const results=D.houses.filter(({id,icon})=>{
+  const results=terrainMap().houses.filter(({id,icon})=>{
     if(id===p.pos)return false;
     switch(filter){
       case 'goal':return s.goals.includes(id);
@@ -506,6 +543,7 @@ function locationPanel(){
   if(on&&icon==='batalha-obrigatoria')out+='<p>Ao entrar, enfrente uma criatura selvagem.</p>';
   if(on&&s.piles[i]!=null)out+='<p>'+s.piles[i]+' recompensas disponíveis.</p>';
   if(!on)return out;
+  out+=portActions(p,!myTurn());
   if(icon==='santuario'){
     out+=p.item!=null?action('deliver','Entregar encanto',1):'<p>Local seguro para evoluir e entregar encantos.</p>';
   }
@@ -751,7 +789,7 @@ function waypointPanel(s,p){
   const stocks=p.shop?'<div class="cards">'+(p.shop.map(k=>card(k,'shop')).join('')||'<p>Banca esgotada.</p>')+'</div>':'';
   return '<section class="arena resumePanel waypoint"><small>Rota para '+esc(place(to))+'</small>'+
     '<div class="spot">'+image(h.icon)+'<div><h3>'+esc(title)+'</h3><p>'+notice+'</p></div></div>'+stocks+
-    (action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'')+
+    (action==='lake'?portActions(p,false):action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'')+
     (challenges?'<div class="rivals">'+challenges+'</div>'+(p.pc<1?'<p class="warn">Falta 1 de Compra para desafiar.</p>':''):'')+
     '<p class="'+(disabled?'warn':'')+'">'+info+'</p><div class="row">'+act('route-next','Continuar rota',{},disabled,action?'':'gold')+act('route-stop','Parar aqui')+'</div></section>';
 }
@@ -776,7 +814,7 @@ let planning=false;
 function roadKind(id){
   const p=mine(),icon=house(id).icon;
   if(icon==='batalha-obrigatoria')return 'fight';
-  if(['santuario','descanso','comerciante'].includes(icon)||
+  if((state.lake&&docks[id]&&!state.lake.used&&(!state.lake.low||!state.lake.searched.includes(id)))||['santuario','descanso','comerciante'].includes(icon)||
     (state.piles[id]&&!state.visited.includes(id))||state.drops[id]?.length||
     (state.goals.includes(id)&&p.item==null)||
     (!p.effects.truce&&state.seats.some(q=>q!==p&&q.pos===id&&!q.restoring&&!p.duels?.includes(q.id))))return 'action';
@@ -785,7 +823,7 @@ function roadKind(id){
 function roadMarks(force=false){
   if(!planning&&!force)return null;
   const marks={},p=mine();
-  for(const {id} of D.houses){
+  for(const {id} of terrainMap().houses){
     if(id===p.pos)continue;
     const trip=state.travel?.[id],r=state.paths.find(path=>path.to===id);
     const cable=r&&!r.locked&&r.cable&&p.pc>0&&r.cost>1&&r.cost-1<=p.mv;
@@ -836,11 +874,11 @@ function game(){
     screen.innerHTML=`<section id="table"><div id="bar"></div><aside id="crew" class="rail panel"></aside><div id="wallet"></div><div id="piles" class="panel"></div><div id="finish" class="panel"></div>
       <section class="surface"><button class="mapRose" type="button" aria-label="Ampliar a área do mapa" aria-pressed="false" data-map-wide>${iconOf('compass')}<span>Expandir</span></button><div id="map" role="region" aria-label="Mapa da jornada. Use Destinos para explorar pelo teclado.">Abrindo a mata…</div>
       <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste o peão até o destino para seguir a rota">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt" aria-pressed="false">Vista aérea</button><button data-legend>Legenda</button></div>
-      <div id="roadKey" hidden></div><div id="center"></div></section><aside class="panel rail" id="rail"></aside>
+      <button id="tide" data-tide hidden></button><div id="roadKey" hidden></div><div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;
       const map=$('#map');
-      import('./mesa.js').then(m=>m.mountMap(map,i=>{focused=i;game();if(!state.fight&&!playback&&!modal.open)show(locationPanel()+(i===mine().pos?houseInfo(i):''));},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn,houseInfo,toggleRoads,roadMarks)).then(m=>{
+      import('./mesa.js').then(m=>m.mountMap(map,i=>{focused=i;game();if(!state.fight&&!playback&&!modal.open)show(locationPanel()+(i===mine().pos?houseInfo(i):''));},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn,houseInfo,toggleRoads,roadMarks,terrainMap())).then(m=>{
         loading=false;
         if(!map.isConnected){m.dispose();if($('#table')){$('#table').remove();game()}return;}
         board=m;board.update(state,focused,roadMarks());if(innerWidth<700)m.control('focus');
@@ -848,6 +886,8 @@ function game(){
       }).catch(e=>{loading=false;console.error(e);map.textContent='Não foi possível abrir o mapa. Recarregue a página.';});
     }
   }
+  $('#tide').hidden=!s.lake;
+  if(s.lake)$('#tide').textContent=(s.lake.low?'✦ Vazante':'⚓ Cheia')+' · Rodada '+s.lake.round;
   const legend=$('#roadKey');
   legend.hidden=!planning;
   legend.innerHTML='<b>Passos · '+p.mv+'</b><span class="free">● Livre</span><span class="action">◆ Interação</span><span class="fight">▲ Batalha</span>';
@@ -875,7 +915,7 @@ function game(){
       if(!ring.isConnected)return;
       duel=module;
       try{
-        duel.arena(ring,units,event,finish,battleAudio,event?.house??s.fight?.house);
+        duel.arena(ring,units,event,finish,battleAudio,event?.house??s.fight?.house,terrainMap().houses);
         if(!fx&&s.exchange&&s.exchange.id===s.serial&&$('.combat .blow')){
           $('.combat .blow').textContent=s.exchange.rolls.map(r=>duel.rollText(r,s.exchange)).join(' · ')+' · '+duel.outcome(s.exchange);
         }
@@ -892,7 +932,7 @@ function game(){
     <button data-tab="offer">Ver ofertas · ${s.stock}</button>`;
   $('#piles').innerHTML=`<button data-book="${s.seats.indexOf(p)}" data-page="draw">Baralho <b>${p.deck}</b></button>
     <button data-book="${s.seats.indexOf(p)}" data-page="discard">Descarte <b>${p.discard}</b></button>`;
-  $('#finish').innerHTML=`<button data-here>Minha casa</button>
+  $('#finish').innerHTML=`<button data-here>${s.lake&&docks[p.pos]?'⚓ Porto':'Minha casa'}</button>
     ${turn&&s.options.length?'<button data-powers>Habilidades · '+s.options.length+'</button>':''}
     ${turn&&p.remaining===1&&[32,88].includes(p.team[0].id)?act('hold','Guardar '+cards[p.hand[0]][0]+' e encerrar'):''}
     ${turn?activeOffers(p):''}
@@ -935,6 +975,8 @@ document.addEventListener('click',async e=>{
     show('<small>Confirmar escolha</small><h2>Perder '+esc(c.name)+'?</h2>'+image('c'+u.id,'land')+'<p>Você seguirá com '+mine().team.filter((_,i)=>i!==target).map(t=>esc(C[t.id].name)).join(' e ')+'.</p>'+act('lose-creature','Confirmar perda de '+esc(c.name),{target},false,'gold')+'<button data-close>Escolher outra</button>');
     return;
   }
+  if(d.board)return send('map',{mapId:d.board});
+  if('tide'in d)return show(tideRules());
   if(d.do)send(d.do,JSON.parse(d.info));
   if('change'in d){changing=true;lobby();}
   for(const attr of ['pawn','home','starter'])if(attr in d){pick[attr]=+d[attr];lobby();}
@@ -961,7 +1003,7 @@ document.addEventListener('click',async e=>{
     show('<button class="routeBack" data-trails="'+d.group+'">‹ Destinos</button>'+locationPanel());
     modal.querySelector('[data-trails]').focus();
   }
-  if('legend'in d)show('<h2>Trilhas e casas</h2><p>Toque no seu peão ou em Rotas para ver as casas ao alcance. Os números indicam o custo total em passos. Verde indica passagem livre, amarelo indica interação e vermelho indica batalha obrigatória. Um asterisco indica voo ou Linha de Terra. Confira as paradas e os custos de Compra antes de confirmar.</p><p>Use a roda do mouse ou dois dedos para aproximar a área que você quer explorar. Arraste o cenário para olhar em volta. Toque em Meu peão para voltar.</p><p>As setas mostram o sentido da rota. O losango dourado com interrogação marca um encanto oculto.</p><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>Nas casas vizinhas, o custo já considera as habilidades da sua equipe.</p>');
+  if('legend'in d)show((state.lake?tideRules():'')+'<h2>Trilhas e casas</h2><p>Toque no seu peão ou em Rotas para ver as casas ao alcance. Os números indicam o custo total em passos. Verde indica passagem livre, amarelo indica interação e vermelho indica batalha obrigatória. Um asterisco indica voo ou Linha de Terra. Confira as paradas e os custos de Compra antes de confirmar.</p><p>Use a roda do mouse ou dois dedos para aproximar a área que você quer explorar. Arraste o cenário para olhar em volta. Toque em Meu peão para voltar.</p><p>As setas mostram o sentido da rota. O losango dourado com interrogação marca um encanto oculto.</p><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>Nas casas vizinhas, o custo já considera as habilidades da sua equipe.</p>');
   if('visitors'in d)show('<section class="rail">'+travelers(state,true)+travelers(state)+'</section>');
   if('here'in d){
     focused=mine().pos;board?.control('focus');game();

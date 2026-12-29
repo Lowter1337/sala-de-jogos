@@ -44,7 +44,7 @@ export const assets = [
   ].flatMap(file => file === 'mesa-sala.webp' ? [file] : [file, 'mini-' + file])
     .map(file => ['/midia/jogos/'+file, 'midia/jogos/'+file, 'image/webp']),
   ['/sete-encantos','sete/index.html','text/html'],
-  ...[...seteFiles,'jogo.js','mesa.js','peoes.js','mata.js','arena.js','biomas.png','sons.js','musica.js','mata.mp3','duelo.mp3','estilo.css'].map(f=>['/sete/'+f,'sete/'+f,f.endsWith('.png')?'image/png':f.endsWith('.mp3')?'audio/mpeg':f.endsWith('.webp')?'image/webp':f.endsWith('.css')?'text/css':f.endsWith('.txt')?'text/plain':'text/javascript']),
+  ...[...seteFiles,'mapas.mjs','jogo.js','mesa.js','peoes.js','mata.js','arena.js','biomas.png','sons.js','musica.js','mata.mp3','duelo.mp3','estilo.css'].map(f=>['/sete/'+f,'sete/'+f,f.endsWith('.png')?'image/png':f.endsWith('.mp3')?'audio/mpeg':f.endsWith('.webp')?'image/webp':f.endsWith('.css')?'text/css':f.endsWith('.txt')?'text/plain':'text/javascript']),
   ['/mesa-dos-oito-naipes', 'oito-naipes-duelo.html', 'text/html'],
   ['/mesa-dos-oito-naipes-previa', 'oito-naipes.html', 'text/html'],
   ['/oito-naipes-ui.js', 'oito-naipes-ui.js', 'text/javascript'],
