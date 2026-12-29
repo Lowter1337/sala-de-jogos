@@ -1,6 +1,6 @@
-import {seteData as D} from './public/sete/dados.mjs';
+import {seteData as D} from './dados.mjs';
 import {status,conditions,once,removed} from './duelo-sete.mjs';
-import {cards,replenish} from './public/sete/feira.mjs';
+import {cards,replenish} from './feira.mjs';
 const {creatures:C}=D;
 const title=k=>cards[k][0],cost=k=>cards[k][1];
 const byIndex=(arr,fn)=>arr.flatMap((v,i)=>fn(v,i)??[]);

@@ -84,6 +84,7 @@ const terrainMap=()=>mapFor(state?.mapId);
 const house=i=>terrainMap().houses.find(h=>h.id===i),place=i=>terrainMap().dunes?.[i]?(state.desert?.city===i?'Cidade Soterrada':'Dunas '+(i===25||i===35?'dos ':'do ')+terrainMap().dunes[i]):terrainMap().wells?.[i]?.name||(state?.desert&&house(i).icon==='casa-neutra'?'Caatinga':state?.lake&&docks[i]?'Porto '+portNames[i]:names[house(i).icon]||'Ponto '+Number(house(i).icon.slice(-2)));
 const stats=u=>`${C[u.id].el} · ⚔ ${C[u.id].stats[0]} &nbsp; ♥ ${u.hp} &nbsp; ◇ ${C[u.id].stats[2]}`;
 const act=(action,label,data={},disabled=false,cls='')=>`<button class="${cls}" data-do="${action}" data-info="${esc(JSON.stringify(data))}" ${disabled?'disabled':''}>${label}</button>`;
+let engine,localTable;
 let state,token,board,loading=false,focused,tab='hand',busy=false,msgTimer,prev='',polling=false,revision=0;
 let code=(new URLSearchParams(location.search).get('sala')||'').toUpperCase();
 let pick={pawn:0,home:2,starter:7},changing=false;
@@ -124,7 +125,7 @@ function home(){
       <label>Seu nome<input name="name" maxlength="24" required placeholder="Como quer ser chamado?" value="${esc(localStorage.getItem('sete-name'))}"></label>
       <label>Convite <span>· opcional</span><input name="code" maxlength="6" placeholder="Código da sala" value="${esc(code)}"></label>
       <label class="check"><input type="checkbox" name="public" checked> Mostrar sala e meu nome no catálogo</label>
-      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-how>Conhecer as regras</button><button type="button" data-journal>✦ Meu bestiário e títulos</button>
+      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-local>Jogar neste computador · 2 a 4</button><button type="button" data-how>Conhecer as regras</button><button type="button" data-journal>✦ Meu bestiário e títulos</button>
     </form></section>`;
   const form=$('#login');
   salaLive.entry(form);
@@ -164,7 +165,18 @@ async function receive(s){
 async function send(action,data={}){
   if(busy)return;busy=true;revision++;
   try{
-    const s=await api('action',{action,...data,serial:state.serial,turn:state.turn,n:state.fight?.n,step:state.fight?.step});
+    const payload={action,...data,serial:state.serial,turn:state.turn,n:state.fight?.n,step:state.fight?.step};
+    let s;
+    if(localTable){
+      const next=engine.playLocal(localTable,payload);
+      const switched=next.who!==localTable.who;
+      s=engine.tableView(next);engine.saveLocal(next);localTable=next;
+      if(switched){
+        stopDrag();modal.innerHTML='';clearTimeout(msgTimer);$('#toast').textContent='';
+        focused=undefined;tab='hand';changing=false;planning=false;
+        if(s.phase==='lobby')window.scrollTo(0,0);
+      }
+    }else s=await api('action',payload);
     modal.close();if(action==='pick')changing=false;
     if(action==='walk')focused=data.to;
     if(action==='lake'||action==='tear')focused=undefined;
@@ -178,26 +190,27 @@ async function send(action,data={}){
   }catch(e){if(modal.open)modal.close();toast(e.message);}finally{busy=false;}
 }
 async function poll(){
-  if(!token||busy||polling||document.hidden)return;
+  if(localTable||!token||busy||polling||document.hidden)return;
   const rev=revision;polling=true;
   try{const s=await api('state');if(s&&rev===revision)await receive(s);}
   catch(e){
+    if(localTable)return;
     if([401,404].includes(e.status)){token=null;localStorage.removeItem('nota-secreta:'+code);home();toast(e.message);}
     else toast('Reconectando à mesa…');
   }finally{polling=false;}
 }
 function sync(s){
-  salaLive.sync(s);
+  salaLive.sync(localTable?null:s);
   const check=JSON.stringify(s);if(prev===check)return;prev=check;
   stopDrag();const last=state;state=s;
   if(last?.phase!==s.phase||last?.turn!==s.turn){
     if(last)modal.close();focused=undefined;
-    if(s.active===s.me){tab='hand';sound(530);toast(s.turn===1?'Sua vez! Arraste o peão até o destino para seguir a rota.':'Sua vez de explorar!');}
+    if(s.active===s.me){tab='hand';sound(530);toast(localTable?'Vez de '+s.players.find(q=>q.id===s.me).name:s.turn===1?'Sua vez! Arraste o peão até o destino para seguir a rota.':'Sua vez de explorar!');}
   }
   if(s.phase==='lobby'){
     playback=null;closeArena();music('');
     if(board){board.dispose();board=null;}
-    if(last?.phase!=='lobby'){
+    if(last?.phase!=='lobby'||last.me!==s.me){
       const me=s.players.find(q=>q.id===s.me);
       pick={pawn:me.pawn??files.findIndex((_,i)=>!s.players.some(q=>q.pawn===i)),home:me.home??2,starter:me.starter??7};
     }
@@ -226,7 +239,7 @@ function sync(s){
   if(last?.serial!==s.serial&&last?.log?.[0]!==s.log[0]&&last?.turn===s.turn&&!s.fight&&!last?.fight)toast(s.log[0]);
   game();
   announceMoon(s,last);
-  if(s.mission?.done&&last?.mission&&!last.mission.done)toast('Missão concluída · '+s.mission.name+' · +2 de evolução');
+  if(s.mission?.done&&last?.me===s.me&&last?.mission&&!last.mission.done)toast('Missão concluída · '+s.mission.name+' · +2 de evolução');
   if(last?.seats&&s.world&&s.world.round!==last.world?.round&&s.phase==='expedition')announceEvent(s);
   if(modal.open&&modal.querySelector('.moonPanel'))moonPanel();
   const open=modal.open&&modal.querySelector('.book');
@@ -251,7 +264,7 @@ function sync(s){
     }
   }
 }
-const invite=()=>`<button data-copy class="code" title="Copiar convite">Sala ${esc(code)} ⧉</button>`;
+const invite=()=>localTable?`<button data-local-menu class="code">Local · ${who(state.me)} ☰</button>`:`<button data-copy class="code" title="Copiar convite">Sala ${esc(code)} ⧉</button>`;
 function showMission(){
   const s=state,t=s.mission;
   if(t){
@@ -422,19 +435,22 @@ function lobby(){
   const taken=i=>s.players.some(q=>q.id!==s.me&&q.pawn===i);
   if(taken(pick.pawn))pick.pawn=files.findIndex((_,i)=>!taken(i));
   const ready=me.pawn!=null&&!changing;
-  screen.innerHTML=`<div class="lobby"><section class="panel"><small>ANTES DA JORNADA</small><h2>Escolha seu guardião</h2>
+  const next=s.players.find(q=>q.pawn==null||s.quests&&!q.questReady);
+  screen.innerHTML=`<div class="lobby"><section class="panel"><small>ANTES DA JORNADA${localTable?' · '+who(s.me):''}</small><h2>Escolha seu guardião</h2>
   <div class="choices">${files.map((f,i)=>`<button data-pawn="${i}" aria-pressed="${pick.pawn===i}" ${taken(i)||ready?'disabled':''}>${image(f)}${titles[i]}</button>`).join('')}</div>
   <h3>Seu primeiro vínculo</h3><div class="choices starters">${[7,4,2].map(i=>`<button data-starter="${i}" aria-pressed="${pick.starter===i}" ${ready?'disabled':''}>${image('c'+i)}<b>${C[i].name}</b><span>${C[i].el}</span></button>`).join('')}</div>
   <p class="sub">${esc(pick.starter===4?C[4].a:C[pick.starter].p)}</p>
   <h3>Santuário de partida</h3><div class="row">${[2,1].map(n=>`<button data-home="${n}" aria-pressed="${pick.home===n}" ${ready?'disabled':''}>${terrainMap().homes[n-1]}</button>`).join('')}</div>
   ${ready?'<button data-change>Alterar escolhas</button>':act('pick','Confirmar escolhas',pick,false,'gold')}
-  ${s.quests&&ready?'<button class="gold" data-objective>'+(s.chosen?'✓ Rever missão secreta':'Escolher missão secreta')+'</button>':''}</section>
-  <aside class="panel party"><button data-journal>✦ Meu bestiário</button>${boardChoices(s,owner)}${invite()}<div class="invite-tools">${salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
-  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div><small data-live-seat="${esc(q.id)}"></small></div>`).join('')}
-  <p>Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.</p>
+  ${s.quests&&ready?'<button class="gold" data-objective>'+(s.chosen?'✓ Rever missão secreta':'Escolher missão secreta')+'</button>':''}
+  ${localTable&&ready&&next&&next.id!==s.me?act('seat','Passar para '+esc(next.name)+' →',{target:next.id},false,'gold'):''}
+  ${localTable&&ready&&!next?act('start','Rolar D12 e começar',{},false,'gold'):''}</section>
+  <aside class="panel party"><button data-journal>✦ Meu bestiário</button>${boardChoices(s,owner)}${invite()}<div class="invite-tools">${localTable?'':salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
+  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:'Escolhendo…'}</span></div>${localTable?(q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
+  <p>${localTable?'Cada pessoa confirma suas escolhas. Para mudar o mapa, passe o controle para '+esc(s.players[0].name)+'.':'Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.'}</p>
   ${s.quests?'<p>Missões escolhidas · '+s.players.filter(q=>q.questReady).length+' de '+s.players.length+'</p>':''}
-  ${owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null||s.quests&&!q.questReady),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
-  salaLive.updateRoster();
+  ${localTable?'':owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null||s.quests&&!q.questReady),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
+  if(!localTable)salaLive.updateRoster();
 }
 const circle=['Fogo','Planta','Elétrico','Água','Vento'];
 const symbols=['🔥','🌿','⚡','💧','🌀'];
@@ -1152,7 +1168,7 @@ function game(){
   legend.hidden=!planning;
   legend.innerHTML='<b>Passos · '+p.mv+'</b><span class="free">● Livre</span><span class="action">◆ Interação</span><span class="fight">▲ Batalha</span>';
   board?.update(s,focused,roadMarks());
-  $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
+  $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(localTable?(s.fight?'Decisão de ':'Vez de ')+who(s.me):s.active===p.id?'Sua vez':who(s.active))}</strong>
     ${!final&&!s.fight&&!s.decision&&!s.pact&&!playback&&!s.lossChoice&&!s.returnChoice&&!s.waypoint&&!s.resume&&!p.peek?'<button class="browseRoutes" data-trails="all">Destinos</button>':''}
     ${turn&&!s.resume&&!playback?'<button data-roads aria-pressed="'+planning+'">Rotas</button>':'<button data-here>Minha casa</button>'}`;
   $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}${j===1&&s.mapId==='mata'?' · +1 passo no início do turno':''}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
@@ -1224,6 +1240,9 @@ document.addEventListener('click',async e=>{
     b.setAttribute('aria-pressed',String(arenaSound));return;
   }
   const d=b.dataset;
+  if('local'in d)return setupLocal();
+  if('localMenu'in d)return show(`<section class="localPanel"><small>Mesa local</small><h2>${who(state.me)}</h2><p>Partida salva neste navegador. Para continuar depois, escolha Jogar neste computador.</p><button class="gold" data-close>Voltar ao jogo</button><button data-local-exit>Salvar e sair</button></section>`);
+  if('localExit'in d)return location.assign(location.href.split('?')[0]);
   if('exchange'in d)return send('decide',{choice:Number(d.exchange)});
   if('speed'in d){
     localStorage.setItem('sete-mata-speed',quickForest()?'normal':'fast');
@@ -1400,5 +1419,42 @@ window.addEventListener('resize',()=>drag?stopDrag():repositionPreview());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')stopDrag()});
 
 
+async function setupLocal(resume=false){
+  try{
+    engine??=await import('./local.mjs');
+    const saved=engine.readLocal();
+    if(saved&&resume)return enterLocal(saved);
+    show(`<section class="localPanel"><small>Multijogador local · 2 a 4 pessoas</small><h2>Um computador, uma aventura</h2>
+      <p>Joguem na mesma tela. O nome no topo indica quem joga ou decide em cada momento.</p>
+      ${saved?`<button id="resumeLocal" class="gold">Continuar · ${saved.room.phase==='lobby'?'Preparação':saved.room.phase==='finished'?'Resultado':'Turno '+saved.room.seven.turn}<br>${saved.room.players.map(q=>esc(q.name)).join(' · ')}</button>`:''}
+      <form id="localNames"><h3>Nova partida</h3><div class="row">${[2,3,4].map(n=>`<button type="button" data-count="${n}" aria-pressed="${n===2}">${n} pessoas</button>`).join('')}</div>
+      ${[1,2,3,4].map(i=>`<input name="player" aria-label="Nome do jogador ${i}" placeholder="Jogador ${i}" maxlength="24" required ${i>2?'disabled hidden':''}>`).join('')}
+      <p role="alert"></p><button class="gold" type="submit">Preparar a mesa</button></form>
+      <p>Uma partida salva automaticamente neste navegador. O progresso local fica separado do perfil online.</p></section>`);
+    const form=$('#localNames'),buttons=form.querySelectorAll('[data-count]');
+    for(const b of buttons)b.onclick=()=>{
+      buttons.forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
+      form.querySelectorAll('input').forEach((el,i)=>el.disabled=el.hidden=i>=Number(b.dataset.count));
+    };
+    if(saved)$('#resumeLocal').onclick=()=>enterLocal(engine.readLocal());
+    form.onsubmit=e=>{
+      e.preventDefault();
+      try{
+        const table=engine.createTable(new FormData(form).getAll('player'));
+        if(engine.readLocal()&&!confirm('Substituir a partida local salva? A partida anterior será perdida.'))return;
+        engine.saveLocal(table);enterLocal(table);
+      }catch(err){form.querySelector('[role=alert]').textContent=err.message}
+    };
+  }catch(err){toast(err.message)}
+}
+function enterLocal(table){
+  const s=engine.tableView(table);
+  localTable=table;token=null;code='';revision++;
+  document.body.classList.add('localPlay');
+  if(location.protocol!=='file:')history.replaceState(null,'','?local=1');
+  modal.close();modal.innerHTML='';
+  sync(s);
+}
+
 if(/^[A-Z0-9]{6}$/.test(code))token=localStorage.getItem('nota-secreta:'+code);
-home();if(token)poll();setInterval(poll,1350);document.addEventListener('visibilitychange',poll);
+home();if(token)poll();else if(!code&&new URLSearchParams(location.search).has('local'))setupLocal(true);setInterval(poll,1350);document.addEventListener('visibilitychange',poll);

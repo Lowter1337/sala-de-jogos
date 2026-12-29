@@ -1,4 +1,4 @@
-import { seteView, seteAct } from './sete.mjs';
+import { seteView, seteAct } from './public/sete/sete.mjs';
 import { eightAct, eightView } from './oito-naipes.mjs';
 import { alibiAct, alibiView } from './alibis.mjs';
 import { feiraAct, feiraView } from './feira.mjs';

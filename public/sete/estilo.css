@@ -1112,3 +1112,13 @@ dialog>.marketDetail{margin-top:36px}
  .facePlate>b{font-size:13px;padding:26px 5px 7px}
  .facePlate>span{font-size:11px;padding:3px 5px}
 }
+
+.localPlay [data-journal],.localPanel input[hidden]{display:none!important}
+[data-local]{border-color:#aada9e;background:#174438;color:#e5ffd3}
+.localPanel{max-width:480px;margin:auto;text-align:left;overflow-wrap:anywhere}
+.localPanel input,.localPanel button:not([data-count]){display:block;width:100%;margin:10px 0;min-height:44px}
+.localPanel input{padding:10px;border-radius:10px;background:#072222;color:#fff;border:1px solid #7cb29e}
+.localPanel [role=alert]{color:#ffbd9b}
+.localPanel [aria-pressed=true]{background:#ffdb8a;color:#112620}
+.localPlay .entry button{margin-left:auto}
+.localPlay [data-local-menu]{max-width:19ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

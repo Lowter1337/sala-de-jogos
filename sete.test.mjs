@@ -1,5 +1,5 @@
 import {maps} from './public/sete/mapas.mjs';
-import {seteAct} from './sete.mjs';
+import {seteAct} from './public/sete/sete.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {view,act,addPlayer,roomGame,roomCapacity} from './game.mjs';
@@ -160,7 +160,7 @@ test('a animação de fuga sobrevive ao encerramento sem sortear um ataque',()=>
   assert.equal(state().exchange.rolls[0][0],'Fuga');
 });
 
-import {battle} from './duelo-sete.mjs';
+import {battle} from './public/sete/duelo-sete.mjs';
 const form=id=>({id,hp:D.creatures[id].stats[1]});
 test('1.5 · penalidades compradas ficam na mão e descartá-las não cobra taxas',()=>{
   const {current,play}=start(),p=current();
@@ -1169,7 +1169,7 @@ test('Naiá · vida compartilhada, restauração, apoio, golpe final e Lágrima'
   assert.equal(g.naia.winner,q.id);
 });
 
-import {deckFor,nextEvent} from './eventos-sete.mjs';
+import {deckFor,nextEvent} from './public/sete/eventos-sete.mjs';
 function atEvent(id,map='mata',n=2){
   const t=start(n,map);
   t.g.events=true;t.g.turn=2*n;t.g.eventDeck=[id];

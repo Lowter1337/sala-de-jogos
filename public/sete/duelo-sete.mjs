@@ -1,5 +1,5 @@
-import {seteData as D} from './public/sete/dados.mjs';
-import {fighters as C,NAIA,guardianStats} from './public/sete/naia.mjs';
+import {seteData as D} from './dados.mjs';
+import {fighters as C,NAIA,guardianStats} from './naia.mjs';
 const elements=['Fogo','Planta','Elétrico','Água','Vento'];
 const labels={hit:'Atacar',guard:'Defender',run:'Fugir',charm:'Canto',burst:'Preparo',stunned:'Enfeitiçado'};
 export const conditions={bleed:'Sangramento',daze:'Atordoado',blind:'Ofuscado',root:'Enraizado',weak:'Desequilibrado',curse:'Agouro',bound:'Preso',mute:'Ativa bloqueada'};

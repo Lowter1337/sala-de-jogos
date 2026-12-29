@@ -11,14 +11,14 @@ const questPools=[
    ['cards','Memórias do caminho','Compre 5 cartas do baralho de ofertas.',5,42]]
 ];
 const questInfo=([key,name,rule,target,art])=>({key,name,rule,target,art});
-import {NAIA,OX,approaches,fighters as C,roundOf,awaken,awake} from './public/sete/naia.mjs';
-import { seteData } from './public/sete/dados.mjs';
+import {NAIA,OX,approaches,fighters as C,roundOf,awaken,awake} from './naia.mjs';
+import { seteData } from './dados.mjs';
 
 import {battle as battleRound,status,conditions,owns,once,restored,removed,source} from './duelo-sete.mjs';
-import {cards,encounters,marketStock,isAltar,isEncounter,replenish} from './public/sete/feira.mjs';
+import {cards,encounters,marketStock,isAltar,isEncounter,replenish} from './feira.mjs';
 import {offers,takeDiscard,price as marketPrice,spendGold} from './ofertas-sete.mjs';
 const terrain=h=>h.terrain==='sem-ambiente'?h.icon:h.terrain;
-import {maps,mapFor,docks,portNames,lowWater,sertaoClock,duneRoads} from './public/sete/mapas.mjs';
+import {maps,mapFor,docks,portNames,lowWater,sertaoClock,duneRoads} from './mapas.mjs';
 function createGame(board,low=false,phase=0){
   const {items,pacts}=seteData;
   const {houses}=board,lake=board.id==='lua',sertao=board.id==='sertao';
