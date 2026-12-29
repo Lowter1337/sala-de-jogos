@@ -954,8 +954,9 @@ test('Carretel, fita e selo · fundos e custo impresso da reposição',()=>{
   p.hand=['OF-14','OF-22','IN-02'];p.deck=['IN-03','IN-06','IN-04'];
   const beforeCard=p.mv;card('OF-14');decide(0);assert.equal(p.mv,beforeCard+1);
   const pc=p.pc;play('card',{card:'OF-22',other:'IN-04'});assert.equal(p.pc,pc+D.cards['OF-22'][2]+1);
-  g.offer[0]='OF-01';g.stock.push('OF-30');const before=p.pc;
-  play('card',{card:'IN-02',swap:0});assert.equal(p.pc,before+1);
+  // Fix all five slots so the variety rule never skips OF-30 as a duplicate.
+  g.offer=['OF-01','OF-02','OF-03','OF-04','OF-05'];g.stock.push('OF-30');const before=p.pc;
+  play('card',{card:'IN-02',swap:0});assert.equal(g.offer[0],'OF-30');assert.equal(p.pc,before+1);
 });
 
 test('arena usa a casa remota do Curupira e mantém o cenário após a fuga',()=>{

@@ -7,6 +7,7 @@ let playback;
 import {maps,mapFor,docks,portNames} from './mapas.mjs';
 import { seteData as D } from './dados.mjs';
 import {NAIA,approaches,guardianStats,fighters as C} from './naia.mjs';
+import {levels as botLevels} from './bots.mjs';
 import {cards,art,encounters,isAltar,isEncounter} from './feira.mjs';
 const {items,pacts}=D;
 const glyphs={
@@ -446,6 +447,25 @@ function portActions(p,blocked){
 }
 
 
+function onlineBotMenu(s,owner){
+  if(localTable||!owner)return '';
+  const bots=s.players.filter(q=>q.bot),full=s.players.length>=4;
+  if(!bots.length&&full)return '';
+  return `<section class="onlineBots"><h3>Bots da mesa</h3>
+    ${bots.map(q=>`<div class="botRow"><label>${esc(q.name)}
+      <select data-bot-id="${esc(q.id)}" aria-label="Dificuldade de ${esc(q.name)}">
+      ${Object.entries(botLevels).map(([k,label])=>`<option value="${k}" ${k===q.difficulty?'selected':''}>${label}</option>`).join('')}
+      </select></label>${act('bot-remove','Remover',{target:q.id})}</div>`).join('')}
+    ${full?'<p>Mesa cheia. Remova um bot para abrir uma vaga.</p>':`<p>Adicionar um bot com dificuldade</p><div class="botAdd">${Object.entries(botLevels).map(([difficulty,label])=>act('bot-add','+ '+label,{difficulty})).join('')}</div>`}
+    </section>`;
+}
+screen.addEventListener('change',e=>{
+  const target=e.target.dataset.botId;
+  if(!target||busy||localTable)return;
+  const difficulty=e.target.value;
+  e.target.value=state.players.find(q=>q.id===target)?.difficulty;
+  send('bot-level',{target,difficulty});
+});
 function lobby(){
   const s=state,me=s.players.find(q=>q.id===s.me),owner=s.host===s.me;
   const taken=i=>s.players.some(q=>q.id!==s.me&&q.pawn===i);
@@ -462,8 +482,9 @@ function lobby(){
   ${localTable&&ready&&next&&next.id!==s.me?act('seat','Passar para '+esc(next.name)+' →',{target:next.id},false,'gold'):''}
   ${localTable&&ready&&!next?act('start','Rolar D12 e começar',{},false,'gold'):''}</section>
   <aside class="panel party"><button data-journal>✦ Meu bestiário</button>${boardChoices(s,owner)}${invite()}<div class="invite-tools">${localTable?'':salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
-  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:q.bot?'Aguarda suas escolhas':'Escolhendo…'}</span></div>${localTable?(q.bot?'<small>Bot · '+engine.levels[q.difficulty]+'</small>':q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
-  <p>${localTable?'Cada pessoa confirma suas escolhas. Para mudar o mapa, passe o controle para '+esc(s.players[0].name)+'.':'Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.'}</p>
+  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:q.bot?'Aguarda suas escolhas':'Escolhendo…'}</span></div>${q.bot?'<small>Bot · '+botLevels[q.difficulty]+'</small>':localTable?(q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
+  ${onlineBotMenu(s,owner)}
+  <p>${localTable?'Cada pessoa confirma suas escolhas. Para mudar o mapa, passe o controle para '+esc(s.players[0].name)+'.':s.players.some(q=>q.bot)?'Os bots escolhem peão, criatura e missão depois dos jogadores.':'Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.'}</p>
   ${s.quests?'<p>Missões escolhidas · '+s.players.filter(q=>q.questReady).length+' de '+s.players.length+'</p>':''}
   ${localTable?'':owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null||s.quests&&!q.questReady),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
   if(!localTable)salaLive.updateRoster();

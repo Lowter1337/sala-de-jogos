@@ -1,3 +1,4 @@
+import {levels,prepareBots} from './public/sete/local.mjs';
 import { seteView, seteAct } from './public/sete/sete.mjs';
 import { eightAct, eightView } from './oito-naipes.mjs';
 import { alibiAct, alibiView } from './alibis.mjs';
@@ -181,7 +182,13 @@ function noteSuggestions(room, player, history) {
   return suggestions;
 }
 export function view(room, player) {
-  if (room.game === 'sete-encantos') return seteView(room, player);
+  if (room.game === 'sete-encantos') {
+    const state=seteView(room,player);
+    for(const [i,q] of room.players.entries()){
+      if(q.bot)Object.assign(state.players[i],{bot:true,difficulty:q.difficulty});
+    }
+    return state;
+  }
   const state = gameView(room, player);
   if (room.openingAt > Date.now()) state.openingAt = room.openingAt;
   const themeLobby = lobbyThemeView(room, state.categories, player);
@@ -300,7 +307,31 @@ function gameView(room, player) {
 }
 
 export function act(room, player, data, record) {
-  if (room.game === 'sete-encantos') return seteAct(room, player, data, { requireGame, randomInt,record });
+  if (room.game === 'sete-encantos') {
+    const rules={requireGame,randomInt,record};
+    requireGame(!player.bot,'Este lugar é controlado pelo servidor.');
+    if(['bot-add','bot-remove','bot-level'].includes(data.action)){
+      requireGame(room.phase==='lobby'&&room.players[0]===player,'Só o anfitrião pode ajustar bots antes da partida.');
+      const {difficulty='normal',target}=data;
+      requireGame(typeof difficulty==='string'&&Object.hasOwn(levels,difficulty),'Dificuldade inválida.');
+      if(data.action==='bot-add'){
+        requireGame(room.players.length<roomCapacity(room),'A sala está cheia.');
+        const name=['Jaci','Tupã','Guará','Araci'].map(n=>'Bot '+n).find(n=>
+          !room.players.some(q=>q.name.toLowerCase()===n.toLowerCase()));
+        Object.assign(addPlayer(room,name),{bot:true,difficulty});
+      }else{
+        const bot=room.players.find(q=>q.id===target&&q.bot);
+        requireGame(bot,'Esse bot já saiu da mesa.');
+        if(data.action==='bot-level')bot.difficulty=difficulty;
+        else{
+          room.players.splice(room.players.indexOf(bot),1);
+          for(const dict of [room.setePicks,room.questDraw,room.questChoice])if(dict)delete dict[target];
+        }
+      }
+    }else seteAct(room,player,data,rules);
+    prepareBots(room,rules);
+    return;
+  }
   const before = room.phase === 'lobby' ? null : view(room, player);
   // Duel views can project a timeout award before an action commits it.
   const beforeBoard = before && committedScoreboard(room, before, player);

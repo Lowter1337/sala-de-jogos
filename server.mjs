@@ -12,6 +12,7 @@ import { createPresence } from './presence.mjs';
 import { startPractice, actPractice, viewPractice } from './training.mjs';
 import { initializeNight, viewNight, actNight } from './noite.mjs';
 import { assets } from './assets.mjs';
+import {onlineBots} from './sete-online-bots.mjs';
 import { createRoomStore } from './room-store.mjs';
 
 const serveStatic = staticFiles(assets);
@@ -80,6 +81,7 @@ function publicList() {
 }
 function mark(req, res, room, player, changed=false) {
   if (changed) invalidate(room.code);
+  scheduleBots(room);
   friends.noteSeat(room,player,req.headers['x-friend-key'],sessionToken(req));
   const ids = presence.seen(room, player, {
     listed: req.headers['x-sala-list'] === 'yes',
@@ -120,6 +122,7 @@ async function joinRoom(code,game,name,validate=()=>{}) {
 }
 const friends=createFriends({db:rooms.db,rooms,join:joinRoom});
 const journal=createJournal(rooms.db);
+const scheduleBots=onlineBots({rooms,journal,invalidate});
 const currentProfile=req=>friends.profile(req.headers['x-friend-key'],sessionToken(req));
 setInterval(friends.prune,30000).unref();
 
@@ -164,7 +167,7 @@ const server = createServer(async (req, res) => {
       const entry = await sharedRead(req.headers['x-room']);
       if (!entry) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
       const { room } = entry;
-      const player = room.players.find(member => member.token === req.headers['x-player']);
+      const player = room.players.find(member => !member.bot && member.token === req.headers['x-player']);
       if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
       const now = Date.now();
       mark(req, res, room, player);
@@ -183,7 +186,7 @@ const server = createServer(async (req, res) => {
         const entry = await rooms.get(req.headers['x-room']);
         if (!entry) return json(res, 404, { error: 'Sala não encontrada ou expirada.' });
         const { room } = entry;
-        const player = room.players.find(member => member.token === req.headers['x-player']);
+        const player = room.players.find(member => !member.bot && member.token === req.headers['x-player']);
         if (!player) return json(res, 401, { error: 'Entre na sala novamente.' });
         const records=[];
         if (room.night) actNight(room, player, data);

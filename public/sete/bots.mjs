@@ -2,6 +2,7 @@ import {mapFor} from './mapas.mjs';
 import {fighters} from './naia.mjs';
 import {cards,isEncounter} from './feira.mjs';
 
+export const levels=Object.freeze({easy:'Fácil',normal:'Normal',hard:'Difícil'});
 const penalty=k=>['IN-07','IN-08'].includes(k);
 const strength=u=>fighters[u.id].stats[0]+u.hp;
 const bestReserve=p=>p.team.map((u,i)=>({i,u})).filter(({i,u})=>i&&u.hp).sort((a,b)=>strength(b.u)-strength(a.u))[0];

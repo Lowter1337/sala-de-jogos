@@ -1135,3 +1135,13 @@ dialog>.marketDetail{margin-top:36px}
 .localSeat .botLevel select{border-color:#71bb95}
 #levelHelp{font-size:14px;line-height:1.5}
 #levelHelp b{color:#ffdb8a}
+
+.onlineBots{border:1px solid #496f62;background:#0c2926;padding:14px;border-radius:15px;margin:12px 0}
+.onlineBots h3,.onlineBots p{margin:0 0 10px}
+.onlineBots p{font-size:.9rem;color:#d4e9d9}
+.botAdd,.botRow{display:flex;gap:7px;align-items:end;flex-wrap:wrap}
+.botRow{margin:0 0 12px}
+.botRow label{display:grid;flex:1;gap:5px;font-size:.9rem;color:#ffe2a3}
+.botRow select,.botRow button,.botAdd button{min-height:44px;padding:7px 10px;font-size:15px}
+.botRow select{border:1px solid #73a690;background:#06241f;border-radius:10px;color:white}
+.botAdd button{flex:1;color:#ffdf9e;white-space:nowrap}

@@ -57,7 +57,7 @@ window.salaLive = (() => {
   function render() {
     if (!room || room.practice) return;
     if (!badge) mount();
-    const players = room.players;
+    const players = room.game==='sete-encantos'?room.players.filter(p=>!p.bot):room.players;
     const snapshot = JSON.stringify([room.me,players.map(p=>[p.id,p.name]),present]);
     if (last === snapshot) return;
     last = snapshot;

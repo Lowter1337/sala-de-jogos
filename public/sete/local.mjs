@@ -6,7 +6,8 @@ const rules={
   randomInt:n=>Math.floor(Math.random()*n)
 };
 class InvalidMove extends Error {}
-export const levels=Object.freeze({easy:'Fácil',normal:'Normal',hard:'Difícil'});
+export {levels} from './bots.mjs';
+import {levels,intentions} from './bots.mjs';
 export function createTable(names,bots=[],difficulties=[]){
   names=names.map(n=>n.trim());
   if(names.length<2||names.length>4||names.some(n=>!n||n.length>24))throw Error('Informe de 2 a 4 nomes de até 24 caracteres.');
@@ -45,7 +46,7 @@ export function tableView(table){
   });
   return view;
 }
-export function playLocal(table,data){
+export function playLocal(table,data,context=rules){
   // A failed action must not partially mutate the saved room or an earlier view.
   const {room,who}=structuredClone(table),host=room.players[0];
   const player=room.players.find(p=>p.id===who);
@@ -54,7 +55,12 @@ export function playLocal(table,data){
     return {room,who:data.target,version:table.version};
   }
   if(room.phase==='expedition')rules.requireGame(who===nextSeat(room),'Passe a vez à pessoa indicada.');
-  seteAct(room,data.action==='start'?host:player,data,rules);
+  seteAct(room,data.action==='start'?host:player,data,context);
+  prepareBots(room,context);
+  return {room,version:table.version,who:room.phase==='lobby'?who:nextSeat(room)};
+}
+
+export function prepareBots(room,rules){
   if(room.phase==='lobby'&&room.players.every(q=>q.bot||room.setePicks?.[q.id])){
     for(const bot of room.players.filter(q=>q.bot)){
       if(!room.setePicks[bot.id]){
@@ -67,19 +73,21 @@ export function playLocal(table,data){
       }
     }
   }
-  return {room,version:table.version,who:room.phase==='lobby'?who:nextSeat(room)};
 }
-import {intentions} from './bots.mjs';
 export function botTurn(t){
   return t?.room.phase==='expedition'&&t.room.players.some(q=>q.id===t.who&&q.bot);
 }
-export function playBot(table){
+export function playBot(table,randomInt=rules.randomInt,record){
   rules.requireGame(botTurn(table),'É a vez de uma pessoa.');
   const s=tableView(table);
   let reason;
   for(const move of intentions(s)){
     try{
-      return playLocal(table,{...move,serial:s.serial,turn:s.turn,n:s.fight?.n,step:s.fight?.step});
+      const events=[];
+      const result=playLocal(table,{...move,serial:s.serial,turn:s.turn,n:s.fight?.n,step:s.fight?.step},
+        {...rules,randomInt,record:(...args)=>events.push(args)});
+      for(const args of events)record?.(...args);
+      return result;
     }catch(err){
       if(!(err instanceof InvalidMove))throw err;
       reason=err;
