@@ -1,3 +1,4 @@
+import {seteAct} from './sete.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {view,act,addPlayer,roomGame,roomCapacity} from './game.mjs';
@@ -818,7 +819,7 @@ test('Poções reativas · dados preservados, cura, atordoamento, esquiva, bloqu
 test('Essência de Pegadas · consulta privada e escolha da segunda criatura',()=>{
   const {current,play,g,state}=start(),p=current(),other=g.seats.find(q=>q!==p);
   p.pos=3;p.mv=40;p.potions=['P-21'];
-  const next=g.wild[0].at(-2);play('travel',{to:10});assert.equal(g.fight.step,'scout');
+  g.wild[0].push(24,15,27,34);const next=24;play('travel',{to:10});assert.equal(g.fight.step,'scout');
   play('fight',{choice:'peek'});assert.equal(state().fight.scout[1],next);assert.equal(state(other).fight.scout,undefined);
   play('fight',{choice:'invert'});assert.equal(g.fight.wild.id,next);
 });
@@ -974,4 +975,44 @@ test('arena de encontro selvagem usa a casa do encontro à distância',()=>{
   play('remote',{to:15});
   assert.equal(state().fight.house,15);
   assert.equal(a.pos,61);
+});
+test('Bênção individual · independe da evolução global, acaba após duas fugas e preserva o topo',()=>{
+  const {g,current,play,state}=start(4),p=current();
+  g.evolutions=4;p.mv=50;
+  g.wild[0]=[24,24,15];g.spent[0]=[];
+  for(const left of [2,1,0]){
+    if(!left)g.evolutions=0;
+    p.pos=6;play('walk',{to:8});
+    assert.equal(state().fight.blessing,left);
+    assert.equal(g.fight.wild.id,left?24:15);
+    assert.equal(p.wildEncounters,3-left);
+    assert.ok(g.seats.every(q=>q===p||!q.wildEncounters));
+    g.fight.tape=[12];play('fight',{choice:'run'});
+    assert.ok(!g.fight);
+  }
+});
+test('Bênção · dano mínimo de um, proteção apenas no primeiro e PvP inalterado',()=>{
+  const hit=(blessing,damage,wild=true)=>exchange([7],[24],[1,12,1,damage],{wild,blessing,biome:'normal'}).event.damage;
+  assert.equal(hit(2,1),1);
+  assert.equal(hit(2,3),2);
+  assert.equal(hit(1,3),3);
+  assert.equal(hit(2,3,false),hit(0,3,false));
+  for(const blessing of [1,2]){
+    const e=exchange([7],[24],[6,6,1,3],{wild:true,blessing,biome:'normal'}).event;
+    assert.equal(e.attacker,0);
+  }
+});
+test('Captura · limites de 6, 7 e 8, repetição só na falha e míticas sem bônus',()=>{
+  for(const [blessing,target,rare] of [[2,6,false],[1,7,false],[0,8,false],[0,11,true]]){
+    for(const n of [target-1,target]){
+      const {room,g,p,win}=interruptedTrip();win();
+      const f=g.fight;f.blessing=blessing;
+      if(rare){f.wild.id=15;p.capture=20}
+      p.potions=['P-23'];
+      seteAct(room,room.players.find(q=>q.id===p.id),{action:'fight',choice:'yes',turn:g.turn,serial:g.serial,n:f.n,step:f.step},
+        {requireGame:assert.ok,randomInt:()=>n-1});
+      assert.equal(p.team.length,n===target?2:1);
+      assert.equal(g.fight?.step==='tracker',!rare&&n<target);
+    }
+  }
 });

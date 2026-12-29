@@ -107,7 +107,8 @@ function ornaments(scene){
   };
 }
 
-export async function mountMap(box,pick,canWalk,walk,describe){
+export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMarks){
+  let marks=null;
   const files=new Set(['mapa','saci','iara','boitata','caipora',...D.houses.map(h=>h.icon),...D.links.map(l=>l.gate).filter(k=>k.startsWith('bloqueio'))]);
   await Promise.all([...files].map(async k=>{const img=new Image();img.src='/sete/'+k+'.webp';await img.decode();art[k]=img;}));
   const board=document.createElement('canvas');board.width=2680;board.height=1840;
@@ -172,7 +173,26 @@ export async function mountMap(box,pick,canWalk,walk,describe){
   const label=(s,x,y,c='#fff3c8',size=20)=>{
     ctx.fillStyle=c;ctx.font='bold '+size+'px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y);
   };
+  // Keep numbers above the 3D scenery and legible at any zoom level.
+  const labels=document.createElement('div');
+  labels.className='stepLabels';labels.setAttribute('aria-hidden','true');box.append(labels);
+  let pins=[];
+  function placeLabels(){
+    if(!w||!h||!scale)return;
+    for(const [el,n] of pins){
+      const x=w/2+(n.x-dx)*scale,y=h/2+(n.y-dy+26)*scale*(renderer?tilt:1);
+      el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';
+    }
+  }
   function paint(){
+    labels.replaceChildren();pins=[];
+    for(const [id,tag] of Object.entries(marks||{})){
+      const el=document.createElement('b');
+      el.className=tag.kind;
+      el.textContent=(tag.kind==='fight'?'▲ ':tag.kind==='action'?'◆ ':'')+tag.cost+(tag.special?'*':'');
+      labels.append(el);pins.push([el,H[id]]);
+    }
+    placeLabels();
     decor?.update(state);
     ctx.drawImage(art.mapa,-40,-35,1340,920);
     ctx.fillStyle='#031c2099';ctx.fillRect(-40,-35,1340,920);
@@ -205,18 +225,20 @@ export async function mountMap(box,pick,canWalk,walk,describe){
     for(const node of D.houses){
       const {id,x,y,icon}=node,r=icon==='santuario'?38:icon==='casa-neutra'?23:30;
       const path=state.paths.find(l=>l.to===id);
-      const mark=sel===id?'#fff':path&&!path.locked?'#77ffbc':state.goals.includes(id)?'#ffcf54':icon==='batalha-obrigatoria'?'#ff825c':'#c99951';
-      if(path||sel===id||state.goals.includes(id)){
+      const tag=marks?.[id],tone=tag&&({free:'#60ffb4',action:'#ffd254',fight:'#ff655a'})[tag.kind];
+      const mark=tone||(marks?'#625e4e':sel===id?'#fff':path&&!path.locked?'#77ffbc':state.goals.includes(id)?'#ffcf54':icon==='batalha-obrigatoria'?'#ff825c':'#c99951');
+      if(tag||sel===id||!marks&&(path||state.goals.includes(id))){
         ctx.save();ctx.shadowBlur=16;ctx.shadowColor=mark;
         disk(x,y,r+5,'#051311',mark,path||sel===id?3:1);
         ctx.restore();
       }
       disk(x,y+4,r+3,'#0c1713','#101710',3);
-      disk(x,y,r+1,'#092920',mark,sel===id||path?5:2);
+      disk(x,y,r+1,'#092920',mark,tag?7:sel===id||path&&!marks?5:2);
       ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();ctx.drawImage(art[icon],x-r,y-r,2*r,2*r);ctx.restore();
       if(flat&&state.goals.includes(id)){disk(x+20,y-22,15,'#ffdf7c','#59371b');label('?',x+20,y-21,'#3d210a',24);}
       if(state.piles[id]===0){disk(x,y,r,'#041715aa');label('–',x,y);}
-      if(path){disk(x-20,y+19,14,path.locked?'#ab3324':'#73efbd','#082b21');label(path.locked?'×':path.cost,x-20,y+20,path.locked?'white':'#07251f');}
+      if(marks&&!tag&&id!==mine().pos)disk(x,y,r,'#01151283');
+      if(!marks&&path){disk(x-20,y+19,14,path.locked?'#ab3324':'#73efbd','#082b21');label(path.locked?'×':path.cost,x-20,y+20,path.locked?'white':'#07251f');}
     }
     for(const [i,q] of state.seats.entries()){
       const {x,y}=H[q.pos];const group=state.seats.filter(v=>v.pos===q.pos);
@@ -260,7 +282,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
       cam.left=-w/2/scale;cam.right=-cam.left;cam.top=h/2/scale;cam.bottom=-cam.top;cam.updateProjectionMatrix();
       cam.position.set(dx,2000*t,dy+2000*Math.sqrt(1-t*t));cam.lookAt(dx,0,dy);
     }
-    dirty=true;
+    placeLabels();dirty=true;
   }
   function draw(now){
     if(disposed||!box.isConnected)return;
@@ -342,7 +364,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
     hint.textContent=marker.hidden?'Solte em uma casa para caminhar':
       !trip?(r?.locked?'Tranca · '+r.gate:'Sem rota aberta'):
       fly&&p.mv>=2&&p.mv<segment.needed?'Voo · 2 passos':
-      (valid?'':'Faltam passos · ')+segment.cost+(segment.cost===1?' passo':' passos')+
+      (valid?'':'Faltam passos · ')+trip.cost+(trip.cost===1?' passo':' passos')+(stop&&stop.to!==n.id?' no total · '+segment.cost:'')+
       (stop?(stop.action==='challenge'?' até o rival':stop.action?' até a interação':stop.fight?' até a batalha':' até a decisão'):cable?' · desconto disponível':'')+
       (stop&&stop.to!==n.id&&!stop.action?' · parada obrigatória':'');
   }
@@ -408,6 +430,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
     touches.clear();pinch=null;
     hideTip();
     if(!down)return;
+    if(down.temporary){marks=null;paint();}
     const id=down.id;down=undefined;hoverHouse=undefined;
     marker.hidden=hint.hidden=true;canvas.style.cursor='';dirty=true;
     if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
@@ -453,6 +476,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
     down.moved=true;
     if(down.pawn){
       if(!canWalk())return cancelPointer();
+      if(!marks&&roadMarks){down.temporary=true;marks=roadMarks(true);paint();}
       canvas.style.cursor='grabbing';movePawn(...position(e));return;
     }
     dx=down.dx-sx/scale;dy=down.dy-sy/scale/tiltFactor();frame();
@@ -467,7 +491,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
     if(!down||down.id!==e.pointerId)return;
     const {moved,pawn,serial}=down,[x,y]=position(e),n=target(x,y),r=canvas.getBoundingClientRect();
     cancelPointer();
-    if(!moved){if(n)pick(n.id);return}
+    if(!moved){if(pawn&&toggleRoads)toggleRoads();else if(n)pick(n.id);return}
     if(!pawn||!canWalk()||serial!==state.serial||!n||n.id===mine().pos)return;
     if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)walk(n.id);
   };
@@ -512,7 +536,7 @@ export async function mountMap(box,pick,canWalk,walk,describe){
   view.observe(box);
   const obs=new ResizeObserver(resize);obs.observe(box);resize();requestAnimationFrame(draw);
   async function animateRoute(journey,onStep){
-    cancelPointer();cameraMove=null;
+    cancelPointer();marks=null;cameraMove=null;
     const original=state,route=journey.legs.map(l=>l.to);
     legTime=Math.max(420,Math.min(740,3400/route.length));
     try{
@@ -533,10 +557,10 @@ export async function mountMap(box,pick,canWalk,walk,describe){
       hint.hidden=trail.hidden=true;legTime=1050;stamp='';state=original;
     }
   }
-  return {control,animateRoute,flat:!!flat,update(s,i){
+  return {control,animateRoute,flat:!!flat,update(s,i,highlights=null){
     if((down&&down.serial!==s.serial)||(pinch&&state?.serial!==s.serial))cancelPointer();
-    state=s;sel=i;
-    const k=JSON.stringify([s.turn,s.serial,i]);if(k===stamp)return;hideTip();stamp=k;paint();
+    state=s;sel=i;marks=highlights;
+    const k=JSON.stringify([s.turn,s.serial,i,!!marks]);if(k===stamp)return;hideTip();stamp=k;paint();
   },dispose(){
     window.removeEventListener('scroll',hideTip,true);tip.remove();trail.remove();
     cancelPointer();window.removeEventListener('keydown',escape);window.removeEventListener('blur',cancelPointer);

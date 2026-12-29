@@ -250,6 +250,7 @@ export function battle(original,left,right,terrain,serial,random){
     }
     hit=Math.max(1,hit-Number(def));
     const reduce=n=>{hit=Math.max(1,hit-n)};
+    if(wild&&lost===a&&f.blessing===2&&hit>1){reduce(1);notes.push('Bênção da Mata −1')}
     if(lost===a&&buffs.shield){reduce(buffs.shield);notes.push('Escudo −'+buffs.shield);delete buffs.shield}
     if(lost===a&&buffs.lastGuard&&hit>1&&a.prep>=2&&yes(a,'Último Clarão · 2 Preparo para reduzir '+hit+' de dano a 1?')){
       spendPrep(a,2);hit=1;buffs.lastGuard--;
@@ -354,6 +355,7 @@ export function battle(original,left,right,terrain,serial,random){
         if(guard(q)&&attack(r)&&q.prep&&owns(q,11)&&!q.relTurn?.[11]&&yes(q,'Guizo da Guarda · gastar 1 Preparo por +1 Poder e +1 Esquiva?')){
           once(q,11);spendPrep(q,1);v++;evadeBonus[index(q)]++;
         }
+        if(wild&&q===a&&f.blessing)v++;
         if(q===a&&!f.disputed)v+=(buffs.power||0)+(buffs.wildPower||0);
         if(q===a&&round===1&&guard(q)&&buffs.straw&&!f.second){
           const limit=Math.min(2,a.prep);

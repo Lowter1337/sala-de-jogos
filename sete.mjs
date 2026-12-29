@@ -329,6 +329,15 @@ const sete = (() => {
 
   const penalty=k=>k==='IN-07'||k==='IN-08';
   const mythical = [15,18,26,34,70];
+  const gentle = id => tier(id)===1 && !mythical.includes(id) && C[id].stats[0]<=3 && C[id].stats[1]<=5;
+  // Read from the top, leaving skipped cards in their original positions.
+  function encounterSlots(pile,protectedDraw){
+    const slots=[];
+    for(let i=pile.length-1;i>=0&&slots.length<2;i--){
+      if(!protectedDraw||gentle(pile[i]))slots.push(i);
+    }
+    return slots;
+  }
   // Build counts from sorted copies only. Even the order of unique keys must
   // not depend on hand positions, the top card or the shuffle.
   function counts(list){
@@ -365,7 +374,7 @@ const sete = (() => {
       turn:g.turn,serial:g.serial,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
-      fight:f && {house:f.target??g.seats.find(p=>p.id===f.a)?.pos,scout:f.step==='arrange'&&f.who===id?g.wild[f.pile].slice(-2).reverse():undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
+      fight:f && {blessing:f.blessing,house:f.target??g.seats.find(p=>p.id===f.a)?.pos,scout:f.step==='arrange'&&f.who===id?encounterSlots(g.wild[f.pile],f.blessing).map(i=>g.wild[f.pile][i]):undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
@@ -780,16 +789,26 @@ const sete = (() => {
       }
     }
     function wildDraw(f,choice){
-      const max=g.evolutions>=4?3:g.evolutions?2:1;
+      f.blessing??=Math.max(0,2-(current.wildEncounters??0));
+      const max=f.blessing?1:g.evolutions>=4?3:g.evolutions?2:1;
       let t=choice??(max===1?1:roll(4));
       while(t===3&&max===2)t=roll(4);
       if(t===4){f.step='tier';return;}
       const order=[t-1,...Array.from({length:max},(_,i)=>i)];
       for(const k of order){
-        if(!g.wild[k].length)g.wild[k]=shuffle(g.spent[k].splice(0));
-        if(!g.wild[k].length)continue;
+        const pile=g.wild[k];
+        if(!pile.length)pile.push(...shuffle(g.spent[k].splice(0)));
+        if(f.blessing&&!pile.some(gentle)){
+          const eligible=g.spent[k].filter(gentle);
+          g.spent[k]=g.spent[k].filter(id=>!gentle(id));
+          pile.push(...shuffle(eligible));
+        }
+        const [slot]=encounterSlots(pile,f.blessing);
+        if(slot==null)continue;
         if(!f.scouted&&current.potions.includes('P-21')){f.step='scout';f.pile=k;return}
-        f.wild=creature(g.wild[k].pop());bindOffers(f);f.step='fight';
+        f.wild=creature(pile.splice(slot,1)[0]);
+        current.wildEncounters=(current.wildEncounters??0)+1;
+        bindOffers(f);f.step='fight';
         log(g,'Encontro · '+C[f.wild.id].name+' · forma '+(k+1));return;
       }
       delete g.fight;log(g,'Não há selvagens disponíveis.');
@@ -833,7 +852,7 @@ const sete = (() => {
     }
     // Only resolved rolls are public. Keep the last exchange even after endFight.
     function exchange(f,a,b){
-      return g.exchange={id:g.serial+1,n:f.n,house:f.target??a.pos,units:[a,b].map(q=>({id:leader(q).id,hp:leader(q).hp,name:q.name})),rolls:[]};
+      return g.exchange={blessing:f.blessing,id:g.serial+1,n:f.n,house:f.target??a.pos,units:[a,b].map(q=>({id:leader(q).id,hp:leader(q).hp,name:q.name})),rolls:[]};
     }
     function resolve(f){
       const a=seat(f.a),other=seat(f.b),where=at[f.target??a.pos];
@@ -843,7 +862,7 @@ const sete = (() => {
       Object.assign(a,result.a);
       if(other)Object.assign(other,result.b);
       g.fight=f=result.f;if(!other)f.wild=result.b.team[0];
-      g.exchange={...result.event,house:where.id};log(g,f.last);
+      g.exchange={...result.event,blessing:f.blessing,house:where.id};log(g,f.last);
       if(result.event.escape!=null){endFight(f);return}
       const fallen=[a,other].filter(q=>q&&(!leader(q).hp||!q.hp));
       if(f.persist&&f.n===2&&!fallen.length&&(!f.wild||f.wild.hp)&&leader(a).hp===1){heal(a,leader(a),1);f.persist=false;result.event.after[0]=leader(a).hp}
@@ -901,12 +920,12 @@ const sete = (() => {
       }else if(f.step==='scout'){
         ok(choice==='peek'||choice==='skip','Escolha como seguir.');
         f.scouted=true;
-        if(choice==='peek'){consume(p,'P-21');(p.effects.seenWild??=[]).push(...g.wild[f.pile].slice(-2));f.step='arrange'}
+        if(choice==='peek'){consume(p,'P-21');(p.effects.seenWild??=[]).push(...encounterSlots(g.wild[f.pile],f.blessing).map(i=>g.wild[f.pile][i]));f.step='arrange'}
         else wildDraw(f,f.pile+1);
       }else if(f.step==='arrange'){
-        const pile=g.wild[f.pile];
-        ok(choice==='keep'||choice==='invert'&&pile.length>1,'Ordem inválida.');
-        if(choice==='invert')pile.push(...pile.splice(-2).reverse());
+        const pile=g.wild[f.pile],[first,second]=encounterSlots(pile,f.blessing);
+        ok(choice==='keep'||choice==='invert'&&second!=null,'Ordem inválida.');
+        if(choice==='invert')[pile[first],pile[second]]=[pile[second],pile[first]];
         wildDraw(f,f.pile+1);
       }else if(f.step==='tier'){
         ok([1,2,3].includes(choice)&&(choice<3||g.evolutions>=4),'Forma indisponível.');wildDraw(f,choice);
@@ -943,15 +962,15 @@ const sete = (() => {
             if(d.aroma){ok(!rare,'A captura mítica não aceita bônus.');consume(p,'P-22')}
             p.prep-=bait;delete p.effects.bait;if(bait>=2&&once(p,7))heal(p,leader(p),1);
             n=roll(12);
-            bonus=(d.aroma?2:0)+bait+p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
+            bonus=(rare?0:f.blessing||0)+(d.aroma?2:0)+bait+p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
             p.capture=0;if(!rare&&!f.hurt)p.tapped.push('clean');
             p.attempts=(p.attempts||0)+1;
             const tracker=!!p.effects.tracker&&p.attempts===1&&p.gold>=2;
-            if((tracker||p.potions.includes('P-23'))&&!rare&&n+bonus<9){
+            if((tracker||p.potions.includes('P-23'))&&!rare&&n+bonus<8){
               f.attempt={n,bonus,release,tracker};f.step='tracker';return;
             }
           }
-          f.caught=rare?n>=11:n+bonus>=9;
+          f.caught=rare?n>=11:n+bonus>=8;
           const e=exchange(f,p,{name:C[f.wild.id].name,team:[f.wild]});
           e.capture=f.caught;if(f.attempt&&choice!=='keep')e.rolls.push(['Primeira tentativa',12,f.attempt.n,0]);e.rolls.push(['Captura',12,n,0]);
           if(!f.caught&&once(p,48))p.pe++;
