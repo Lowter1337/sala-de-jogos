@@ -620,9 +620,12 @@ function destinations(filter='all'){
   picker.onchange=()=>destinations(picker.value);
   picker.focus({preventScroll:true});
 }
-function locationPanel(){
-  const s=state,p=mine(),i=focused??p.pos,on=i===p.pos,h=house(i),icon=h.icon,r=s.paths.find(l=>l.to===i);
-  const action=(a,label,cost,data={},off=false)=>act(a,label+(cost?' · '+cost+' ◈':''),data,!myTurn()||p.pc<cost||off,'gold');
+function locationPanel(compact=false){
+  const s=state,p=mine(),i=compact?p.pos:(focused??p.pos),on=i===p.pos,h=house(i),icon=h.icon,r=s.paths.find(l=>l.to===i);
+  const action=(a,label,cost,data={},off=false)=>{
+    const reason=typeof off==='string'?off:p.pc<cost?'Falta '+(cost-p.pc)+' de Compra':'';
+    return act(a,label+(cost?' · '+cost+' ◈':'')+(reason&&myTurn()?'<small>'+reason+'</small>':''),data,!myTurn()||p.pc<cost||!!off,'gold');
+  };
   let out=`<div class="spot">${image(icon)}<div><small>${on?'VOCÊ ESTÁ AQUI':r?'ROTA VIZINHA':'NO MAPA'}</small><h3>${place(i)}</h3></div></div>`;
   if(!on){
     out+=tripDetails(i);
@@ -644,34 +647,47 @@ function locationPanel(){
     if(reach&&s.piles[i]&&!s.visited.includes(i))out+=action('open','Mão de Cipó'+(reach.cost?' · 1 passo':''),1,{to:i},reach.cost>p.mv);
     out+='<button data-close>Cancelar</button><button data-spot="'+p.pos+'">Voltar à minha casa</button>';
   }
+  if(compact)out='';
   if(on&&s.goals.includes(i))out+=action('take',p.item==null?'Recolher encanto':'Você já leva um encanto',3,{},p.item!=null);
-  if(on&&icon==='batalha-obrigatoria')out+='<p>Ao entrar, enfrente uma criatura selvagem.</p>';
-  if(on&&s.piles[i]!=null)out+='<p>'+s.piles[i]+' recompensas disponíveis.</p>';
+  if(!compact&&on&&icon==='batalha-obrigatoria')out+='<p>Ao entrar, enfrente uma criatura selvagem.</p>';
+  if(on&&s.piles[i]!=null)out+='<p>'+(!s.piles[i]?'Tesouro esgotado.':s.visited.includes(i)?'Já aberto neste turno.':'Restam '+s.piles[i]+' de 3 recompensas.')+'</p>';
   if(!on)return out;
   out+=moonAccess(p)+tearActions(p)+portActions(p,!myTurn());
   if(icon==='santuario'){
-    out+=p.item!=null?action('deliver','Entregar encanto',1):'<p>Local seguro para evoluir e entregar encantos.</p>';
+    if(p.item!=null)out+=action('deliver','Entregar '+esc(items[p.item][0]),1);
+    else out+=compact?act('deliver','Entregar encanto<small>Você não carrega um encanto</small>',{},true):'<p>Local seguro para evoluir e entregar encantos.</p>';
   }
   if(icon==='santuario'||p.team.some(u=>u.hp&&u.id===91)){
     if(p.evolved)out+='<p>Evolução já usada neste turno.</p>';
     else for(const [j,u] of p.team.entries()){
       const c=C[u.id];if(!u.hp||c.next==null)continue;
       const pe=evolutionPrice(c.next);
-      out+=action('evolve','Evoluir para '+C[c.next].name+' · '+pe+' PE',1,{target:j},p.pe<pe);
+      out+=action('evolve','Evoluir '+c.name+' → '+C[c.next].name+' · '+pe+' PE',1,{target:j},p.pe<pe?'Faltam '+(pe-p.pe)+' PE':false);
     }
+    if(compact&&icon==='santuario'&&!p.evolved&&!p.team.some(u=>u.hp&&C[u.id].next!=null))out+='<p>Sem criaturas aptas a evoluir.</p>';
     if(icon==='santuario'&&[27,63].every(k=>p.team.some(u=>u.id===k&&u.hp)))out+=action('fuse','Pastoreio Encantado',0);
   }
-  if(icon==='descanso')out+=action('rest','Descansar e encerrar',1,{},p.remaining>0);
+  if(icon==='descanso')out+=action('rest','Descansar e encerrar',1,{},p.remaining?'Jogue as cartas da mão':false);
   if(icon==='comerciante')out+=p.shop?'<button data-tab="bag">Ver banca</button>':action('shop','Ver mercadorias',1);
-  if(s.piles[i]&&!s.visited.includes(i))out+=action('open','Abrir tesouro',icon==='acampamento-abandonado'?1:2,{to:i});
+  if(s.piles[i]&&!s.visited.includes(i))out+=action('open',icon==='acampamento-abandonado'?'Abrir baú':'Abrir jarro do Saci',icon==='acampamento-abandonado'?1:2,{to:i});
   if(s.pact)out+='<p>Decida o pacto no mapa.</p>';
-  if(s.drops[i]?.length)out+=action('recover','Recolher poção',1);
+  if(s.drops[i]?.length)out+=action('recover','Recolher poção',1,{},p.potions.length>=3?'Mochila cheia':false);
   if(icon!=='santuario'){
     for(const q of s.seats)if(!p.effects.truce&&q!==p&&q.pos===i&&!q.restoring&&!p.duels?.includes(q.id))out+=action('challenge','Desafiar '+esc(q.name),1,{target:q.id});
     if(p.team[0].id===26&&!p.used)out+=action('call','Chamar selvagem',0);
   }
   if(p.team[0].id===68&&!p.used)out+=action('open-path','Abrir caminhos',0);
   return out;
+}
+function houseMenu(s,p){
+  if(s.phase!=='expedition'||s.fight||playback)return '';
+  const blocked=s.active!==p.id?'Aguarde seu turno.':!myTurn()?'Conclua a escolha no mapa.':'';
+  const onRoute=s.active===p.id&&s.waypoint&&!s.pact&&!s.decision&&!s.lossChoice&&!s.returnChoice&&!p.peek;
+  const buttons=onRoute?waypointPanel(s,p,true):blocked?'<p>'+blocked+'</p>':locationPanel(true);
+  return '<section class="houseMenu" aria-label="Ações da casa atual">'+
+    '<button class="houseTitle" data-here title="Ver detalhes e rotas próximas">'+image(house(p.pos).icon)+
+    '<span><small>AÇÕES DA CASA</small><b>'+esc(place(p.pos))+'</b></span><strong>›</strong></button>'+
+    '<div class="localActions">'+(buttons||'<p>Sem interação aqui.</p><button data-here>Ver rotas próximas</button>')+'</div></section>';
 }
 function jarDecision(k){
   const [,,n,a,z]=pact(k);
@@ -874,7 +890,7 @@ function revealPanel(s,p){
     act('peek','Manter no topo')+act('peek','Colocar no fundo',{choice:'bottom'});
   return '<section class="arena'+(faces||beasts?' revealPanel':'')+'"><h3>'+esc(title)+'</h3>'+faces+beasts+controls+'</section>';
 }
-function waypointPanel(s,p){
+function waypointPanel(s,p,compact=false){
   const {action,plan,to}=s.waypoint,h=house(p.pos),jar=h.icon==='altar-garrafa-do-saci';
   const rivals=(s.waypoint.rivals||[]).map(id=>seat(id));
   const challenges=rivals.map(q=>{
@@ -894,10 +910,13 @@ function waypointPanel(s,p){
   const info=plan?stepCount(plan.cost)+' '+esc(next)+' · Saldo de '+stepCount(p.mv):'A próxima passagem está bloqueada.';
   const notice=action||rivals.length&&!p.shop?(action==='open'?s.piles[p.pos]+' recompensa(s) disponíveis. ':'')+'Você tem '+p.pc+' de Compra.':
     p.shop?'Sua banca · '+p.gold+' de ouro':esc(s.log[0]||'');
+  const interaction=action==='lake'?portActions(p,false):action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'';
+  if(compact)return interaction+rivals.map(q=>act('challenge','Desafiar '+esc(q.name)+' · 1 ◈',{target:q.id},p.pc<1)).join('')+
+    act('route-next','Continuar rota',{},disabled)+act('route-stop','Parar aqui');
   const stocks=p.shop?'<div class="cards">'+(p.shop.map(k=>card(k,'shop')).join('')||'<p>Banca esgotada.</p>')+'</div>':'';
   return '<section class="arena resumePanel waypoint"><small>Rota para '+esc(place(to))+'</small>'+
     '<div class="spot">'+image(h.icon)+'<div><h3>'+esc(title)+'</h3><p>'+notice+'</p></div></div>'+stocks+
-    (action==='lake'?portActions(p,false):action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'')+
+    interaction+
     (challenges?'<div class="rivals">'+challenges+'</div>'+(p.pc<1?'<p class="warn">Falta 1 de Compra para desafiar.</p>':''):'')+
     '<p class="'+(disabled?'warn':'')+'">'+info+'</p><div class="row">'+act('route-next','Continuar rota',{},disabled,action?'':'gold')+act('route-stop','Parar aqui')+'</div></section>';
 }
@@ -1043,9 +1062,9 @@ function game(){
   $('#crew').innerHTML=`${travelers(s,true)}<h3>Minha equipe</h3>${portraits(p)}
     ${p.item!=null?`<button data-item="${p.item}">${items[p.item][0]} · ${p.item===1?Math.min(8,p.expiry)+' turnos':items[p.item][1]+' pts'}</button>`:''}
     <button data-tab="bag">Mochila</button>`;
-  $('#rail').innerHTML=`<h3>Viajantes</h3>${travelers(s)}<h3>Ofertas</h3>
+  $('#rail').innerHTML=`<button data-visitors class="rosterCompact">Viajantes · ${s.players.length}</button><h3>Viajantes</h3>${travelers(s)}<h3>Ofertas</h3>
     <div class="shelf">${s.offer.map((k,i)=>card(k,'offer',i)).join('')}</div>
-    <button data-tab="offer">Ver ofertas · ${s.stock}</button>`;
+    <button data-tab="offer">Ver ofertas · ${s.stock}</button>${houseMenu(s,p)}`;
   $('#piles').innerHTML=`<button data-book="${s.seats.indexOf(p)}" data-page="draw">Baralho <b>${p.deck}</b></button>
     <button data-book="${s.seats.indexOf(p)}" data-page="discard">Descarte <b>${p.discard}</b></button>`;
   $('#finish').innerHTML=`<button data-here>${s.lake&&docks[p.pos]?'⚓ Porto':'Minha casa'}</button>

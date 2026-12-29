@@ -986,3 +986,42 @@ body:has(#table[data-lunar]) header :is(button,summary){
  .questCards img{grid-row:1/4;height:100%;min-height:120px}
  .questCards strong{padding-top:0}
 }
+
+/* Ações da casa do peão, independentes da prévia de rota. */
+#table #rail .rosterCompact{display:none}
+.houseMenu{border-top:1px solid #e4bd7470;margin:6px 0 2px;padding-top:5px}
+#rail .houseMenu button{display:flex;align-items:center;justify-content:center;margin:0;padding:7px 5px;font:700 12px/1.25 system-ui;min-height:40px;white-space:normal;overflow-wrap:anywhere}
+#rail .houseMenu .houseTitle{justify-content:flex-start;gap:7px;text-align:left;padding:2px 5px;background:transparent;border:0;color:#ffe3ae}
+.houseTitle img{width:35px;height:35px;object-fit:contain}
+.houseTitle small{display:block;letter-spacing:1.3px;font:700 9px system-ui;color:#e1dacb}
+.houseTitle b{font:700 16px Georgia}
+.houseTitle strong{margin-left:auto;font-size:20px}
+.localActions{display:grid;gap:5px;margin-top:4px}
+.localActions p{margin:0;font:12px/1.4 system-ui;text-align:center;color:#ece1d4}
+#rail .localActions button{flex-direction:column}
+#rail .localActions button:disabled{background:#101e28bf;color:#e3dfd5;opacity:1;border:1px dashed #b7b6bb72;cursor:not-allowed}
+.localActions button small{font:11px/1.25 system-ui;color:#efc68e}
+#rail .localActions button.gold:enabled{background:linear-gradient(#ffe9ac,#dea050);color:#281b13;border-color:#ffdf98}
+#rail .houseMenu button:focus-visible{outline:2px solid #adf6ec;outline-offset:-2px}
+@media(min-width:931px){
+ #table #rail:has(.houseMenu) .shelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #table #rail:has(.houseMenu) .shelf .card{height:clamp(52px,8.2vh,91px)}
+ #rail .shelf .card span{font-size:11px}
+}
+@media(min-width:931px) and (max-height:980px){
+ #table #rail:has(.houseMenu) .rosterCompact{display:block}
+ #table #rail:has(.houseMenu)>:is(.player,h3:first-of-type){display:none}
+}
+@media(max-width:930px){
+ #table:not(.wideMap) #rail:has(.houseMenu){display:block;grid-area:6/1/7/-1;max-height:none;overflow:visible;padding:4px 7px;align-self:start}
+ #table:not(.wideMap) #rail:has(.houseMenu)>:not(.houseMenu){display:none}
+ #table:not(.wideMap):has(.houseMenu){height:calc(100dvh + 26px);min-height:755px;grid-template-rows:auto minmax(305px,1fr) 47px var(--dock) auto 76px}
+ #rail .houseMenu{display:flex;align-items:center;gap:6px;border:0;margin:0;padding:0}
+ #rail .houseMenu .houseTitle{width:31%;flex:none;padding:2px;text-align:left}
+ .houseTitle img,.houseTitle strong{display:none}
+ .houseTitle b{font-size:14px}
+ .houseTitle small{letter-spacing:.4px}
+ #rail .localActions{display:flex;align-items:center;flex-wrap:wrap;flex:1;margin:0}
+ #rail .localActions button{min-height:54px;min-width:115px;max-width:100%;flex:1 0 46%;font-size:12px}
+ #rail .localActions p{min-width:80px}
+}
