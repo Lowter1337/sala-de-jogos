@@ -1,6 +1,6 @@
 import { figurine } from './peoes.js';
 import * as T from './three.js';
-import {mapFor,docks,portNames} from './mapas.mjs';
+import {duneRoads,mapFor,docks,portNames} from './mapas.mjs';
 
 import { forest,bank } from './mata.js';
 
@@ -108,10 +108,13 @@ function ornaments(scene,D,H){
 }
 
 export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMarks,D=mapFor()){
-  const H=Object.fromEntries(D.houses.map(h=>[h.id,h])),lake=D.id==='lua';
+  const H=Object.fromEntries(D.houses.map(h=>[h.id,h])),lake=D.id==='lua',dry=D.id==='sertao';
+  let dunes,lastPhase;
+
   let marks=null;
   const files=new Set(['mapa','saci','iara','boitata','caipora',...D.houses.map(h=>h.icon),...D.links.map(l=>l.gate).filter(k=>k.startsWith('bloqueio'))]);
-  if(lake){files.delete('mapa');files.add('lago-noite')}
+  if(dry)files.add('c97');
+  if(lake||dry){files.delete('mapa');files.add(lake?'lago-noite':'sertao')}
   const moonTime={value:0};
   await Promise.all([...files].map(async k=>{const img=new Image();img.src='/sete/'+k+'.webp';await img.decode();art[k]=img;}));
   const board=document.createElement('canvas');board.width=2680;board.height=1840;
@@ -133,7 +136,8 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     // Keep the route surfaces flat while lifting the forest between paths.
     const land=new T.PlaneGeometry(1340,920,186,126);
     const vertices=land.attributes.position;
-    const segments=[...D.links,...(D.crossings||[])].map(({a,b})=>[H[a],H[b]]);
+    const segments=(dry?duneRoads(D,5):[...D.links,...(D.crossings||[])]).map(({a,b})=>[H[a],H[b]]);
+    const sculpt=dry?Object.keys(D.dunes).map(k=>H[k]):[];
     function ground(x,y){
       let distance=150;
       for(const [a,b] of segments){
@@ -142,10 +146,18 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         const ax=x-a.x-t*u,ay=y-a.y-t*v;
         distance=Math.min(distance,Math.sqrt(ax*ax+ay*ay));
       }
-      const valley=Math.min(...[[1075,379,54],[412,600,41],[1260,194,38]].map(([a,b,r])=>clamp((Math.hypot(x-a,y-b)-r)/18,0,1)));
+      if(dry)for(const n of sculpt){
+        const a=x-n.x,b=y-n.y,r=Math.hypot(a,b);
+        if(r<113&&r>34){
+          const taper=Math.sin(Math.PI*(r-34)/79)*clamp((distance-8)/14,0,1);
+          const ridge=b*.88-a*.48+8*Math.sin(a/22);
+          return {distance,height:taper*(14+13*Math.sin(ridge/12)+3*Math.cos(ridge*.74))};
+        }
+      }
+      const valley=dry?1:Math.min(...[[1075,379,54],[412,600,41],[1260,194,38]].map(([a,b,r])=>clamp((Math.hypot(x-a,y-b)-r)/18,0,1)));
       const level=lake&&Math.hypot((x-630)/258,(y-425)/135)<1?0:valley*clamp((distance-29)/19,0,1);
       const edge=clamp(Math.min(x+40,y+35,1300-x,885-y)/24,0,1);
-      return {distance,height:level*edge*clamp((bank(x,y)-27)/14,0,1)*(26+11*Math.sin(x/36)*Math.cos(y/29)+9*Math.sin((x+y)/33))};
+      return {distance,height:level*edge*(dry?1:clamp((bank(x,y)-27)/14,0,1))*(26+11*Math.sin(x/36)*Math.cos(y/29)+9*Math.sin((x+y)/33))};
     }
     for(let i=0;i<vertices.count;i++){
       vertices.setZ(i,ground(vertices.getX(i)+630,425-vertices.getY(i)).height);
@@ -168,7 +180,9 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
       const rim=new T.Mesh(new T.BoxGeometry(a,12,b),new T.MeshStandardMaterial({color:c}));rim.position.set(630,y-1,425);scene.add(rim);
     }
     const light=new T.DirectionalLight(lake?0xc2deff:0xffefbd,lake?1.85:2.2);light.position.set(300,800,600);
-    scene.add(light,new T.HemisphereLight(lake?0xdedaff:0xfffbee,lake?0x58478d:0xa79ba1,1.85));
+    const sky=new T.HemisphereLight(lake?0xdedaff:0xfffbee,lake?0x58478d:0xa79ba1,1.85);
+    scene.add(light,sky);
+    if(dry)dunes=(await import('./caatinga.js')).caatinga(scene,ground,light,sky,Object.keys(D.dunes).map(k=>H[k]));
     for(const icon of ['santuario','batalha-obrigatoria','descanso','comerciante','altar-garrafa-do-saci']){
       const texture=new T.Texture(art[icon]);texture.colorSpace=T.SRGBColorSpace;texture.needsUpdate=true;
       const mat=new T.SpriteMaterial({map:texture,alphaTest:.1});
@@ -177,7 +191,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         landmark.position.set(h.x,12,h.y-4);landmark.scale.set(size,size,1);scene.add(landmark);
       }
     }
-    nature=forest(scene,H,D.links,ground,lake);
+    nature=forest(scene,H,D.links,ground,lake,dry);
     decor=ornaments(scene,D,H);
   }else flat=canvas.getContext('2d');
   box.replaceChildren(canvas);
@@ -216,6 +230,24 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
       el.textContent=(tag.kind==='fight'?'▲ ':tag.kind==='action'?'◆ ':'')+tag.cost+(tag.special?'*':'');
       labels.append(el);pins.push([el,H[id]]);
     }
+    const climate=state.desert;
+    if(dry){
+      if(lastPhase!=null&&lastPhase!==climate.phase&&[0,2,4,5].includes(climate.phase)){
+        const note=document.createElement('div');note.className='sandNotice';
+        note.textContent=climate.phase===5?'Noite das Almas · passagens reabertas':'Os ventos do sertão mudaram as dunas!';
+        note.setAttribute('role','status');labels.parentElement.append(note);setTimeout(()=>note.remove(),3000);
+      }
+      lastPhase=climate.phase;
+    }
+    if(dry&&climate.city&&!marks&&mine().pos!==climate.city){
+      const el=document.createElement('b'),n=H[climate.city];
+      el.className='portPin sand';el.textContent=climate.cityWon?'Cidade explorada':'✦ Cidade Soterrada';
+      labels.append(el);pins.push([el,{x:n.x+(n.x>1050?-62:62),y:n.y-111}]);
+    }
+    if(dry&&!marks){
+      const el=document.createElement('b'),n=H[climate.caravan];
+      el.className='portPin sand';el.textContent='✦ Caravana';labels.append(el);pins.push([el,{x:n.x,y:n.y-69}]);
+    }
     if(lake)for(const id of Object.keys(docks)){
       const el=document.createElement('b'),n=H[id];
       const used=state.lake.searched.includes(+id);
@@ -225,9 +257,9 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     }
     placeLabels();
     decor?.update(state);
-    const paths=lake&&state.lake?.low?[...D.links,...D.crossings]:D.links;
-    ctx.drawImage(art[lake?'lago-noite':'mapa'],-40,-35,1340,920);
-    ctx.fillStyle=lake?'#060e3033':'#031c2099';ctx.fillRect(-40,-35,1340,920);
+    const paths=dry?duneRoads(D,climate.phase):lake&&state.lake?.low?[...D.links,...D.crossings]:D.links;
+    ctx.drawImage(art[dry?'sertao':lake?'lago-noite':'mapa'],-40,-35,1340,920);
+    ctx.fillStyle=dry?(climate.night?'#1014458e':climate.stage===2?'#a0380b34':'#40190724'):lake?'#060e3033':'#031c2099';ctx.fillRect(-40,-35,1340,920);
     if(lake){
       const low=state.lake?.low;
       ctx.save();ctx.translate(630,425);ctx.scale(1.66,1);
@@ -251,6 +283,17 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         }
         ctx.restore();
       }
+    }
+    if(dry)for(const k of Object.keys(D.dunes)){
+      const {x,y}=H[k],g=ctx.createRadialGradient(x,y,20,x,y,106);
+      g.addColorStop(0,'#ffcd72');g.addColorStop(.6,'#ec9d51f5');g.addColorStop(1,'#cd762900');
+      ctx.fillStyle=g;ctx.fillRect(x-106,y-106,212,212);
+      ctx.save();ctx.translate(x,y);ctx.rotate(-.36);
+      for(let i=-65;i<66;i+=6){
+        ctx.strokeStyle=i%18?'#ffe0a188':'#a1532544';ctx.lineWidth=i%18?1:3;
+        ctx.beginPath();ctx.moveTo(-71,i);ctx.bezierCurveTo(-10,i-35,20,i+30,70,i);ctx.stroke();
+      }
+      ctx.restore();
     }
     ctx.save();
     for(const l of paths){
@@ -291,14 +334,19 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     ctx.lineCap='round';
     for(const l of paths){
       const a=H[l.a],b=H[l.b],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+      if(l.buried){
+        ctx.save();ctx.strokeStyle='#ffd37d';ctx.lineWidth=6;ctx.setLineDash([2,9]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();
+        disk(x,y,13,'#783617','#ffbf71',2);label('×',x,y,'#ffefaf',24);continue;
+      }
       const nearby=l.a===here||l.b===here;
-      if(l.ford)ctx.setLineDash([11,8]);
+      if(l.ford||l.ghost)ctx.setLineDash([11,8]);
       if(nearby){ctx.shadowColor='#7affd5';ctx.shadowBlur=14}
-      const line=lake&&l.ford?'#ffcc66':lake&&l.type==='rota-normal'?'#c7daff':pathColor[l.type];
+      const line=l.drift&&!l.ghost?'#ffae37':l.ghost?'#90ffff':dry&&l.type==='rota-normal'?'#ffdd93':lake&&l.ford?'#ffcc66':lake&&l.type==='rota-normal'?'#c7daff':pathColor[l.type];
+      if(l.ghost){ctx.shadowBlur=18;ctx.shadowColor='#5affff'}
       if(l.ford){ctx.shadowColor='#ffb330';ctx.shadowBlur=14}
       for(const [c,t] of [[lake?'#080e2a':'#10160e',nearby?16:12],[line,nearby?10:6],...(nearby?[['#ffffda',3]]:[])]){
         ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineWidth=t;ctx.strokeStyle=c;ctx.stroke();
-        if(l.ford)ctx.setLineDash([7,12]);
+        if(l.ford||l.ghost)ctx.setLineDash([7,12]);
       }
       ctx.shadowBlur=0;ctx.setLineDash([]);
       if(l.gate!=='sem-bloqueio'){
@@ -308,7 +356,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
       }
     }
     for(const node of D.houses){
-      const {id,x,y,icon}=node,r=icon==='santuario'?38:icon==='casa-neutra'?23:30;
+      const {id,x,y,icon}=node,r=D.dunes?.[id]?33:icon==='santuario'?38:icon==='casa-neutra'?23:30;
       const path=state.paths.find(l=>l.to===id);
       const tag=marks?.[id],tone=tag&&({free:'#60ffb4',action:'#ffd254',fight:'#ff655a'})[tag.kind];
       const mark=tone||(marks?'#625e4e':sel===id?'#fff':path&&!path.locked?'#77ffbc':state.goals.includes(id)?'#ffcf54':icon==='batalha-obrigatoria'?'#ff825c':'#c99951');
@@ -320,6 +368,26 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
       disk(x,y+4,r+3,lake?'#242049':'#0c1713',lake?'#101127':'#101710',3);
       disk(x,y,r+1,'#092920',mark,tag?7:sel===id||path&&!marks?5:2);
       ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();ctx.drawImage(art[icon],x-r,y-r,2*r,2*r);ctx.restore();
+      if(dry&&D.wells[id]){
+        const wet=climate.springs.includes(id);
+        disk(x,y,30,wet?'#03536b':'#623721',wet?'#95ffff':'#f7c491',3);
+        ctx.fillStyle=wet?'#94ffff':'#d39765';ctx.beginPath();
+        ctx.moveTo(x,y-22);ctx.bezierCurveTo(x-47,y+28,x+47,y+28,x,y-22);ctx.fill();
+        if(!wet){ctx.strokeStyle='#ffdfb2';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x-17,y+17);ctx.lineTo(x+17,y-17);ctx.stroke()}
+      }
+      if(dry&&D.dunes[id]){
+        const city=climate.city===id;
+        disk(x,y,r,city?'#05334b':'#74391d',city?'#8affff':'#ffec92',3);
+        ctx.save();ctx.beginPath();ctx.arc(x,y,r-3,0,TAU);ctx.clip();
+        const img=art.c97;
+        ctx.drawImage(img,0,img.height*.07,img.width,img.width,x-r,y-r,2*r,2*r);
+        ctx.restore();
+      }else if(dry&&icon==='casa-neutra'){
+        disk(x,y,r,'#692e1d','#ffa35e',2);
+        ctx.strokeStyle='#ffe59a';ctx.lineCap='round';ctx.lineWidth=5;ctx.beginPath();
+        ctx.moveTo(x,y+14);ctx.lineTo(x,y-14);ctx.moveTo(x-10,y-5);ctx.lineTo(x-10,y+4);
+        ctx.lineTo(x,y+4);ctx.moveTo(x+9,y-10);ctx.lineTo(x+9,y-1);ctx.lineTo(x,y-1);ctx.stroke();
+      }
       if(flat&&state.goals.includes(id)){disk(x+20,y-22,15,'#ffdf7c','#59371b');label('?',x+20,y-21,'#3d210a',24);}
       if(state.piles[id]===0){disk(x,y,r,'#041715aa');label('–',x,y);}
       if(marks&&!tag&&id!==mine().pos)disk(x,y,r,'#01151283');
@@ -395,7 +463,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     }
     if(still||now>=moving)moving=0;
     decor.tick(elapsed,still);
-    nature.wildlife(elapsed);
+    nature.wildlife(elapsed);dunes?.(elapsed,state.desert,still);
     for(const [id,m] of models.entries())if(m?.visible){
       if(still)m.userData.start=-2000;
       nature.animate(m,id,now,still);

@@ -52,9 +52,62 @@ function lake(){
   const crossings=[[66,77],[73,79],[68,79],[75,77]].map(([a,b])=>({a,b,type:'rota-normal',gate:'sem-bloqueio',ford:true}));
   return {crossings,id:'lua',name:'Lago da Lua',homes:['Leste','Oeste'],houses:houses.sort((a,b)=>a.id-b.id),links};
 }
+// Trilhas de tropeiros. A numeração dos santuários é fixa nos três cenários.
+// Each pair has a shallow pass and a deep pass. Closed roads remain in
+// the graph for a Wind leader, and are drawn as windblown sand.
+export const duneNames={4:'Poente',12:'Poente',25:'Esquecidos',35:'Esquecidos',72:'Sol Morto',80:'Sol Morto'};
+export function duneRoads(board,phase){
+  const stage=Math.floor(phase/2),night=phase%2;
+  const shifted=[[4,5,4,12],[25,26,25,35],[79,80,72,80],
+    [12,21,4,13],[35,43,25,16],[63,72,80,70]].slice(0,stage*3);
+  const roads=board.links.map(l=>shifted.some(([a,b])=>l.a===a&&l.b===b)?{...l,buried:true}:l);
+  for(const [,,a,b] of shifted)roads.push({a,b,type:'rota-normal',gate:'sem-bloqueio',drift:true});
+  if(night)roads.push(...board.crossings);
+  return phase===5?roads.map(l=>l.buried?{...l,buried:false,ghost:true}:l):roads;
+}
+function sertao(){
+  const houses=[],links=[],crossings=[],wells={};
+  const kinds={S:'santuario',W:'agua',N:'casa-neutra',R:'descanso',C:'acampamento-abandonado',
+    M:'comerciante',B:'batalha-obrigatoria',J:'altar-garrafa-do-saci'};
+  const half='ONBCJMNBO'+'NCWRBOCRN'+'JBOMNCBWR'+'RBCJONJOB'+'SMWB';
+  const layout=half+'J'+[...half].reverse().join('');
+  const springs=['Olho do Umbu','Cacimba do Sol','Poço de Pedra','Poço da Lua','Cacimba do Vento','Olho do Juá'];
+  let seq=3,site=0,well=0;
+  for(let n=0;n<81;n++){
+    const row=Math.floor(n/9),col=n%9,k=layout[n];
+    const id=k==='S'?(col===0?1:2):seq++;
+    const x=64+col*141+Math.round(24*Math.sin(row*2.1+col*.65));
+    const y=59+row*91+Math.round(19*Math.sin(col*1.3+row*.85));
+    if(k==='W'){wells[id]={name:springs[well],permanent:well!==1&&well!==4};well++}
+    const terrain=k==='W'?'agua':k==='S'?'sem-ambiente':(row+col)%5===0?'sombra':(3*row+col)%4===1?'mata-fechada':'sem-ambiente';
+    houses.push({id,x,y,terrain,icon:k==='O'?'retorno-item-'+String(++site).padStart(2,'0'):kinds[k]});
+  }
+  const gates=['planta','vento','fogo','eletrico','agua'];
+  function edge(i,j,gate,ghost=false){
+    const a=houses[i],b=houses[j];
+    const type=ghost?'rota-normal':a.icon==='agua'||b.icon==='agua'?'rota-agua':
+      (i+j)%7===0?'rota-escuridao':(i+j)%5===0?'rota-mata-fechada':'rota-normal';
+    (ghost?crossings:links).push({a:a.id,b:b.id,type,gate:gate?'bloqueio-'+gate:'sem-bloqueio',ghost});
+  }
+  for(let i=0;i<81;i++){
+    const r=Math.floor(i/9),c=i%9;
+    if(c<8)edge(i,i+1);
+    if(r<8&&(c===0||c===8||(r+c)%2===0))edge(i,i+9);
+  }
+  for(const [n,i] of [3,21,31,47,59].entries())edge(i,i+9,gates[n]);
+  for(const i of [10,15,30,40,54,61])edge(i,i+10,null,true);
+  return {id:'sertao',dunes:duneNames,name:'Sertão das Almas',homes:['Poente','Nascente'],wells,links,crossings,houses:houses.sort((a,b)=>a.id-b.id)};
+}
+export function sertaoClock(round){
+  const day=(round-1)%6,night=day%2===1;
+  const stage=Math.floor(day/2);
+  return {round,phase:day,night,stage,season:['Terra molhada','Estiagem','Seca severa'][stage],
+    loss:night||stage===0?0:stage,rain:round>1&&day===0};
+}
+
 export const maps=[
   {id:'mata',name:'Mata dos Encantos',homes:['Sudeste','Noroeste'],houses:seteData.houses,links:seteData.links},
-  lake()
+  lake(),sertao()
 ];
 export const mapFor=id=>maps.find(m=>m.id===id)??maps[0];
 

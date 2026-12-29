@@ -53,7 +53,7 @@ const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const names={santuario:'Santuário','casa-neutra':'Clareira',agua:'Água',sombra:'Escuridão','mata-fechada':'Mata fechada','batalha-obrigatoria':'Batalha selvagem','acampamento-abandonado':'Baú da mata','altar-garrafa-do-saci':'Jarro do Saci',comerciante:'Comerciante',descanso:'Descanso'};
 const terrains={'rota-agua':'Água','rota-normal':'Trilha','rota-mata-fechada':'Mata fechada','rota-escuridao':'Escuridão'};
 const terrainMap=()=>mapFor(state?.mapId);
-const house=i=>terrainMap().houses.find(h=>h.id===i),place=i=>state?.lake&&docks[i]?'Porto '+portNames[i]:names[house(i).icon]||'Ponto '+Number(house(i).icon.slice(-2));
+const house=i=>terrainMap().houses.find(h=>h.id===i),place=i=>terrainMap().dunes?.[i]?(state.desert?.city===i?'Cidade Soterrada':'Dunas '+(i===25||i===35?'dos ':'do ')+terrainMap().dunes[i]):terrainMap().wells?.[i]?.name||(state?.desert&&house(i).icon==='casa-neutra'?'Caatinga':state?.lake&&docks[i]?'Porto '+portNames[i]:names[house(i).icon]||'Ponto '+Number(house(i).icon.slice(-2)));
 const stats=u=>`${C[u.id].el} · ⚔ ${C[u.id].stats[0]} &nbsp; ♥ ${u.hp} &nbsp; ◇ ${C[u.id].stats[2]}`;
 const act=(action,label,data={},disabled=false,cls='')=>`<button class="${cls}" data-do="${action}" data-info="${esc(JSON.stringify(data))}" ${disabled?'disabled':''}>${label}</button>`;
 let state,token,board,loading=false,focused,tab='hand',busy=false,msgTimer,prev='',polling=false,revision=0;
@@ -236,26 +236,26 @@ function boardChoices(s,owner){
       m.houses.map(h=>'<circle cx="'+h.x+'" cy="'+h.y+'" r="'+(h.id<=2?38:17)+'" fill="'+(h.id<=2?'#ffdc8d':'#a6e9d3')+'"/>').join('')+'</svg>';
     const selected=m.id===mapFor(s.mapId).id;
     return '<button data-board="'+m.id+'" aria-pressed="'+selected+'" '+(!owner||selected?'disabled':'')+'>'+mini+'<span><b>'+m.name+(selected?' ✓':'')+'</b>'+
-      (m.id==='lua'?'Cheia e vazante · canoas, buscas nas margens e atalhos.':'Mapa original · trilhas pela floresta entre dois santuários.')+'</span></button>';
+      (m.id==='sertao'?'Expansão I · Dia e noite, fontes, seca e caravana.':m.id==='lua'?'Cheia e vazante · canoas, buscas nas margens e atalhos.':'Mapa original · trilhas pela floresta entre dois santuários.')+'</span></button>';
   }).join('')+'<p>'+(owner?'Sua escolha vale para toda a sala.':'O anfitrião escolhe o mapa.')+'</p>'+
     '<button class="worldToggle" data-events aria-pressed="'+s.events+'" '+(!owner?'disabled':'')+'>✦ Eventos da jornada · '+(s.events?'Ligados':'Desligados')+'</button>'+
-    '<p>A cada três rodadas, uma carta muda as regras por uma rodada. Cada mapa tem 24 eventos.</p>'+
+    (s.mapId==='sertao'?'<p>30 eventos, sendo 12 exclusivos. A partir da segunda rodada, sai um a cada rodada.</p>':'<p>A cada três rodadas, uma carta muda as regras por uma rodada. Cada mapa tem 24 eventos.</p>')+
     '<button class="worldToggle" data-quests aria-pressed="'+s.quests+'" '+(!owner?'disabled':'')+'>◇ Missões secretas · '+(s.quests?'Ligadas':'Desligadas')+'</button>'+
     (s.quests?'<p>Cada pessoa escolhe uma missão privada. Conclua a sua para ganhar 2 de evolução.</p>':'')+'</section>';
 }
 const evolutionPrice=id=>Math.max(1,+C[id].up[1]-Number(state.world?.id==='noite'));
 function eventButton(s){
   if(!s.events||s.phase!=='expedition')return '';
-  const label=s.world?s.world.name:'Evento · R'+(s.round+3-s.round%3);
+  const label=s.world?s.world.name:'Evento · R'+(s.desert?s.round+1:s.round+3-s.round%3);
   return '<button data-weather class="'+(s.world?'liveEvent':'')+'" aria-haspopup="dialog" title="Ver evento e histórico">✦ '+label+'</button>';
 }
 function eventDetails(){
   const {world,round,history}=state;
-  const next=round+3-round%3;
+  const next=state.desert?round+1:round+3-round%3;
   show('<article class="eventBook"><small>EVENTOS DA JORNADA · RODADA '+round+'</small>'+
     (world?'<h2>'+world.name+'</h2>'+image('c'+world.art)+'<p>'+world.rule+'</p><b>Até o fim da rodada '+round+'.</b>':
       '<h2>Intervalo entre eventos</h2><p>Nenhuma regra temporária nesta rodada.</p>')+
-    '<p>Próximo sorteio na rodada <b>'+next+'</b>. A carta vale por um turno de cada viajante. São 18 eventos comuns e 6 exclusivos deste mapa, sem repetição até esgotar a pilha.</p>'+
+    '<p>Próximo sorteio na rodada <b>'+next+'</b>. A carta vale por um turno de cada viajante. São 18 eventos comuns e '+(state.desert?12:6)+' exclusivos deste mapa, sem repetição até esgotar a pilha.</p>'+
     '<h3>Últimos eventos</h3>'+(history.length?history.map(c=>'<details><summary>Rodada '+c.round+' · '+c.name+'</summary><p>'+c.rule+'</p></details>').join(''):'<p>O primeiro evento ainda não saiu.</p>')+'</article>');
 }
 function announceEvent(s){
@@ -277,6 +277,42 @@ function showEvolution({from,to,who:id,cost}){
     '<h2>'+old.name+' → '+next.name+'</h2><div class="shiftStats">'+['Poder','Resistência','Esquiva'].map((stat,i)=>
       '<span>'+stat+'<b>'+old.stats[i]+' → '+next.stats[i]+'</b></span>').join('')+'</div>';
   document.body.append(el);setTimeout(()=>el.remove(),3400);
+}
+function waterOptions(p,off=false){
+  const x=state.desert;
+  if(!x)return '';
+  const here=x.springs.includes(p.pos)||house(p.pos).icon==='santuario';
+  return (here?act('refill',x.filled?'Cantil já abastecido':x.flask===4?'Cantil cheio':p.pc<x.refill?'Encher cantil · falta 1 de Compra':'Encher cantil · '+(x.refill?'1 de Compra':'grátis'),{},off||x.filled||x.flask===4||p.pc<x.refill,'gold'):'')+
+    (x.caravan===p.pos?act('barter',x.traded?'Troca já feita':x.flask<2?'Caravana · requer 2 águas':'Caravana · 2 águas por '+x.exchange+' PE',{},off||x.traded||x.flask<2,'gold'):'');
+}
+function duneGuide(){
+  const x=state.desert;
+  show('<article class="dryGuide"><div><small>RODADA '+x.round+' · '+x.season+'</small><h2>Dunas Errantes</h2></div>'+
+    '<p>Na estiagem, três caminhos mudam. Na seca severa, outros três mudam e entrar nas dunas custa +1 passo. O × marca areia soterrada. Na Noite das Almas, as passagens fechadas reabrem até a chuva.</p>'+
+    '<div class="dryPlaces">'+Object.keys(terrainMap().dunes).map(Number).map(i=>'<button data-spot="'+i+'">'+place(i)+' · '+(mine().pos===i?'Aqui':state.travel[i]?stepCount(state.travel[i].cost):'Sem rota')+'</button>').join('')+'</div>'+
+    '<h3>Escavar · 1 vez por turno</h3><p>1–2 · perca 1 passo<br>3–4 · ossos sem valor<br>5–6 · +2 ouro<br>7–8 · +2 águas<br>9–10 · +1 evolução<br>11 · recompensa de baú<br>12 · recompensa de jarro</p>'+
+    '<p>Vento atravessa uma rota soterrada por turno. Fogo evita o passo extra da seca. Planta evita a perda de passo. Água encontra +1 água. Elétrico repete automaticamente um resultado de 1 a 4 e mantém o segundo.</p>'+
+    '<h3>Cidade Soterrada</h3>'+image('c97','item')+'<p>Na seca severa, uma duna revela a cidade por duas rodadas. Enfrente o Boi do Areal por 1 de Compra, uma vez por turno. Vento · 6 de Poder, 11 de Resistência, 2 de Esquiva. Não pode ser capturado.</p><p>Quem vencer ganha o Sino do Areal e escava de graça pelo resto da partida. Só há um vencedor por aparição.</p></article>');
+}
+function duneActions(p,off){
+  const x=state.desert;
+  if(!x||!terrainMap().dunes[p.pos])return '';
+  const city=x.city===p.pos;
+  return (city?(x.cityWon?'<p>Sino conquistado por '+esc(x.cityWon)+'.</p>':x.bell?'<p>Você já tem o Sino.</p>':act('city',x.tried?'Já desafiado':'Boi do Areal · 1 ◈',{},off||x.tried||p.pc<1,'gold')):'')+
+    (x.dug?'<p>'+esc(x.dig)+'</p>':act('dig',x.bell?'Escavar · grátis':p.pc?'Escavar · 1 ◈':'Escavar · falta 1 de Compra',{},off||!x.bell&&!p.pc,'gold'))+
+    '<button data-dunes>Dunas · ver regras e D12</button>';
+}
+function desertGuide(){
+  const x=state.desert,p=mine(),wells=terrainMap().wells;
+  const sites=Object.keys(wells).map(Number).sort((a,b)=>(state.travel[a]?.cost??999)-(state.travel[b]?.cost??999));
+  show('<article class="dryGuide"><div><small>EXPANSÃO I · RODADA '+x.round+'</small><h2>Sertão das Almas</h2><b>'+(x.night?'☾ Noite':'☀ Dia')+' · '+x.season+' · Cantil '+x.flask+'/4</b></div>'+
+    '<p>Beber uma vez por turno dá passos extras. Sem água de dia, o primeiro trecho custa +1 passo. Beber a última dose evita a penalidade deste turno.</p>'+
+    act('sip','Beber 1 água · +'+x.boost+' passos',{},!myTurn()||!x.flask||x.drank,'gold')+waterOptions(p,!myTurn())+
+    '<button data-dunes>Dunas Errantes · '+(x.city?'Cidade Soterrada':'Escavação e atalhos')+'</button>'+
+    '<h3>Fontes e caravana</h3><p>As gotas riscadas indicam fontes secas. Encha o cantil uma vez por turno em uma fonte ativa ou santuário por '+x.refill+' de Compra. A caravana troca 2 águas por '+x.exchange+' PE e muda de comerciante a cada rodada.</p>'+
+    '<div class="dryPlaces">'+[...sites,x.caravan].map(i=>'<button data-spot="'+i+'">'+(i===x.caravan?'✦ Caravana':place(i))+' · '+(i!==x.caravan&&!x.springs.includes(i)?'Seca':i===p.pos?'Aqui':state.travel[i]?stepCount(state.travel[i].cost):'Sem rota')+'</button>').join('')+'</div>'+
+    '<h3>Ciclo de seis rodadas</h3><p>Rodadas ímpares são dias. Nas pares, seis atalhos turquesa surgem à noite. A água é descontada quando cada viajante começa o turno.</p>'+
+    '<p>1–2 · Terra molhada. Comece com 3 águas. A chuva enche o cantil a partir do segundo ciclo.<br>3–4 · Estiagem. Perca 1 água na rodada 3.<br>5–6 · Seca severa. Perca 2 na rodada 5. Duas cacimbas fecham até a chuva.</p></article>');
 }
 function tideRules(){
   return '<h2>Lago da Lua</h2><p>A água muda depois que todos jogam uma vez. A primeira rodada começa na cheia. Você pode usar uma ação de porto por turno.</p>'+
@@ -521,7 +557,14 @@ function houseInfo(i,highlighted=false,actionsOnly=false){
   const lines=[],actions=[];
   const action=(label,n)=>actions.push('<div><span>'+label+'</span><b class="'+(n>p.pc?'short':'')+'">'+(n?n+' Compra':'Grátis')+'</b></div>');
   if(local)lines.push('Seu peão está aqui.');
-  if(r?.locked)lines.push('Passagem direta trancada. Exige '+r.gate+'.');
+  if(s.desert&&terrainMap().dunes[i]){
+    const x=s.desert;
+    lines.push(x.phase===5?'Noite das Almas · passagens reabertas.':'Dunas mudam em '+[2,1,2,1,1][x.phase]+' rodada(s).');
+    if(!x.dug)action('Escavar · D12',x.bell?0:1);
+    if(x.city===i&&!x.cityWon&&!x.bell)action('Enfrentar o Boi do Areal',1);
+    if(r?.buried)lines.push(r.locked?'Rota soterrada.':'Vento · travessia especial.');
+  }
+  if(r?.locked&&!r.buried)lines.push('Passagem direta trancada. Exige '+r.gate+'.');
   if(r&&!r.locked)lines.push(terrains[r.type]+' · travessia direta de '+steps(r.cost)+'.');
   if(route.length>1)lines.push(route.length+' travessias'+(highlighted?' pela rota destacada':'')+', com os efeitos atuais.');
   const needed=(trip?.stop??trip)?.needed??cost;
@@ -539,6 +582,12 @@ function houseInfo(i,highlighted=false,actionsOnly=false){
     const upgrades=enabled.filter(u=>C[u.id].next!=null).map(u=>C[u.id].name+' · '+evolutionPrice(C[u.id].next)+' PE');
     action('Evoluir uma criatura',1);
     lines.push(p.evolved?'Você já evoluiu neste turno.':upgrades.length?upgrades.join(' / '):'Exige pontos de evolução e uma criatura apta.');
+  }
+  if(s.desert){
+    const x=s.desert;
+    if(terrainMap().wells[i]&&!x.springs.includes(i))lines.push('Cacimba seca. Aguarde a chuva.');
+    if(x.springs.includes(i)||h.icon==='santuario')action(x.filled?'Já abasteceu neste turno':x.flask===4?'Cantil cheio':'Encher cantil',x.refill);
+    if(i===x.caravan)lines.push('Caravana · troque 2 águas por '+x.exchange+' PE.');
   }
   if(s.lake?.guardian.awake&&approaches.includes(i))action('Desafiar Naiá',2);
   if(s.lake&&docks[i]){
@@ -667,6 +716,8 @@ function locationPanel(compact=false){
     if(compact&&icon==='santuario'&&!p.evolved&&!p.team.some(u=>u.hp&&C[u.id].next!=null))out+='<p>Sem criaturas aptas a evoluir.</p>';
     if(icon==='santuario'&&[27,63].every(k=>p.team.some(u=>u.id===k&&u.hp)))out+=action('fuse','Pastoreio Encantado',0);
   }
+  out+=duneActions(p,!myTurn())+waterOptions(p,!myTurn());
+  if(compact&&s.desert&&terrainMap().wells[i]&&!s.desert.springs.includes(i))out+='<p>Fonte seca. Procure uma fonte ativa ou um santuário.</p>';
   if(icon==='descanso')out+=action('rest','Descansar e encerrar',1,{},p.remaining?'Jogue as cartas da mão':false);
   if(icon==='comerciante')out+=p.shop?'<button data-tab="bag">Ver banca</button>':action('shop','Ver mercadorias',1);
   if(s.piles[i]&&!s.visited.includes(i))out+=action('open',icon==='acampamento-abandonado'?'Abrir baú':'Abrir jarro do Saci',icon==='acampamento-abandonado'?1:2,{to:i});
@@ -796,7 +847,7 @@ function combat(){
   else if(f.step==='tier')controls='<p>Você escolhe a forma da selvagem.</p>'+[1,2,3].slice(0,state.evolutions>=4?3:2).map(i=>choose(i,'Forma '+i)).join('');
   else if(f.step==='continue')controls=p.team.map((t,i)=>t.hp?choose(i,'Continuar com '+C[t.id].name):'').join('')+choose('stop','Encerrar luta');
   else if(f.step==='steal')controls=choose('yes','Roubar encanto · 1 ◈')+choose('no','Deixar com o rival');
-  if(v)return arenaPanel([arenaUnit({...u,name:a.name},a),arenaUnit({...v,name:f.guardian?'Guardiã ancestral':b?.name||'Selvagem'},b)],(f.guardian?'LAGO DA LUA':b?'DUELO':'ENCONTRO SELVAGEM')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
+  if(v)return arenaPanel([arenaUnit({...u,name:a.name},a),arenaUnit({...v,name:f.guardian?'Guardiã ancestral':b?.name||'Selvagem'},b)],(v.id===97?'CIDADE SOTERRADA':f.guardian?'LAGO DA LUA':b?'DUELO':'ENCONTRO SELVAGEM')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
   return `<section class="arena"><small>${b?'DUELO':'ENCONTRO SELVAGEM'} · TROCA ${f.n}</small>
   <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
 }
@@ -910,7 +961,7 @@ function waypointPanel(s,p,compact=false){
   const info=plan?stepCount(plan.cost)+' '+esc(next)+' · Saldo de '+stepCount(p.mv):'A próxima passagem está bloqueada.';
   const notice=action||rivals.length&&!p.shop?(action==='open'?s.piles[p.pos]+' recompensa(s) disponíveis. ':'')+'Você tem '+p.pc+' de Compra.':
     p.shop?'Sua banca · '+p.gold+' de ouro':esc(s.log[0]||'');
-  const interaction=action==='lake'?portActions(p,false):action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'';
+  const interaction=action==='refill'?waterOptions(p):action==='lake'?portActions(p,false):action?act(action,label+' · '+cost+' de Compra',action==='open'?{to:p.pos}:{},p.pc<cost,'gold'):'';
   if(compact)return interaction+rivals.map(q=>act('challenge','Desafiar '+esc(q.name)+' · 1 ◈',{target:q.id},p.pc<1)).join('')+
     act('route-next','Continuar rota',{},disabled)+act('route-stop','Parar aqui');
   const stocks=p.shop?'<div class="cards">'+(p.shop.map(k=>card(k,'shop')).join('')||'<p>Banca esgotada.</p>')+'</div>':'';
@@ -941,6 +992,8 @@ let planning=false;
 function roadKind(id){
   const p=mine(),icon=house(id).icon;
   if(icon==='batalha-obrigatoria')return 'fight';
+  if(terrainMap().dunes?.[id])return 'action';
+  if(state.desert?.springs.includes(id))return 'action';
   if(state.lake?.guardian.awake&&approaches.includes(id))return 'action';
   if((state.lake&&docks[id]&&!state.lake.used&&(!state.lake.low||!state.lake.searched.includes(id)))||['santuario','descanso','comerciante'].includes(icon)||
     (state.piles[id]&&!state.visited.includes(id))||state.drops[id]?.length||
@@ -1016,7 +1069,15 @@ function game(){
   }
   const sky=$('#atmosphere');
   sky.dataset.theme=s.world&&!s.fight&&!playback&&!final?s.world.theme:'';
-  $('#tide').hidden=!s.lake;
+  $('#tide').hidden=!s.lake&&!s.desert;
+  if(s.desert){
+    const x=s.desert;
+    if(x.city&&!x.cityWon)$('#tide').setAttribute('aria-label','Cidade Soterrada aberta · clima e fontes');
+    else $('#tide').removeAttribute('aria-label');
+    $('#table').dataset.sert=x.night?'night':'day';
+    $('#tide').textContent=(x.night?'☾ ':'☀ ')+(x.city&&!x.cityWon?'Cidade aberta':x.season)+' · '+x.flask+'/4 💧';
+    $('#tide').title='Cantil, fontes e caravana · Rodada '+x.round;
+  }else delete $('#table').dataset.sert;
   if(s.lake){
     $('#table').dataset.lunar=s.lake.low?'low':'high';
     $('#tide').textContent=(s.lake.low?'✦ Vazante':'⚓ Cheia')+' · Rodada '+s.lake.round;
@@ -1067,7 +1128,7 @@ function game(){
     <button data-tab="offer">Ver ofertas · ${s.stock}</button>${houseMenu(s,p)}`;
   $('#piles').innerHTML=`<button data-book="${s.seats.indexOf(p)}" data-page="draw">Baralho <b>${p.deck}</b></button>
     <button data-book="${s.seats.indexOf(p)}" data-page="discard">Descarte <b>${p.discard}</b></button>`;
-  $('#finish').innerHTML=`<button data-here>${s.lake&&docks[p.pos]?'⚓ Porto':'Minha casa'}</button>
+  $('#finish').innerHTML=`<button data-here>${s.desert&&terrainMap().wells[p.pos]?'Fonte':s.lake&&docks[p.pos]?'⚓ Porto':'Minha casa'}</button>
     ${turn&&s.options.length?'<button data-powers>Habilidades · '+s.options.length+'</button>':''}
     ${turn&&p.remaining===1&&[32,88].includes(p.team[0].id)?act('hold','Guardar '+cards[p.hand[0]][0]+' e encerrar'):''}
     ${turn?activeOffers(p):''}
@@ -1123,7 +1184,8 @@ document.addEventListener('click',async e=>{
   if('weather'in d)return eventDetails();
   if(d.board)return send('map',{mapId:d.board});
   if('naia'in d)return moonPanel();
-  if('tide'in d)return show(tideRules());
+  if('dunes'in d)return duneGuide();
+  if('tide'in d)return state.desert?desertGuide():show(tideRules());
   if(d.do)send(d.do,JSON.parse(d.info));
   if('change'in d){changing=true;lobby();}
   for(const attr of ['pawn','home','starter'])if(attr in d){pick[attr]=+d[attr];lobby();}
@@ -1150,7 +1212,7 @@ document.addEventListener('click',async e=>{
     show('<button class="routeBack" data-trails="'+d.group+'">‹ Destinos</button>'+locationPanel());
     modal.querySelector('[data-trails]').focus();
   }
-  if('legend'in d)show((state.lake?tideRules():'')+'<h2>Trilhas e casas</h2><p>Toque no seu peão ou em Rotas para ver as casas ao alcance. Os números indicam o custo total em passos. Verde indica passagem livre, amarelo indica interação e vermelho indica batalha obrigatória. Um asterisco indica voo ou Linha de Terra. Confira as paradas e os custos de Compra antes de confirmar.</p><p>Use a roda do mouse ou dois dedos para aproximar a área que você quer explorar. Arraste o cenário para olhar em volta. Toque em Meu peão para voltar.</p><p>As setas mostram o sentido da rota. O losango dourado com interrogação marca um encanto oculto.</p><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>Nas casas vizinhas, o custo já considera as habilidades da sua equipe.</p>');
+  if('legend'in d)show((state.desert?'<button data-tide>Sertão · Água e clima</button><p>Gota azul · fonte ativa. Gota riscada · cacimba seca. Traços turquesa · passagens noturnas.</p>':'')+(state.lake?tideRules():'')+'<h2>Trilhas e casas</h2><p>Toque no seu peão ou em Rotas para ver as casas ao alcance. Os números indicam o custo total em passos. Verde indica passagem livre, amarelo indica interação e vermelho indica batalha obrigatória. Um asterisco indica voo ou Linha de Terra. Confira as paradas e os custos de Compra antes de confirmar.</p><p>Use a roda do mouse ou dois dedos para aproximar a área que você quer explorar. Arraste o cenário para olhar em volta. Toque em Meu peão para voltar.</p><p>As setas mostram o sentido da rota. O losango dourado com interrogação marca um encanto oculto.</p><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>Nas casas vizinhas, o custo já considera as habilidades da sua equipe.</p>');
   if('visitors'in d)show('<section class="rail">'+travelers(state,true)+travelers(state)+'</section>');
   if('here'in d){
     focused=mine().pos;board?.control('focus');game();

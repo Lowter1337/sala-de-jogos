@@ -35,9 +35,23 @@ const lake=[
   ['igarape','Banho de igarapé',12,'Se começar em água ou num porto, cure 3 de vida de cada criatura de pé.','rain'],
   ['remo','Remada ao luar',45,'Usar a ação de um porto concede também 2 passos.','mist']
 ];
-export const deckFor=map=>[...common,...(map==='lua'?lake:forest)];
+const sertao=[
+  ['garoa','Chuva de São José',92,'Ao começar o turno, receba 2 águas. Até as cacimbas secas voltam a correr.','rain'],
+  ['couro','Gibão de couro',54,'A sede não aumenta o custo do primeiro trecho. Ganhe 1 de Preparo.','gold'],
+  ['romaria','Romaria das lanternas',67,'Ganhe 2 passos se começar no santuário ou 1 passo nos outros locais.','star'],
+  ['barro','Barro de cacimba',49,'Ao encher o cantil, cure 2 de vida de cada criatura de pé.','rain'],
+  ['canga','Caravana dos tropeiros',27,'A caravana concede 2 pontos de evolução em vez de 1.','gold'],
+  ['redemoinho','Poeira vermelha',85,'A primeira travessia por trilha normal custa +1 passo se for seu primeiro movimento.','ember'],
+  ['sombra','Sombra do juazeiro',43,'Encher o cantil é grátis. A água continua limitada a 4.','leaf'],
+  ['repente','Desafio de repentistas',90,'O primeiro item comprado no comerciante rende 2 de Compra.','gold'],
+  ['vigilia','Vigília das almas',39,'Comece com 2 de Preparo à noite ou 1 durante o dia.','mist'],
+  ['umbuzeiro','Frutos do umbuzeiro',40,'Ganhe 1 água e cure 1 de vida da líder de pé no início do turno.','leaf'],
+  ['lampiao','Lampião de estrada',38,'A escuridão não cobra o passo de terreno. Receba 1 de Compra.','ember'],
+  ['bento','Bênção dos vaqueiros',18,'Beber do cantil concede 3 passos em vez de 2.','star']
+];
+export const deckFor=map=>[...common,...(map==='sertao'?sertao:map==='lua'?lake:forest)];
 export function nextEvent(g,round,shuffle){
-  if(!g.events||round%3)return null;
+  if(!g.events||(g.mapId==='sertao'?round<2:round%3))return null;
   const pool=deckFor(g.mapId);
   if(!g.eventDeck?.length){
     g.eventDeck=shuffle(pool.map(([id])=>id));
@@ -49,9 +63,15 @@ export function nextEvent(g,round,shuffle){
   g.history=[card,...(g.history||[]).slice(0,5)];
   return card;
 }
-export function openingEvent(q,id,{heal,coins,port,wet,water,sanctuary,low}){
+export function openingEvent(q,id,{heal,coins,port,wet,water,sanctuary,low,night}){
   const [lead,...reserves]=q.team;
   switch(id){
+    case 'garoa':q.flask=Math.min(4,q.flask+2);break;
+    case 'couro':q.prep++;break;
+    case 'romaria':q.mv+=sanctuary?2:1;break;
+    case 'vigilia':q.prep+=night?2:1;break;
+    case 'umbuzeiro':q.flask=Math.min(4,q.flask+1);heal(q,lead,1);break;
+    case 'lampiao':q.pc++;break;
     case 'vento':q.mv+=2;break;
     case 'festa':q.pc+=2;break;
     case 'canto':heal(q,lead,2);break;

@@ -161,7 +161,8 @@ export const realms=[
  {key:'mata-fechada',title:'Mata fechada',sub:'Folhas e fachos de sol entre as ruínas',sun:0xffefad,sky:0xd6ffdb,glow:0x98ff88,stone:0x163f34,trim:0xc6ed72},
  {key:'agua',title:'Água',sub:'Cachoeiras, névoa e ondas no rio',sun:0xfff6e7,sky:0xc5efff,glow:0x5cdeff,stone:0x0d3954,trim:0x90f8ff},
  {key:'sombra',title:'Escuridão',sub:'Brumas e luzes errantes sob a lua',sun:0xe3d0ff,sky:0xae9bff,glow:0xcf88ff,stone:0x241438,trim:0xddadff},
- {key:'lunar',title:'Santuário de Naiá',sun:0xd7daff,sky:0xe8dcff,glow:0x7ed7ff,stone:0x142743,trim:0xe2bcff}
+ {key:'lunar',title:'Santuário de Naiá',sun:0xd7daff,sky:0xe8dcff,glow:0x7ed7ff,stone:0x142743,trim:0xe2bcff},
+ {key:'areal',title:'Dunas Errantes',sun:0xffce94,sky:0xffdfc5,glow:0xffcb76,stone:0x753617,trim:0x5cffff}
 ];
 function terrainIndex(house,houses=D.houses){
  const node=houses.find(h=>h.id===house);
@@ -172,8 +173,12 @@ let refresh;
 const backdrop=new T.TextureLoader().load('/sete/biomas.png',()=>refresh?.());
 backdrop.colorSpace=T.SRGBColorSpace;
 backdrop.generateMipmaps=false;backdrop.minFilter=T.LinearFilter;
-let lunar;
+let lunar,areal;
 function scenery(scene,k){
+ if(k===5&&!areal){
+   areal=new T.TextureLoader().load('/sete/cidade.webp',()=>refresh?.());
+   areal.colorSpace=T.SRGBColorSpace;
+ }
  if(k===4&&!lunar){
    lunar=new T.TextureLoader().load('/sete/lago-lunar.webp',()=>refresh?.());
    lunar.colorSpace=T.SRGBColorSpace;
@@ -185,12 +190,12 @@ function scenery(scene,k){
  const rim=new T.DirectionalLight(spec.glow,3.3);rim.position.set(-2,3,-5);scene.add(rim);
  const time={value:0},pulse={value:0};
  const view=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-  uniforms:{time,pulse,atlas:{value:k===4?lunar:backdrop},kind:{value:k},tint:{value:new T.Color(spec.glow)}},
+  uniforms:{time,pulse,atlas:{value:k===5?areal:k===4?lunar:backdrop},kind:{value:k},tint:{value:new T.Color(spec.glow)}},
   vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,.9999,1.);}`,
   fragmentShader:`varying vec2 v;uniform float time,kind,pulse;uniform sampler2D atlas;uniform vec3 tint;
   void main(){
    vec2 uv=v;float t=time;
-   float water=step(1.5,kind)*(1.-smoothstep(.29,.41,v.y));
+   float water=(1.-step(4.5,kind))*step(1.5,kind)*(1.-smoothstep(.29,.41,v.y));
    float swell=sin(v.y*126.+t*2.+sin(v.x*23.-t))+sin(163.*v.y-t*1.4+v.x*9.);
    uv.y+=swell*.003*water;
    vec3 c=texture2D(atlas,kind>3.5?uv:vec2(uv.x,(3.-kind+.005+.99*uv.y)*.25)).rgb;
@@ -214,10 +219,10 @@ function scenery(scene,k){
   depthWrite:false,depthTest:false
  }));
  view.frustumCulled=false;view.renderOrder=-100;scene.add(view);
- const n=[42,32,79,66,96][k];
+ const n=[42,32,79,66,96,75][k];
  const inst=new T.InstancedMesh(k<2?new T.SphereGeometry(1,8,5):new T.IcosahedronGeometry(1,1),new T.MeshBasicMaterial({transparent:true,opacity:.88,depthWrite:false}),n);
  const d=new T.Object3D();inst.frustumCulled=false;scene.add(inst);
- for(let j=0;j<n;j++)inst.setColorAt(j,new T.Color([[0xff5d88,0xffb7c3,0xffd383],[0x7eae24,0xc1d961,0x36783a],[0xddffff,0x6be9ff,0x9acffe],[0x79fcff,0xd4aeff,0x94a2ff],[0xffe988,0xe7b2ff,0x98edff]][k][j%3]));
+ for(let j=0;j<n;j++)inst.setColorAt(j,new T.Color([[0xff5d88,0xffb7c3,0xffd383],[0x7eae24,0xc1d961,0x36783a],[0xddffff,0x6be9ff,0x9acffe],[0x79fcff,0xd4aeff,0x94a2ff],[0xffe988,0xe7b2ff,0x98edff],[0xffce77,0xffeac6,0x87ffff]][k][j%3]));
  const waves=[];
  for(const x of [-3.13,3.13]){
   for(let j=0;j<3;j++){
@@ -344,7 +349,7 @@ export function closeArena(){
 export function arena(box,units,e,done,getAudio,house,houses){
   if(!box){if(scene)closeArena();return}
   const quiet=document.body.classList.contains('still');
-  const guardian=units[1].id===NAIA,cards=guardian||localStorage.getItem('sete-duel')!=='figure',k=guardian?4:terrainIndex(house,houses);
+  const guardian=units[1].id===NAIA,city=units[1].id===97,cards=guardian||city||localStorage.getItem('sete-duel')!=='figure',k=city?5:guardian?4:terrainIndex(house,houses);
   const panel=box.closest('.combat');
   if(panel){
     const label=panel.querySelector('[data-biome]');
@@ -358,7 +363,7 @@ export function arena(box,units,e,done,getAudio,house,houses){
   if(!renderer){
     const cv=document.createElement('canvas'),context=cv.getContext('webgl2',{antialias:true});
     if(!context){
-      box.classList.add('flatDuel');if(guardian)box.style.background='url(/sete/lago-lunar.webp) center/cover';else box.style.backgroundPosition='center '+(k*100/3)+'%';
+      box.classList.add('flatDuel');if(city)box.style.background='url(/sete/cidade.webp) center/cover';else if(guardian)box.style.background='url(/sete/lago-lunar.webp) center/cover';else box.style.backgroundPosition='center '+(k*100/3)+'%';
       for(const [i,u] of units.entries()){const img=new Image();img.dataset.battle=i;img.src='/sete/c'+u.id+'.webp';img.alt=C[u.id].name;box.append(img)}
       if(e){
         box.parentElement.querySelector('.blow').textContent=e.rolls.map(r=>rollText(r,e)).join(' · ')+' · '+outcome(e);

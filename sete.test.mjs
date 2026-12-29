@@ -1348,3 +1348,93 @@ test('Missões · baús distintos, pagamento único e privacidade do diário pú
   assert.ok(state().mission.done);assert.equal(state().mission.count,3);
   assert.ok(!state().log.join(' ').includes('Trilha do tesouro'));
 });
+
+test('Sertão · sem rotas duplicadas e todas as casas acessíveis sem chaves',()=>{
+  const m=maps.find(x=>x.id==='sertao'),seen=new Set([1]),edges=new Set();
+  for(const {a,b} of [...m.links,...m.crossings]){
+    const k=[a,b].sort().join(':');
+    assert.ok(!edges.has(k),k);edges.add(k);
+  }
+  for(const i of seen)for(const {a,b,gate} of m.links)if(gate==='sem-bloqueio'&&(a===i||b===i))seen.add(a===i?b:a);
+  assert.equal(seen.size,81);
+  assert.equal(m.crossings.length,6);
+  const g={events:true,mapId:'sertao',eventDeck:[]};
+  assert.equal(nextEvent(g,1,x=>x),null);
+  assert.equal(new Set(Array.from({length:30},(_,i)=>nextEvent(g,i+2,x=>x).id)).size,30);
+});
+test('Sertão · seca, noite e chuva com 2 a 4 pessoas',()=>{
+  for(const n of [2,3,4]){
+    const t=start(n,'sertao');
+    for(let i=0;i<7;i++){
+      const x=t.state().desert;
+      assert.equal(x.night,!!(i%2));
+      assert.equal(x.flask,[3,3,2,2,0,0,4][i]);
+      assert.equal(x.springs.length,i===4||i===5?4:6);
+      for(let j=0;j<n;j++)advanceMoon(t);
+    }
+  }
+});
+test('Sertão · custo de reabastecer e limites do cantil e da caravana',()=>{
+  const t=start(4,'sertao'),p=t.current(),x=t.state().desert;
+  p.pc=1;p.pos=x.springs[0];p.mv=0;
+  t.play('refill');assert.equal(p.pc,0);assert.equal(p.flask,4);
+  t.play('sip');assert.equal(p.mv,2);assert.equal(p.flask,3);
+  p.pc=1;assert.throws(()=>t.play('sip'));assert.throws(()=>t.play('refill'));
+  assert.throws(()=>t.play('barter'));p.pos=x.caravan;t.play('barter');
+  assert.equal(p.flask,1);assert.equal(p.pe,1);
+  p.flask=3;assert.throws(()=>t.play('barter'));
+  const original=start(2,'mata');
+  assert.throws(()=>original.play('refill'));
+});
+
+import {duneRoads} from './public/sete/mapas.mjs';
+test('Dunas · todas as 81 casas continuam acessíveis em cada fase, sem usar Vento ou chaves',()=>{
+  const map=maps.find(m=>m.id==='sertao');
+  for(let phase=0;phase<6;phase++){
+    const roads=duneRoads(map,phase),seen=new Set([1]);
+    assert.equal(roads.filter(r=>r.buried).length,[0,0,3,3,6,0][phase]);
+    assert.equal(new Set(roads.map(r=>[r.a,r.b].sort().join())).size,roads.length);
+    for(const i of seen)for(const {a,b,gate,buried} of roads)if(!buried&&gate==='sem-bloqueio'&&(a===i||b===i))seen.add(i===a?b:a);
+    assert.equal(seen.size,81);
+  }
+});
+test('Dunas · os doze resultados não gastam as pilhas de baús e jarros',()=>{
+  for(let n=1;n<=12;n++){
+    const {room,g,current,play,state}=start(2,'sertao'),p=current();
+    p.pc=1;p.mv=2;p.flask=0;p.team=[{id:7,hp:4}];
+    assert.throws(()=>play('dig'));
+    p.pos=25;
+    const loot=JSON.stringify(g.loot);
+    seteAct(room,room.players.find(q=>q.id===p.id),{action:'dig',serial:g.serial,turn:g.turn},
+      {randomInt:m=>m===12?n-1:0,requireGame:assert.ok});
+    assert.equal(p.pc,0);assert.equal(JSON.stringify(g.loot),loot);
+    assert.equal(p.mv,n<=2?1:2);
+    assert.equal(p.flask,n===7||n===8?3:0);
+    assert.equal(p.pe,n===9||n===10?1:0);
+    assert.equal(p.gold,n===5||n===6||n===11?2:n===12?6:0);
+    assert.ok(state().desert.dug);
+    p.pc=4;p.pos=35;assert.throws(()=>play('dig'));
+  }
+});
+test('Dunas · travessia de Vento limitada e reabertura na Noite das Almas',()=>{
+  const {g,current,state,play}=start(2,'sertao'),p=current();g.turn=9;
+  p.pos=25;p.mv=10;p.team=[{id:7,hp:5}];const edge=()=>state().paths.find(r=>r.to===26);
+  assert.equal(edge().locked,true);assert.throws(()=>play('walk',{to:26}));
+  p.team=[{id:D.creatures.findIndex(c=>c.el==='Vento'),hp:5}];
+  assert.equal(edge().locked,false);play('walk',{to:26});assert.equal(p.pos,26);
+  assert.equal(state().paths.find(r=>r.to===25).locked,true);
+  g.turn=11;assert.equal(state().paths.find(r=>r.to===25).locked,false);
+});
+test('Dunas · cidade sorteada na seca, guardião exclusivo, Sino e chuva',()=>{
+  const t=start(2,'sertao'),{g,state,play,current}=t;
+  g.turn=8;advanceMoon(t);
+  const p=current();assert.ok(maps[2].dunes[g.city]);
+  p.pos=g.city;p.pc=1;p.team=[{id:6,hp:7}];const before=JSON.stringify(g.spent);
+  play('city');assert.equal(g.fight.wild.id,97);
+  g.fight.wild.hp=1;g.fight.tape=[12,1,1,4,4];
+  play('fight',{choice:'hit'});
+  assert.equal(p.bell,true);assert.ok(!g.fight);assert.equal(JSON.stringify(g.spent),before);
+  p.pc=0;play('dig');assert.equal(state().desert.dug,true);
+  p.pc=4;assert.throws(()=>play('city'));
+  g.turn=12;advanceMoon(t);assert.equal(state().desert.city,undefined);
+});

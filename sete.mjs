@@ -11,17 +11,26 @@ const questPools=[
    ['cards','Memórias do caminho','Compre 5 cartas do baralho de ofertas.',5,42]]
 ];
 const questInfo=([key,name,rule,target,art])=>({key,name,rule,target,art});
-import {NAIA,approaches,fighters as C,roundOf,awaken,awake} from './public/sete/naia.mjs';
+import {NAIA,OX,approaches,fighters as C,roundOf,awaken,awake} from './public/sete/naia.mjs';
 import { seteData } from './public/sete/dados.mjs';
 
 import {battle as battleRound,status,conditions,owns,once,restored,removed,source} from './duelo-sete.mjs';
 import {offers,takeDiscard,price as marketPrice,spendGold} from './ofertas-sete.mjs';
 const terrain=h=>h.terrain==='sem-ambiente'?h.icon:h.terrain;
-import {maps,mapFor,docks,portNames,lowWater} from './public/sete/mapas.mjs';
-function createGame(board,low=false){
+import {maps,mapFor,docks,portNames,lowWater,sertaoClock,duneRoads} from './public/sete/mapas.mjs';
+function createGame(board,low=false,phase=0){
   const {cards,items,pacts}=seteData;
-  const {houses}=board,lake=board.id==='lua';
-  const links=low?[...board.links,...board.crossings]:board.links;
+  const {houses}=board,lake=board.id==='lua',sertao=board.id==='sertao';
+  const merchants=houses.filter(h=>h.icon==='comerciante');
+  function desert(g,p){
+    const clock=sertaoClock(roundOf(g));
+    const dry=clock.stage===2&&g.world?.id!=='garoa';
+    const springs=Object.keys(board.wells).map(Number).filter(i=>!dry||board.wells[i].permanent);
+    return {...clock,city:g.city,cityWon:g.cityWon,bell:!!p.bell,dug:p.digTurn===g.turn,dig:p.digTurn===g.turn?p.digResult:null,tried:p.cityTurn===g.turn,springs,flask:p.flask,drank:p.drinkTurn===g.turn,filled:p.fillTurn===g.turn,
+      caravan:merchants[(clock.round-1)%merchants.length].id,traded:p.barterTurn===g.turn,
+      refill:p.weather==='sombra'?0:1,boost:p.weather==='bento'?3:2,exchange:p.weather==='canga'?2:1};
+  }
+  const links=sertao?duneRoads(board,phase):low?[...board.links,...board.crossings]:board.links;
   const at = Object.fromEntries(houses.map(h => [h.id,h]));
   const elements = ['Fogo','Planta','Elétrico','Água','Vento'];
   const gates = ['fogo','planta','eletrico','agua','vento'];
@@ -50,14 +59,17 @@ function createGame(board,low=false){
   function adj(p,from=p.pos) {
     return links.filter(l=>l.a===from||l.b===from).map(l=>{
       const gate=elements[gates.indexOf(l.gate.slice(9))];
-      const locked=gate && !p.unlocked && !p.team.some(u=>u.hp && (C[u.id].el===gate || (u.id===68 && ['Elétrico','Vento'].includes(gate))));
+      const buried=l.buried&&(C[leader(p).id].el!=='Vento'||p.skills?.windPass);
+      const locked=buried||gate && !p.unlocked && !p.team.some(u=>u.hp && (C[u.id].el===gate || (u.id===68 && ['Elétrico','Vento'].includes(gate))));
       const water=l.type==='rota-agua', forest=l.type==='rota-mata-fechada', id=leader(p).id;
       const free=p.effects?.bridge>0||p.item===2 || p.free || id===26 || (water ? [6,7,8].includes(id)||p.effects?.waterTerrain||p.effects?.igapo : [3,5].includes(id)||[0,1,2].includes(id)&&l.type==='rota-escuridao'||p.effects?.lamp&&l.type==='rota-escuridao');
-      const exempt=p.weather==='chuva'&&water||p.weather==='bruma'&&l.type==='rota-escuridao'||p.weather==='atalho'&&forest;
+      const exempt=p.weather==='chuva'&&water||['bruma','lampiao'].includes(p.weather)&&l.type==='rota-escuridao'||p.weather==='atalho'&&forest;
       const extraTerrain=!exempt&&l.type!=='rota-normal'&&!free;
-      const base=(extraTerrain?(forest&&p.weather==='fogo'?3:2):1)+p.trail+Number(p.item===0&&!water)+(!p.steps&&has(p,'RJ-09')?2:0)+Number(has(p,'RJ-04'));
+      const heat=sertao&&!p.steps?Number(!low&&!p.flask&&!p.skills?.hydrated&&p.weather!=='couro')+Number(p.weather==='redemoinho'&&l.type==='rota-normal'):0;
+      const sand=sertao&&phase>=4&&board.dunes[l.b===from?l.a:l.b]&&!free&&C[id].el!=='Fogo'?1:0;
+      const base=sand+heat+(extraTerrain?(forest&&p.weather==='fogo'?3:2):1)+p.trail+Number(p.item===0&&!water)+(!p.steps&&has(p,'RJ-09')?2:0)+Number(has(p,'RJ-04'));
       const cost=Math.max(1,base-Number(!!(water&&p.river||forest&&p.forest)));
-      return {to:l.a===from?l.b:l.a,type:l.type,gate,locked:!!locked,cost,water,forest,extraTerrain};
+      return {to:l.a===from?l.b:l.a,type:l.type,gate:l.buried?"Vento":gate,buried:l.buried,locked:!!locked,cost,water,forest,extraTerrain};
     });
   }
   function potionSites(g,p){
@@ -88,7 +100,7 @@ function createGame(board,low=false){
     return adj(p).map(r=>{
       const bonus=Number(!p.effects?.returning&&!p.chased&&distances[r.to]<distances[p.pos]);
       const k=leader(p).id,dark=r.type==='rota-escuridao',wet=r.water||dark;
-      const discount=[];
+      const discount=r.buried?['windPass']:[];
       const reduce=key=>{if(r.cost>1){r.cost--;discount.push(key)}};
       if(p.unlocked)r.cost=1;
       if(r.forest&&owns(p,2)&&!p.effects?.forestWalk)reduce('sandals');
@@ -140,6 +152,7 @@ function createGame(board,low=false){
   // as distinct states when comparing paths to the same intersection.
   function interaction(g,p,to){
     const icon=at[to].icon;
+    if(sertao&&board.wells[to]&&p.flask<4&&p.fillTurn!==g.turn&&desert(g,p).springs.includes(to))return 'refill';
     if(lake&&docks[to]&&p.lakeTurn!==g.turn&&(!low||!g.searched.includes(to)))return 'lake';
     if(icon==='comerciante')return 'shop';
     if((icon===camp||icon===jar)&&g.loot[to]?.length&&!p.visited?.includes(to))return 'open';
@@ -191,7 +204,7 @@ function createGame(board,low=false){
     while(queue.length){
       queue.sort((a,b)=>b.cost-a.cost||b.route.length-a.route.length);
       const {unit:u,cost,route,needed,refund,stop}=queue.pop();
-      const key=[u.pos,u.steps>0,!!u.chased,u.waterBonus,u.river,u.forest,u.gallery,u.skills?.pass,
+      const key=[u.pos,u.steps>0,!!u.chased,u.waterBonus,u.river,u.forest,u.gallery,u.skills?.pass,u.skills?.windPass,
         u.effects?.forestWalk,u.effects?.guide,owns(u,1)?u.effects?.firstTerrain:null,u.effects?.mixed,u.effects?.carrier,u.effects?.igapo,u.effects?.bridge,u.effects?.waterTerrain,route.length?null:u.previous].join('/');
       if(seen.has(key))continue;
       seen.add(key);
@@ -395,6 +408,7 @@ function createGame(board,low=false){
         challenged:g.seats.find(q=>q.id===id).challengeTurn===g.turn};
     }
     const f=g.fight,me=g.seats.find(p=>p.id===id);
+    if(sertao)state.desert=desert(g,me);
     if(me.mission){
       const {sites,...mine}=me.mission;
       state.mission=mine;
@@ -543,6 +557,7 @@ function createGame(board,low=false){
         tied=tied.filter((_,i)=>rolls[i]===high);
       }
       for(const q of g.seats){
+        if(sertao)q.flask=3;
         if(room.quests)q.mission={...room.questDraw[q.id].find(t=>t.key===room.questChoice[q.id]),count:0,sites:[]};
         discover(q,leader(q).id,'starter');
       }
@@ -706,6 +721,18 @@ function createGame(board,low=false){
       }
     }
 
+    function grantLoot(n){
+      const qty=[2,1,2,1,2,1,6,3,4,5,3,2][n];
+      switch(n%6){
+        case 0:coins(p,qty);break;
+        case 1:p.pe+=qty;break;
+        case 2:p.mv+=qty;if(n===8)p.free=true;break;
+        case 3:p.pc+=qty;break;
+        case 4:p.team.forEach(u=>heal(p,u,qty));break;
+        case 5:draw(p,qty);break;
+      }
+      return qty;
+    }
     function begin(){
       const q=g.seats[g.index];g.turn++;
       if(g.events&&(g.turn-1)%g.seats.length===0){
@@ -730,10 +757,23 @@ function createGame(board,low=false){
       Object.assign(q,{effects:{},spentGold:0,bought:0,attempts:0,jarOpened:false,wildWins:0,healed:0,recovered:[],skills:{},recent:[],evolved:false,gallery:0,shortcut:null,moon:false,pc:has(q,'RJ-06')?4:0,mv:has(q,'RJ-01')?3:0,prep:0,waterBonus:2,used:false,steps:0,wet:0,
         tax:0,trail:0,changed:false,won:false,free:false,grab:false,unlocked:false,capture:0,forest:0,river:0,paid:false,bottom:false,
         chased:false,tapped:[],visited:[],duels:[],shop:null,def:0,peek:false});
+      if(sertao){
+        const clock=sertaoClock(roundOf(g));
+        if((g.turn-1)%g.seats.length===0){
+          if(clock.phase===4){
+            g.city=Number(Object.keys(board.dunes)[rnd(6)]);delete g.cityWon;
+            log(g,'A Cidade Soterrada surgiu nas Dunas do '+board.dunes[g.city]+'.');
+          }
+          if(clock.rain){delete g.city;delete g.cityWon}
+          log(g,(clock.night?'Anoiteceu · seis caminhos das almas abertos':'Amanheceu · '+clock.season)+(clock.rain?' · chuva encheu todos os cantis':''));
+        }
+        q.flask=clock.rain?4:Math.max(0,q.flask-clock.loss);
+        if(!q.flask&&!clock.night&&q.weather!=='couro'&&!['garoa','umbuzeiro'].includes(q.weather))log(g,q.name+' está sem água. Primeiro trecho +1 passo.');
+      }
       if(lake&&q.tear&&terrain(at[q.pos])==='agua'){
         for(const u of q.team)if(u.hp&&u.hp<maxHP(q,u))u.hp++;
       }
-      if(g.world)openingEvent(q,g.world.id,{heal,coins,port:lake&&!!docks[q.pos],wet:terrain(at[q.pos])==='agua',
+      if(g.world)openingEvent(q,g.world.id,{heal,coins,night:sertao&&sertaoClock(roundOf(g)).night,port:lake&&!!docks[q.pos],wet:terrain(at[q.pos])==='agua',
         water:C[leader(q).id].el==='Água',sanctuary:at[q.pos].icon==='santuario',low:lowWater(g.turn,g.seats.length)});
       if(q.nextCredit){q.pc+=q.nextCredit;delete q.nextCredit}
       if(q.item!=null&&owns(q,60))q.nextDecisions.push({kind:'brooch'});
@@ -860,8 +900,11 @@ function createGame(board,low=false){
       if(extra)p.mv+=extra+Number(living(p,68));
     }
     function spend(n){ok(p.pc>=n,'Falta Poder de Compra. Jogue uma carta ou volte no próximo turno.');p.pc-=n;}
-    function startFight(other,target=p.pos,guardian=false){
+    function startFight(other,target=p.pos,guardian=false,city=false){
       const f=g.fight={target,a:id,b:other?.id,moves:{},flees:{},n:1,step:'fight',who:id,marked:{},rev:{},fixed:{},mirror:{},hurt:false};
+      if(city){
+        f.wild={id:OX,hp:C[OX].stats[1]};f.city=true;prepare(f);return;
+      }
       if(guardian){
         f.guardian={eclipse:g.naia.eclipse,low,exchanges:g.naia.exchanges};
         discover(p,NAIA,'met');f.wild={id:NAIA,hp:g.naia.hp};prepare(f);return;
@@ -880,7 +923,7 @@ function createGame(board,low=false){
         }
       }
       f.who=f.a;
-      if(f.b||f.guardian){bindOffers(f);f.step='fight'}else wildDraw(f);
+      if(f.b||f.guardian||f.city){bindOffers(f);f.step='fight'}else wildDraw(f);
     }
     function bindOffers(f){
       f.persist=once(current,23);
@@ -929,7 +972,7 @@ function createGame(board,low=false){
       delete g.fight;log(g,'Não há selvagens disponíveis.');
     }
     function endFight(f){
-      if(f.wild&&!f.guardian){
+      if(f.wild&&!f.guardian&&!f.city){
 
         if(f.defeated){
           const e=current.effects??{};
@@ -1006,6 +1049,11 @@ function createGame(board,low=false){
       const lost=fallen[0],win=lost===a?other:a;
       if(win===a&&!a.won){a.won=true;a.mv+=2;a.credit=Math.min(5,a.credit+3);log(g,'Primeira vitória · +2 passos e +3 créditos.')}
       if(!lost){
+        if(f.city){
+          a.bell=true;g.cityWon=a.name;
+          log(g,a.name+' venceu o Boi do Areal e ganhou o Sino do Areal. Escavações gratuitas!');
+          endFight(f);return;
+        }
         const text=C[f.wild.id].reward;
         const num=re=>Number(text.match(re)?.[1]??0);
         const gold=num(/(\d+) moeda/i),pe=num(/(\d+) ponto[s]? de evolu/i),mv=num(/(\d+) (?:de )?movimento/i),pc=num(/(\d+) (?:de )?poder de compra/i);
@@ -1294,6 +1342,25 @@ function createGame(board,low=false){
         ok(plan&&p.mv>=plan.needed,'Confira o caminho e os passos disponíveis.');
         delete p.waypoint;travel(route);break;
       }
+      case 'refill':case 'sip':case 'barter':{
+        ok(sertao,'Ação exclusiva do Sertão.');
+        const sky=desert(g,p);
+        if(d.action==='refill'){
+          ok(!sky.filled&&p.flask<4&&(sky.springs.includes(p.pos)||icon==='santuario'),'Encontre uma fonte ativa ou um santuário e reabasteça uma vez por turno.');
+          spend(sky.refill);p.flask=4;p.fillTurn=g.turn;
+          if(p.weather==='barro')for(const u of p.team)heal(p,u,2);
+          log(g,p.name+' encheu o cantil.');
+        }else if(d.action==='sip'){
+          ok(!sky.drank&&p.flask>0,'É preciso água e só se pode beber uma vez por turno.');
+          p.flask--;p.skills.hydrated=true;p.mv+=sky.boost;p.drinkTurn=g.turn;
+          log(g,p.name+' bebeu água e ganhou '+sky.boost+' passos.');
+        }else{
+          ok(!sky.traded&&p.pos===sky.caravan&&p.flask>=2,'Procure a caravana com 2 águas.');
+          p.flask-=2;p.pe+=sky.exchange;p.barterTurn=g.turn;
+          log(g,p.name+' trocou 2 águas por '+sky.exchange+' de evolução.');
+        }
+        break;
+      }
       case 'guardian':{
         ok(lake&&awake(g)&&approaches.includes(p.pos)&&p.challengeTurn!==g.turn&&leader(p).hp,'Desafio indisponível.');
         spend(2);p.challengeTurn=g.turn;
@@ -1377,6 +1444,33 @@ function createGame(board,low=false){
         if(p.effects.learn&&p.prep&&u.hp<maxHP(p,u))p.decision={kind:'learn',target:d.target};
         log(g,p.name+' evoluiu para '+C[next].name+'!');break;
       }
+      case 'city':{
+        ok(sertao&&p.pos===g.city&&phase>=4&&!g.cityWon&&!p.bell&&p.cityTurn!==g.turn,'A entrada da cidade está fechada.');
+        spend(1);p.cityTurn=g.turn;startFight(null,p.pos,false,true);break;
+      }
+      case 'dig':{
+        ok(sertao&&board.dunes[p.pos]&&p.digTurn!==g.turn,'Escave numa duna uma vez por turno.');
+        if(!p.bell)spend(1);
+        p.digTurn=g.turn;
+        const el=C[leader(p).id].el,first=roll(12);
+        const n=el==='Elétrico'&&first<=4?roll(12):first;
+        let found;
+        if(n<=2){
+          const loss=el==='Planta'?0:Math.min(1,p.mv);
+          p.mv-=loss;found='Areia movediça · '+(loss?'−1 passo':'sem perda');
+        }else if(n<=4)found='Ossos esquecidos · nada encontrado';
+        else if(n<=6){coins(p,2);found='Bolsa enterrada · +2 ouro'}
+        else if(n<=8){
+          const water=Math.min(4-p.flask,el==='Água'?3:2);
+          p.flask+=water;found='Água subterrânea · +'+water+' água';
+        }else if(n<=10){p.pe++;found='Fragmento ancestral · +1 evolução'}
+        else{
+          const loot=rnd(6)+(n===12?6:0);
+          grantLoot(loot);found=(n===12?'Jarro':'Baú')+' · '+lootLabel(loot);
+        }
+        p.digResult='D12 · '+(el==='Elétrico'&&first<=4?first+' → ':'')+n+' · '+found;
+        log(g,p.name+' escavou · '+p.digResult);break;
+      }
       case 'open':{
         const pos=d.to,h=at[pos],remote=p.pos!==pos;
         ok(Number.isInteger(pos)&&g.loot[pos]?.length&&!p.visited.includes(pos),'Tesouro vazio ou já visitado.');
@@ -1401,16 +1495,9 @@ function createGame(board,low=false){
           coins(p,k===53&&h.icon===jar?2:1);p.skills.treasure=true;
         }
         if(g.pactAt[pos])p.pendingPact=g.pactAt[pos];
-        const n=g.loot[pos].pop(),qty=[2,1,2,1,2,1,6,3,4,5,3,2][n];
+        const n=g.loot[pos].pop(),qty=grantLoot(n);
         const key=['ouro','evolução','passos','compra','cura','carta'][n%6];
-        switch(n%6){
-          case 0:coins(p,qty);break;
-          case 1:p.pe+=qty;break;
-          case 2:p.mv+=qty;if(n===8)p.free=true;break;
-          case 3:p.pc+=qty;break;
-          case 4:p.team.forEach(u=>heal(p,u,qty));break;
-          case 5:draw(p,qty);break;
-        }
+
         if(h.icon===camp&&living(p,55)&&!p.skills.pro55){p.skills.pro55=true;provision(55,2)}
         else if(living(p,77)&&!p.skills.pro77){p.skills.pro77=true;provision(77,2)}
         log(g,p.name+' abriu '+(h.icon===camp?'um baú':'um jarro')+' · +'+qty+' '+key);break;
@@ -1441,6 +1528,7 @@ function createGame(board,low=false){
         ok(p.gold>=price&&(!potion||d.tonic||p.potions.length<3),'Confira ouro e espaço na mochila.');
         if(d.tonic)consume(p,'P-26');
         if(!p.effects.boughtItem&&once(p,38))p.pc++;
+        if(p.weather==='repente'&&!p.skills.repente){p.pc+=2;p.skills.repente=true}
         stepQuest(p,'shop');p.effects.boughtItem=true;
         (p.visit??={})[potion?'pot':'rel']=true;
         if(p.visit.pot&&p.visit.rel&&once(p,41))coins(p,1);
@@ -1499,9 +1587,11 @@ function createGame(board,low=false){
   return {view,act};
 }
 const games=new Map(maps.map(board=>[board.id,createGame(board)]));
+const desertGames=Array.from({length:6},(_,i)=>createGame(mapFor('sertao'),i%2===1,i));
 const dryLake=createGame(mapFor('lua'),true);
 function gameFor(room){
   const g=room.seven,id=mapFor(g?g.mapId:room.seteMap).id;
+  if(id==='sertao'&&g&&g.turn>0)return desertGames[sertaoClock(roundOf(g)).phase];
   return id==='lua'&&g&&lowWater(g.turn,g.seats.length)?dryLake:games.get(id);
 }
 export const seteView=(room,player)=>gameFor(room).view(room,player);

@@ -987,6 +987,54 @@ body:has(#table[data-lunar]) header :is(button,summary){
  .questCards strong{padding-top:0}
 }
 
+/* Expansão I · Sertão das Almas */
+.atlasChoice [data-board="sertao"]{background:linear-gradient(110deg,#784224,#391e21)}
+.atlasChoice [data-board="sertao"] svg{background:linear-gradient(#2f120777,#180f1399),url(sertao.webp) center/cover}
+.atlasChoice [data-board="sertao"] path{stroke:#ffe8ac}
+body:has([data-sert]){
+  --soil:#331b1a;--clay:#774124;--ink:#fff2d4;--sun:#ffd090;--seam:#d39552;--shade:#29100ac9;
+  background:linear-gradient(#240e0dc9,#230d0fdc),url(sertao.webp) center/cover fixed
+}
+body:has([data-sert=night]){
+  --soil:#11182f;--clay:#31325e;--ink:#e8f4ff;--sun:#a3e5ff;--seam:#897fb8;--shade:#08152dda;
+  background:linear-gradient(#120d31c9,#0a1329eb),url(sertao.webp) center/cover fixed
+}
+body:has([data-sert]) header{
+  background:linear-gradient(105deg,var(--soil),var(--clay),var(--soil));border-color:var(--seam)
+}
+@media(min-width:1210px){
+ body:has([data-sert]) header>b:after{content:" ✧ Sertão das Almas";font:italic 17px Georgia;color:var(--sun);letter-spacing:0;margin-left:6px}
+}
+#table[data-sert] .surface{
+ background:linear-gradient(var(--shade),var(--shade)),url(sertao.webp) center/cover;
+ border-color:var(--seam);box-shadow:inset 0 0 24px var(--soil),0 0 0 2px var(--soil)
+}
+#table[data-sert] :is(.rail,#piles,#finish),#table[data-sert] #wallet .tokens{
+ background:linear-gradient(145deg,var(--clay),var(--soil) 67%);color:var(--ink);
+ border-color:var(--seam);box-shadow:0 3px 12px #0006,inset 0 0 0 3px var(--soil),inset 0 0 0 4px #ffdc8e45
+}
+#table[data-sert] .rail{background:linear-gradient(175deg,var(--soil),var(--shade)),url(sertao.webp) 75% center/auto 100%}
+#table[data-sert] :is(#bar,.tools,#piles,#crew,#rail,#finish) button:not(.card,.gold,[aria-pressed=true],:disabled),
+body:has([data-sert]) header :is(button,summary),#table[data-sert] .mapRose,#table[data-sert] .player{
+ background:linear-gradient(145deg,var(--clay),var(--soil));border-color:var(--seam);color:var(--ink)
+}
+#table[data-sert] .player.active{box-shadow:inset 4px 0 var(--sun);border-color:var(--sun)}
+#table[data-sert] :is(.turnBadge,.rail h3,#wallet b,#tray .tabs button){color:var(--sun)}
+#table[data-sert] #wallet .tokens span{color:var(--ink)}
+#table[data-sert] #tray .tabs button[aria-pressed=true]{background:var(--clay);border-color:var(--seam)}
+#table[data-sert] #tide:not([hidden]){
+ background:linear-gradient(120deg,var(--soil),var(--clay));border-color:var(--sun);color:var(--ink);box-shadow:0 2px 8px #130824c9
+}
+#table[data-sert] #map .portPin.sand{background:#492611;color:#fff4cc;border-color:#ffd27c}
+#table[data-sert] button:not(:disabled):hover{outline:1px solid var(--sun);outline-offset:-2px}
+.dryGuide>div:first-child{padding:24px 16px 18px;border:1px solid #d79a61;border-radius:14px;background:linear-gradient(105deg,#281413fa,#451c1590),url(sertao.webp) center/cover}
+.dryGuide h2{font:700 clamp(26px,4vw,39px) Georgia;margin:8px 0}
+.dryGuide p{line-height:1.5}
+.dryPlaces{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#modal .dryPlaces button{font-size:13px;padding:6px;margin:0}
+.dryPlaces button:last-child{grid-column:1/-1}
+@media(max-width:480px){#table[data-sert] #tide:not([hidden]){font-size:11px;padding:6px 8px}}
+
 /* Ações da casa do peão, independentes da prévia de rota. */
 #table #rail .rosterCompact{display:none}
 .houseMenu{border-top:1px solid #e4bd7470;margin:6px 0 2px;padding-top:5px}
@@ -1025,3 +1073,4 @@ body:has(#table[data-lunar]) header :is(button,summary){
  #rail .localActions button{min-height:54px;min-width:115px;max-width:100%;flex:1 0 46%;font-size:12px}
  #rail .localActions p{min-width:80px}
 }
+.sandNotice{position:absolute;top:15%;left:50%;transform:translateX(-50%);background:#351606ef;color:#ffe5a2;pointer-events:none;z-index:8;border:1px solid #fbbc67;border-radius:12px;padding:9px 15px;font:700 15px Georgia;text-align:center}

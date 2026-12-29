@@ -4,6 +4,10 @@ import {seteData} from './dados.mjs';
 export const NAIA=96;
 export const approaches=[77,78,79,80];
 export const fighters=[...seteData.creatures];
+export const OX=97;
+fighters[OX]={key:'boi-do-areal',name:'Boi do Areal',el:'Vento',stats:[6,11,2],
+  p:'Sentinela da Cidade Soterrada · não pode ser capturado.',
+  a:'Vitória · receba o Sino do Areal. Sua primeira escavação de cada turno é gratuita.'};
 fighters[NAIA]={
   key:'naia',name:'Naiá',el:'Água',stats:[7,24,3],
   p:'Espelho Lunar · ao esquivar, recupera 1 de vida e devolve 1 de dano. Filha da Lua · +2 Poder na cheia ou +3 Esquiva na vazante.',

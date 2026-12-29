@@ -141,14 +141,14 @@ function batch(scene,n,lit){
   };
 }
 
-export function forest(scene,H,links,ground,lake=false){
+export function forest(scene,H,links,ground,lake=false,dry=false){
   const time={value:0},sites=lake?[[132,126],[237,732],[1131,765],[1028,95],[88,672]]:[[432,523],[815,308],[1104,477],[1181,640],[85,821]];
-  rivers(scene,H,links,time);trees(scene,ground,time,sites,lake);
-  const vista=landscape(scene,ground,lake);
+  if(!dry){rivers(scene,H,links,time);trees(scene,ground,time,sites,lake)}
+  const vista=dry?null:landscape(scene,ground,lake);
   const animals=batch(scene,180,true),{origin,piece}=animals;
   const trail=batch(scene,100,false);
   function wildlife(t){
-    time.value=t;vista(t);
+    time.value=t;if(dry)return;vista(t);
     for(const [i,[x,z]] of sites.entries()){
       const phase=t*.45+i*3;
       for(let j=0;j<2;j++){
