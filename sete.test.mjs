@@ -632,7 +632,7 @@ test('Rota com rivais · escolhe o alvo, resolve o duelo e pode retomar o caminh
   play('fight',{choice:'stop'},b);
   assert.deepEqual(state().waypoint.rivals,[a.id]);
   assert.throws(()=>play('challenge',{target:b.id}));
-  play('route-next');assert.equal(p.pos,2);assert.equal(p.pc,1);
+  play('route-next');assert.equal(p.pos,2);assert.equal(p.pc,3);
 });
 test('Rota com rivais · ignora santuários, trégua, recuperação e desafios já feitos',()=>{
   for(const reason of ['santuario','truce','restoring','repeat','skip']){
@@ -1450,4 +1450,109 @@ test('Mata · o passo inicial renova sem acumular e não afeta os outros mapas',
 });
 test('Mata · o dano de um ataque comum independe do número da troca',()=>{
   for(const n of [1,3,5,7])assert.equal(exchange([7],[7],[12,1,1,1],{n,mata:true}).b.team[0].hp,3);
+});
+
+function rewardDuel(map='mata'){
+  const t=start(2,map),{current,g,play}=t,a=current(),b=g.seats.find(q=>q!==a);
+  a.pos=b.pos=3;a.pc=3;a.won=true;a.team=[{id:7,hp:4}];b.team=[{id:7,hp:1}];
+  const hit=(defender=false)=>{
+    g.fight.tape=defender?[1,12,1,4]:[12,1,1,4];
+    play('fight',{choice:'hit'});play('fight',{choice:'hit'},b);
+  };
+  const challenge=()=>play('challenge',{target:b.id});
+  return {...t,a,b,challenge,hit};
+}
+test('Mata · vários nocautes, apenas um prêmio por duelo, custos de desafio e roubo mantidos',()=>{
+  const {a,b,g,play,state,hit,challenge}=rewardDuel();
+  b.delivered=[1,2];b.item=4;b.team.push({id:7,hp:1});
+  challenge();assert.equal(a.pc,2);hit();
+  assert.equal(a.gold,1);assert.equal(a.pc,2);assert.equal(g.fight.step,'continue');
+  play('fight',{choice:0},b);hit();
+  assert.deepEqual([a.gold,a.pc,a.mv,a.pe],[4,4,2,2]);
+  assert.equal(g.fight.step,'steal');play('fight',{choice:'yes'});
+  assert.equal(a.pc,3);assert.equal(a.item,4);
+  const rival=()=>state().seats.find(q=>q.id===b.id).bounty;
+  assert.ok(rival().taken&&rival().blocked);
+  g.turn+=2;assert.equal(rival().taken,false);
+});
+test('Mata · defensor vitorioso acumula para o próximo turno e protege o derrotado',()=>{
+  const t=rewardDuel(),{a,b,play,hit,challenge,state}=t;
+  a.delivered=[1];a.team=[{id:7,hp:1},{id:7,hp:3}];
+  challenge();hit(true);play('fight',{choice:'stop'});
+  assert.deepEqual(b.banked,{pc:2,mv:1});assert.equal(b.gold,3);
+  assert.equal(state(b).seats.find(q=>q.id===b.id).banked.pc,2);
+  advanceMoon(t);assert.equal(b.pc,2);assert.equal(b.mv,2);assert.equal(b.banked,undefined);
+  assert.throws(()=>play('challenge',{target:a.id}));
+  b.team=[{id:5,hp:5}];const to=state().paths.find(r=>!r.locked&&D.houses.find(h=>h.id===r.to).icon!=='santuario').to;
+  a.pos=to;assert.throws(()=>play('remote',{target:a.id,to}));
+  advanceMoon(t);assert.equal(a.safeFrom,undefined);
+});
+test('Mata · fuga concede apenas Compra e não paga prêmio por entregas',()=>{
+  const {g,a,b,play,challenge}=rewardDuel();
+  b.delivered=[1,2];challenge();g.fight.n=12;
+  play('fight',{choice:'guard'});play('fight',{choice:'run'},b);
+  assert.deepEqual([a.pc,a.pe,a.gold,a.mv],[3,0,0,1]);assert.equal(b.safeFrom,undefined);
+});
+test('Mata · último coração permite escolher uma relíquia e depois o objetivo, com proteção ao renascer',()=>{
+  const t=rewardDuel(),{g,a,b,play,state,hit,challenge}=t;
+  b.hp=1;b.item=4;b.delivered=[1,2];b.relics=['R-02','RJ-01'];
+  challenge();hit();assert.equal(a.pe,4);assert.equal(g.fight.step,'trophy');
+  assert.equal(state(b).fight.prizes,undefined);assert.throws(()=>play('fight',{choice:'R-03'}));
+  play('fight',{choice:'RJ-01'});assert.deepEqual(b.relics,['R-02']);assert.deepEqual(a.relics,['RJ-01']);
+  assert.equal(g.fight.step,'steal');play('fight',{choice:'yes'});assert.equal(a.item,4);
+  advanceMoon(t);assert.ok(b.rebirth);assert.equal(b.hp,3);
+  advanceMoon(t);assert.equal(b.rebirth,undefined);
+});
+test('Mata · bônus das três formas e escolha privada da mítica antes da captura',()=>{
+  for(const [id,pc,pe] of [[24,2,0],[10,3,0],[53,1,1],[70,2,0]]){
+    const {p,g,state,play}=interruptedTrip();
+    p.pc=0;p.pe=0;g.fight.wild={id,hp:1};g.fight.tape=id===70?[12,1,12,1,1,4]:[12,1,1,4,4];
+    play('fight',{choice:'hit'});
+    assert.deepEqual([p.pc,p.pe],[pc,pe],id+' '+g.fight?.step+' '+g.log.slice(0,3).join('/'));
+    if(id===70){
+      const prizes=state().fight.prizes;assert.equal(prizes.length,3);
+      assert.equal(state(g.seats.find(q=>q!==p)).fight.prizes,undefined);
+      assert.throws(()=>play('fight',{choice:'skip'}));
+      play('fight',{choice:prizes[1]});assert.ok(p.relics.includes(prizes[1]));
+      assert.ok(g.relUsed.includes(prizes[0])&&g.relUsed.includes(prizes[2]));
+    }
+    assert.equal(g.fight.step,'capture');play('fight',{choice:'stop'});
+  }
+});
+test('Duelos · sem bônus novos fora da Mata',()=>{
+  for(const map of ['lua','sertao']){
+    const {a,b,challenge,hit,g}=rewardDuel(map);
+    b.delivered=[1,2];b.hp=1;b.relics=['R-02'];challenge();hit();
+    assert.equal(g.fight,undefined);assert.deepEqual([a.gold,a.pc,a.pe],[0,2,0]);
+  }
+});
+
+test('Mata · prêmio mítico funciona com a pilha curta ou vazia',()=>{
+  for(const n of [0,1,2]){
+    const {play,g,p,state}=interruptedTrip();
+    g.rel=[];g.relUsed=['R-01','R-02'].slice(0,n);
+    g.fight.wild={id:70,hp:1};g.fight.tape=[12,1,12,1,1,4];play('fight',{choice:'hit'});
+    if(n){
+      const choices=state().fight.prizes;assert.equal(choices.length,n);
+      play('fight',{choice:choices[0]});assert.ok(p.relics.includes(choices[0]));
+      assert.equal(g.relUsed.length,n-1);
+    }
+    assert.equal(g.fight.step,'capture');
+  }
+});
+test('Mata · pode dispensar a relíquia mesmo vencendo na defesa',()=>{
+  const {g,a,b,play,hit,challenge}=rewardDuel();
+  a.hp=1;a.team[0].hp=1;a.relics=['R-02'];
+  challenge();hit(true);assert.equal(g.fight.who,b.id);
+  assert.throws(()=>play('fight',{choice:'R-02'},a));
+  play('fight',{choice:'skip'},b);assert.equal(g.fight,undefined);
+  assert.deepEqual(a.relics,['R-02']);assert.equal(b.pe,2);assert.equal(a.hp,0);
+  assert.equal(a.rebirth,undefined);
+});
+test('Mata · duas vitórias sobre o mesmo rival na rodada não repetem o bônus de entregas',()=>{
+  const {b,a,hit,challenge}=rewardDuel();
+  b.delivered=[1,2];challenge();hit();assert.equal(a.gold,3);
+  // Reproduz o segundo encerramento de outra luta sem a proteção entre desafios.
+  b.restoring=false;b.pos=a.pos;b.team[0].hp=1;b.safeFrom=[];a.duels=[];
+  challenge();hit();assert.equal(a.gold,4);assert.equal(a.pe,2);
 });
