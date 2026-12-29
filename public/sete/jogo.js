@@ -7,7 +7,8 @@ let playback;
 import {maps,mapFor,docks,portNames} from './mapas.mjs';
 import { seteData as D } from './dados.mjs';
 import {NAIA,approaches,guardianStats,fighters as C} from './naia.mjs';
-const {cards,items,pacts}=D;
+import {cards,art,encounters,isAltar,isEncounter} from './feira.mjs';
+const {items,pacts}=D;
 const glyphs={
   life:'M12 21 3 12C-2 5 7 0 12 7 17 0 26 5 21 12Z',
   steps:'M5 20C2 13 6 4 21 3 18 17 13 20 5 16M2 22 16 8M10 14V9M10 14H15',
@@ -75,7 +76,7 @@ function handGain(k,pc){
 }
 const key='sete-encantos', $=s=>document.querySelector(s), screen=$('#screen'),modal=$('#modal');
 const files=['saci','iara','caipora','boitata'],titles=['Saci','Iara','Caipora','Boitatá'];
-const image=(src,cls='')=>`<img class="${cls}" src="/sete/${src}.webp" alt="">`;
+const image=(id,cls='')=>{const src=art[id]||id;return `<img class="${cls}" src="/sete/${src}.webp" alt="">`};
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const names={santuario:'Santuário','casa-neutra':'Clareira',agua:'Água',sombra:'Escuridão','mata-fechada':'Mata fechada','batalha-obrigatoria':'Batalha selvagem','acampamento-abandonado':'Baú da mata','altar-garrafa-do-saci':'Jarro do Saci',comerciante:'Comerciante',descanso:'Descanso'};
 const terrains={'rota-agua':'Água','rota-normal':'Trilha','rota-mata-fechada':'Mata fechada','rota-escuridao':'Escuridão'};
@@ -474,6 +475,8 @@ function manual(section='elementos'){
   }else body=$('#rules').innerHTML;
   if(state?.mapId==='mata'&&(section==='dicas'||section==='regras'))body=
     '<h3>Mata dos Encantos</h3><p>Você começa cada turno com 1 passo extra. Os passos não usados expiram ao encerrar o turno.</p>'+
+    '<h3>Vitrine da Mata</h3><p>Ações vão para o descarte e entram no seu deck quando ele for embaralhado. ✦ Altares são pagos uma vez e resolvidos na hora. ⚔ Encontros iniciam uma batalha contra a criatura exibida, fora de santuários. Você paga com Compra mesmo se perder ou fugir. Só uma captura coloca a criatura na equipe.</p>'+
+    '<p>Os encontros da vitrine são extras. Não retiram cartas da pilha selvagem do mapa. A Bênção da Mata também vale para esses encontros.</p><p>O Correio e a missão de adquirir ações valem apenas para cartas que entram no baralho. Na banca do comerciante, poções e relíquias continuam custando ouro.</p>'+
     '<h3>Recompensas de duelo</h3><p>Cada criatura rival derrotada rende 1 ouro. Ao vencer o duelo, receba +2 Compra e +1 movimento uma vez. Se seu rival escapar, receba apenas +1 Compra pela fuga. Fora da sua vez, os bônus de Compra e movimento ficam para o seu próximo turno.</p>'+
     '<p>Vença alguém que entregou um objetivo para ganhar mais 2 ouro. Com duas entregas, acrescente também 2 evolução. Vale uma vez por rival a cada rodada. Ao tirar o último coração, ganhe ainda 2 evolução e escolha se quer tomar uma relíquia.</p>'+
     '<p>Quem perde fica protegido de novos desafios do vencedor até começar seu próximo turno. Quem renasce tem proteção contra desafios até o fim do turno de retorno. Santuários continuam seguros.</p>'+
@@ -490,8 +493,13 @@ function shopPrice(cost,p){
 function cardFace(k,kind,caption){
   const [name,cost,pc,,rule]=cards[k],p=mine();
   const price=kind==='offer'?offerPrice(cost,p):shopPrice(cost,p);
+  const creature=C[encounters[k]];
+  const type=creature?'⚔ ENCONTRO':isAltar(k)?'✦ ALTAR · USO IMEDIATO':k.startsWith('IN-')?'AÇÃO INICIAL':/^(AC|OF)-/.test(k)?'AÇÃO':'';
+  const face=type?'<div class="facePlate" aria-hidden="true">'+image(k)+'<span>'+(kind==='hand'?handGain(k,pc):(kind==='offer'?price:cost)+' ◈')+'</span><b>'+esc(name)+'</b></div>':image(k);
+  const extra=creature?'<p><b>'+creature.el+' · Poder '+creature.stats[0]+' · Resistência '+creature.stats[1]+' · Esquiva '+creature.stats[2]+'</b></p>'+(creature.p&&creature.p!=='Nenhuma'?'<p><b>Passiva</b> · '+esc(creature.p)+'</p>':'')+(creature.a&&creature.a!=='Nenhuma'?'<p><b>Ativa</b> · '+esc(creature.a)+'</p>':''):
+    isAltar(k)?'<p>Resolve agora e sai da vitrine. Não entra no seu baralho.</p>':'';
   const role=kind==='bag'&&k.startsWith('R-')?'RELÍQUIA · '+cost+' OURO'+(p.spentRelics?.includes(k)?' · JÁ USADA':''):kind==='bag'&&k.startsWith('P-')?'POÇÃO · '+cost+' OURO':kind==='offer'?'OFERTA · '+price+' ◈':kind==='shop'?'COMÉRCIO · '+price+' OURO':kind==='hand'?'NA MÃO':'MOCHILA';
-  return '<div class="detail">'+image(k)+'<div><small>'+(caption||role)+'</small><h2>'+esc(name)+'</h2>'+(pc?'<b>+'+pc+' de Compra ao jogar</b>':'')+'<p>'+esc(rule)+'</p></div></div>'+gloss(rule);
+  return '<div class="detail'+(type?' marketDetail':'')+'">'+face+'<div><small>'+(type?type+' · ':'')+(caption||role)+'</small><h2>'+esc(name)+'</h2>'+(pc?'<b>+'+pc+' de Compra ao jogar</b>':'')+'<p>'+esc(rule)+'</p>'+extra+'</div></div>'+gloss(rule);
 }
 
 
@@ -516,7 +524,7 @@ function activeOffers(p){
 }
 function card(k,kind,index=0){
   const [name,cost,pc,,rule]=cards[k];
-  return `<button aria-description="${esc(rule||'')}" class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='hand'?handGain(k,pc):kind==='offer'?offerPrice(cost,mine())+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':kind==='bag'&&mine().spentRelics?.includes(k)?'Já usada':kind==='bag'&&mine().markedPotion===k?'Marcada · +1 ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
+  return `<button aria-description="${esc(rule||'')}" class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='hand'?handGain(k,pc):kind==='offer'?(isEncounter(k)?'⚔ ':isAltar(k)?'✦ ':'')+offerPrice(cost,mine())+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':kind==='bag'&&mine().spentRelics?.includes(k)?'Já usada':kind==='bag'&&mine().markedPotion===k?'Marcada · +1 ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
 }
 function offerChoice(slot,control){
   const k=state.offer[slot],base=cards[k][1],price=offerPrice(base,mine());
@@ -560,6 +568,12 @@ function detail(k,kind,index){
   if(kind==='offer'){
     if(p.effects.noBuy)return show(html+'<p>A compra de ações está bloqueada neste turno.</p>');
     const price=offerPrice(cost,p);
+    if(isAltar(k)||isEncounter(k)){
+      const safe=isEncounter(k)&&house(p.pos).icon==='santuario';
+      const why=safe?'Saia do santuário para iniciar este encontro.':k==='AL-05'&&!p.hand.length?'É preciso ter uma carta na mão.':
+        k==='AL-08'&&!state.marketRelics?'Não há relíquias disponíveis.':k==='AL-11'&&!state.canRecall?'Nenhuma ação elegível no descarte.':p.pc<price?'Faltam '+(price-p.pc)+' de Compra.':'';
+      return show(html+(why?'<p class="warn">'+why+'</p>':'')+act('buy',(isAltar(k)?'Ativar altar':'Enfrentar agora')+' · '+price+' de Compra',{slot:index},no||!!why,'gold'));
+    }
     html+=act('buy','Adquirir · '+price+' de Compra',{slot:index},no||p.pc<price,'gold');
     if(p.effects.mail)html+=act('buy','Correio · enviar ao topo'+(p.bought?' sem custo extra':' por +1 ouro'),{slot:index,mail:true},no||p.pc<price||(!p.bought&&!p.gold));
     if(p.team[0].id===74&&!p.skills.first)html+=act('buy','Primeira da Fila · comprar e enviar ao topo por +1 ouro',{slot:index,top:true},no||p.pc<price||!p.gold);
@@ -909,7 +923,7 @@ function cardList(counts,empty){
   return '<div class="archiveCards">'+keys.map(k=>{
     const jar=k.startsWith('RJ-'),item=jar||/^[PR]-/.test(k);
     const [name,cost,pc,,rule]=cards[k]??[label(k),0,0,0,pact(k)[3]];
-    const note=jar?'Relíquia do jarro':item?(k[0]==='P'?'Poção':'Relíquia')+' · '+cost+' ouro':(cost?'Custo '+cost+' ◈':'Inicial')+(pc?' · +'+pc+' Compra':'');
+    const note=isAltar(k)?'Altar · '+cost+' ◈':isEncounter(k)?'Encontro · '+cost+' ◈':jar?'Relíquia do jarro':item?(k[0]==='P'?'Poção':'Relíquia')+' · '+cost+' ouro':(cost?'Custo '+cost+' ◈':'Inicial')+(pc?' · +'+pc+' Compra':'');
     return '<details><summary>'+(jar?image('altar-garrafa-do-saci'):image(k))+'<div><b>'+esc(name)+'</b><span>'+note+'</span></div><strong>×'+counts[k]+'</strong></summary>'+
       '<div class="bookRule">'+(jar?'':image(k))+'<p>'+esc(rule)+'</p>'+(jar?'<p class="warn">'+esc(pact(k)[4])+'</p>':'')+gloss(rule)+'</div></details>';
   }).join('')+'</div>';

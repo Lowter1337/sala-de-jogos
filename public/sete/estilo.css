@@ -1094,3 +1094,21 @@ dialog .bountyOpen{width:100%;margin:22px 0 8px}
 .duelBoard button:hover,.prizeShelf button:hover,#rail .bountyOpen:hover{border-color:#f3da97;filter:brightness(1.15)}
 @media(min-width:750px){.prizeShelf article{grid-template-columns:78px minmax(0,1fr) auto}.prizeShelf article button{grid-column:auto}}
 @media(max-width:490px){.duelBoard article,.prizeShelf article{grid-template-columns:56px minmax(0,1fr);padding:9px;gap:8px}}
+
+/* Mesma face de carta nas ofertas, na mão, nas escolhas e na inspeção. */
+.facePlate{isolation:isolate;position:relative;display:block;width:100%;aspect-ratio:5/7;background:#061710;border-radius:10px;overflow:hidden;border:1px solid #c69657;box-shadow:0 4px 10px #0005}
+.facePlate::after{content:"";position:absolute;inset:3px;border:1px solid #f4dfaf55;border-radius:7px;pointer-events:none;background:linear-gradient(120deg,transparent 20%,#fff2bf13 39%,transparent 55%)}
+.facePlate>img,.detail .facePlate>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border:0;border-radius:0}
+.facePlate>span{position:absolute;top:6px;left:6px;background:#06231df5;color:#ffe5a9;padding:4px 7px;border-radius:6px;border:1px solid #e9b15d85;font:bold .8rem system-ui}
+.facePlate>b{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(transparent,#03130ff7 48%);color:#ffeec9;padding:35px 6px 10px;text-align:center;font:600 clamp(14px,1.4vw,20px)/1.1 Georgia,serif;overflow-wrap:anywhere;text-shadow:0 1px 3px black}
+#cardPreview .marketDetail .facePlate img,.revealPanel .marketDetail .facePlate img{object-fit:cover;max-height:none}
+dialog>.marketDetail{margin-top:36px}
+.marketDetail>div:last-child{min-width:0}
+#table .card:is([data-card^="AL-"],[data-card^="EN-"]) span{white-space:nowrap}
+@media(max-width:520px){
+ dialog>.marketDetail{grid-template-columns:36% minmax(0,1fr);align-items:start;gap:12px}
+ dialog>.marketDetail h2{font-size:1.2rem;margin:.4rem 0}
+ dialog>.marketDetail p{margin:.55rem 0;font-size:.91rem;line-height:1.35}
+ .facePlate>b{font-size:13px;padding:26px 5px 7px}
+ .facePlate>span{font-size:11px;padding:3px 5px}
+}

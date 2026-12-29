@@ -1,6 +1,7 @@
 import {seteData as D} from './public/sete/dados.mjs';
 import {status,conditions,once,removed} from './duelo-sete.mjs';
-const {cards,creatures:C}=D;
+import {cards,replenish} from './public/sete/feira.mjs';
+const {creatures:C}=D;
 const title=k=>cards[k][0],cost=k=>cards[k][1];
 const byIndex=(arr,fn)=>arr.flatMap((v,i)=>fn(v,i)??[]);
 const permutations=a=>a.length<2?[a]:a.flatMap((v,i)=>permutations(a.filter((_,j)=>j!==i)).map(rest=>[v,...rest]));
@@ -92,6 +93,103 @@ export function offers(g,p,ops,choice){
       case 'prep':prep(x);break;
       case 'pe':p.pe+=x;break;
       case 'use':use(x,y);break;
+      case 'forest':{
+        const n=Number(x.slice(3));
+        p.pc+=cards[x][2];p.galloped=false;
+        const penalty=k=>k==='IN-07'||k==='IN-08';
+        const relic=(allowed,label, ...payment)=>{
+          if(e.foundRelic||!allowed||!ops.hasRelic()){
+            log(title(x)+' · '+(e.foundRelic?'limite de relíquias atingido':!allowed?'condição não cumprida':'sem estoque'));return;
+          }
+          ask('Adquirir uma relíquia aleatória?', [opt(label,...payment,['relic'])],true);
+        };
+        switch(n){
+          case 1:walk(p.wet?3:2);break;
+          case 2:walk(2);if(p.steps)prep(1);break;
+          case 3:walk(1);hand('Descartar por mais 2 movimentos e 1 Preparo?',(k,i)=>opt(title(k),['remove',i,'cost'],['step',2],['prep',1]),true);break;
+          case 4:walk(2);if(ops.terrain==='agua')add(['draw',1]);break;
+          case 5:{const count=p.team.filter(t=>t.hp).length;walk(count);if(count===3)money(1);break}
+          case 6:ask(title(x),[opt('3 movimentos',['step',3]),opt('1 movimento e +2 Compra',['step',1],['buying',2])]);break;
+          case 7:add(['draw',p.paid?2:1]);break;
+          case 8:hand('Descartar por duas cartas?',(k,i)=>opt(title(k),['remove',i,'cost'],...(penalty(k)?[['coin',1]]:[]),['draw',2]),true);break;
+          case 9:add(['draw',2],['put','bottom']);break;
+          case 10:ask('Remover uma penalidade da partida?',byIndex(p.hand,(k,i)=>penalty(k)?opt(title(k),['remove',i,'banish'],['pe',1]):[]),true);break;
+          case 11:ask('Recuperar uma ação inicial',byIndex(p.discard,(k,i)=>k.startsWith('IN-')&&!penalty(k)&&recoverable(k,Infinity)?opt(title(k),['retrieve',i,'hand']):[]));break;
+          case 12:hand('Devolver ao topo por +2 Compra e 1 ouro?',(k,i)=>opt(title(k),['remove',i,'top'],['buying',2],['coin',1]),true);break;
+          case 13:prep(1);use('watch',2);break;
+          case 14:use('shield',2);if(p.item!=null)prep(1);break;
+          case 15:use('power',p.paid?3:2);break;
+          case 16:p.capture++;use('wildPower',2);break;
+          case 17:ask(title(x),[opt('2 Preparo e +1 Poder',['prep',2],['use','power',1]),opt('3 de escudo',['use','shield',3])]);break;
+          case 18:if(p.wildWins)add(['draw',2]);else prep(1);break;
+          case 19:money(1);if(shop)p.pc+=2;break;
+          case 20:p.pe+=where==='santuario'?2:1;break;
+          case 21:if(inn)p.team.filter(t=>t.hp).forEach(t=>heal(p,t,2));else add(['heal',2]);break;
+          case 22:walk(2);if(ops.terrain==='sombra')p.pc+=2;break;
+          case 23:money(2);if(p.jarOpened)add(['draw',2]);break;
+          case 24:walk(1);if(p.visited.length){p.pe++;money(1)}break;
+          case 25:relic(p.gold>=5,'Pagar 5 ouro',['pay',5]);break;
+          case 26:relic(p.wildWins&&p.gold>=3,'Pagar 3 ouro',['pay',3]);break;
+          case 27:relic(where==='santuario'&&p.pe>=3,'Gastar 3 evolução',['pe',-3]);break;
+          case 28:ask(title(x),[opt('2 ouro',['coin',2]),opt('+'+Math.min(3,p.relics.length)+' Compra',['buying',Math.min(3,p.relics.length)])]);break;
+          case 29:if(g.stock.length)ask('Trocar uma oferta por 1 ouro?',g.offer.map((k,i)=>opt(title(k),['exchange',i],['coin',1])),true);break;
+          case 30:hand('Descartar para ganhar Compra?',(k,i)=>opt(title(k),['remove',i,'cost'],['buying',cost(k)>=6?3:1]),true);break;
+          case 31:ask(title(x),[opt('2 movimentos e 1 evolução',['step',2],['pe',1]),opt('+2 Compra e 1 carta',['buying',2],['draw',1])]);break;
+          case 32:if(new Set(p.played.slice(0,-1)).size>=3){walk(2);p.pe++;prep(1)}break;
+          case 33:walk(2);if(p.bought)add(['draw',1]);break;
+          case 34:p.team.filter(t=>t.hp).forEach(t=>heal(p,t,1));if(p.wet)p.pc+=2;break;
+          case 35:add(['draw',1]);if(p.bottom)walk(2);break;
+          case 36:prep(1);add(['channel','Consultar o topo e ganhar +2 Compra',[['buying',2],['peek']]]);break;
+          case 37:use('power',1);hand('Descartar por mais +2 Poder?',(k,i)=>opt(title(k),['remove',i,'cost'],['use','power',2]),true);break;
+          case 38:use('shield',e.mixed?3:1);break;
+          case 39:walk(p.item!=null?2:1);use('igapo',1);break;
+          case 40:if(p.spentGold)walk(2);else money(1);break;
+          case 41:p.pe++;add(['channel','Ganhar mais 2 evolução',[['pe',2]]]);break;
+          case 42:relic(p.relics.length>=2&&p.gold>=4,'Pagar 4 ouro',['pay',4]);break;
+          case 43:walk(2);if(new Set(p.team.filter(t=>t.hp).map(t=>C[t.id].el)).size>=2)add(['draw',1]);break;
+          case 44:if(p.visited.length)add(['draw',1]);else if(g.stock.length)add(['swap',1,null,true]);break;
+          case 45:hand('Descartar por movimento e Preparo?',(k,i)=>opt(title(k),['remove',i,'cost'],['step',1],['prep',1],...(penalty(k)?[['buying',2]]:[])),true);break;
+          case 46:if(p.wet){money(3);p.pe+=2}else ask(title(x),[opt('3 ouro',['coin',3]),opt('2 evolução',['pe',2])]);break;
+          default:throw Error('Ação da Mata inválida');
+        }
+        break;
+      }
+      case 'relic':ops.grantRelic();e.foundRelic=true;break;
+      case 'altar':{
+        switch(Number(x.slice(3))){
+          case 1:walk(4);break;
+          case 2:p.pe+=3;break;
+          case 3:p.team.filter(t=>t.hp).forEach(t=>heal(p,t,3));break;
+          case 4:prep(2);use('power',2);break;
+          case 5:hand('Remover da partida',(k,i)=>opt(title(k),['remove',i,'banish']));break;
+          case 6:money(5);break;
+          case 7:add(['draw',3],['discard',1]);break;
+          case 8:ops.grantRelic();break;
+          case 9:p.capture+=2;prep(1);break;
+          case 10:ask(title(x),[opt('3 movimentos e 1 ouro',['step',3],['coin',1]),opt('2 evolução e 1 Preparo',['pe',2],['prep',1])]);break;
+          case 11:ask('Recuperar para a mão',byIndex(p.discard,(k,i)=>recoverable(k,6)?opt(title(k),['retrieve',i,'hand']):[]));break;
+          case 12:walk(1);add(['swap',2,null,true]);break;
+          case 13:walk(1);p.nextMove=(p.nextMove||0)+3;break;
+          case 14:ask(title(x),[opt('3 Preparo',['prep',3]),opt('1 Preparo e 3 de escudo',['prep',1],['use','shield',3])]);break;
+          case 15:walk(2);use('igapo',2);break;
+          case 16:use('power',3);if(p.wildWins)prep(1);break;
+          case 17:add(p.team.some(t=>t.hp&&status(t).length)?['clean',17]:['heal',2]);break;
+          case 18:walk(2);use('watch',3);break;
+          case 19:add(['draw',2],['whirl']);break;
+          case 20:ask(title(x),[opt('3 ouro e 1 evolução',['coin',3],['pe',1]),opt('1 ouro e 2 evolução',['coin',1],['pe',2])]);break;
+          case 21:walk(2);if(p.visited.length)money(2);else add(['draw',1]);break;
+          case 22:ask(title(x),[opt('+4 Poder',['use','power',4]),opt('+2 na captura e 2 Preparo',['captureBonus',2],['prep',2])]);break;
+          case 23:{const live=p.team.filter(t=>t.hp);p.pe+=live.length;if(live.length===3)live.forEach(t=>heal(p,t,1));break}
+          case 24:{const count=new Set(p.team.filter(t=>t.hp).map(t=>C[t.id].el)).size;walk(count);if(count>=2)add(['draw',1]);break}
+          case 25:add(['peek'],['draw',2]);break;
+          case 26:ask(title(x),[opt('4 movimentos',['step',4]),opt('2 evolução e 3 movimentos no próximo turno',['pe',2],['laterMove',3])]);break;
+          default:throw Error('Altar inválido');
+        }
+        break;
+      }
+      case 'captureBonus':p.capture+=x;break;
+      case 'laterMove':p.nextMove=(p.nextMove||0)+x;break;
+      case 'whirl':if(p.hand.length)ask('Para onde devolver uma carta?',[opt('Topo',['put','top']),opt('Fundo',['put','bottom'])]);break;
       case 'start':{
         const n=Number(x.slice(3));
         p.galloped=false;
@@ -159,12 +257,13 @@ export function offers(g,p,ops,choice){
       case 'swap':
         if(g.stock.length)ask('Trocar uma oferta sem pagar o custo de compra',byIndex(g.offer,(k,i)=>i!==y?opt(title(k),['exchange',i],...(x>1?[['swap',1,i,true]]:[])):[]),z);
         break;
-      case 'exchange':g.stock.unshift(g.offer[x]);g.offer[x]=g.stock.pop();if(once(p,39)&&cost(g.offer[x])>cost(g.stock[0]))p.pc++;break;
+      case 'exchange':replenish(g,x,true);if(once(p,39)&&cost(g.offer[x])>cost(g.stock[0]))p.pc++;break;
       case 'clean':
         ask('Remover uma condição',byIndex(p.team,(t,i)=>t.hp?status(t).map(key=>opt(C[t.id].name+' · '+conditions[key],['cleanse',i,key,x])):[]),x===37);
         break;
       case 'cleanse':{
         const t=p.team[x];delete t.b[y];removed(p,true);
+        if(z===17)heal(p,t,1);
         if(z===33){heal(p,t,1);prep(1)}
         if(z===37){spendGold(p,1);t.ward=true}
         break;

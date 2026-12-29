@@ -60,7 +60,7 @@ for(const n of [2,3,4])test('rodízio e descarte com '+n+' jogadores',()=>{
 test('compra, evolução, custo de rota, tranca e vencedor na terceira entrega',()=>{
   const t=start(),{g,current,play,state}=t,q=current();
   q.team=[{id:7,hp:4}];q.pe=3;q.pc=90;q.mv=12;q.trail=0;q.tax=0;
-  const k=g.offer[0];play('buy',{slot:0});assert.ok(q.discard.includes(k));assert.equal(g.offer.length,5);
+  const k=g.offer[0]='AC-04';play('buy',{slot:0});assert.ok(q.discard.includes(k));assert.equal(g.offer.length,5);
   play('evolve',{target:0});assert.equal(q.team[0].id,8);assert.equal(q.pe,0);
   play('walk',{to:3});assert.equal(q.mv,11);
   q.pos=15;assert.throws(()=>play('walk',{to:17}));play('walk',{to:16});
@@ -324,7 +324,7 @@ test('Ataque Duplo, Muralha e defesa da reserva são limitados',()=>{
 import {existsSync} from 'node:fs';
 const offers15=Object.keys(D.cards).filter(k=>k.startsWith('OF-'));
 test('Oferta 1.5 · 240 exemplares, quantidades e artes das 96 ações',()=>{
-  const {g,state}=start(4),all=g.stock.concat(g.offer);
+  const {g,state}=start(4,'lua'),all=g.stock.concat(g.offer);
   assert.equal(offers15.length,96);assert.equal(state().stock,235);
   assert.equal(all.length,240);
   assert.equal(offers15.filter(k=>D.cards[k][3]===3).length,48);
@@ -361,7 +361,7 @@ test('Descarte de penalidades, decisões exclusivas, Correio e Pote de Ouro',()=
   for(let i=0;i<3;i++)play('decide',{choice:0});
   assert.equal(p.trail+p.tax,0);assert.equal(p.gold,3);assert.equal(p.pe,2);
   assert.deepEqual(p.discard,['IN-07','IN-08']);
-  play('card',{card:'OF-78'});const top=g.offer[0];play('buy',{slot:0,mail:true});
+  play('card',{card:'OF-78'});const top=g.offer[0]='AC-14';play('buy',{slot:0,mail:true});
   assert.equal(p.deck.at(-1),top);assert.equal(p.gold,2);
   play('card',{card:'OF-60'});assert.throws(()=>play('buy',{slot:0}));
 });
@@ -452,7 +452,7 @@ test('Consulta não revela ordem, mão ou zonas do rival durante compra e inspe�
   assert.deepEqual(rival().collection,totals);
   play('decide',{choice:0});assert.deepEqual(rival().collection,totals);
   assert.equal(Object.values(state().stockCounts).reduce((a,b)=>a+b),235);
-  p.pc=90;const k=g.offer[0];play('buy',{slot:0});
+  p.pc=90;const k=g.offer[0]='OF-10';play('buy',{slot:0});
   assert.equal(rival().collection[k],(totals[k]||0)+1);
   assert.equal(self().discardCounts[k],1);
 });
@@ -712,7 +712,7 @@ test('Fio de Memória · escolhas privadas mantêm índices, repetidas e limite 
 test('Banca do Redemoinho · a segunda escolha conserva as vagas originais e permite passar',()=>{
   const {current,g,state,play}=start(),p=current(),other=g.seats.find(q=>q!==p);
   p.bought=1;p.hand=['OF-74'];g.offer=['OF-01','OF-01','OF-03','OF-04','OF-05'];
-  const replacement=g.stock.at(-1);
+  g.stock.push('AC-11');const replacement=g.stock.at(-1);
   play('card',{card:'OF-74'});
   const choices=()=>state().reveal.choices.map(face=>face?.offerSlot??null);
   assert.deepEqual(choices(),[0,1,2,3,4,null]);
@@ -1555,4 +1555,130 @@ test('Mata · duas vitórias sobre o mesmo rival na rodada não repetem o bônus
   // Reproduz o segundo encerramento de outra luta sem a proteção entre desafios.
   b.restoring=false;b.pos=a.pos;b.team[0].hp=1;b.safeFrom=[];a.duels=[];
   challenge();hit();assert.equal(a.gold,4);assert.equal(a.pe,2);
+});
+
+import {cards as marketCards,art as marketArt,encounters,forestStock,replenish} from './public/sete/feira.mjs';
+test('Vitrine · 240 cartas, 192 modelos distintos, sem repetição precoce nem arte ausente',()=>{
+  const {g}=start(4);
+  const all=[...g.offer,...g.stock];
+  assert.equal(all.length,240);assert.equal(new Set(all).size,192);
+  for(const [prefix,count] of [['AC-',46],['EN-',24],['AL-',26]])assert.equal(new Set(all.filter(k=>k.startsWith(prefix))).size,count);
+  assert.equal(Object.keys(marketArt).length,96);
+  for(const [id,art] of Object.entries(marketArt)){
+    assert.equal(art,id);
+    assert.ok(existsSync(new URL('./public/sete/'+art+'.webp',import.meta.url)),id);
+  }
+  const seen=new Set(g.offer);
+  while(g.stock.length){
+    if(g.stock.length>=5)assert.equal(new Set(g.offer).size,g.offer.length);
+    const slot=g.offer.findIndex(k=>k.startsWith('EN-'));
+    const i=slot<0?0:slot;
+    replenish(g,i);
+    if(seen.size<192)assert.ok(!seen.has(g.offer[i]));
+    seen.add(g.offer[i]);
+  }
+  assert.equal(seen.size,192);
+  assert.equal(forestStock(a=>a).length,240);
+});
+test('Mata · resolver as 46 novas ações e os 26 altares em mãos cheias e vazias',()=>{
+  for(const k of Object.keys(marketArt).filter(k=>!encounters[k]))for(const branch of [0,1,2]){
+    const {g,state,current,play}=start(),p=current(),other=g.seats.find(a=>a!==p);
+    p.pc=40;p.gold=6;p.pe=4;p.wildWins=1;p.team=[{id:7,hp:2}];
+    p.hand=branch===2?[]:['IN-07','OF-30','IN-01'];
+    p.discard=['IN-03','OF-02'];p.played=['IN-02','IN-04','IN-05'];
+    if(k.startsWith('AL-')){
+      g.offer[0]=k;
+      if(k==='AL-05'&&!p.hand.length){assert.throws(()=>play('buy',{slot:0}));continue}
+      play('buy',{slot:0});
+      assert.deepEqual(g.usedOffers,[k]);assert.ok(!p.discard.includes(k)&&!p.deck.includes(k)&&!p.played.includes(k));
+    }else{
+      p.hand.push(k);play('card',{card:k});assert.ok(p.played.includes(k));
+    }
+    for(let i=0;p.decision;i++){
+      assert.ok(i<10,k);assert.equal(state(other).decision,undefined);
+      const opts=state().decision[1];assert.ok(opts.length,k);
+      p.decision=deserialize(serialize(p.decision));play('decide',{choice:Math.min(branch,opts.length-1)});
+    }
+    assert.ok(!p.queue,k);
+    for(const v of [p.pc,p.mv,p.prep,p.pe,p.gold])assert.ok(Number.isFinite(v)&&v>=0,k);
+  }
+});
+test('Mata · ações de relíquia dividem limite e respeitam o estoque físico',()=>{
+  const {g,play,current}=start(),p=current();g.rel=['R-02','R-01'];p.hand=['AC-25','AC-27'];p.gold=5;p.pe=3;
+  play('card',{card:'AC-25'});play('decide',{choice:0});
+  assert.equal(p.gold,0);assert.deepEqual(p.relics,['R-01']);
+  play('card',{card:'AC-27'});assert.equal(p.pe,3);assert.deepEqual(g.rel,['R-02']);
+  p.pc=10;g.offer[0]='AL-08';play('buy',{slot:0});assert.deepEqual(p.relics,['R-01','R-02']);
+  g.relUsed=[];p.pc=10;g.offer[0]='AL-08';assert.throws(()=>play('buy',{slot:0}));assert.equal(p.pc,10);
+});
+test('Mata · encontro pago confirma alvo, usa Compra, permite captura e mantém santuários seguros',()=>{
+  for(const [k,id] of Object.entries(encounters)){
+    const {current,play,g}=start(),p=current(),price=marketCards[k][1];
+    g.offer[0]=k;p.pc=price;
+    assert.throws(()=>play('buy',{slot:0}));
+    p.pos=3;p.pc--;assert.throws(()=>play('buy',{slot:0}));p.pc++;
+    assert.throws(()=>play('buy',{slot:0,top:true}));assert.equal(g.offer[0],k);
+    play('buy',{slot:0});assert.equal(p.pc,0);assert.equal(g.fight.wild.id,id);
+    assert.equal(g.fight.step,'fight');assert.equal(g.offer.length,5);assert.ok(!p.discard.includes(k));
+    if(id===24){
+      g.fight.wild.hp=1;g.fight.tape=[12,1,1,4,4];play('fight',{choice:'hit'});
+      assert.equal(g.fight.step,'capture');play('fight',{choice:'stop'});
+      assert.equal(g.spent[0].length,0);assert.equal(p.gold,2);
+    }
+  }
+});
+test('Mata · altar não consome Correio e não entra na compra pessoal',()=>{
+  const {g,current,play}=start(),p=current();p.effects.mail=true;p.pc=9;g.offer[0]='AL-01';
+  const before=p.mv;
+  assert.throws(()=>play('buy',{slot:0,mail:true}));
+  play('buy',{slot:0});assert.equal(p.mv,before+4);assert.equal(p.pc,5);assert.ok(p.effects.mail);
+  assert.equal(p.bought,0);assert.deepEqual(p.discard,[]);
+});
+
+test('Vitrine · novas cartas combinam descarte, movimento, preparo e terreno sem repetir efeitos',()=>{
+  const {play,current}=start(),p=current();
+  p.team=[{id:7,hp:2},{id:4,hp:2}];p.wet=1;
+  p.hand=['AC-45','IN-07','AC-34','AC-46','AC-38','AC-43'];p.deck=['IN-04'];
+  play('card',{card:'AC-45'});play('decide',{choice:0});
+  assert.deepEqual([p.mv,p.pc,p.prep,p.paid],[2,3,1,true]);assert.ok(p.discard.includes('IN-07'));
+  play('card',{card:'AC-34'});assert.equal(p.pc,6);assert.deepEqual(p.team.map(t=>t.hp),[3,3]);
+  play('card',{card:'AC-46'});assert.equal(p.gold,3);assert.equal(p.pe,2);assert.ok(!p.decision);
+  p.effects.mixed=true;play('card',{card:'AC-38'});assert.equal(p.effects.shield,3);
+  play('card',{card:'AC-43'});assert.deepEqual(p.hand,['IN-04']);assert.equal(p.mv,4);
+});
+test('Vitrine · Tempo guarda os passos até o próximo turno e Forja oferece proteção',()=>{
+  const t=start(),{g,play,current}=t,p=current();p.pc=12;g.offer[0]='AL-13';g.offer[1]='AL-14';
+  play('buy',{slot:0});assert.equal(p.mv,2);
+  play('buy',{slot:1});play('decide',{choice:1});
+  assert.equal(p.effects.shield,3);assert.equal(p.prep,1);assert.equal(p.pc,3);
+  advanceMoon(t);advanceMoon(t);assert.equal(p.mv,4);assert.equal(p.nextMove,0);
+  advanceMoon(t);advanceMoon(t);assert.equal(p.mv,1);
+});
+test('Vitrine · Artífice exige duas relíquias e não contorna o limite de aquisição',()=>{
+  const {g,current,play}=start(),p=current();p.gold=10;p.relics=['R-02'];g.rel=['R-04'];p.hand=['AC-42','AC-42','AC-25'];
+  play('card',{card:'AC-42'});assert.ok(!p.decision);
+  p.relics.push('R-06');play('card',{card:'AC-42'});play('decide',{choice:0});
+  assert.equal(p.gold,6);assert.ok(p.relics.includes('R-04'));
+  play('card',{card:'AC-25'});assert.ok(!p.decision);assert.equal(p.relics.length,3);
+});
+
+test('Altares · cura, travessias e escolhas novas respeitam os custos',()=>{
+  const {current,play,g}=start(),p=current();
+  p.pc=50;p.team=[{id:7,hp:2,b:{bleed:1}},{id:4,hp:2},{id:2,hp:2}];
+  const altar=n=>{g.offer[0]='AL-'+n;play('buy',{slot:0})};
+  const choose=choice=>play('decide',{choice});
+  altar(17);choose(0);assert.equal(p.team[0].hp,3);assert.ok(!p.team[0].b?.bleed);
+  altar(15);assert.equal(p.effects.igapo,2);assert.equal(p.mv,3);
+  altar(22);choose(1);assert.deepEqual([p.prep,p.capture],[2,2]);
+  altar(23);assert.equal(p.pe,3);assert.equal(p.team[1].hp,3);
+  altar(26);choose(1);assert.equal(p.pe,5);assert.equal(p.nextMove,3);
+  assert.equal(p.pc,25);assert.equal(g.usedOffers.length,5);
+});
+test('Altares · Redemoinho devolve ao fundo e Ecos permite trocar o topo antes da compra',()=>{
+  const {current,play,g}=start(),p=current();p.pc=8;p.hand=[];
+  p.deck=['IN-04','IN-01','IN-02','IN-03','IN-05'];
+  g.offer[0]='AL-19';play('buy',{slot:0});play('decide',{choice:1});play('decide',{choice:0});
+  assert.deepEqual(p.hand,['IN-03']);assert.equal(p.deck[0],'IN-05');
+  g.offer[0]='AL-25';play('buy',{slot:0});play('decide',{choice:1});
+  assert.deepEqual(p.hand,['IN-03','IN-01','IN-04']);assert.equal(p.pc,0);
 });
