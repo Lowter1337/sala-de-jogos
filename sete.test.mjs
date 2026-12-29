@@ -324,12 +324,12 @@ test('Ataque Duplo, Muralha e defesa da reserva são limitados',()=>{
 import {existsSync} from 'node:fs';
 const offers15=Object.keys(D.cards).filter(k=>k.startsWith('OF-'));
 test('Oferta 1.5 · 240 exemplares, quantidades e artes das 96 ações',()=>{
-  const {g,state}=start(4,'lua'),all=g.stock.concat(g.offer);
-  assert.equal(offers15.length,96);assert.equal(state().stock,235);
+  const all=offers15.flatMap(k=>Array(D.cards[k][3]).fill(k));
+  assert.equal(offers15.length,96);
   assert.equal(all.length,240);
   assert.equal(offers15.filter(k=>D.cards[k][3]===3).length,48);
   for(const k of offers15){
-    assert.equal(all.filter(v=>v===k).length,D.cards[k][3],k);
+    assert.ok([2,3].includes(D.cards[k][3]),k);
     assert.ok(existsSync(new URL('./public/sete/'+k+'.webp',import.meta.url)),k);
   }
 });
@@ -1557,9 +1557,11 @@ test('Mata · duas vitórias sobre o mesmo rival na rodada não repetem o bônus
   challenge();hit();assert.equal(a.gold,4);assert.equal(a.pe,2);
 });
 
-import {cards as marketCards,art as marketArt,encounters,forestStock,replenish} from './public/sete/feira.mjs';
-test('Vitrine · 240 cartas, 192 modelos distintos, sem repetição precoce nem arte ausente',()=>{
-  const {g}=start(4);
+import {cards as marketCards,art as marketArt,encounters,marketStock,replenish} from './public/sete/feira.mjs';
+for(const map of maps)test('Vitrine · '+map.name+' · 240 cartas e 192 modelos sem repetição precoce',()=>{
+  const {g,state}=start(4,map.id);
+  assert.equal(state().variety,true);
+  assert.equal(state().stock,235);assert.equal(state().offer.length,5);
   const all=[...g.offer,...g.stock];
   assert.equal(all.length,240);assert.equal(new Set(all).size,192);
   for(const [prefix,count] of [['AC-',46],['EN-',24],['AL-',26]])assert.equal(new Set(all.filter(k=>k.startsWith(prefix))).size,count);
@@ -1578,11 +1580,11 @@ test('Vitrine · 240 cartas, 192 modelos distintos, sem repetição precoce nem 
     seen.add(g.offer[i]);
   }
   assert.equal(seen.size,192);
-  assert.equal(forestStock(a=>a).length,240);
+  assert.equal(marketStock(a=>a).length,240);
 });
-test('Mata · resolver as 46 novas ações e os 26 altares em mãos cheias e vazias',()=>{
+for(const map of maps)test('Vitrine · '+map.name+' · resolver as 46 novas ações e os 26 altares em mãos cheias e vazias',()=>{
   for(const k of Object.keys(marketArt).filter(k=>!encounters[k]))for(const branch of [0,1,2]){
-    const {g,state,current,play}=start(),p=current(),other=g.seats.find(a=>a!==p);
+    const {g,state,current,play}=start(2,map.id),p=current(),other=g.seats.find(a=>a!==p);
     p.pc=40;p.gold=6;p.pe=4;p.wildWins=1;p.team=[{id:7,hp:2}];
     p.hand=branch===2?[]:['IN-07','OF-30','IN-01'];
     p.discard=['IN-03','OF-02'];p.played=['IN-02','IN-04','IN-05'];
@@ -1611,9 +1613,9 @@ test('Mata · ações de relíquia dividem limite e respeitam o estoque físico'
   p.pc=10;g.offer[0]='AL-08';play('buy',{slot:0});assert.deepEqual(p.relics,['R-01','R-02']);
   g.relUsed=[];p.pc=10;g.offer[0]='AL-08';assert.throws(()=>play('buy',{slot:0}));assert.equal(p.pc,10);
 });
-test('Mata · encontro pago confirma alvo, usa Compra, permite captura e mantém santuários seguros',()=>{
+for(const map of maps)test('Vitrine · '+map.name+' · 24 encontros pagos, captura e santuários seguros',()=>{
   for(const [k,id] of Object.entries(encounters)){
-    const {current,play,g}=start(),p=current(),price=marketCards[k][1];
+    const {current,play,g}=start(2,map.id),p=current(),price=marketCards[k][1];
     g.offer[0]=k;p.pc=price;
     assert.throws(()=>play('buy',{slot:0}));
     p.pos=3;p.pc--;assert.throws(()=>play('buy',{slot:0}));p.pc++;
@@ -1682,3 +1684,33 @@ test('Altares · Redemoinho devolve ao fundo e Ecos permite trocar o topo antes 
   g.offer[0]='AL-25';play('buy',{slot:0});play('decide',{choice:1});
   assert.deepEqual(p.hand,['IN-03','IN-01','IN-04']);assert.equal(p.pc,0);
 });
+
+for(const map of ['lua','sertao']){
+  test('Vitrine · '+map+' · encontro extra não consome guardião nem recursos do cenário',()=>{
+    const t=map==='lua'?moonTable():start(2,map);
+    const {g,current,play,state}=t;
+    if(map==='sertao'){g.turn=8;advanceMoon(t);current().pos=g.city}
+    const p=current(),scenario=()=>serialize([g.city,g.cityWon,g.naia,p.flask,g.wild,g.spent]);
+    const before=scenario();
+    p.pc=30;g.offer=['EN-24','AL-26','AC-39','AL-15','OF-04'];
+    play('buy',{slot:2});assert.ok(p.discard.includes('AC-39'));
+    play('buy',{slot:1});assert.equal(p.decision.kind,'offer');
+    play('decide',{choice:0});
+    play('buy',{slot:0});assert.equal(g.fight.wild.id,24);
+    g.fight.wild.hp=1;g.fight.tape=[12,1,1,4,4];
+    play('fight',{choice:'hit'});play('fight',{choice:'stop'});
+    assert.deepEqual(scenario(),before);
+    assert.equal(state().offer.length,5);
+    play(map==='lua'?'guardian':'city');
+    assert.equal(g.fight.wild.id,map==='lua'?96:97);
+  });
+  test('Vitrine · '+map+' · partida anterior mantém ofertas e reposição ao retomar',()=>{
+    const {room,play,current,g,state}=start(2,map);
+    g.variety=false;g.stock=['OF-06','OF-07'];g.offer=offers15.slice(0,5);
+    current().pc=20;
+    const saved=deserialize(serialize(room));
+    const resumed=view(saved,saved.players[saved.seven.index]);
+    assert.equal(resumed.variety,false);assert.deepEqual(resumed.offer,g.offer);
+    play('buy',{slot:0});assert.equal(state().offer[0],'OF-07');assert.equal(g.stock.length,1);
+  });
+}

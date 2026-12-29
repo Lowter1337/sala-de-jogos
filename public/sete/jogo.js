@@ -475,13 +475,14 @@ function manual(section='elementos'){
   }else body=$('#rules').innerHTML;
   if(state?.mapId==='mata'&&(section==='dicas'||section==='regras'))body=
     '<h3>Mata dos Encantos</h3><p>Você começa cada turno com 1 passo extra. Os passos não usados expiram ao encerrar o turno.</p>'+
-    '<h3>Vitrine da Mata</h3><p>Ações vão para o descarte e entram no seu deck quando ele for embaralhado. ✦ Altares são pagos uma vez e resolvidos na hora. ⚔ Encontros iniciam uma batalha contra a criatura exibida, fora de santuários. Você paga com Compra mesmo se perder ou fugir. Só uma captura coloca a criatura na equipe.</p>'+
-    '<p>Os encontros da vitrine são extras. Não retiram cartas da pilha selvagem do mapa. A Bênção da Mata também vale para esses encontros.</p><p>O Correio e a missão de adquirir ações valem apenas para cartas que entram no baralho. Na banca do comerciante, poções e relíquias continuam custando ouro.</p>'+
     '<h3>Recompensas de duelo</h3><p>Cada criatura rival derrotada rende 1 ouro. Ao vencer o duelo, receba +2 Compra e +1 movimento uma vez. Se seu rival escapar, receba apenas +1 Compra pela fuga. Fora da sua vez, os bônus de Compra e movimento ficam para o seu próximo turno.</p>'+
     '<p>Vença alguém que entregou um objetivo para ganhar mais 2 ouro. Com duas entregas, acrescente também 2 evolução. Vale uma vez por rival a cada rodada. Ao tirar o último coração, ganhe ainda 2 evolução e escolha se quer tomar uma relíquia.</p>'+
     '<p>Quem perde fica protegido de novos desafios do vencedor até começar seu próximo turno. Quem renasce tem proteção contra desafios até o fim do turno de retorno. Santuários continuam seguros.</p>'+
     '<h3>Selvagens</h3><p>Além da recompensa da carta, a 2ª forma rende +1 Compra e a 3ª rende +1 Compra e +1 evolução. Uma mítica dá direito a escolher uma relíquia gratuita entre até três disponíveis no comércio, antes da captura.</p>'+
     '<p>O botão Ritmo alterna a duração das animações neste dispositivo. Ele não muda os dados nem o tempo para decidir.</p>'+body;
+  if(state?.variety&&(section==='dicas'||section==='regras'))body=
+    '<h3>Vitrine de ofertas · 192 modelos</h3><p>Ações vão para o descarte e entram no seu deck quando ele for embaralhado. ✦ Altares são pagos uma vez e resolvidos na hora. ⚔ Encontros iniciam uma batalha contra a criatura exibida, fora de santuários. Você paga com Compra mesmo se perder ou fugir. Só uma captura coloca a criatura na equipe.</p>'+
+    '<p>Os encontros da vitrine são extras. Não retiram cartas da pilha selvagem do mapa. A Bênção da Mata também vale para esses encontros.</p><p>O Correio e a missão de adquirir ações valem apenas para cartas que entram no baralho. Na banca do comerciante, poções e relíquias continuam custando ouro.</p>'+body;
   show('<div class="guide"><small>SETE ENCANTOS</small><h2>Manual rápido</h2><nav>'+Object.entries(tabs).map(([k,v])=>'<button data-guide="'+k+'" aria-pressed="'+(k===section)+'">'+v+'</button>').join('')+'</nav>'+body+'</div>');
 }
 function offerPrice(cost,p){

@@ -94,7 +94,7 @@ for(const [id,cost] of [[24,3],[13,3],[84,3],[17,4],[42,3],[27,4],[28,3],[64,5],
 }
 
 // Pop from the end. Exhibit every design before the second copies.
-export function forestStock(shuffle){
+export function marketStock(shuffle){
   const designs=Object.keys(cards).filter(k=>/^(OF|AC|AL|EN)-/.test(k));
   const repeats=shuffle(designs.filter(k=>!isAltar(k)&&!isEncounter(k))).slice(0,240-designs.length);
   return repeats.concat(shuffle(designs));

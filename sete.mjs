@@ -15,7 +15,7 @@ import {NAIA,OX,approaches,fighters as C,roundOf,awaken,awake} from './public/se
 import { seteData } from './public/sete/dados.mjs';
 
 import {battle as battleRound,status,conditions,owns,once,restored,removed,source} from './duelo-sete.mjs';
-import {cards,encounters,forestStock,isAltar,isEncounter,replenish} from './public/sete/feira.mjs';
+import {cards,encounters,marketStock,isAltar,isEncounter,replenish} from './public/sete/feira.mjs';
 import {offers,takeDiscard,price as marketPrice,spendGold} from './ofertas-sete.mjs';
 const terrain=h=>h.terrain==='sem-ambiente'?h.icon:h.terrain;
 import {maps,mapFor,docks,portNames,lowWater,sertaoClock,duneRoads} from './public/sete/mapas.mjs';
@@ -398,7 +398,7 @@ function createGame(board,low=false,phase=0){
   function view(room,player) {
     const g=room.seven;
     const id=player.id;
-    const state={mapId:board.id,game:room.game,phase:room.phase,code:room.code,publicRoom:room.publicRoom,me:id,host:room.players[0].id,
+    const state={mapId:board.id,variety:!g||!!g.variety,game:room.game,phase:room.phase,code:room.code,publicRoom:room.publicRoom,me:id,host:room.players[0].id,
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
     state.events=g?!!g.events:room.worldEvents!==false;
     state.quests=!!room.quests;
@@ -545,16 +545,16 @@ function createGame(board,low=false,phase=0){
       }
       ok(d.action==='start'&&host&&room.players.length>=2&&room.players.length<=4&&room.players.every(q=>picks[q.id]),'Aguarde de 2 a 4 viajantes prontos.');
       ok(!room.quests||room.players.every(q=>room.questChoice?.[q.id]),'Aguarde as escolhas das missões secretas.');
-      const stock=forest?forestStock(shuffle):shuffle(Object.keys(cards).filter(k=>k.startsWith('OF')).flatMap(k=>Array(cards[k][3]).fill(k)));
+      const stock=marketStock(shuffle);
       g=room.seven={events:room.worldEvents!==false,mapId:board.id,seats:room.players.map(q=>({id:q.id,name:q.name,pawn:picks[q.id].pawn,home:picks[q.id].home,pos:picks[q.id].home,
         team:[creature(picks[q.id].starter)],gold:0,hp:3,pe:0,credit:0,deck:shuffle(Object.keys(cards).filter(k=>k.startsWith('IN'))),
         discard:[],hand:[],played:[],delivered:[],item:null,pc:0,mv:0,prep:0,trail:0,tax:0,steps:0,waterBonus:0,potions:[],relics:[],lock:0})),
-        goals:{},loot:{},pactAt:{},drops:{},turn:0,serial:0,log:[],stock,variety:forest,offer:forest?[]:stock.splice(0,5),evolutions:0,encounters:0,
+        goals:{},loot:{},pactAt:{},drops:{},turn:0,serial:0,log:[],stock,variety:true,offer:[],evolutions:0,encounters:0,
         wild:[1,2,3].map(n=>shuffle(wildIds.filter(i=>tier(i)===n))),spent:[[],[],[]],
         relicEdition:15,potionEdition:15,pot:[],rel:[],potUsed:Object.keys(cards).filter(k=>k.startsWith('P-')),relUsed:Object.keys(cards).filter(k=>k.startsWith('R-'))};
       const sites=shuffle([...returns]);
       for(let i=0;i<7;i++)g.goals[sites.pop()]=i;
-      if(forest)for(let slot=0;slot<5;slot++)replenish(g,slot);
+      for(let slot=0;slot<5;slot++)replenish(g,slot);
       const jars=shuffle(pacts.map(x=>x[0]));
       for(const h of houses)if([camp,jar].includes(h.icon)){
         g.loot[h.id]=shuffle(h.icon===camp?[0,1,2,3,4,5]:[6,7,8,9,10,11]).slice(0,3);
@@ -1409,7 +1409,7 @@ function createGame(board,low=false,phase=0){
         const price=cards[k][1]+p.tax,credit=cards[k][1]>=7?Math.min(price,p.credit):0;
         ok(!p.effects.noBuy,'A compra de ações está bloqueada neste turno.');
         if(isAltar(k)||isEncounter(k)){
-          ok(forest&&!d.mail&&!d.top,'Esta oferta não entra no baralho.');
+          ok(g.variety&&!d.mail&&!d.top,'Esta oferta não entra no baralho.');
           if(isEncounter(k)){
             ok(icon!=='santuario','Saia do santuário para iniciar um encontro.');
             ok(leader(p).hp>0&&!p.restoring,'Recupere a equipe primeiro.');
