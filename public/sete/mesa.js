@@ -177,15 +177,24 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
   // Keep numbers above the 3D scenery and legible at any zoom level.
   const labels=document.createElement('div');
   labels.className='stepLabels';labels.setAttribute('aria-hidden','true');box.append(labels);
+  const flower=document.createElement('button');
+  flower.className='moonFlower';flower.dataset.naia='';flower.hidden=true;
+  flower.setAttribute('aria-label','Naiá · ver vida, acessos e recompensas');
+  if(lake)box.append(flower);
   let pins=[];
   function placeLabels(){
     if(!w||!h||!scale)return;
+    if(!flower.hidden){
+      flower.style.left=(w/2+(630-dx)*scale)+'px';flower.style.top=(h/2+(425-dy)*scale*(renderer?tilt:1))+'px';
+      flower.style.width=clamp(82*scale,26,90)+'px';
+    }
     for(const [el,n] of pins){
       const x=w/2+(n.x-dx)*scale,y=h/2+(n.y-dy+26)*scale*(renderer?tilt:1);
       el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';
     }
   }
   function paint(){
+    flower.hidden=!state.lake?.guardian.awake;
     labels.replaceChildren();pins=[];
     for(const [id,tag] of Object.entries(marks||{})){
       const el=document.createElement('b');
@@ -219,6 +228,20 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         ctx.strokeStyle=low?'#ffe4a44a':'#74ebff59';ctx.stroke();
       }
       ctx.restore();
+      if(!flower.hidden){
+        ctx.save();ctx.setLineDash([5,6]);ctx.strokeStyle='#e4cdff';ctx.lineWidth=4;
+        for(const id of [77,78,79,80]){
+          const node=H[id];ctx.beginPath();ctx.moveTo(630,425);ctx.lineTo(node.x,node.y);ctx.stroke();
+        }
+        ctx.restore();
+        ctx.save();ctx.translate(630,425);ctx.lineWidth=1.5;ctx.strokeStyle='#fff6d8';
+        for(let j=0;j<16;j++){
+          ctx.rotate(Math.PI/8);
+          ctx.fillStyle=j%2?'#9d7edb':'#f8bdff';
+          ctx.beginPath();ctx.ellipse(0,-35,9,j%2?17:22,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.save();ctx.shadowColor='#bcfdff';ctx.shadowBlur=20;
       disk(630,425,34,'#fff0ac','#e3ffff',2);disk(642,416,29,'#176d87');
       ctx.restore();

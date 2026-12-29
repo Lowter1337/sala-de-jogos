@@ -1079,3 +1079,92 @@ test('Mapa original não permite ações de porto',()=>{
   assert.equal(state().lake,undefined);
   assert.throws(()=>play('lake',{choice:'canoe'}));assert.equal(p.pos,66);
 });
+
+function advanceMoon(t){
+  t.current().hand=[];
+  t.play('end');
+}
+function moonTable(n=2){
+  const t=start(n,'lua');
+  t.g.turn=4*n;
+  advanceMoon(t);
+  const p=t.current();
+  p.pos=77;p.pc=5;p.team=[{id:7,hp:4}];
+  return {...t,p};
+}
+function moonRoll(t,tape,choice='hit'){
+  t.g.fight.tape=tape;
+  t.play('fight',{choice});
+}
+
+test('Naiá · despertar, sono e retorno respeitam rodadas completas de 2 a 4 pessoas',()=>{
+  for(const n of [2,3,4]){
+    const t=moonTable(n);
+    t.g.naia.hp=11;
+    for(let i=0;i<7*n;i++){
+      assert.equal(t.state().lake.guardian.awake,i<3*n);
+      advanceMoon(t);
+    }
+    assert.equal(t.g.naia.hp,24);
+    assert.equal(t.g.naia.cycle,12);
+  }
+  const t=start();
+  t.current().pos=77;t.current().pc=5;
+  assert.throws(()=>t.play('guardian'));
+});
+
+test('Naiá · acesso, Espelho, Florescer, Eclipse e limite após fuga',()=>{
+  const t=moonTable(),{p,g,play}=t;
+  p.pos=66;assert.throws(()=>play('guardian'));
+  p.pos=80;p.pc=1;assert.throws(()=>play('guardian'));
+  p.pc=5;g.naia.hp=10;play('guardian');
+  assert.equal(p.pc,3);
+  assert.throws(()=>play('fight',{choice:'capture'}));
+  moonRoll(t,[12,1,1,3]);
+  assert.equal(g.naia.hp,7);
+  assert.ok(g.naia.eclipse);
+  moonRoll(t,[12,1,20]);
+  assert.equal(g.naia.hp,8);
+  assert.equal(p.team[0].hp,3);
+  moonRoll(t,[12,1,1,2]);
+  assert.equal(g.naia.hp,9);
+  assert.ok(g.naia.eclipse);
+  moonRoll(t,[12],'run');
+  assert.ok(!g.fight);
+  assert.throws(()=>play('guardian'));
+});
+
+test('Naiá · vida compartilhada, restauração, apoio, golpe final e Lágrima',()=>{
+  const t=moonTable(4),{p,g,play,state,room}=t;
+  const decks=structuredClone(g.wild);
+  play('guardian');
+  moonRoll(t,[12,1,1,3]);
+  moonRoll(t,[12,1,1,3]);
+  moonRoll(t,[12],'run');
+  advanceMoon(t);
+  const q=t.current();
+  assert.equal(state().lake.guardian.hp,18);
+  assert.equal(deserialize(serialize(room)).seven.naia.damage[p.id],6);
+  q.pos=78;q.pc=5;q.team=[{id:7,hp:4}];
+  g.naia.hp=2;g.naia.eclipse=true;
+  const third=g.seats.find(r=>r!==p&&r!==q);
+  g.naia.damage[third.id]=4;
+  play('guardian');
+  assert.equal(g.fight.wild.hp,2);
+  moonRoll(t,[12,1,1,4]);
+  assert.equal(g.naia.damage[q.id],2);
+  assert.equal(g.naia.winner,q.id);
+  assert.deepEqual(g.naia.helpers,[p.id]);
+  assert.deepEqual([q.gold,q.pe,q.pc,q.tear,p.gold,p.pe,third.gold],[5,3,6,true,2,1,0]);
+  assert.deepEqual(g.wild,decks);
+  assert.throws(()=>play('guardian'));
+  q.pos=66;q.item=0;
+  assert.throws(()=>play('tear',{to:75}));
+  q.item=null;
+  play('tear',{to:75});
+  assert.equal(q.pos,75);
+  assert.throws(()=>play('tear',{to:66}));
+  for(let i=0;i<28;i++)advanceMoon(t);
+  assert.equal(state().lake.guardian.awake,false);
+  assert.equal(g.naia.winner,q.id);
+});

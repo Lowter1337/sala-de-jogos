@@ -1,5 +1,6 @@
 import {seteData as D} from './public/sete/dados.mjs';
-const C=D.creatures, elements=['Fogo','Planta','Elétrico','Água','Vento'];
+import {fighters as C,NAIA,guardianStats} from './public/sete/naia.mjs';
+const elements=['Fogo','Planta','Elétrico','Água','Vento'];
 const labels={hit:'Atacar',guard:'Defender',run:'Fugir',charm:'Canto',burst:'Preparo',stunned:'Enfeitiçado'};
 export const conditions={bleed:'Sangramento',daze:'Atordoado',blind:'Ofuscado',root:'Enraizado',weak:'Desequilibrado',curse:'Agouro',bound:'Preso',mute:'Ativa bloqueada'};
 export const status=u=>Object.keys(conditions).filter(k=>u.b?.[k]);
@@ -97,6 +98,10 @@ export function battle(original,left,right,terrain,serial,random){
   }
   function hurt(q,u,n,fatal=true){
     if(!n)return;
+    if(f.guardian&&q===b&&u.id===NAIA){
+      event.guardianDamage=(event.guardianDamage||0)+Math.min(u.hp,n);
+      if(!f.guardian.eclipse&&u.hp-n<=8){f.guardian.eclipse=true;notes.push('Eclipse · +1 dano e −2 Esquiva')}
+    }
     u.hp=Math.max(0,u.hp-n);
     if(!u.hp&&fatal&&u.id===35&&!u.b.rebirth){
       u.b.rebirth=true;if(die(q,'Chama de Retorno')>=7){u.hp=1;notes.push('Cumacanga resistiu!')}
@@ -116,7 +121,7 @@ export function battle(original,left,right,terrain,serial,random){
   function evade(win,lost,margin,contested){
     const w=id(win),l=id(lost),s=state(lost);
     const ignores=w===65&&round===1&&forest&&contested&&attack(win);
-    let ev=C[l].stats[2]+(guard(lost)?(ignores?0:2)+(lost.def||0)+Number([19,20,39].includes(l)):0);
+    let ev=(l===NAIA?guardianStats(f.guardian)[2]:C[l].stats[2])+(guard(lost)?(ignores?0:2)+(lost.def||0)+Number([19,20,39].includes(l)):0);
     ev+=evadeBonus[index(lost)];
     if(!wild&&round===1&&lost===b&&guard(b)&&owns(b,13))ev++;
     if(f.relay===lost.id&&owns(lost,15))ev++;
@@ -136,6 +141,10 @@ export function battle(original,left,right,terrain,serial,random){
       s.charge--;mark(lost,71);n++;
     }
     if(n+ev<=20)return false;
+    if(l===NAIA){
+      leader(lost).hp=Math.min(24,leader(lost).hp+1);
+      hurt(win,leader(win),1,false);notes.push('Espelho Lunar · 1 de dano refletido');
+    }
     event.dodge=true;notes.push(names(lost)+' esquivou!');
     if(lost===a&&buffs.spark&&a.prep&&yes(a,'Faísca de Alerta · gastar 1 Preparo para atordoar?')){
       spendPrep(a,1);buffs.spark--;inflict(win,'daze');
@@ -194,6 +203,7 @@ export function battle(original,left,right,terrain,serial,random){
       }
     }
     let hit=adv?Math.max(...dice.slice(0,2))+1:dice[0];
+    if(w===NAIA&&f.guardian.eclipse)hit++;
     if(adv&&l===76&&!t.devour){event.absorbed=true;hit--;t.devour=true;notes.push('Engole-Raio −1')}
     if(!nightmare){
       if(has(win,'RJ-02'))hit+=dice.at(-1);
@@ -336,7 +346,7 @@ export function battle(original,left,right,terrain,serial,random){
     }else{
       const power=players.map(q=>{
         const r=other(q),s=state(q),t=state(r),k=id(q);
-        let v=C[k].stats[0]+(attack(q)?1+4*has(q,'RJ-07'):0)+(q.item===2?2:q.item===5?-1:0);
+        let v=(k===NAIA?guardianStats(f.guardian)[0]:C[k].stats[0])+(attack(q)?1+4*has(q,'RJ-07'):0)+(q.item===2?2:q.item===5?-1:0);
         if(water&&[24,45].includes(k))v++;
         if(forest&&guard(q)&&attack(r)&&k===5&&!wild)v+=2;
         if(forest&&guard(r)&&attack(q)&&[36,43,56].includes(id(r)))v--;
@@ -434,6 +444,14 @@ export function battle(original,left,right,terrain,serial,random){
     else{
       for(const [q,u] of bleeding)if(u.b.bleed===round&&u.hp){hurt(q,u,1,false);delete u.b.bleed;notes.push('Sangramento −1')}
       for(const q of players)for(const u of q.team)for(const k of ['curse','mute','bound'])if(u.b[k]<=round)delete u.b[k];
+    }
+    if(f.guardian&&event.escape==null&&leader(b).hp&&++f.guardian.exchanges%3===0){
+      const u=leader(b),before=u.hp;
+      u.hp=Math.min(24,u.hp+3);
+      for(const key of status(u))delete u.b[key];
+      if(f.stun==='wild')delete f.stun;
+      notes.push('Florescer das Águas · +'+(u.hp-before)+' de vida');
+      event.bloom=true;
     }
     const wolf=players.find(q=>id(q)===52&&attack(q)&&active(q)&&ready(q,52));
     const extra=wolf&&dark&&!f.second&&!f.sleep&&event.escape==null&&players.every(q=>leader(q).hp)&&yes(wolf,'Ataque Duplo · disputar outro D12 sem risco de contra-ataque?');

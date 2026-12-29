@@ -1,3 +1,4 @@
+import {NAIA,approaches,fighters as C,roundOf,awaken,awake} from './public/sete/naia.mjs';
 import { seteData } from './public/sete/dados.mjs';
 
 import {battle as battleRound,status,conditions,owns,once,restored,removed,source} from './duelo-sete.mjs';
@@ -5,7 +6,7 @@ import {offers,takeDiscard,price as marketPrice,spendGold} from './ofertas-sete.
 const terrain=h=>h.terrain==='sem-ambiente'?h.icon:h.terrain;
 import {maps,mapFor,docks,portNames,lowWater} from './public/sete/mapas.mjs';
 function createGame(board,low=false){
-  const {creatures:C,cards,items,pacts}=seteData;
+  const {cards,items,pacts}=seteData;
   const {houses}=board,lake=board.id==='lua';
   const links=low?[...board.links,...board.crossings]:board.links;
   const at = Object.fromEntries(houses.map(h => [h.id,h]));
@@ -367,6 +368,10 @@ function createGame(board,low=false){
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
     if(!g) return state;
     if(lake)state.lake={low,round:Math.ceil(g.turn/g.seats.length),searched:g.searched??[],used:g.seats.find(q=>q.id===id).lakeTurn===g.turn};
+    if(lake){
+      state.lake.guardian={...g.naia,awake:awake(g),next:g.naia?g.naia.cycle+7:5,
+        challenged:g.seats.find(q=>q.id===id).challengeTurn===g.turn};
+    }
     const f=g.fight,me=g.seats.find(p=>p.id===id);
     const options=!me.waypoint&&!g.losses?.length&&!f&&me===g.seats[g.index]&&!me.decision?abilities(g,me).map(({key,label,faces})=>({key,label,faces})):[];
     const returnChoice=g.lost?.[0];
@@ -379,11 +384,11 @@ function createGame(board,low=false){
       turn:g.turn,serial:g.serial,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
-      fight:f && {blessing:f.blessing,house:f.target??g.seats.find(p=>p.id===f.a)?.pos,scout:f.step==='arrange'&&f.who===id?encounterSlots(g.wild[f.pile],f.blessing).map(i=>g.wild[f.pile][i]):undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
+      fight:f && {guardian:f.guardian,blessing:f.blessing,house:f.target??g.seats.find(p=>p.id===f.a)?.pos,scout:f.step==='arrange'&&f.who===id?encounterSlots(g.wild[f.pile],f.blessing).map(i=>g.wild[f.pile][i]):undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
-        team:p.team,item:p.item,expiry:p.expiry,pc:p.pc,mv:p.mv,prep:p.prep,credit:p.credit,relics:p.relics,
+        team:p.team,tear:!!p.tear,teleported:p.teleportRound===roundOf(g),item:p.item,expiry:p.expiry,pc:p.pc,mv:p.mv,prep:p.prep,credit:p.credit,relics:p.relics,
         collection:collection(p),potions:p.potions,deck:p.deck.length,discard:p.discard.length,remaining:p.hand.length,restoring:p.restoring,
         ...(id===p.id&&{hand:p.hand,wet:p.wet,duels:p.duels??[],drawCounts:counts(p.deck),discardCounts:counts(p.discard),effects:p.effects||{},river:p.river,forest:p.forest,capture:p.capture,def:p.def,bought:p.bought||0,skills:p.skills||{},flight:leader(p).id===18&&!p.skills?.fly?flight(p):[],evolved:!!p.evolved,shop:p.shop,changed:p.changed,used:p.used,tax:p.tax,trail:p.trail,peek:p.peek,
           markedPotion:p.markedPotion,spentRelics:[...(p.brazier?['R-35']:[]),...(p.finalBonus?['R-47']:[])],sites:potionSites(g,p),previous:p.steps?p.previous:null,top:p.peek?p.deck.at(-1):undefined,grab:p.grab,waterBonus:p.waterBonus,lock:p.lock})
@@ -638,6 +643,12 @@ function createGame(board,low=false){
         g.searched=[];
         log(g,lowWater(g.turn,g.seats.length)?'Vazante · passagens abertas e margens para explorar.':'Cheia · canoas disponíveis nos quatro portos.');
       }
+      if(lake){
+        const cycle=g.naia?.cycle;
+        awaken(g);
+        if(g.naia?.cycle!==cycle)log(g,'Naiá despertou. As águas agora pertencem à Lua.');
+        if(!g.naia?.winner&&cycle+3===roundOf(g)&&(g.turn-1)%g.seats.length===0)log(g,'Naiá adormeceu por quatro rodadas.');
+      }
       for(const player of g.seats)player.relTurn={};
       q.nextDecisions=[];
       q.markedPotion=q.nextPotion;delete q.nextPotion;
@@ -645,6 +656,9 @@ function createGame(board,low=false){
       Object.assign(q,{effects:{},spentGold:0,bought:0,attempts:0,jarOpened:false,wildWins:0,healed:0,recovered:[],skills:{},recent:[],evolved:false,gallery:0,shortcut:null,moon:false,pc:has(q,'RJ-06')?4:0,mv:has(q,'RJ-01')?3:0,prep:0,waterBonus:2,used:false,steps:0,wet:0,
         tax:0,trail:0,changed:false,won:false,free:false,grab:false,unlocked:false,capture:0,forest:0,river:0,paid:false,bottom:false,
         chased:false,tapped:[],visited:[],duels:[],shop:null,def:0,peek:false});
+      if(lake&&q.tear&&terrain(at[q.pos])==='agua'){
+        for(const u of q.team)if(u.hp&&u.hp<maxHP(q,u))u.hp++;
+      }
       if(q.nextCredit){q.pc+=q.nextCredit;delete q.nextCredit}
       if(q.item!=null&&owns(q,60))q.nextDecisions.push({kind:'brooch'});
       if(q.item===4)q.pe++;
@@ -770,8 +784,12 @@ function createGame(board,low=false){
       if(extra)p.mv+=extra+Number(living(p,68));
     }
     function spend(n){ok(p.pc>=n,'Falta Poder de Compra. Jogue uma carta ou volte no próximo turno.');p.pc-=n;}
-    function startFight(other,target=p.pos){
+    function startFight(other,target=p.pos,guardian=false){
       const f=g.fight={target,a:id,b:other?.id,moves:{},flees:{},n:1,step:'fight',who:id,marked:{},rev:{},fixed:{},mirror:{},hurt:false};
+      if(guardian){
+        f.guardian={eclipse:g.naia.eclipse,low,exchanges:g.naia.exchanges};
+        f.wild={id:NAIA,hp:g.naia.hp};prepare(f);return;
+      }
       if(other){
         if(other.item===1){f.step='refuse';f.who=other.id;}
         log(g,p.name+' desafiou '+other.name+'.');
@@ -786,7 +804,7 @@ function createGame(board,low=false){
         }
       }
       f.who=f.a;
-      if(f.b){bindOffers(f);f.step='fight'}else wildDraw(f);
+      if(f.b||f.guardian){bindOffers(f);f.step='fight'}else wildDraw(f);
     }
     function bindOffers(f){
       f.persist=once(current,23);
@@ -827,7 +845,7 @@ function createGame(board,low=false){
       delete g.fight;log(g,'Não há selvagens disponíveis.');
     }
     function endFight(f){
-      if(f.wild){
+      if(f.wild&&!f.guardian){
 
         if(f.defeated){
           const e=current.effects??{};
@@ -869,13 +887,28 @@ function createGame(board,low=false){
     }
     function resolve(f){
       const a=seat(f.a),other=seat(f.b),where=at[f.target??a.pos];
-      const result=battleRound(f,a,other??{id:'wild',name:C[f.wild.id].name,team:[f.wild],relics:[]},terrain(where),g.serial,roll);
+      const result=battleRound(f,a,other??{id:'wild',name:C[f.wild.id].name,team:[f.wild],relics:[]},f.guardian?'agua':terrain(where),g.serial,roll);
       if(!result)return;
       g.potUsed.push(...result.used);
       Object.assign(a,result.a);
       if(other)Object.assign(other,result.b);
       g.fight=f=result.f;if(!other)f.wild=result.b.team[0];
-      g.exchange={...result.event,blessing:f.blessing,house:where.id};log(g,f.last);
+      g.exchange={...result.event,guardian:f.guardian,blessing:f.blessing,house:where.id};log(g,f.last);
+      if(f.guardian){
+        const n=g.naia;
+        n.hp=f.wild.hp;n.eclipse=f.guardian.eclipse;n.exchanges=f.guardian.exchanges;
+        n.damage[a.id]=(n.damage[a.id]||0)+(result.event.guardianDamage||0);
+        if(!n.hp){
+          n.winner=a.id;
+          a.tear=true;coins(a,5);a.pe+=3;a.pc+=3;
+          n.helpers=g.seats.filter(q=>q!==a&&n.damage[q.id]>=5).map(q=>{
+            coins(q,2);q.pe++;return q.id;
+          });
+          log(g,a.name+' venceu Naiá e recebeu a Lágrima de Naiá.');
+          if(!leader(a).hp)lose(a);
+          endFight(f);return;
+        }
+      }
       if(result.event.escape!=null){endFight(f);return}
       const fallen=[a,other].filter(q=>q&&(!leader(q).hp||!q.hp));
       if(f.persist&&f.n===2&&!fallen.length&&(!f.wild||f.wild.hp)&&leader(a).hp===1){heal(a,leader(a),1);f.persist=false;result.event.after[0]=leader(a).hp}
@@ -1172,6 +1205,20 @@ function createGame(board,low=false){
         const route=p.waypoint,plan=route&&remainingTrip(g,p,route);
         ok(plan&&p.mv>=plan.needed,'Confira o caminho e os passos disponíveis.');
         delete p.waypoint;travel(route);break;
+      }
+      case 'guardian':{
+        ok(lake&&awake(g)&&approaches.includes(p.pos)&&p.challengeTurn!==g.turn&&leader(p).hp,'Desafio indisponível.');
+        spend(2);p.challengeTurn=g.turn;
+        log(g,p.name+' desafiou Naiá.');
+        startFight(null,p.pos,true);break;
+      }
+      case 'tear':{
+        ok(lake&&p.tear&&p.item==null&&p.teleportRound!==roundOf(g)&&docks[p.pos]&&Number.isInteger(d.to)&&docks[d.to]&&d.to!==p.pos,'Teletransporte indisponível.');
+        p.teleportRound=roundOf(g);closeShop(p);p.previous=null;p.steps++;
+        const from=p.pos;
+        arrival(d.to);
+        g.journey={serial:g.serial+1,who:p.id,from,legs:[{to:d.to,mv:p.mv}]};
+        log(g,p.name+' usou a Lágrima de Naiá até o porto '+portNames[d.to]+'.');break;
       }
       case 'lake':{
         ok(lake&&docks[p.pos]&&p.lakeTurn!==g.turn,'Ação do lago indisponível.');

@@ -12,7 +12,8 @@ function detailedFigure(id){
 import {soundBank} from './sons.js';
 import * as T from './three.js';
 import {seteData as D} from './dados.mjs';
-const C=D.creatures,pi=Math.PI,{sin,cos}=Math;
+import {fighters as C,NAIA} from './naia.mjs';
+const pi=Math.PI,{sin,cos}=Math;
 const tones={'Água':0x31dfff,Fogo:0xff7029,Planta:0x8cf464,Vento:0xadeedd,Elétrico:0xffd744,'Elétrico·Vento':0xcbb3ff};
 const hue=id=>tones[C[id].el];
 const mesh=(g,geo,c,x,y,z,shine=false)=>{
@@ -159,7 +160,8 @@ export const realms=[
  {key:'normal',title:'Cerrado',sub:'Pétalas de ipê ao pôr do sol',sun:0xffce94,sky:0xffe9d1,glow:0xffad50,stone:0x71381e,trim:0xffca79},
  {key:'mata-fechada',title:'Mata fechada',sub:'Folhas e fachos de sol entre as ruínas',sun:0xffefad,sky:0xd6ffdb,glow:0x98ff88,stone:0x163f34,trim:0xc6ed72},
  {key:'agua',title:'Água',sub:'Cachoeiras, névoa e ondas no rio',sun:0xfff6e7,sky:0xc5efff,glow:0x5cdeff,stone:0x0d3954,trim:0x90f8ff},
- {key:'sombra',title:'Escuridão',sub:'Brumas e luzes errantes sob a lua',sun:0xe3d0ff,sky:0xae9bff,glow:0xcf88ff,stone:0x241438,trim:0xddadff}
+ {key:'sombra',title:'Escuridão',sub:'Brumas e luzes errantes sob a lua',sun:0xe3d0ff,sky:0xae9bff,glow:0xcf88ff,stone:0x241438,trim:0xddadff},
+ {key:'lunar',title:'Santuário de Naiá',sun:0xd7daff,sky:0xe8dcff,glow:0x7ed7ff,stone:0x142743,trim:0xe2bcff}
 ];
 function terrainIndex(house,houses=D.houses){
  const node=houses.find(h=>h.id===house);
@@ -170,7 +172,12 @@ let refresh;
 const backdrop=new T.TextureLoader().load('/sete/biomas.png',()=>refresh?.());
 backdrop.colorSpace=T.SRGBColorSpace;
 backdrop.generateMipmaps=false;backdrop.minFilter=T.LinearFilter;
+let lunar;
 function scenery(scene,k){
+ if(k===4&&!lunar){
+   lunar=new T.TextureLoader().load('/sete/lago-lunar.webp',()=>refresh?.());
+   lunar.colorSpace=T.SRGBColorSpace;
+ }
  const spec=realms[k];
  scene.background=new T.Color(spec.stone);
  scene.add(new T.HemisphereLight(spec.sky,0x837798,1.85));
@@ -178,7 +185,7 @@ function scenery(scene,k){
  const rim=new T.DirectionalLight(spec.glow,3.3);rim.position.set(-2,3,-5);scene.add(rim);
  const time={value:0},pulse={value:0};
  const view=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-  uniforms:{time,pulse,atlas:{value:backdrop},kind:{value:k},tint:{value:new T.Color(spec.glow)}},
+  uniforms:{time,pulse,atlas:{value:k===4?lunar:backdrop},kind:{value:k},tint:{value:new T.Color(spec.glow)}},
   vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,.9999,1.);}`,
   fragmentShader:`varying vec2 v;uniform float time,kind,pulse;uniform sampler2D atlas;uniform vec3 tint;
   void main(){
@@ -186,7 +193,7 @@ function scenery(scene,k){
    float water=step(1.5,kind)*(1.-smoothstep(.29,.41,v.y));
    float swell=sin(v.y*126.+t*2.+sin(v.x*23.-t))+sin(163.*v.y-t*1.4+v.x*9.);
    uv.y+=swell*.003*water;
-   vec3 c=texture2D(atlas,vec2(uv.x,(3.-kind+.005+.99*uv.y)*.25)).rgb;
+   vec3 c=texture2D(atlas,kind>3.5?uv:vec2(uv.x,(3.-kind+.005+.99*uv.y)*.25)).rgb;
    float x=v.x,y=v.y;
    float rays=pow(.5+.5*sin(29.*(x-.24*y)+.42*sin(t*.23)+.72*sin(47.*(x-.24*y))),4.);
    if(kind<1.5)c+=rays*tint*.11*pow(y,1.42);
@@ -207,10 +214,10 @@ function scenery(scene,k){
   depthWrite:false,depthTest:false
  }));
  view.frustumCulled=false;view.renderOrder=-100;scene.add(view);
- const n=[42,32,79,66][k];
+ const n=[42,32,79,66,96][k];
  const inst=new T.InstancedMesh(k<2?new T.SphereGeometry(1,8,5):new T.IcosahedronGeometry(1,1),new T.MeshBasicMaterial({transparent:true,opacity:.88,depthWrite:false}),n);
  const d=new T.Object3D();inst.frustumCulled=false;scene.add(inst);
- for(let j=0;j<n;j++)inst.setColorAt(j,new T.Color([[0xff5d88,0xffb7c3,0xffd383],[0x7eae24,0xc1d961,0x36783a],[0xddffff,0x6be9ff,0x9acffe],[0x79fcff,0xd4aeff,0x94a2ff]][k][j%3]));
+ for(let j=0;j<n;j++)inst.setColorAt(j,new T.Color([[0xff5d88,0xffb7c3,0xffd383],[0x7eae24,0xc1d961,0x36783a],[0xddffff,0x6be9ff,0x9acffe],[0x79fcff,0xd4aeff,0x94a2ff],[0xffe988,0xe7b2ff,0x98edff]][k][j%3]));
  const waves=[];
  for(const x of [-3.13,3.13]){
   for(let j=0;j<3;j++){
@@ -291,7 +298,7 @@ export function outcome(e){
   if(e.escape!=null)return 'Fuga bem-sucedida';
   if(e.charm!=null)return 'Enfeitiçou!';
   if(e.attacker==null)return 'Empate';
-  if(e.dodge)return 'Esquiva!';
+  if(e.dodge)return e.guardian&&e.attacker===0?'Espelho Lunar · dano refletido':'Esquiva!';
   if(e.reserve)return 'Anhangá · −'+e.damage+' ♥';
   return (e.adv?'Vantagem! ':'')+(captions[e.move]||C[e.units[e.attacker].id].el)+' · −'+e.damage+' ♥';
 }
@@ -337,7 +344,7 @@ export function closeArena(){
 export function arena(box,units,e,done,getAudio,house,houses){
   if(!box){if(scene)closeArena();return}
   const quiet=document.body.classList.contains('still');
-  const cards=localStorage.getItem('sete-duel')!=='figure',k=terrainIndex(house,houses);
+  const guardian=units[1].id===NAIA,cards=guardian||localStorage.getItem('sete-duel')!=='figure',k=guardian?4:terrainIndex(house,houses);
   const panel=box.closest('.combat');
   if(panel){
     const label=panel.querySelector('[data-biome]');
@@ -351,7 +358,7 @@ export function arena(box,units,e,done,getAudio,house,houses){
   if(!renderer){
     const cv=document.createElement('canvas'),context=cv.getContext('webgl2',{antialias:true});
     if(!context){
-      box.classList.add('flatDuel');box.style.backgroundPosition='center '+(k*100/3)+'%';
+      box.classList.add('flatDuel');if(guardian)box.style.background='url(/sete/lago-lunar.webp) center/cover';else box.style.backgroundPosition='center '+(k*100/3)+'%';
       for(const [i,u] of units.entries()){const img=new Image();img.dataset.battle=i;img.src='/sete/c'+u.id+'.webp';img.alt=C[u.id].name;box.append(img)}
       if(e){
         box.parentElement.querySelector('.blow').textContent=e.rolls.map(r=>rollText(r,e)).join(' · ')+' · '+outcome(e);
@@ -435,6 +442,11 @@ export function arena(box,units,e,done,getAudio,house,houses){
       panel.querySelector('meter').value=hp;
       panel.querySelector('.health').textContent=hp;
       panel.classList.add('struck');
+    }
+    if(p>.8&&e?.guardian&&e.after){
+      for(const [i,panel] of box.parentElement.querySelectorAll('.duelHeads>div').entries()){
+        panel.querySelector('meter').value=e.after[i];panel.querySelector('.health').textContent=e.after[i];
+      }
     }
     text.textContent=r?(progress<.93?r[0]+' · D'+r[1]:rollText(r,e)):e?outcome(e):'';
     fx(strike?clamp((p-.09)/.75):0,attacker===0?1:-1);

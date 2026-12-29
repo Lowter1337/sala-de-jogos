@@ -6,7 +6,8 @@ import {music,unlockSound,output} from './musica.js';
 let playback;
 import {maps,mapFor,docks,portNames} from './mapas.mjs';
 import { seteData as D } from './dados.mjs';
-const {creatures:C,cards,items,pacts}=D;
+import {NAIA,approaches,guardianStats,fighters as C} from './naia.mjs';
+const {cards,items,pacts}=D;
 const glyphs={
   life:'M12 21 3 12C-2 5 7 0 12 7 17 0 26 5 21 12Z',
   steps:'M5 20C2 13 6 4 21 3 18 17 13 20 5 16M2 22 16 8M10 14V9M10 14H15',
@@ -137,7 +138,7 @@ async function send(action,data={}){
     const s=await api('action',{action,...data,serial:state.serial,turn:state.turn,n:state.fight?.n,step:state.fight?.step});
     modal.close();if(action==='pick')changing=false;
     if(action==='walk')focused=data.to;
-    if(action==='lake')focused=undefined;
+    if(action==='lake'||action==='tear')focused=undefined;
     if(action==='lose-creature')focused=undefined;
     if(action==='shop'&&!s.waypoint)tab='bag';
     if(['end','rest','start','reset'].includes(action))tab='hand';
@@ -196,6 +197,8 @@ function sync(s){
   }
   if(last?.serial!==s.serial&&last?.log?.[0]!==s.log[0]&&last?.turn===s.turn&&!s.fight&&!last?.fight)toast(s.log[0]);
   game();
+  announceMoon(s,last);
+  if(modal.open&&modal.querySelector('.moonPanel'))moonPanel();
   const open=modal.open&&modal.querySelector('.book');
   if(open&&last?.serial!==s.serial){
     const scroll=open.querySelector('article').scrollTop;
@@ -234,6 +237,59 @@ function tideRules(){
     '<h3>⚓ Cheia</h3><p>Nos portos azuis, gaste 1 passo e 1 de Compra para cruzar de canoa até a margem oposta. O salto encerra a rota atual. Junco liga-se a Garça, e Vitória-régia a Boto.</p>'+
     '<h3>✦ Vazante</h3><p>Quatro atalhos tracejados ficam disponíveis a pé. Em um porto dourado, gaste 1 de Compra para ganhar 2 moedas ou 1 ponto de evolução. Só o primeiro a explorar cada porto recebe a recompensa. As buscas voltam na próxima vazante.</p>';
 }
+function tearInfo(){
+  return '<section class="tearInfo"><b>◆ Lágrima de Naiá</b><p>No início do seu turno em Água, cada criatura de pé recupera 1 de vida. Uma vez por rodada, viaje de um porto a qualquer outro sem custo, desde que não carregue um encanto.</p></section>';
+}
+function tearActions(p){
+  if(!p.tear||!docks[p.pos])return '';
+  if(p.item!=null||p.teleported)return '<p>Lágrima de Naiá · '+(p.item!=null?'entregue o encanto antes de viajar.':'já usada nesta rodada.')+'</p>';
+  return '<h3>Lágrima de Naiá</h3>'+Object.keys(docks).map(Number).filter(to=>to!==p.pos).map(to=>act('tear','Viajar até '+portNames[to]+' · grátis',{to},!myTurn())).join('');
+}
+function moonAccess(p){
+  if(!state.lake?.guardian.awake||!approaches.includes(p.pos))return '';
+  const done=state.lake.guardian.challenged;
+  return act('guardian',done?'Naiá já desafiada neste turno':'Desafiar Naiá · 2 de Compra',{},done||p.pc<2||!myTurn()||!!playback,'gold');
+}
+function moonPanel(){
+  const s=state,n=s.lake.guardian,p=mine();
+  const standings=s.seats.map(q=>{
+    const hit=n.damage?.[q.id]||0;
+    return '<li><span>'+esc(q.name)+'</span><strong>'+hit+' de dano</strong><b>'+(q.id===n.winner?'Golpe final':hit>=5?'Apoio ✓':n.winner?'Sem prêmio':(5-hit)+' para apoio')+'</b></li>';
+  }).join('');
+  const paths=approaches.filter(id=>s.travel[id]?.route.length).sort((a,b)=>s.travel[a].cost-s.travel[b].cost);
+  const access=moonAccess(p)||'<p>Alcance uma das quatro casas na borda da flor para desafiar Naiá por 2 de Compra, uma vez por turno.</p>'+
+    paths.map(id=>'<button data-spot="'+id+'">'+place(id)+' · '+stepCount(s.travel[id].cost)+'</button>').join('');
+  show(`<article class="moonPanel"><div class="moonArt">${image('c96')}<h2>${n.winner?'Vitória de '+who(n.winner):'Naiá, Guardiã da Lua'}</h2></div>
+    ${n.awake?'<p><b>'+n.hp+'/24 de vida compartilhada</b> · até o fim da rodada '+(n.cycle+2)+'. O dano permanece entre desafios. Naiá não pode ser capturada.</p>'+access:n.winner?'':'<p>Desperta na rodada '+n.next+' com 24 de vida.</p>'}
+    ${n.awake||n.winner?'<ul>'+standings+'</ul>':''}
+    <p><b>Golpe final</b> · 5 moedas, 3 de evolução, 3 de Compra e a Lágrima de Naiá.</p>
+    <p><b>Apoio</b> · os demais que causarem pelo menos 5 de dano neste despertar recebem 2 moedas e 1 de evolução quando Naiá cair.</p>
+    ${tearInfo()}<details><summary>Habilidades da guardiã</summary><p>${C[NAIA].p}</p><p>${C[NAIA].a}</p></details></article>`);
+}
+function renderMoon(s){
+  const el=$('#moonBar'),n=s.lake?.guardian;
+  el.hidden=!n||!!s.fight||!!playback||s.phase!=='expedition'||!!$('#center:not(:empty)');
+  if(el.hidden)return;
+  el.className=n.awake?'awake':'';
+  el.innerHTML=n.awake?image('c96')+'<span><b>Naiá '+(n.eclipse?'· Eclipse':'')+'</b><meter min="0" max="24" value="'+n.hp+'"></meter></span><strong>'+n.hp+'/24</strong>':n.winner?'◆ Ver recompensas':'☾ Naiá · rodada '+n.next;
+}
+function announceMoon(s,last){
+  const n=s.lake?.guardian,prior=last?.lake?.guardian;
+  if(!n||!prior||s.phase!=='expedition')return;
+  if(n.awake&&!prior.awake){
+    const el=document.createElement('div');el.className='moonRise';el.setAttribute('role','status');
+    el.innerHTML=image('c96')+'<strong>Naiá despertou</strong><span>As águas agora pertencem à Lua.</span>';
+    document.body.append(el);setTimeout(()=>el.remove(),3400);
+  }
+  if(n.winner&&!prior.winner)toast(who(n.winner)+' venceu Naiá! Consulte as recompensas no mapa.');
+  if(!n.awake&&prior.awake&&!n.winner)toast('Naiá adormeceu. Retorno na rodada '+n.next+'.');
+}
+function battleForm(t){
+  const spec=C[t.id],g=(playback||state.fight)?.guardian;
+  return t.id===NAIA&&g?{...spec,stats:guardianStats(g)}:spec;
+}
+
+
 function portActions(p,blocked){
   const l=state.lake,to=docks[p.pos];
   if(!l||!to)return '';
@@ -436,6 +492,7 @@ function houseInfo(i,highlighted=false,actionsOnly=false){
     action('Evoluir uma criatura',1);
     lines.push(p.evolved?'Você já evoluiu neste turno.':upgrades.length?upgrades.join(' / '):'Exige pontos de evolução e uma criatura apta.');
   }
+  if(s.lake?.guardian.awake&&approaches.includes(i))action('Desafiar Naiá',2);
   if(s.lake&&docks[i]){
     const l=s.lake;
     if(l.used)lines.push('Ação de porto já usada neste turno.');
@@ -543,7 +600,7 @@ function locationPanel(){
   if(on&&icon==='batalha-obrigatoria')out+='<p>Ao entrar, enfrente uma criatura selvagem.</p>';
   if(on&&s.piles[i]!=null)out+='<p>'+s.piles[i]+' recompensas disponíveis.</p>';
   if(!on)return out;
-  out+=portActions(p,!myTurn());
+  out+=moonAccess(p)+tearActions(p)+portActions(p,!myTurn());
   if(icon==='santuario'){
     out+=p.item!=null?action('deliver','Entregar encanto',1):'<p>Local seguro para evoluir e entregar encantos.</p>';
   }
@@ -575,7 +632,7 @@ function jarDecision(k){
 function battleCard(index){
   const f=state.fight;
   const u=playback?.units[index]??(index===0?seat(f.a).team[0]:f.b?seat(f.b).team[0]:f.wild);
-  const c=C[u.id],panel=document.querySelectorAll('.duelHeads>div')[index];
+  const c=battleForm(u),panel=document.querySelectorAll('.duelHeads>div')[index];
   const hp=panel?.querySelector('meter')?.value??u.hp;
   const effects=badges(u);
   return '<div class="battleSheet">'+image('c'+u.id,'land')+'<small>'+esc(c.el)+' · EM BATALHA</small><h2>'+esc(c.name)+'</h2>'+
@@ -601,7 +658,7 @@ function combatEffects(t){
 }
 function arenaPanel(units,title,controls,desc){
   const side=(t,i)=>{
-    const c=C[t.id],max=Math.max(t.hp,t.maxHP??c.stats[1]);
+    const c=battleForm(t),max=Math.max(t.hp,t.maxHP??c.stats[1]);
     const edge=matchup(t,units[1-i]),risk=matchup(units[1-i],t);
     return `<div class="fighter" data-element="${c.el.split('·')[0]}">
       <button data-battle="${i}" data-profile="${t.id}" aria-label="Habilidades de ${esc(c.name)}">${image('c'+t.id)}</button>
@@ -613,13 +670,15 @@ function arenaPanel(units,title,controls,desc){
       <div class="edge ${edge?'favored':risk?'exposed':''}">${edge?'▲ Vantagem':risk?'▼ Desvantagem':'◆ Neutro'}</div>
     </div>`;
   };
+  const boss=(playback||state.fight)?.guardian;
   const blessing=(playback||state.fight)?.blessing;
   const edges=units.map((t,i)=>matchup(t,units[1-i])).filter(Boolean);
-  return `<section class="arena combat"><div class="combatTop"><small>${title} <span data-biome></span></small>
+  return `<section class="arena combat ${boss?'moonDuel':''}"><div class="combatTop"><small>${title} <span data-biome></span></small>
     ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
-    ${playback?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}</div>
+    ${playback||boss?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}</div>
     <div class="duelHeads">${units.map(side).join('')}</div>
     ${blessing?`<div class="forestGrace">${iconOf('steps')}<b>Bênção da Mata · ${blessing===2?'1º de 2 encontros':'2º de 2 encontros'}</b><span>+1 Poder ${blessing===2?'· −1 dano recebido por golpe ':''}· +${blessing} Captura</span></div>`:''}
+    ${boss?`<div class="bloomRule">${boss.low?'Vazante · +3 Esquiva':'Cheia · +2 Poder'}${boss.eclipse?' · Eclipse (+1 dano e −2 Esquiva)':''} &nbsp; ✦ &nbsp; Florescer em ${3-boss.exchanges%3} ${boss.exchanges%3===2?'troca':'trocas'} · cura 3</div>`:''}
     <div class="matchRule">${edges.length?'<b>'+edges.join(' · ')+'</b> &nbsp; Dano com vantagem · maior de 2D4 + 1':'Sem vantagem elemental · dano de 1D4'}</div>
     <div class="ring3d"></div>
     <p class="blow" aria-live="polite">${esc(desc)}</p><div class="row">${controls}</div></section>`;
@@ -672,7 +731,7 @@ function combat(){
   else if(f.step==='tier')controls='<p>Você escolhe a forma da selvagem.</p>'+[1,2,3].slice(0,state.evolutions>=4?3:2).map(i=>choose(i,'Forma '+i)).join('');
   else if(f.step==='continue')controls=p.team.map((t,i)=>t.hp?choose(i,'Continuar com '+C[t.id].name):'').join('')+choose('stop','Encerrar luta');
   else if(f.step==='steal')controls=choose('yes','Roubar encanto · 1 ◈')+choose('no','Deixar com o rival');
-  if(v)return arenaPanel([arenaUnit({...u,name:a.name},a),arenaUnit({...v,name:b?.name||'Selvagem'},b)],(b?'DUELO':'ENCONTRO SELVAGEM')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
+  if(v)return arenaPanel([arenaUnit({...u,name:a.name},a),arenaUnit({...v,name:f.guardian?'Guardiã ancestral':b?.name||'Selvagem'},b)],(f.guardian?'LAGO DA LUA':b?'DUELO':'ENCONTRO SELVAGEM')+' · TROCA '+f.n,controls,f.question?.detail||f.last||'O maior Poder com D12 define quem golpeia.');
   return `<section class="arena"><small>${b?'DUELO':'ENCONTRO SELVAGEM'} · TROCA ${f.n}</small>
   <div class="fighters">${side(a,u)}<b>⚔</b>${side(b,v)}</div><p class="blow">${esc(f.last||'O maior Poder com D12 define quem golpeia.')}</p><div class="row">${controls}</div></section>`;
 }
@@ -693,7 +752,7 @@ function inventory(p){
   const group=list=>list.reduce((all,k)=>{all[k]=(all[k]||0)+1;return all},{});
   return '<h3>Encanto em transporte</h3>'+(p.item==null?'<p>Nenhum encanto em transporte.</p>':'<details><summary>'+esc(items[p.item][0])+'</summary>'+itemInfo(p.item)+'</details>')+
     '<h3>Poções · '+p.potions.length+'/3</h3>'+cardList(group(p.potions),'Nenhuma poção.')+
-    '<h3>Relíquias · '+p.relics.length+'</h3>'+cardList(group(p.relics),'Nenhuma relíquia.')+
+    (p.tear?tearInfo():'')+'<h3>Relíquias · '+(p.relics.length+Number(!!p.tear))+'</h3>'+cardList(group(p.relics),'Nenhuma relíquia.')+
     '<h3>Entregas · '+p.delivered.length+'/3</h3>'+p.delivered.map(i=>'<details><summary>'+esc(items[i][0])+' · '+items[i][1]+' pts</summary>'+itemInfo(i)+'</details>').join('');
 }
 function openBook(index,tab){
@@ -814,6 +873,7 @@ let planning=false;
 function roadKind(id){
   const p=mine(),icon=house(id).icon;
   if(icon==='batalha-obrigatoria')return 'fight';
+  if(state.lake?.guardian.awake&&approaches.includes(id))return 'action';
   if((state.lake&&docks[id]&&!state.lake.used&&(!state.lake.low||!state.lake.searched.includes(id)))||['santuario','descanso','comerciante'].includes(icon)||
     (state.piles[id]&&!state.visited.includes(id))||state.drops[id]?.length||
     (state.goals.includes(id)&&p.item==null)||
@@ -874,7 +934,7 @@ function game(){
     screen.innerHTML=`<section id="table"><div id="bar"></div><aside id="crew" class="rail panel"></aside><div id="wallet"></div><div id="piles" class="panel"></div><div id="finish" class="panel"></div>
       <section class="surface"><button class="mapRose" type="button" aria-label="Ampliar a área do mapa" aria-pressed="false" data-map-wide>${iconOf('compass')}<span>Expandir</span></button><div id="map" role="region" aria-label="Mapa da jornada. Use Destinos para explorar pelo teclado.">Abrindo a mata…</div>
       <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste o peão até o destino para seguir a rota">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt" aria-pressed="false">Vista aérea</button><button data-legend>Legenda</button></div>
-      <button id="tide" data-tide hidden></button><div id="roadKey" hidden></div><div id="center"></div></section><aside class="panel rail" id="rail"></aside>
+      <button id="moonBar" data-naia hidden></button><button id="tide" data-tide hidden></button><div id="roadKey" hidden></div><div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;
       const map=$('#map');
@@ -898,6 +958,7 @@ function game(){
   $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
   const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
   $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
+  renderMoon(s);
   const market=$('#center .marketPanel');if(market)updateExchange(market);
   const ring=$('.ring3d'),event=playback;
   const finish=()=>{if(event&&playback===event&&$('#table')){playback=null;game()}};
@@ -943,7 +1004,7 @@ function game(){
   if(tab==='hand')body=(turn&&p.hand.length&&!playback?'<div id="playZone"><span>Arraste uma carta para o mapa</span></div>':'')+`<div class="cards fan ${p.hand.length>5?'long':''}">${p.hand.map((k,i)=>card(k,'hand',i)).join('')||`<p>${turn?'Mão resolvida. Use os recursos restantes ou encerre o turno.':'Suas cartas chegam no início do seu turno.'}</p>`}</div>`;
   if(tab==='offer')body='<div class="cards">'+s.offer.map((k,i)=>card(k,'offer',i)).join('')+'</div>';
   if(tab==='team')body='<div class="cards">'+p.team.map((u,i)=>`<button class="unit" data-unit="${i}">${image('c'+u.id,'land')}<b>${i===0?'✦ ':''}${C[u.id].name}</b><span>${stats(u)}</span></button>`).join('')+'</div>';
-  if(tab==='bag')body=`${p.shop?'<h3>Na banca · pague em ouro</h3><div class="cards">'+p.shop.map(k=>card(k,'shop')).join('')+'</div>':''}
+  if(tab==='bag')body=`${p.tear?tearInfo():''}${p.shop?'<h3>Na banca · pague em ouro</h3><div class="cards">'+p.shop.map(k=>card(k,'shop')).join('')+'</div>':''}
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
   $('#tray').classList.toggle('inHand',tab==='hand');
@@ -976,6 +1037,7 @@ document.addEventListener('click',async e=>{
     return;
   }
   if(d.board)return send('map',{mapId:d.board});
+  if('naia'in d)return moonPanel();
   if('tide'in d)return show(tideRules());
   if(d.do)send(d.do,JSON.parse(d.info));
   if('change'in d){changing=true;lobby();}
