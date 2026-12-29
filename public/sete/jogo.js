@@ -462,7 +462,7 @@ function lobby(){
   ${localTable&&ready&&next&&next.id!==s.me?act('seat','Passar para '+esc(next.name)+' →',{target:next.id},false,'gold'):''}
   ${localTable&&ready&&!next?act('start','Rolar D12 e começar',{},false,'gold'):''}</section>
   <aside class="panel party"><button data-journal>✦ Meu bestiário</button>${boardChoices(s,owner)}${invite()}<div class="invite-tools">${localTable?'':salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
-  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:q.bot?'Aguarda suas escolhas':'Escolhendo…'}</span></div>${localTable?(q.bot?'<small>BOT</small>':q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
+  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:q.bot?'Aguarda suas escolhas':'Escolhendo…'}</span></div>${localTable?(q.bot?'<small>Bot · '+engine.levels[q.difficulty]+'</small>':q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
   <p>${localTable?'Cada pessoa confirma suas escolhas. Para mudar o mapa, passe o controle para '+esc(s.players[0].name)+'.':'Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.'}</p>
   ${s.quests?'<p>Missões escolhidas · '+s.players.filter(q=>q.questReady).length+' de '+s.players.length+'</p>':''}
   ${localTable?'':owner?act('start','Rolar D12 e começar',{},!ready||s.players.length<2||s.players.some(q=>q.pawn==null||s.quests&&!q.questReady),'gold'):'<p>O anfitrião começa a partida.</p>'}</aside></div>`;
@@ -1266,7 +1266,7 @@ document.addEventListener('click',async e=>{
     if('botPause'in d)botPaused=!botPaused;else botFast=!botFast;
     game();scheduleBot();return;
   }
-  if('localMenu'in d)return show(`<section class="localPanel"><small>Mesa local</small><h2>${who(state.me)}</h2><p>Partida salva neste navegador. Para continuar depois, escolha Jogar neste computador.</p><button class="gold" data-close>Voltar ao jogo</button><button data-local-exit>Salvar e sair</button></section>`);
+  if('localMenu'in d)return show(`<section class="localPanel"><small>Mesa local</small><h2>${who(state.me)}</h2>${state.players.filter(q=>q.bot).map(q=>'<p>'+esc(q.name)+' · '+engine.levels[q.difficulty]+'</p>').join('')}<p>Partida salva neste navegador. Para continuar depois, escolha Jogar neste computador.</p><button class="gold" data-close>Voltar ao jogo</button><button data-local-exit>Salvar e sair</button></section>`);
   if('localExit'in d)return location.assign(location.href.split('?')[0]);
   if('exchange'in d)return send('decide',{choice:Number(d.exchange)});
   if('speed'in d){
@@ -1447,15 +1447,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')stopDrag()});
 async function setupLocal(resume=false){
   try{
     engine??=await import('./local.mjs');
-    const saved=engine.readLocal();
+    const saved=engine.readLocal(),botNames=['','Bot Jaci','Bot Tupã','Bot Guará'];
     if(saved&&resume)return enterLocal(saved);
-    show(`<section class="localPanel"><small>Multijogador local · 2 a 4 pessoas</small><h2>Um computador, uma aventura</h2>
-      <p>Jogue sozinho contra bots ou divida a tela com amigos. Os bots escolhem peão e criatura depois de vocês.</p>
+    show(`<section class="localPanel"><small>Multijogador local · 2 a 4 lugares</small><h2>Um computador, uma aventura</h2>
+      <p>Escolha Pessoa ou Bot em cada lugar. Você pode misturar dificuldades na mesma partida.</p>
       ${saved?`<button id="resumeLocal" class="gold">Continuar · ${saved.room.phase==='lobby'?'Preparação':saved.room.phase==='finished'?'Resultado':'Turno '+saved.room.seven.turn}<br>${saved.room.players.map(q=>esc(q.name)).join(' · ')}</button>`:''}
       <form id="localNames"><h3>Nova partida</h3><div class="row">${[2,3,4].map(n=>`<button type="button" data-count="${n}" aria-pressed="${n===2}">${n} lugares</button>`).join('')}</div>
       ${[1,2,3,4].map(i=>`<div class="localSeat" ${i>2?'hidden':''}>
         <label>Lugar ${i}<select aria-label="Controle do lugar ${i}" ${i===1?'disabled':''}><option value="human">Pessoa</option><option value="bot">Bot</option></select></label>
-        <input name="player" aria-label="Nome do jogador ${i}" placeholder="Nome do jogador ${i}" maxlength="24" required ${i>2?'disabled':''}></div>`).join('')}
+        <input name="player" aria-label="Nome do jogador ${i}" placeholder="Nome do jogador ${i}" maxlength="24" required ${i>2?'disabled':''}>
+        <label class="botLevel" hidden>${botNames[i-1]} · dificuldade<select aria-label="Dificuldade do lugar ${i}" disabled>${Object.entries(engine.levels).map(([key,title])=>`<option value="${key}" ${key==='normal'?'selected':''}>${title}</option>`).join('')}</select></label></div>`).join('')}
+      <p id="levelHelp" hidden><b>Fácil</b> evita disputas e compra cartas baratas. <b>Normal</b> disputa objetivos e usa Preparo. <b>Difícil</b> reserva recursos e caça rivais que estão perto de vencer.</p>
       <p role="alert"></p><button class="gold" type="submit">Preparar a mesa</button></form>
       <p>Uma partida salva automaticamente neste navegador. O progresso local fica separado do perfil online.</p></section>`);
     const form=$('#localNames'),buttons=form.querySelectorAll('[data-count]');
@@ -1463,7 +1465,11 @@ async function setupLocal(resume=false){
     function updateSeat(row,i){
       const input=row.querySelector('input'),bot=row.querySelector('select').value==='bot';
       input.disabled=row.hidden||bot;
-      input.placeholder=bot?['','Bot Jaci','Bot Tupã','Bot Guará'][i]:'Nome do jogador '+(i+1);
+      input.hidden=bot;
+      row.querySelector('.botLevel').hidden=!bot;
+      row.querySelector('.botLevel select').disabled=!bot||row.hidden;
+      $('#levelHelp').hidden=!seats.some(r=>!r.hidden&&r.querySelector('select').value==='bot');
+      input.placeholder=bot?botNames[i]:'Nome do jogador '+(i+1);
       if(bot&&input.value){input.dataset.name=input.value;input.value=''}
       if(!bot&&input.dataset.name){input.value=input.dataset.name;delete input.dataset.name}
     }
@@ -1477,7 +1483,7 @@ async function setupLocal(resume=false){
       e.preventDefault();
       try{
         const inputs=seats.filter(row=>!row.hidden).map(row=>row.querySelector('input'));
-        const table=engine.createTable(inputs.map(el=>el.disabled?el.placeholder:el.value),inputs.map(el=>el.disabled));
+        const table=engine.createTable(inputs.map(el=>el.disabled?el.placeholder:el.value),inputs.map(el=>el.disabled),inputs.map(el=>el.closest('.localSeat').querySelector('.botLevel select').value));
         if(engine.readLocal()&&!confirm('Substituir a partida local salva? A partida anterior será perdida.'))return;
         engine.saveLocal(table);enterLocal(table);
       }catch(err){form.querySelector('[role=alert]').textContent=err.message}

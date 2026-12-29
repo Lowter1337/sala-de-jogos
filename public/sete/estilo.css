@@ -1129,3 +1129,9 @@ dialog>.marketDetail{margin-top:36px}
 .localPanel .localSeat input:disabled::placeholder{color:#ffe2a3}
 .localPlay [data-bot-pause]{color:#ffe2a3;border-color:#b7914b}
 .localPlay [data-bot-speed][aria-pressed=true]{background:#ffe2a3;color:#092923}
+
+.localSeat .botLevel[hidden]{display:none}
+.localSeat .botLevel{min-width:0;color:#aae2c7}
+.localSeat .botLevel select{border-color:#71bb95}
+#levelHelp{font-size:14px;line-height:1.5}
+#levelHelp b{color:#ffdb8a}

@@ -6,12 +6,20 @@ const rules={
   randomInt:n=>Math.floor(Math.random()*n)
 };
 class InvalidMove extends Error {}
-export function createTable(names,bots=[]){
+export const levels=Object.freeze({easy:'Fácil',normal:'Normal',hard:'Difícil'});
+export function createTable(names,bots=[],difficulties=[]){
   names=names.map(n=>n.trim());
   if(names.length<2||names.length>4||names.some(n=>!n||n.length>24))throw Error('Informe de 2 a 4 nomes de até 24 caracteres.');
   if(new Set(names.map(n=>n.toLocaleLowerCase('pt-BR'))).size!==names.length)throw Error('Use um nome diferente para cada pessoa.');
   rules.requireGame(!bots[0],'O primeiro lugar é de uma pessoa.');
-  const players=names.map((name,i)=>({id:'local-'+i,name,score:0,bot:!!bots[i]}));
+  const players=names.map((name,i)=>{
+    const player={id:'local-'+i,name,score:0,bot:!!bots[i]};
+    if(player.bot){
+      player.difficulty=difficulties[i]??'normal';
+      rules.requireGame(Object.hasOwn(levels,player.difficulty),'Escolha uma dificuldade válida.');
+    }
+    return player;
+  });
   return {room:{game:'sete-encantos',phase:'lobby',publicRoom:false,players},who:players[0].id};
 }
 
@@ -31,7 +39,10 @@ export function tableView(table){
   const player=room.players.find(p=>p.id===who);
   if(!player)throw Error('O perfil desta mesa não está disponível.');
   const view=structuredClone(seteView(room,player));
-  view.players.forEach((q,i)=>q.bot=!!room.players[i].bot);
+  view.players.forEach((q,i)=>{
+    q.bot=!!room.players[i].bot;
+    if(q.bot)q.difficulty=room.players[i].difficulty??'normal';
+  });
   return view;
 }
 export function playLocal(table,data){

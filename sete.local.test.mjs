@@ -105,3 +105,33 @@ test('Bot · o defensor escolhe em duelo e respeita a próxima decisão humana',
   assert.equal(t.who,p.id);
   assert.ok(tableView(t).exchange);
 });
+
+import {intentions} from './public/sete/bots.mjs';
+test('Níveis independentes · persistência, partida antiga e validação',()=>{
+  const players=['Ana','Jaci','Tupã','Guará'],bots=[false,true,true,true];
+  const t=createTable(players,bots,[undefined,'easy','normal','hard']);
+  const saved=JSON.parse(JSON.stringify(t));
+  assert.deepEqual(tableView(saved).players.map(q=>q.difficulty),[undefined,'easy','normal','hard']);
+  delete saved.room.players[1].difficulty;
+  assert.equal(tableView(saved).players[1].difficulty,'normal');
+  assert.throws(()=>createTable(players,bots,[undefined,'invalid']));
+});
+test('Níveis · mesma oferta, estratégias diferentes sem alterar recursos',()=>{
+  const s=tableView(start(2,'mata')),q=s.players.find(q=>q.id===s.me),p=s.seats.find(q=>q.id===s.me);
+  Object.assign(p,{hand:[],pc:6,credit:0,tax:0,effects:{},bought:0});
+  s.offer=['OF-01','OF-30','OF-13'];
+  for(const [i,difficulty] of ['easy','normal','hard'].entries()){
+    q.difficulty=difficulty;
+    assert.equal(intentions(s).find(a=>a.action==='buy').slot,i);
+    assert.equal(p.pc,6);
+  }
+});
+test('Níveis · fácil ataca, normal usa Preparo, difícil poupa contra alvo com 1 de resistência',()=>{
+  const s=tableView(start(2,'mata')),q=s.players.find(q=>q.id===s.me),p=s.seats.find(q=>q.id===s.me);
+  p.prep=1;
+  s.fight={step:'fight',wild:{id:7,hp:1},n:1};
+  assert.deepEqual(['easy','normal','hard'].map(level=>{
+    q.difficulty=level;
+    return intentions(s)[0].choice;
+  }),['hit','burst','hit']);
+});
