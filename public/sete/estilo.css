@@ -526,3 +526,121 @@ header nav button,.tools button,.tabs button,#modal button,.lobby .row button { 
 .arena.combat [data-biome]:not(:empty)::before{content:' · '}
 .combat .ring3d{border-color:var(--biome,#988457)}
 .combat .ring3d.flatDuel{background-image:url('/sete/biomas.png');background-size:100% 400%}
+/* Mesa de exploração */
+#table,#table.wideMap{
+ --edge:clamp(188px,16vw,276px);--dock:clamp(195px,26dvh,274px);
+ grid-template-columns:var(--edge) minmax(0,1fr) var(--edge);
+ grid-template-rows:43px minmax(335px,1fr) 48px var(--dock);
+ height:calc(100dvh - 62px);min-height:680px;padding:0 12px 8px;gap:6px 10px
+}
+#bar{grid-area:1/1/2/-1;padding:0;flex-wrap:nowrap}
+#bar button{margin:0;padding:5px 10px;min-height:36px}
+#bar .turnBadge{margin:auto;overflow:hidden;white-space:nowrap}
+#table .surface{grid-area:2/2;height:auto}
+#table.wideMap .surface,#table:has(.combat) .surface{grid-area:2/1/3/-1;height:auto}
+#table:is(.wideMap,:has(.combat)) .rail{display:none}
+#table .surface .mapRose{top:6px;bottom:auto;left:7px}
+#table .rail{padding:8px;max-height:none;min-width:0;scrollbar-width:thin}
+#table #crew{grid-area:2/1/4/2}
+#table #rail{grid-area:2/3/4/4}
+#table .rail h3{text-align:center;color:#efcc89;font:bold small-caps 19px Georgia;margin:8px auto}
+#table .rail>button{width:100%;margin:2px 0;min-height:36px}
+#table .rail .player{padding:3px;gap:5px;font-size:12px;min-height:52px}
+#table .player div{min-width:0}
+#table .player div>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#table .player img{max-width:23%;height:44px;object-fit:contain}
+#table .portrait{position:relative;display:flex;align-items:flex-end;height:clamp(82px,11.6vh,142px);overflow:hidden;text-align:left;padding:0}
+#table .portrait img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:50% 35%}
+.portrait div{position:relative;width:100%;background:linear-gradient(transparent,#031113df 50%);padding:18px 8px 5px}
+.portrait strong,.portrait label{display:block;color:ivory;font:bold 16px Georgia}
+.portrait label,.portrait small{font:600 11px system-ui}
+.portrait meter{width:70%;accent-color:#86e4a6}
+.shelf{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#rail .shelf .card{width:100%;height:clamp(64px,9vh,112px);margin:0;min-width:0;border:1px solid #c69657}
+.shelf .card b{position:absolute;clip-path:inset(100%)}
+.shelf .card span{top:auto;bottom:2px;left:2px}
+#wallet{grid-area:3/2;align-self:center}
+#wallet .tokens{display:grid;grid-template-columns:repeat(6,1fr);border-radius:28px;background:#06211ee8;border:1px solid #b49660;gap:0;padding:4px}
+#wallet .tokens span{grid-column:auto;display:flex;flex-wrap:wrap;justify-content:center;padding:1px;gap:1px 4px;font-size:11px}
+#wallet .tokens span:first-child{display:none}
+#wallet .tokens span:not(:first-child):before{content:'';width:100%;order:0}
+#wallet .tokens span svg,#wallet .tokens span b{order:-1;font-size:16px;height:17px}
+#piles,#finish{align-self:center;padding:8px;display:flex;flex-wrap:wrap;max-height:var(--dock);overflow:auto;gap:5px}
+#piles{grid-area:4/1}
+#finish{grid-area:4/3}
+#piles button,#finish button{flex:1 1 40%;margin:0;min-height:42px;padding:6px;font-size:13px}
+#finish button.gold{flex-basis:100%}
+#piles b{display:block;font:700 22px Georgia;color:var(--gold)}
+#table #tray{grid-area:4/2;max-height:none;min-width:0;padding:0 4px;border:0;background:none;box-shadow:none}
+#tray .tabs{gap:4px;padding:0 0 4px}
+#tray .tabs button{padding:5px 8px;min-height:35px;font-size:12px;margin:0}
+#tray .tabs [data-visitors]{display:none}
+#tray #playZone{background:none;border:none;line-height:20px;margin:0;font-size:13px}
+#tray #playZone.aim:before{inset:-22px 0 0}
+#tray #playZone.aim span{transform:translateY(-8px)}
+#table:has(.ready) .surface{outline:3px solid #88edb0}
+#tray .fan{height:calc(var(--dock) - 62px);align-items:center;justify-content:safe center;gap:0;padding:0 4px;overflow-y:hidden}
+#tray .fan .card{width:min(18%,calc(var(--dock)*.6));height:calc(100% - 23px);margin:0 -1%;flex:none;transform:rotate(calc(var(--tilt)*3deg));transform-origin:50% 125%;transition:transform .18s;scroll-snap-align:center}
+#tray .fan.long .card{width:clamp(94px,14%,135px);margin:0 2px}
+#tray .fan .card:is(:hover,:focus-visible){transform:translateY(-7px);z-index:3;border-color:#fff5a7}
+#tray .fan .card b{font-size:clamp(12px,1vw,16px);padding:25px 11% 6px 4%;text-wrap:balance;overflow-wrap:anywhere}
+#tray .fan .card span{top:3px;left:3px;color:#a5ffd1;padding:3px 5px}
+#tray .fan .penalty span{color:white;background:#ae3923}
+#tray:has(>small) .fan{height:calc(var(--dock) - 84px)}
+#table:has(.combat){height:auto;grid-template-rows:auto minmax(590px,69dvh) 48px var(--dock)}
+@media(max-width:930px){
+ #table,#table.wideMap{--dock:clamp(190px,25dvh,230px);height:calc(100dvh - 55px);min-height:670px;padding:0 5px;gap:4px;grid-template-columns:36% minmax(0,1fr);grid-template-rows:auto minmax(305px,1fr) 47px var(--dock) auto}
+ #table .rail{display:none}
+ #table:not(.wideMap) .surface,#table.wideMap .surface{grid-area:2/1/3/-1;height:auto;min-height:0}
+ #table.wideMap{height:auto;grid-template-rows:auto 78dvh 47px var(--dock) auto}
+ #table:has(.combat){height:auto;grid-template-rows:auto 590px 47px var(--dock) auto}
+ #table #wallet{grid-area:3/1/4/-1}
+ #table #tray{grid-area:4/1/5/-1;padding:0}
+ #piles,#finish{grid-row:5;gap:3px;padding:2px;align-self:start}
+ #finish{grid-column:2}
+ #finish button,#piles button,#finish button.gold{flex:1 1 auto;font-size:11px;padding:4px;min-height:40px}
+ #piles b{font-size:14px}
+ #bar{gap:2px}
+ #bar .turnBadge{font-size:13px}
+ #bar .turnBadge svg,#bar [data-here]{display:none}
+ #tray .tabs [data-visitors]{display:block}
+ #tray .tabs button{padding:5px;font-size:12px;min-height:39px}
+ #tray .tabs{gap:3px}
+ #tray .fan .card{width:min(21%,115px);margin:0 -1.4%}
+ #tray .fan .card b{font-size:clamp(10px,2.8vw,13px);padding:19px 6% 6px 2%;letter-spacing:-.25px}
+ #wallet .tokens span{font-size:10px}
+ #wallet .tokens span:first-child{display:flex}
+ #wallet .tokens{grid-template-columns:repeat(7,1fr)}
+}
+@media(max-width:380px){#wallet .tokens span{font-size:9px}#bar button{padding:4px}#tray .fan .card b{font-size:9px}}
+
+#table .player div .hearts{display:flex}
+#table .rail .player div>b{font-size:13px}
+#table #rail .player{line-height:1.05}
+#table #rail .player span{font-size:11px}
+#table:not(.wideMap):not(:has(.combat)){height:calc(100dvh - var(--header-h,62px));min-height:648px}
+#table #tray .tabs{scrollbar-width:thin}
+#table #tray .tabs .bookOpen{order:0}
+#table .fan{scrollbar-width:none}
+#table #tray .fan.long{scrollbar-width:thin}
+#table .surface{background:radial-gradient(ellipse,#1537254d,#031714c9 85%),url(mapa.webp) center/cover}
+@media(min-width:931px){
+ #table #rail{padding:5px 8px}
+ #table #rail h3{margin:4px auto}
+ #table #rail .shelf{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #table #rail .shelf .card{height:clamp(54px,calc(13vh - 31px),118px)}
+ #table #rail .player{min-height:46px}
+ #table #rail .player img{height:36px}
+ #table .rail .portrait:only-of-type{height:145px}
+ #table .rail:not(:has([data-unit="1"])) .portrait{height:clamp(135px,27vh,300px)}
+}
+@media(max-width:930px){
+ #table #tray .tabs{scrollbar-width:none}
+ #table #tray .tabs button{flex:1;padding:4px 5px}
+ #table #tray .tabs .bookOpen{display:none}
+ #table .fan .card b{word-break:normal}
+ #table #wallet .tokens span{padding:0}
+ #table #piles button,#table #finish button{padding-inline:1px}
+ #table #tray .fan{height:calc(var(--dock) - 66px)}
+ #table #tray:has(>small) .fan{height:calc(var(--dock) - 89px)}
+}

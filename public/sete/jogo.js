@@ -24,17 +24,24 @@ const glyphs={
 };
 function iconOf(k){return '<svg aria-hidden="true" viewBox="0 0 24 24" class="rune '+k+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+glyphs[k]+'"/></svg>'}
 const hearts=n=>'<i class="hearts" aria-label="'+n+' vidas">'+[1,2,3].map(j=>'<i class="'+(j<=n?'whole':'empty')+'">'+iconOf('life')+'</i>').join('')+'</i>';
-function travelers(s){
+function travelers(s,self=false){
   return s.seats.map((q,i)=>{
+    if((q.id===s.me)!==self)return "";
     const count=q.delivered.length,unit=q.team[0];
     return '<button class="player '+(q.id===s.active?'active':'')+'" data-seat="'+i+'">'+image(files[q.pawn])+
       '<div><b>'+esc(q.name)+(q.id===s.me?' · você':'')+'</b><span>'+(q.restoring?'Recuperando':C[unit.id].name)+'</span>'+hearts(q.hp)+'</div>'+
       (q.item!=null?image('item'+q.item):'')+'<b><i class="gems" aria-label="'+count+' de 3 encantos">'+[1,2,3].map(j=>'<i class="'+(j<=count?'found':'')+'"></i>').join('')+'</i><span>'+s.players[i].score+' pts</span></b></button>';
   }).join('');
 }
-function leaderStrip(p){
-  const u=p.team[0],c=C[u.id],max=c.stats[1]+(p.item===0?2:0);
-  return '<button class="leaderStrip" data-unit="0"><small>Seu líder · '+c.el+'</small><strong>'+c.name+'</strong><span>'+iconOf('blades')+' '+c.stats[0]+' &nbsp; '+iconOf('life')+' '+u.hp+'/'+max+' &nbsp; '+iconOf('steps')+' '+c.stats[2]+' esquiva</span></button>';
+function portraits(p){
+  return p.team.map((u,i)=>{
+    const c=C[u.id],max=c.stats[1]+(!i&&p.item===0?2:0);
+    return `<button class="portrait" data-unit="${i}">${image('c'+u.id)}<div><small>${i?'Reserva':'✦ Líder'} · ${c.el}</small><strong>${c.name}</strong><label><meter min="0" max="${max}" value="${u.hp}"></meter> ${u.hp}/${max}</label></div></button>`;
+  }).join('');
+}
+function handGain(k,pc){
+  const starter={'IN-01':'2 ➤','IN-02':'1 ➤','IN-03':'2 ◈','IN-04':'2 ◈','IN-05':'1 ◈','IN-06':'1 ◈','IN-09':'1 ✧','IN-10':'◈ / ➤'};
+  return ['IN-07','IN-08'].includes(k)?'⚠':starter[k]?'+'+starter[k]:pc?'+'+pc+' ◈':'Ação';
 }
 const key='sete-encantos', $=s=>document.querySelector(s), screen=$('#screen'),modal=$('#modal');
 const files=['saci','iara','caipora','boitata'],titles=['Saci','Iara','Caipora','Boitatá'];
@@ -294,7 +301,7 @@ function activeOffers(p){
 }
 function card(k,kind,index=0){
   const [name,cost,pc,,rule]=cards[k];
-  return `<button aria-description="${esc(rule||'')}" class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='offer'?cost+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':kind==='bag'&&mine().spentRelics?.includes(k)?'Já usada':kind==='bag'&&mine().markedPotion===k?'Marcada · +1 ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
+  return `<button aria-description="${esc(rule||'')}" class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='hand'?handGain(k,pc):kind==='offer'?offerPrice(cost,mine())+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':kind==='bag'&&mine().spentRelics?.includes(k)?'Já usada':kind==='bag'&&mine().markedPotion===k?'Marcada · +1 ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
 }
 function offerChoice(slot,control){
   const k=state.offer[slot],base=cards[k][1],price=offerPrice(base,mine());
@@ -739,19 +746,20 @@ function dropPawn(to){
   if(!r||r.locked||p.mv<r.cost){toast(!r?'Sem rota aberta até essa casa.':r.locked?'Rota bloqueada · exige '+r.gate:'Faltam passos para esta rota.');return}
   send('walk',{to});
 }
+new ResizeObserver(([entry])=>document.documentElement.style.setProperty('--header-h',entry.target.offsetHeight+'px')).observe(document.querySelector('header'));
 function game(){
   stopDrag();
   const s=state,p=mine(),turn=myTurn(),final=s.phase==='finished';
   music(playback||s.fight?'duelo':final?'':'mata');
   if(!$('#table')){
-    screen.innerHTML=`<section id="table"><div id="bar"></div>
+    screen.innerHTML=`<section id="table"><div id="bar"></div><aside id="crew" class="rail panel"></aside><div id="wallet"></div><div id="piles" class="panel"></div><div id="finish" class="panel"></div>
       <section class="surface"><button class="mapRose" type="button" aria-label="Ampliar a área do mapa" aria-pressed="false" data-map-wide>${iconOf('compass')}<span>Expandir</span></button><div id="map" role="region" aria-label="Mapa da jornada. Use Destinos para explorar pelo teclado.">Abrindo a mata…</div>
       <div class="tools"><button data-cam="+" aria-label="Ampliar">＋</button><button data-cam="-" aria-label="Reduzir">−</button><button data-cam="focus" title="Arraste o peão até o destino para seguir a rota">Meu peão</button><button data-cam="home">Mapa</button><button data-cam="tilt" aria-pressed="false">Vista aérea</button><button data-legend>Legenda</button></div>
       <div id="center"></div></section><aside class="panel rail" id="rail"></aside>
       <section class="tray panel" id="tray"></section></section>`;
     if(!loading){loading=true;
       const map=$('#map');
-      import('./mesa.js').then(m=>m.mountMap(map,i=>{focused=i;game();if(innerWidth<931&&!state.fight)show(locationPanel()+(i===mine().pos?houseInfo(i):''));},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn,houseInfo)).then(m=>{
+      import('./mesa.js').then(m=>m.mountMap(map,i=>{focused=i;game();if(!state.fight&&!playback&&!modal.open)show(locationPanel()+(i===mine().pos?houseInfo(i):''));},()=>myTurn()&&!busy&&!playback&&!modal.open,dropPawn,houseInfo)).then(m=>{
         loading=false;
         if(!map.isConnected){m.dispose();if($('#table')){$('#table').remove();game()}return;}
         board=m;board.update(state,focused);if(innerWidth<700)m.control('focus');
@@ -762,7 +770,8 @@ function game(){
   board?.update(s,focused);
   $('#bar').innerHTML=`${invite()}<strong class="turnBadge">${iconOf('compass')} ${final?'Fim da jornada':'Turno '+s.turn+' · '+(s.active===p.id?'Sua vez':who(s.active))}</strong>
     ${!final&&!s.fight&&!s.decision&&!s.pact&&!playback&&!s.lossChoice&&!s.returnChoice&&!s.waypoint&&!s.resume&&!p.peek?'<button class="browseRoutes" data-trails="all">Destinos</button>':''}
-    <div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
+    <button data-here>Minha casa</button>`;
+  $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
   const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
   $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
   const market=$('#center .marketPanel');if(market)updateExchange(market);
@@ -791,27 +800,35 @@ function game(){
     if(duel)draw(duel);
     else import('./arena.js').then(draw).catch(failed);
   }
-  $('#rail').innerHTML=`<small class="railTitle">${iconOf("compass")} Entregue 3 encantos</small>
-    ${travelers(s)}${leaderStrip(p)}
-    ${p.item!=null?`<button data-item="${p.item}">${items[p.item][0]} ${p.item===1?'· '+Math.min(8,p.expiry)+' turnos':'· '+items[p.item][1]+' pts'}</button>`:''}
-    ${turn&&s.options.length?'<button data-powers class="gold">Habilidades da equipe · '+s.options.length+'</button>':''}
+  $('#crew').innerHTML=`${travelers(s,true)}<h3>Minha equipe</h3>${portraits(p)}
+    ${p.item!=null?`<button data-item="${p.item}">${items[p.item][0]} · ${p.item===1?Math.min(8,p.expiry)+' turnos':items[p.item][1]+' pts'}</button>`:''}
+    <button data-tab="bag">Mochila</button>`;
+  $('#rail').innerHTML=`<h3>Viajantes</h3>${travelers(s)}<h3>Ofertas</h3>
+    <div class="shelf">${s.offer.map((k,i)=>card(k,'offer',i)).join('')}</div>
+    <button data-tab="offer">Ver ofertas · ${s.stock}</button>`;
+  $('#piles').innerHTML=`<button data-book="${s.seats.indexOf(p)}" data-page="draw">Baralho <b>${p.deck}</b></button>
+    <button data-book="${s.seats.indexOf(p)}" data-page="discard">Descarte <b>${p.discard}</b></button>`;
+  $('#finish').innerHTML=`<button data-here>Minha casa</button>
+    ${turn&&s.options.length?'<button data-powers>Habilidades · '+s.options.length+'</button>':''}
     ${turn&&p.remaining===1&&[32,88].includes(p.team[0].id)?act('hold','Guardar '+cards[p.hand[0]][0]+' e encerrar'):''}
-    ${turn?activeOffers(p):''}<div id="location">${locationPanel()}</div>
-    <small class="railTitle">${iconOf("route")} Rotas próximas</small><div class="routes">${s.paths.map(r=>`<button data-spot="${r.to}" aria-pressed="${r.to===focused}">${image(house(r.to).icon)}<div>${place(r.to)}<span>${terrains[r.type]}${r.gate?' · '+r.gate:''}</span></div><strong>${r.locked?'🔒':r.cost+' ➤'}</strong></button>`).join('')}</div>
+    ${turn?activeOffers(p):''}
     ${turn&&p.team[0].id===67&&!p.remaining&&p.mv&&[house(p.pos).terrain,house(p.pos).icon].includes('sombra')?act('end','Encerrar sem guardar passo',{leave:true}):''}
     ${turn&&p.potions.includes('P-04')&&house(p.pos).icon==='descanso'&&!p.remaining?act('end','Bálsamo · curar e encerrar',{balm:true}):''}
-    ${turn?act('end',p.remaining?'Cartas restantes · '+p.remaining:'Encerrar turno',{},!!p.remaining,'gold'):''}`;
-  $('.leaderStrip').style.setProperty('--portrait','url(/sete/c'+p.team[0].id+'.webp)');
+    ${turn?act('end',p.remaining?'Restam '+p.remaining+' carta'+(p.remaining===1?'':'s'):'Encerrar turno',{},!!p.remaining,'gold'):''}`;
   let body='';
-  if(tab==='hand')body=(turn&&p.hand.length&&!playback?'<div id="playZone"><span>✦ &nbsp; Arraste aqui para jogar &nbsp; ✦</span></div>':'')+`<div class="cards">${p.hand.map((k,i)=>card(k,'hand',i)).join('')||`<p>${turn?'Mão resolvida. Use os recursos restantes ou encerre o turno.':'Suas cartas chegam no início do seu turno.'}</p>`}</div>`;
+  if(tab==='hand')body=(turn&&p.hand.length&&!playback?'<div id="playZone"><span>Arraste uma carta para o mapa</span></div>':'')+`<div class="cards fan ${p.hand.length>5?'long':''}">${p.hand.map((k,i)=>card(k,'hand',i)).join('')||`<p>${turn?'Mão resolvida. Use os recursos restantes ou encerre o turno.':'Suas cartas chegam no início do seu turno.'}</p>`}</div>`;
   if(tab==='offer')body='<div class="cards">'+s.offer.map((k,i)=>card(k,'offer',i)).join('')+'</div>';
   if(tab==='team')body='<div class="cards">'+p.team.map((u,i)=>`<button class="unit" data-unit="${i}">${image('c'+u.id,'land')}<b>${i===0?'✦ ':''}${C[u.id].name}</b><span>${stats(u)}</span></button>`).join('')+'</div>';
   if(tab==='bag')body=`${p.shop?'<h3>Na banca · pague em ouro</h3><div class="cards">'+p.shop.map(k=>card(k,'shop')).join('')+'</div>':''}
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
-  $('#tray').innerHTML=`<div class="tabs">${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><span>Compra ${p.deck} · Descarte ${p.discard}</span></div>
+  $('#tray').classList.toggle('inHand',tab==='hand');
+  $('#tray').innerHTML=`<div class="tabs">${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-visitors>Viajantes</button></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
+  const hand=[...document.querySelectorAll('.fan .card')];
+  hand.forEach((b,i)=>b.style.setProperty('--tilt',hand.length>5?0:i-(hand.length-1)/2));
 }
+
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button,.flatDuel img[data-battle]');if(!b)return;
 
@@ -860,7 +877,12 @@ document.addEventListener('click',async e=>{
     modal.querySelector('[data-trails]').focus();
   }
   if('legend'in d)show('<h2>Trilhas e casas</h2><p>Use a roda do mouse ou dois dedos para aproximar a área que você quer explorar. Arraste o cenário para olhar em volta. Toque em Meu peão para voltar.</p><p>As setas mostram o sentido da rota. O losango dourado com interrogação marca um encanto oculto.</p><p>Dourada · 1 passo. Azul, verde e roxa · 2 passos. As casas vizinhas mostram o custo para sua equipe. Toque em uma delas para confirmar.</p><div class="legend">'+Object.entries(names).map(([k,n])=>`<div>${image(k)}${n}</div>`).join('')+'</div><p>Nas casas vizinhas, o custo já considera as habilidades da sua equipe.</p>');
-  if(d.spot){focused=+d.spot;board?.control('visit',focused);game();if(innerWidth<931||modal.open)show(locationPanel());}
+  if('visitors'in d)show('<section class="rail">'+travelers(state,true)+travelers(state)+'</section>');
+  if('here'in d){
+    focused=mine().pos;board?.control('focus');game();
+    show(locationPanel()+'<h3>Rotas próximas</h3><div class="routes">'+state.paths.map(r=>`<button data-spot="${r.to}">${image(house(r.to).icon)}<div>${place(r.to)}<span>${terrains[r.type]}${r.gate?' · '+r.gate:''}</span></div><strong>${r.locked?'🔒':r.cost+' ➤'}</strong></button>`).join('')+'</div>');
+  }
+  if(d.spot){focused=+d.spot;board?.control('visit',focused);game();show(locationPanel());}
   if(d.tab){if(modal.open)modal.close();tab=d.tab;game();}
   if(d.card)detail(d.card,d.kind,+d.index);
   if(d.item)show(itemInfo(+d.item));
@@ -904,7 +926,7 @@ function inspectCard(b){
     preview.style.left=x+'px';preview.style.top=y+'px';
   },160);
 }
-const previewSelector='.waypoint [data-card],.combat [data-battle],#tray [data-card],#table [data-unit],#tray [data-pact],#rail [data-item]';
+const previewSelector='.waypoint [data-card],.combat [data-battle],#tray [data-card],#table [data-unit],#tray [data-pact],#crew [data-item],.shelf [data-card]';
 document.addEventListener('pointerover',e=>{
   const b=e.target.closest(previewSelector);
   if(e.pointerType==='mouse'&&b&&hovered!==b)inspectCard(b);
@@ -928,6 +950,8 @@ function stopDrag(){
   if(b.hasPointerCapture(id))b.releasePointerCapture(id);
 }
 function overZone(e){
+  const map=$('#map').getBoundingClientRect();
+  if(e.clientX>=map.left&&e.clientX<=map.right&&e.clientY>=map.top&&e.clientY<=map.bottom)return true;
   const r=drag.zone.getBoundingClientRect();
   return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-65&&e.clientY<=r.bottom;
 }
