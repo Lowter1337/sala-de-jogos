@@ -947,7 +947,11 @@ function game(){
     }
   }
   $('#tide').hidden=!s.lake;
-  if(s.lake)$('#tide').textContent=(s.lake.low?'✦ Vazante':'⚓ Cheia')+' · Rodada '+s.lake.round;
+  if(s.lake){
+    $('#table').dataset.lunar=s.lake.low?'low':'high';
+    $('#tide').textContent=(s.lake.low?'✦ Vazante':'⚓ Cheia')+' · Rodada '+s.lake.round;
+    $('#tide').title=s.lake.low?'Atalhos abertos e busca nos portos':'Travessias de canoa disponíveis';
+  }else delete $('#table').dataset.lunar;
   const legend=$('#roadKey');
   legend.hidden=!planning;
   legend.innerHTML='<b>Passos · '+p.mv+'</b><span class="free">● Livre</span><span class="action">◆ Interação</span><span class="fight">▲ Batalha</span>';

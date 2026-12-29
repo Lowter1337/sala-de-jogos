@@ -80,7 +80,7 @@ function trees(scene,ground,time,sites,lake){
     }
     const h=(rim?30:17)+rand()*(rim?32:34),w=h*.42;
     const {height:y,distance}=ground(x,z);
-    if(lake&&Math.hypot((x-630)/266,(z-425)/143)<1)continue;
+    if(lake&&(Math.hypot((x-630)/354,(z-425)/201)<1||(!rim&&i%4!==0)))continue;
     if([[1075,379,61],[412,600,43],[1260,194,39],[193,222,15],[748,348,25]].some(([a,b,r])=>Math.hypot(x-a,z-b)<r+w)||bank(x,z)<15+w*.65||distance<26+w||ground(x,z-(h+y)*.78).distance<26+w||
       sites.some(([u,v])=>Math.hypot(x-u,z-v)<32+w)||
       centers.some(([u,v,r])=>Math.hypot(x-u,z-v)<(w+r)*.86))continue;
@@ -249,10 +249,11 @@ function landscape(scene,ground,lake){
   seed=4058964927;
   for(let i=0;i<8800;i++){
     const x=rnd()*1320-30,z=rnd()*900-25,{distance,height:y}=ground(x,z);
+    if(lake&&(i%5!==0||Math.hypot((x-630)/362,(z-425)/200)<1))continue;
     if(Math.hypot(x-193,z-222)<15||distance<26||bank(x,z)<16||falls.some(([u,v,s])=>Math.hypot(u-x,v-z)<s*51))continue;
     const r=Math.min(distance-16,4+rnd()*10);
     if(ground(x,z-(y+r)*.79).distance<r+22)continue;
-    const dark=x>830&&z>180&&z<600;
+    const dark=lake||x>830&&z>180&&z<600;
     put(stone,0x14392a,x,y-4,z,r,r*.75,r);
     for(let j=0;j<5;j++){
       const a=j*2.4+x;

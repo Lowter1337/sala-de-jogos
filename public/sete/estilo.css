@@ -839,3 +839,42 @@ header nav button,.tools button,.tabs button,#modal button,.lobby .row button { 
 }
 .still .moonFlower:after,.still .moonRise{animation:none}
 @media(prefers-reduced-motion:reduce){.moonFlower:after,.moonRise{animation:none}}
+
+/* Lago da Lua — o tom dos portos também identifica a fase na moldura. */
+.atlasChoice [data-board="lua"] svg{background:linear-gradient(#07163270,#05102899),url(lago-noite.webp) center/cover}
+.atlasChoice [data-board="lua"] path{stroke:#9bdbff}
+body:has(#table[data-lunar]){
+  --shore:#97eaff;--rim:#6896cc;--mist:#133c69;
+  background:linear-gradient(180deg,#050c24d9 5%,#071532bb 60%,#090e27cf),url(lago-noite.webp) center/cover fixed;
+}
+body:has(#table[data-lunar=low]){--shore:#ffdd9d;--rim:#bb8a67;--mist:#493059}
+body:has(#table[data-lunar]) header{
+  background:linear-gradient(95deg,#090e28,#172b51 50%,#0c1029);
+  border-color:var(--rim)
+}
+body:has(#table[data-lunar]) header>b{color:#fff2cb;text-shadow:0 0 18px #96c8ff80}
+@media(min-width:1150px){
+  body:has(#table[data-lunar]) header>b:after{content:"  ☾  Lago da Lua";font:italic 18px Georgia;color:var(--shore);letter-spacing:.5px;margin-left:14px}
+}
+#table[data-lunar] .surface{
+  background:linear-gradient(#050d29a3,#0a102dbf),url(lago-noite.webp) center/cover;
+  border-color:var(--rim);box-shadow:inset 0 0 20px #071022,0 0 15px #4979cf42
+}
+#table[data-lunar] :is(.rail,#piles,#finish),#table[data-lunar] #wallet .tokens{
+  background:linear-gradient(150deg,#142a4efa,#0c1834f7 55%,#21193df7);
+  border-color:var(--rim);box-shadow:inset 0 0 0 3px #091329,inset 0 0 0 4px #abbfff26,0 4px 16px #03071c88
+}
+#table[data-lunar] .rail{background:linear-gradient(170deg,#101a37ef,#080e29f7 61%,#0d122ec7),url(lago-noite.webp) bottom center/auto 68% no-repeat}
+#table[data-lunar] :is(.rail h2,.turnBadge,#wallet .tokens span){color:#e6f6ff}
+#table[data-lunar] .rail h2:before,#table[data-lunar] .rail h2:after{content:" ✧ ";color:var(--shore);font-size:.8em}
+#table[data-lunar] :is(#bar,.tools,#piles,#crew,#rail) button:not(.card,.gold,[aria-pressed=true],:disabled),
+body:has(#table[data-lunar]) header :is(button,summary){
+  background:linear-gradient(155deg,var(--mist),#101c39);color:#f1f7ff;border-color:#88bce488
+}
+#table[data-lunar] :is(#bar,.tools,#piles,#crew,#rail) button:enabled:hover{border-color:var(--shore);filter:brightness(1.2)}
+#table[data-lunar] .tabs button[aria-pressed=true],#table[data-lunar] #tide:not([hidden]){
+  background:linear-gradient(140deg,var(--mist),#0d1634);color:var(--shore);border-color:var(--shore)
+}
+#table[data-lunar] #map .portPin:not(.spent){border-color:var(--shore);box-shadow:0 0 9px var(--mist),0 1px 4px #010513}
+#table[data-lunar] #wallet .tokens b{color:var(--shore)}
+#table[data-lunar] #playZone span{color:#f8e9ff;text-shadow:0 1px 4px #000}

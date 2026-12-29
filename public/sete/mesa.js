@@ -111,6 +111,8 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
   const H=Object.fromEntries(D.houses.map(h=>[h.id,h])),lake=D.id==='lua';
   let marks=null;
   const files=new Set(['mapa','saci','iara','boitata','caipora',...D.houses.map(h=>h.icon),...D.links.map(l=>l.gate).filter(k=>k.startsWith('bloqueio'))]);
+  if(lake){files.delete('mapa');files.add('lago-noite')}
+  const moonTime={value:0};
   await Promise.all([...files].map(async k=>{const img=new Image();img.src='/sete/'+k+'.webp';await img.decode();art[k]=img;}));
   const board=document.createElement('canvas');board.width=2680;board.height=1840;
   const ctx=board.getContext('2d');ctx.scale(2,2);ctx.translate(40,35);
@@ -150,11 +152,23 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     }
     land.computeVertexNormals();
     const floor=new T.Mesh(land,new T.MeshLambertMaterial({map:texture,color:0xededed}));
+    if(lake)floor.material.onBeforeCompile=shader=>{
+      shader.uniforms.lunarTime=moonTime;
+      shader.fragmentShader='uniform float lunarTime;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        vec2 basin=(vMapUv-.5)*vec2(1.0,1.45);
+        float radius=length(basin);
+        float wave=sin(175.*radius-2.1*lunarTime+1.4*sin(110.*basin.x+lunarTime));
+        float sheen=pow(.5+.5*wave,6.)*(1.-smoothstep(.035,.19,radius));
+        diffuseColor.rgb+=vec3(.05,.26,.36)*sheen*max(0.,diffuseColor.b-diffuseColor.r);
+      `);
+    };
     floor.rotation.x=-Math.PI/2;floor.position.set(630,0,425);scene.add(floor);
-    for(const [y,c,a,b] of [[-6,0xb9803c,1350,930],[-21,0x42241a,1360,940],[-36,0xd59e55,1364,944]]){
+    for(const [y,c,a,b] of [[-6,lake?0x7aabdc:0xb9803c,1350,930],[-21,lake?0x251c52:0x42241a,1360,940],[-36,lake?0x88c7ed:0xd59e55,1364,944]]){
       const rim=new T.Mesh(new T.BoxGeometry(a,12,b),new T.MeshStandardMaterial({color:c}));rim.position.set(630,y-1,425);scene.add(rim);
     }
-    const light=new T.DirectionalLight(0xffefbd,2.2);light.position.set(300,800,600);scene.add(light,new T.HemisphereLight(0xfffbee,0xa79ba1,1.85));
+    const light=new T.DirectionalLight(lake?0xc2deff:0xffefbd,lake?1.85:2.2);light.position.set(300,800,600);
+    scene.add(light,new T.HemisphereLight(lake?0xdedaff:0xfffbee,lake?0x58478d:0xa79ba1,1.85));
     for(const icon of ['santuario','batalha-obrigatoria','descanso','comerciante','altar-garrafa-do-saci']){
       const texture=new T.Texture(art[icon]);texture.colorSpace=T.SRGBColorSpace;texture.needsUpdate=true;
       const mat=new T.SpriteMaterial({map:texture,alphaTest:.1});
@@ -212,21 +226,16 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     placeLabels();
     decor?.update(state);
     const paths=lake&&state.lake?.low?[...D.links,...D.crossings]:D.links;
-    ctx.drawImage(art.mapa,-40,-35,1340,920);
-    ctx.fillStyle='#031c2099';ctx.fillRect(-40,-35,1340,920);
+    ctx.drawImage(art[lake?'lago-noite':'mapa'],-40,-35,1340,920);
+    ctx.fillStyle=lake?'#060e3033':'#031c2099';ctx.fillRect(-40,-35,1340,920);
     if(lake){
       const low=state.lake?.low;
-      ctx.fillStyle='#07214277';ctx.fillRect(-40,-35,1340,920);
-      ctx.save();ctx.translate(630,425);ctx.scale(1.75,1);
-      const water=ctx.createRadialGradient(0,0,6,0,0,205);
-      water.addColorStop(0,'#2cb4c9');water.addColorStop(.38,'#0b5374');
-      water.addColorStop(.65,low?'#967951':'#126784');water.addColorStop(1,'#07214100');
-      disk(0,0,205,water);
-      for(let j=0;j<65;j++){
-        const r=28+j*1.9,t=j*2.4;
-        ctx.beginPath();ctx.arc(0,0,r,t,t+.34);ctx.lineWidth=2;
-        ctx.strokeStyle=low?'#ffe4a44a':'#74ebff59';ctx.stroke();
-      }
+      ctx.save();ctx.translate(630,425);ctx.scale(1.66,1);
+      const water=ctx.createRadialGradient(0,0,0,0,0,202);
+      water.addColorStop(0,'#fffffa88');water.addColorStop(.27,'#2feaff0b');
+      water.addColorStop(.55,low?'#efb472e0':'#19b5fa40');
+      water.addColorStop(.78,low?'#c2875b8c':'#1757a222');water.addColorStop(1,'#08295f00');
+      disk(0,0,202,water);
       ctx.restore();
       if(!flower.hidden){
         ctx.save();ctx.setLineDash([5,6]);ctx.strokeStyle='#e4cdff';ctx.lineWidth=4;
@@ -242,9 +251,6 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         }
         ctx.restore();
       }
-      ctx.save();ctx.shadowColor='#bcfdff';ctx.shadowBlur=20;
-      disk(630,425,34,'#fff0ac','#e3ffff',2);disk(642,416,29,'#176d87');
-      ctx.restore();
     }
     ctx.save();
     for(const l of paths){
@@ -256,15 +262,43 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
       ctx.fillStyle=pool;ctx.fillRect(x-82,y-82,164,164);
     }
     ctx.restore();
+    // A vitória-régia ocupa o reflexo enquanto o acesso à guardiã está fechado.
+    if(lake&&flower.hidden){
+      ctx.save();ctx.translate(630,425);ctx.scale(1,.87);
+      const halo=ctx.createRadialGradient(0,0,9,0,0,69);
+      halo.addColorStop(0,'#fff9d8');halo.addColorStop(.56,'#71fcffad');halo.addColorStop(1,'#8bdfff00');
+      disk(0,0,69,halo);
+      for(let j=0;j<3;j++){
+        ctx.beginPath();ctx.ellipse(0,4,42+j*10,33+j*7,0,j,5+j);ctx.strokeStyle='#c5ffffbd';ctx.lineWidth=1.4;ctx.stroke();
+      }
+      for(const [x,y,r,a] of [[-32,11,16,2],[33,-6,13,5],[15,18,12,0],[-5,0,29,3]]){
+        ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,r,a,a+5.89);ctx.closePath();
+        ctx.fillStyle='#07676e';ctx.strokeStyle='#75ebcf';ctx.fill();ctx.stroke();
+      }
+      ctx.shadowBlur=9;ctx.shadowColor='#fff2db';
+      for(let layer=0;layer<2;layer++){
+        const size=layer?20:32,petal=ctx.createLinearGradient(0,0,0,-size);
+        petal.addColorStop(0,'#ffe7a1');petal.addColorStop(.5,layer?'#fff6fd':'#ee8cec');petal.addColorStop(1,'#ffffff');
+        ctx.fillStyle=petal;ctx.rotate(.26);
+        for(let j=0;j<12;j++){
+          ctx.rotate(TAU/12);ctx.beginPath();ctx.moveTo(0,0);
+          ctx.quadraticCurveTo(-12,-size*.54,0,-size);ctx.quadraticCurveTo(12,-size*.54,0,0);ctx.fill();
+        }
+      }
+      disk(0,0,7,'#ffc443','#ffffcf',2);ctx.restore();
+    }
     const here=state.seats.find(q=>q.id===state.me)?.pos;
     ctx.lineCap='round';
     for(const l of paths){
       const a=H[l.a],b=H[l.b],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
       const nearby=l.a===here||l.b===here;
-      if(l.ford)ctx.setLineDash([11,5]);
+      if(l.ford)ctx.setLineDash([11,8]);
       if(nearby){ctx.shadowColor='#7affd5';ctx.shadowBlur=14}
-      for(const [c,t] of [['#10160e',nearby?16:12],[pathColor[l.type],nearby?10:6],...(nearby?[['#ffffda',3]]:[])]){
+      const line=lake&&l.ford?'#ffcc66':lake&&l.type==='rota-normal'?'#c7daff':pathColor[l.type];
+      if(l.ford){ctx.shadowColor='#ffb330';ctx.shadowBlur=14}
+      for(const [c,t] of [[lake?'#080e2a':'#10160e',nearby?16:12],[line,nearby?10:6],...(nearby?[['#ffffda',3]]:[])]){
         ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineWidth=t;ctx.strokeStyle=c;ctx.stroke();
+        if(l.ford)ctx.setLineDash([7,12]);
       }
       ctx.shadowBlur=0;ctx.setLineDash([]);
       if(l.gate!=='sem-bloqueio'){
@@ -283,7 +317,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         disk(x,y,r+5,'#051311',mark,path||sel===id?3:1);
         ctx.restore();
       }
-      disk(x,y+4,r+3,'#0c1713','#101710',3);
+      disk(x,y+4,r+3,lake?'#242049':'#0c1713',lake?'#101127':'#101710',3);
       disk(x,y,r+1,'#092920',mark,tag?7:sel===id||path&&!marks?5:2);
       ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();ctx.drawImage(art[icon],x-r,y-r,2*r,2*r);ctx.restore();
       if(flat&&state.goals.includes(id)){disk(x+20,y-22,15,'#ffdf7c','#59371b');label('?',x+20,y-21,'#3d210a',24);}
@@ -351,6 +385,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     const still=quiet();
     if(!dirty&&(flat||(!moving&&(still||now-last<(w<760?62:40)))))return;
     if(!still)elapsed+=Math.min(100,now-last)/1000;
+    moonTime.value=elapsed;
     last=now;
     dirty=false;
     if(flat){
