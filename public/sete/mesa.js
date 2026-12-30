@@ -2,7 +2,7 @@ import { figurine } from './peoes.js';
 import * as T from './three.js';
 import {duneRoads,mapFor,docks,portNames} from './mapas.mjs';
 
-import { forest,bank } from './mata.js';
+import { forest,bank,atmosphere } from './mata.js';
 
 const color=['#fd5142','#4fd9ff','#9ceb6b','#ffac36'];
 const pathColor={'rota-normal':'#f8d794','rota-mata-fechada':'#80d568','rota-agua':'#54dafa','rota-escuridao':'#ca9afa'};
@@ -195,6 +195,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     decor=ornaments(scene,D,H);
   }else flat=canvas.getContext('2d');
   box.replaceChildren(canvas);
+  const climateLayer=renderer&&atmosphere(box,D);
   const disk=(x,y,r,fill,stroke,l=3)=>{
     ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=fill;ctx.fill();
     if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=l;ctx.stroke();}
@@ -473,6 +474,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     }
     nature.finish();
     renderer.render(scene,cam);
+    climateLayer(state,elapsed,w,h,dx,dy,scale,tilt,still,!!marks||!!down);
   }
   const position=e=>{const rect=canvas.getBoundingClientRect();return [dx+(e.clientX-rect.left-w/2)/scale,dy+(e.clientY-rect.top-h/2)/scale/(renderer?tilt:1)];};
   // Positions in board coordinates, including the offset for shared spaces.
