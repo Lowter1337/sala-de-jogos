@@ -924,11 +924,72 @@ function combatEffects(t){
   }).join('')||'<em>Sem efeitos</em>';
 }
 const quickForest=()=>state.mapId==='mata'&&localStorage.getItem('sete-mata-speed')!=='normal';
+const rate=n=>(100*n).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+const statSum=parts=>parts.reduce((v,[,n])=>v+n,0);
+const partsText=parts=>parts.map(([name,n],i)=>esc(name)+' '+(i&&n>0?'+':'')+n).join(' · ');
+const legendary=id=>[15,18,26,34,70].includes(id);
+function catchOdds(f,bonus){
+  const target=legendary(f.wild.id)?11:Math.max(1,8-bonus);
+  return rate((13-target)/12)+' · '+(target===1?'garantida':target+' no D12 ou mais');
+}
+function planPanel(defense=false){
+  const t=state.tactics;
+  if(!t)return;
+  const choices={hit:['Atacar','+1 de Poder'],guard:['Defender','+2 de Esquiva e redução de dano como base'],burst:['Golpe preparado','Gasta 1 Preparo · +2 de dano se acertar'],fixed:['Fivela','Ataca com 12 na primeira rolagem']};
+  const rival=state.fight.a===state.me?state.fight.b:state.fight.a;
+  const other=rival?seat(rival).team[0]:state.fight.wild;
+  const me=mine().team[0];
+  show(`<section class="duelBook"><small>ESTRATÉGIA · TROCA ${state.fight.n}</small>
+    <h2>Plano de combate</h2>
+    <div class="planFaces">${image('c'+me.id)}<b>${esc(C[me.id].name)} × ${esc(C[other.id].name)}</b>${image('c'+other.id)}</div>
+    ${t.projection!=null?`<div class="duelEstimate"><strong>${rate(t.projection)}</strong><span>Vitória estimada se ambos repetirem Ataque</span></div>
+    <p>Projeção até a primeira queda. Mantém o Poder atual, a esquiva base e o dano elemental. Não simula curas, reações, novos efeitos ou trocas de líder.</p>`:''}
+    <h3>Próxima disputa de Poder</h3>
+    ${t.rows[0].against.length>1?`<p>Simule a ação do rival. A escolha dele permanece oculta.</p>
+      <div class="row"><button data-plan="attack" aria-pressed="${!defense}">Se atacar</button><button data-plan="guard" aria-pressed="${defense}">Se defender</button></div>`:'<p>Cenário com ataque adversário.</p>'}
+    ${t.rows.map(({action,against})=>{
+      const {own,rival,chance}=against[Number(defense)]??against[0];
+      return `<article><div class="planLine"><strong>${choices[action][0]}</strong><b>${rate(chance)}</b></div>
+        <meter min="0" max="1" value="${chance}" aria-label="Chance de vencer a disputa"></meter>
+        <span>${choices[action][1]}</span>
+        <details><summary>Poder · ${statSum(own)} × ${statSum(rival)}</summary>
+        <p>Você · ${partsText(own)}</p><p>Rival · ${partsText(rival)}</p></details></article>`
+    }).join('')}
+    ${t.flee!=null?'<p>Fuga antes do golpe · '+rate(t.flee/12)+' ('+t.flee+'/12), antes de gastos opcionais.</p>':''}
+    ${t.charm!=null?'<p>Canto · '+rate(t.charm/12)+' de passar no teste antes de proteções.</p>':''}
+    <p>As barras mostram quem vence o D12 de Poder, antes da esquiva. Empates são rolados de novo. Reações, inversões e novas rolagens de habilidades podem mudar o resultado.</p>
+    <button data-close class="gold">Voltar à arena</button></section>`);
+}
+function combatLog(){
+  const list=state.battleHistory??[];
+  show(`<section class="duelBook"><small>DIÁRIO DA MESA · ÚLTIMAS 10 TROCAS</small><h2>Dados e efeitos</h2>
+    ${list.map((e,i)=>{
+      const name=j=>esc(C[e.units[j].id].name);
+      const v=e.evasion;
+      const result=e.capture!=null?(e.capture?'Captura':'Escapou da captura'):e.escape!=null?'Fuga':e.dodge?'Esquiva':e.damage!=null?e.damage+' de dano':'Efeito';
+      return `<details class="record" ${i?'':'open'}><summary>${name(0)} × ${name(1)} · ${result}</summary>
+        <small>Turno ${e.turn??'–'} · Troca ${e.n}</small>
+        ${e.power?.map((parts,j)=>`<article><div class="planLine"><b>${name(j)}</b><strong>${e.finalDice[j]} + ${statSum(parts)} = ${e.totals[j]}</strong></div>
+          <span>${partsText(parts)}</span></article>`).join('')??''}
+        ${v?'<p>'+name(v.side)+' · '+(v.denied?'esquiva bloqueada':'Esquiva · D20 '+v.roll+' + '+v.bonus+' '+(e.dodge?'&gt;':'≤')+' 20')+'</p>':''}
+        ${(e.escapes??[]).map(x=>'<p>'+name(x.side)+' · Fuga · D12 '+x.roll+' + '+x.bonus+' '+(x.roll+x.bonus>12?'&gt;':'≤')+' 12</p>').join('')}
+        ${e.capture!=null?'<p>D12 '+e.rolls.at(-1)[2]+' + '+e.captureBonus+' · meta '+e.captureTarget+'</p>':''}
+        ${e.adv?'<b>Vantagem elemental · maior de 2D4 + 1</b>':''}
+        ${e.after?'<p>'+e.units.map((u,j)=>name(j)+' '+u.hp+' → '+e.after[j]).join(' · ')+'</p>':''}
+        <div class="rollTags">${e.rolls.map(([title,n,x,y,...rest])=>{
+          const pair=['Poder','Nova disputa','Desempate','Dano'].includes(title);
+          const values=pair?[x,y,...rest].filter(v=>v!=null):[x];
+          return '<span>'+(!pair&&[0,1].includes(y)?name(y)+' · ':'')+esc(title)+' D'+n+' · '+values.join(' / ')+'</span>'
+        }).join('')}</div>
+        ${(e.triggered??[]).map(([side,title])=>'<p class="skillHit">✦ '+name(side)+' · '+esc(title)+'</p>').join('')}
+        ${(e.notes??[]).map(n=>'<p>'+esc(n)+'</p>').join('')}</details>`
+    }).join('')||'<p>Os dados aparecem após a primeira troca resolvida.</p>'}</section>`);
+}
 function arenaPanel(units,title,controls,desc){
   const side=(t,i)=>{
     const c=battleForm(t),max=Math.max(t.hp,t.maxHP??c.stats[1]);
     const edge=matchup(t,units[1-i]),risk=matchup(units[1-i],t);
-    return `<div class="fighter" data-element="${c.el.split('·')[0]}">
+    return `<div class="fighter ${legendary(t.id)?'mythAura':''}" data-element="${c.el.split('·')[0]}">
       <button data-battle="${i}" data-profile="${t.id}" aria-label="Habilidades de ${esc(c.name)}">${image('c'+t.id)}</button>
       <div class="identity"><small>${esc(t.name)}</small><h3>${esc(c.name)}</h3></div>
       <div class="lifeLine"><meter aria-label="Vida de ${esc(c.name)}" min="0" max="${max}" value="${t.hp}" low="${max*.34}" high="${max*.66}" optimum="${max}"></meter>
@@ -942,6 +1003,8 @@ function arenaPanel(units,title,controls,desc){
   const blessing=(playback||state.fight)?.blessing;
   const edges=units.map((t,i)=>matchup(t,units[1-i])).filter(Boolean);
   return `<section class="arena combat ${boss?'moonDuel':''}"><div class="combatTop"><small>${title} <span data-biome></span></small>
+    ${!playback&&state.tactics?`<button title="Chance na disputa de Poder se ambos atacarem" class="duelStyle tacticsKey" data-plan="attack">Plano de combate · D12 ${rate(state.tactics.rows[0].against[0].chance)}</button>`:''}
+    ${state.battleHistory?.length?'<button class="duelStyle" data-combat-log>Dados e efeitos</button>':''}
     ${fx?'<button class="duelStyle" data-battle-audio aria-pressed="'+arenaSound+'">'+(arenaSound?'Silenciar arena':'Ativar som')+'</button>':''}
     ${!playback&&state.mapId==='mata'?'<button class="duelStyle" data-speed aria-pressed="'+quickForest()+'" title="Alternar duração das animações">Ritmo '+(quickForest()?'rápido':'normal')+'</button>':''}
     ${playback||boss?'':'<button class="duelStyle" data-duel>Mostrar '+(localStorage.getItem('sete-duel')==='figure'?'cartas':'miniaturas')+'</button>'}</div>
@@ -968,11 +1031,11 @@ function combat(){
     if(![f.a,f.b].includes(p.id)||f.chosen||f.forced)controls='<p>'+(f.forced?'Sob encanto. ':'')+'Aguardando as escolhas de combate…</p>';
     else{
       controls=choose('hit','Atacar · +1 Poder')+choose('guard','Defender · +2 Esquiva',p.relics.includes('RJ-05'))+
-        choose('run','Fugir · '+Math.min(12,f.n)+'/12',!f.canFlee||p.relics.includes('RJ-05'));
+        choose('run','Fugir · '+(state.tactics?.flee!=null?rate(state.tactics.flee/12):Math.min(12,f.n)+'/12'),!f.canFlee||p.relics.includes('RJ-05'));
       if(f.n>1&&!f.enchanted&&p.potions.includes('P-25')&&!p.team[0].b?.bound&&!(p.item===3&&p.lock))
         controls+=p.team.map((t,target)=>target&&t.hp?act('fight','Soro · trocar por '+esc(C[t.id].name),{choice:'serum',target}):'').join('');
       if(p.team[0].id===76&&!p.skills.clean&&!f.blocked&&p.hand.length&&f.clean.length)controls+='<button data-clean>Descartar carta para remover efeito</button>';
-      if(!f.blocked&&!f.enchanted&&[6,8].includes(p.team[0].id))controls+=choose('charm','Enfeitiçar');
+      if(!f.blocked&&!f.enchanted&&[6,8].includes(p.team[0].id))controls+=choose('charm','Enfeitiçar'+(state.tactics?.charm?' · '+rate(state.tactics.charm/12):''));
       if(p.prep)controls+=choose('burst','Golpe preparado (1 Preparo, +2 dano)');
       if(!f.fixed&&p.relics.includes('RJ-05'))controls+=choose('fixed','Fivela · atacar com 12');
     }
@@ -985,14 +1048,14 @@ function combat(){
   else if(f.step==='wall')controls='<p>Muralha da Sumaúma · escolha quem inicia com proteção.</p>'+p.team.map((t,i)=>t.hp?choose(i,C[t.id].name):'').join('')+choose('stop','Passar');
   else if(f.step==='push')controls=f.push.map(t=>choose(t,'Empurrar para a clareira '+t)).join('')+choose('stop','Passar');
   else if(f.step==='hunt')controls='<p>Fôlego da Caçada · converta Preparo em Evolução</p>'+Array.from({length:f.hunt+1},(_,i)=>choose(i,i?'Converter '+i:'Guardar Preparo')).join('');
-  else if(f.step==='tracker')controls='<p>Captura falhou · D12 '+f.attempt.n+' + '+f.attempt.bonus+'</p>'+(f.attempt.tracker!==false?choose('reroll','Rolar de novo · 2 moedas'):'')+(p.potions.includes('P-23')?choose('potion','Gota de Segunda Chance · repetir D12'):'')+choose('keep','Seguir viagem');
+  else if(f.step==='tracker')controls='<p>Captura falhou · D12 '+f.attempt.n+' + '+f.attempt.bonus+'</p>'+(f.attempt.tracker!==false?choose('reroll','Rolar de novo · 2 moedas · '+catchOdds(f,f.attempt.bonus)):'')+(p.potions.includes('P-23')?choose('potion','Gota de Segunda Chance · '+catchOdds(f,f.attempt.bonus)):'')+choose('keep','Seguir viagem');
   else if(f.step==='capture'){
     const rare=[15,18,26,34,70].includes(v.id);
     controls='<p>Vitória! Tentar captura · '+(rare?'11 ou 12 naturais':'8+ no D12 com bônus'+(f.blessing?' (Bênção +'+f.blessing+')':''))+'</p>'+
       Array.from({length:1+(rare?0:Math.min(p.prep,p.effects.bait||0))},(_,bait)=>{
         const extra=bait?' · gastar '+bait+' Preparo (+'+bait+')':'';
         return (!rare&&p.potions.includes('P-22')?[false,true]:[false]).map(aroma=>{
-          const label=extra+(aroma?' · Aroma do Laço +2':'');
+          const label=extra+(aroma?' · Aroma do Laço +2':'')+' · '+catchOdds(f,(state.captureBase??0)+bait+(aroma?2:0));
           return p.team.length<3?act('fight','Rolar D12'+label,{choice:'yes',bait,aroma}):p.team.map((t,i)=>act('fight','Se capturar, liberar '+C[t.id].name+label,{choice:i,bait,aroma})).join('');
         }).join('');
       }).join('')+choose('stop','Seguir viagem');
@@ -1307,7 +1370,7 @@ function game(){
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
   $('#tray').classList.toggle('inHand',tab==='hand');
-  $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal>✦ Bestiário</button><button data-visitors>Viajantes</button></div>
+  $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${s.battleHistory?.length?'<button data-combat-log>Dados e efeitos</button>':''}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal>✦ Bestiário</button><button data-visitors>Viajantes</button></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
   if(isBot()){
     for(const button of document.querySelectorAll('#table [data-do]'))button.disabled=true;
@@ -1327,6 +1390,8 @@ document.addEventListener('click',async e=>{
     b.setAttribute('aria-pressed',String(arenaSound));return;
   }
   const d=b.dataset;
+  if('combatLog'in d)return combatLog();
+  if(d.plan)return planPanel(d.plan==='guard');
   if('local'in d)return setupLocal();
   if('botPause'in d||'botSpeed'in d){
     if('botPause'in d)botPaused=!botPaused;else botFast=!botFast;

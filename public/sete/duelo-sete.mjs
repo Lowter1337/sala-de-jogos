@@ -32,6 +32,99 @@ export function source(p,kind,tag){
 }
 const reserve=(q,id)=>q.team.slice(1).find(u=>u.hp&&u.id===id);
 
+// Shared by the preview and resolution. Never read the opponent's stored move here.
+function powerParts(f,q,r,terrain,action,opposing,first){
+  const k=q.team[0].id,j=r.team[0].id,s=q.team[0].b??{},t=r.team[0].b??{};
+  const list=[['Base',k===NAIA?guardianStats(f.guardian)[0]:C[k].stats[0]]];
+  const add=(title,value)=>{if(value)list.push([title,value])};
+  if(action==='hit'){add('Ataque',1);if(q.relics.includes('RJ-07'))add('Relíquia de jarro',4)}
+  if(q.item===2||q.item===5)add(D.items[q.item][0],q.item===2?2:-1);
+  if(terrain==='agua'&&[24,45].includes(k))add('Água',1);
+  if(terrain==='mata-fechada'){
+    if(action==='guard'&&opposing==='hit'&&k===5&&f.b)add('Defesa da mata',2);
+    if(opposing==='guard'&&action==='hit'&&[36,43,56].includes(j))add(C[j].name,-1);
+  }
+  if([33,41].includes(j)&&action==='hit'&&t.warn===f.n-1&&t.opponent===k&&!t.warned)add('Aviso',-1);
+  if(k===47&&opposing==='run')add('Perseguição',2);
+  if(s.curse===f.n)add('Agouro',-1);
+  if(s.daze)add('Atordoamento',-2);
+  if([61,62,75].includes(k)&&s.hurt===f.n-1)add(C[k].name,1);
+  if(!f.b&&first&&f.blessing)add('Bênção da Mata',1);
+  if(!f.b&&!first&&f.blood)add('Lua de sangue',2);
+  if(!f.disputed){
+    if(first){
+      if(f.relicPower)add('Relíquia',1);
+      add('Cartas de ação',f.offers?.power);
+      add('Caçada',f.offers?.wildPower);
+    }
+    for(const n of [23,37])if(reserve(q,n)&&!q.skills?.[n]&&(n===23||!f.b))add('Reserva · '+C[n].name,1);
+  }
+  return list;
+}
+const sumPower=parts=>parts.reduce((v,[,n])=>v+n,0);
+export function powerOdds(a,b,fixed=false){
+  let wins=0,ties=0;
+  for(let x=1;x<=12;x++)for(let y=1;y<=12;y++){
+    if(x+a>y+b)wins++;
+    if(x+a===y+b)ties++;
+  }
+  const rate=wins/(144-ties);
+  if(!fixed)return rate;
+  const target=12+a-b;
+  return (Math.max(0,Math.min(12,target-1))+(target>=1&&target<=12?rate:0))/12;
+}
+const advantage=(w,l)=>C[w].el.split('·').some(el=>C[l].el.split('·').some(target=>[1,2].includes((elements.indexOf(target)-elements.indexOf(el)+5)%5)));
+// Knockout race under repeat attacks. Condition on a damaging exchange to
+// remove self-loops from dodges. The larger of two D4 has weights 1,3,5,7.
+export function knockoutOdds(hp,opponent,rate,ours,theirs){
+  if(rate<=0)return 0;
+  if(rate>=1)return 1;
+  const matrix=[Array(opponent+1).fill(0)];
+  for(let a=1;a<=hp;a++){
+    const row=matrix[a]=[1];
+    for(let b=1;b<=opponent;b++){
+      const win=ours.reduce((total,d)=>total+row[Math.max(0,b-d)],0)/ours.length;
+      const loss=theirs.reduce((total,d)=>total+matrix[Math.max(0,a-d)][b],0)/theirs.length;
+      row.push(rate*win+(1-rate)*loss);
+    }
+  }
+  return matrix[hp][opponent];
+}
+function projection(f,me,enemy,rate){
+  const a=me.team[0],b=enemy.team[0];
+  const evade=u=>Math.min(20,(u.id===NAIA?guardianStats(f.guardian):C[u.id].stats)[2])/20;
+  const damage=(w,l)=>{
+    const dice=advantage(w.id,l.id)?[2,3,3,3,4,4,4,4,4,5,5,5,5,5,5,5]:[1,2,3,4];
+    return dice.map(n=>Math.max(1,n+Number(w.id===NAIA&&!!f.guardian?.eclipse)-Number(!f.b&&l===a&&f.blessing===2)));
+  };
+  const hit=rate*(1-evade(b)),counter=(1-rate)*(1-evade(a));
+  return hit+counter?knockoutOdds(a.hp,b.hp,hit/(hit+counter),damage(a,b),damage(b,a)):null;
+}
+function escapeBase(f,q){
+  return f.n-Number(!!q.team[0].b?.root)+Number(f.flees?.[q.id]===1&&owns(q,16)&&!q.relTurn?.[16]);
+}
+export function previewBattle(f,me,enemy,terrain){
+  if(f.step!=='fight'||f.stun||f.sleep||f.moves[me.id]||![f.a,f.b].includes(me.id))return;
+  const first=f.a===me.id,rows=[];
+  const fixed=me.relics.includes('RJ-05'),unit=me.team[0];
+  const actions=['hit'];
+  if(!fixed)actions.push('guard');
+  if(me.prep)actions.push('burst');
+  if(fixed&&!f.fixed[me.id])actions.push('fixed');
+  for(const action of actions){
+    const mine=action==='fixed'?'hit':action;
+    const against=(f.b&&!enemy.relics.includes('RJ-05')?['hit','guard']:['hit']).map(move=>{
+      const own=powerParts(f,me,enemy,terrain,mine,move,first);
+      const rival=powerParts(f,enemy,me,terrain,move,mine,!first);
+      return {own,rival,chance:powerOdds(sumPower(own),sumPower(rival),action==='fixed')};
+    });
+    rows.push({action,against});
+  }
+  const flee=fixed||me.item!=null&&f.b&&f.flees[me.id]>=2?null:Math.max(0,Math.min(12,escapeBase(f,me)));
+  const charm=[6,8].includes(unit.id)&&!unit.b?.mute?(unit.id===8?3:terrain==='agua'?5:4):null;
+  return {rows,flee,charm,projection:projection(f,me,enemy,rows[0].against[0].chance)};
+}
+
 // Replay just the unresolved exchange on isolated copies. Rolls and decisions are
 // recorded server-side so a reaction or reconnect never rerolls an earlier die.
 export function battle(original,left,right,terrain,serial,random){
@@ -54,7 +147,11 @@ export function battle(original,left,right,terrain,serial,random){
     original.question={who:q.id,title,options,detail:notes.join(' · ')};
     original.step='reaction';original.who=q.id;throw pending;
   }
-  const yes=(q,title)=>ask(q,title)===0;
+  const yes=(q,title)=>{
+    const used=ask(q,title)===0;
+    if(used)(event.triggered??=[]).push([index(q),title.split(' · ')[0]]);
+    return used;
+  };
   const die=(q,title,n=12)=>{const v=roll(n);event.rolls.push([title,n,v,index(q)]);return v};
   const ready=(q,k)=>!q.skills[k];
   const mark=(q,k)=>{q.skills[k]=true};
@@ -136,9 +233,11 @@ export function battle(original,left,right,terrain,serial,random){
     if(contested&&!has(lost,'RJ-03')&&!(has(lost,'RJ-07')&&attack(lost))&&sip(lost,'P-11','+2 de Esquiva neste golpe?'))ev+=2;
     let n=die(lost,'Esquiva',20);
     if(w===34&&forest&&round===1&&contested)n=Math.min(n,die(lost,'Pesadelo',20));
-    if(has(lost,'RJ-03')||has(lost,'RJ-07')&&attack(lost))return false;
+    const denied=has(lost,'RJ-03')||has(lost,'RJ-07')&&attack(lost);
+    event.evasion={side:index(lost),roll:n,bonus:ev,denied};
+    if(denied)return false;
     if(n+ev===20&&l===71&&s.charge&&active(lost)&&human(lost)&&ready(lost,71)&&yes(lost,'Estalo · gastar a carga para esquivar por 1 ponto?')){
-      s.charge--;mark(lost,71);n++;
+      s.charge--;mark(lost,71);n++;event.evasion.bonus++;
     }
     if(n+ev<=20)return false;
     if(l===NAIA){
@@ -175,7 +274,7 @@ export function battle(original,left,right,terrain,serial,random){
   }
   function strike(win,lost,natural,nightmare=false){
     const w=id(win),l=id(lost),s=state(win),t=state(lost),def=guard(lost)&&!nightmare;
-    const adv=C[w].el.split('·').some(el=>C[l].el.split('·').some(target=>[1,2].includes((elements.indexOf(target)-elements.indexOf(el)+5)%5)));
+    const adv=advantage(w,l);
     const special=active(win)&&!nightmare;
     if(special&&w===34&&human(win)&&!s.sleep&&yes(win,'Sono sem Amanhecer · trocar o dano por sono?')){
       s.sleep=true;
@@ -207,7 +306,7 @@ export function battle(original,left,right,terrain,serial,random){
     if(adv&&l===76&&!t.devour){event.absorbed=true;hit--;t.devour=true;notes.push('Engole-Raio −1')}
     if(!nightmare){
       if(has(win,'RJ-02'))hit+=dice.at(-1);
-      if(move(win)==='burst')hit+=2;
+      if(move(win)==='burst'){hit+=2;notes.push('Golpe preparado +2')}
       if(s.ember){hit++;s.ember=false}
       if(w===18&&s.horns===round)hit+=2;
       if(def&&[30,31,86].includes(w))hit+=w===86?2:1;
@@ -258,6 +357,7 @@ export function battle(original,left,right,terrain,serial,random){
       else hit=Math.max(1,hit-1);
       delete s.weak;
     }
+    if(def&&hit>1)notes.push('Defesa −1');
     hit=Math.max(1,hit-Number(def));
     const reduce=n=>{hit=Math.max(1,hit-n)};
     if(wild&&lost===a&&f.blessing===2&&hit>1){reduce(1);notes.push('Bênção da Mata −1')}
@@ -322,6 +422,7 @@ export function battle(original,left,right,terrain,serial,random){
       const smoke=q.item==null?3:1;
       if(sip(q,'P-13','+'+smoke+' na fuga?'))chance+=smoke;
       const n=die(q,'Fuga');f.flees[q.id]=(f.flees[q.id]||0)+1;
+      (event.escapes??=[]).push({side:index(q),roll:n,bonus:chance});
       if(n+chance>12){
         event.escape=index(q);
         if(q===a&&has(q,'R-17')&&!q.tapped.includes('run')){q.mv++;q.tapped.push('run')}
@@ -346,40 +447,29 @@ export function battle(original,left,right,terrain,serial,random){
     }else{
       const power=players.map(q=>{
         const r=other(q),s=state(q),t=state(r),k=id(q);
-        let v=(k===NAIA?guardianStats(f.guardian)[0]:C[k].stats[0])+(attack(q)?1+4*has(q,'RJ-07'):0)+(q.item===2?2:q.item===5?-1:0);
-        if(water&&[24,45].includes(k))v++;
-        if(forest&&guard(q)&&attack(r)&&k===5&&!wild)v+=2;
-        if(forest&&guard(r)&&attack(q)&&[36,43,56].includes(id(r)))v--;
-        if([33,41].includes(id(r))&&attack(q)&&t.warn===round-1&&t.opponent===k&&!t.warned){v--;t.warned=true}
-        if(k===47&&move(r)==='run')v+=2;
-        if(s.curse===round)v--;
-        if(s.daze){v-=2;delete s.daze}
-        if([61,62,75].includes(k)&&s.hurt===round-1){
-          v++;
-          if(k===61&&attack(q)&&active(q)&&!s.gallop&&yes(q,'Ativar Galope de Faíscas?'))s.gallop=round;
-        }
-        if(q===a&&!f.disputed&&f.relicPower)v++;
+        const parts=powerParts(f,q,r,terrain,move(q),move(r),q===a);
+        (event.power??=[]).push(parts);
+        if(parts.some(([name])=>name==='Aviso'))t.warned=true;
+        if(s.daze)delete s.daze;
+        if(k===61&&s.hurt===round-1&&attack(q)&&active(q)&&!s.gallop&&yes(q,'Ativar Galope de Faíscas?'))s.gallop=round;
         if(!wild&&q===b&&!f.disputed&&f.pacifier&&b.gold&&yes(b,'Lenço do Pacificador · pagar 1 ouro por +1 de Esquiva?')){
           b.gold--;b.spentGold=(b.spentGold||0)+1;evadeBonus[1]++;
         }
         if(guard(q)&&attack(r)&&q.prep&&owns(q,11)&&!q.relTurn?.[11]&&yes(q,'Guizo da Guarda · gastar 1 Preparo por +1 Poder e +1 Esquiva?')){
-          once(q,11);spendPrep(q,1);v++;evadeBonus[index(q)]++;
+          once(q,11);spendPrep(q,1);parts.push(['Guizo da Guarda',1]);evadeBonus[index(q)]++;
         }
-        if(wild&&q===a&&f.blessing)v++;
-        if(wild&&q===b&&f.blood)v+=2;
-        if(q===a&&!f.disputed)v+=(buffs.power||0)+(buffs.wildPower||0);
         if(q===a&&round===1&&guard(q)&&buffs.straw&&!f.second){
           const limit=Math.min(2,a.prep);
           if(limit){
             const used=ask(a,'Guardião de Palha · reforçar a Defesa?',['Manter','1 Preparo · +2 Poder',...(limit===2?['2 Preparo · +4 Poder']:[])]);
-            spendPrep(a,used);v+=2*used;
+            spendPrep(a,used);if(used)parts.push(['Guardião de Palha',2*used]);
           }
         }
         s.cable=false;
         for(const n of [23,37])if(reserve(q,n)&&ready(q,n)&&(!f.disputed)&&(n===23||wild)){
-          v++;mark(q,n);if(n===23)s.cable=true;
+          mark(q,n);if(n===23)s.cable=true;
         }
-        return v;
+        return sumPower(parts);
       });
       f.disputed=true;
       for(const q of players)if(attack(other(q))){state(q).warn=round;state(q).opponent=id(other(q))}
@@ -421,6 +511,7 @@ export function battle(original,left,right,terrain,serial,random){
           dice[0]=die(a,'Coro');charge(a,dice[0]);total[0]=dice[0]+power[0];breakTie();
         }
       }
+      event.totals=total.slice();event.finalDice=dice.slice();
       notes.push('D12 + Poder · '+total.join(' × '));
       margin=Math.abs(total[0]-total[1]);
       if(!margin){notes.push('Empate');return}
@@ -460,6 +551,7 @@ export function battle(original,left,right,terrain,serial,random){
     f.last=notes.join(' · ');f.step='fight';if(!extra)f.n++;
     if(!extra)f.moves={};
     delete f.answers;delete f.tape;delete f.question;
+    event.notes=notes;
     event.after=players.map((q,i)=>q.team.find(u=>u.id===event.units[i].id)?.hp??0);
     return {a,b,f,event,used};
   }catch(err){if(err!==pending)throw err}

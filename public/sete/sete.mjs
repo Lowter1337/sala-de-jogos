@@ -14,7 +14,7 @@ const questInfo=([key,name,rule,target,art])=>({key,name,rule,target,art});
 import {NAIA,OX,approaches,fighters as C,roundOf,awaken,awake} from './naia.mjs';
 import { seteData } from './dados.mjs';
 
-import {battle as battleRound,status,conditions,owns,once,restored,removed,source} from './duelo-sete.mjs';
+import {battle as battleRound,previewBattle,status,conditions,owns,once,restored,removed,source} from './duelo-sete.mjs';
 import {cards,encounters,marketStock,isAltar,isEncounter,replenish} from './feira.mjs';
 import {offers,takeDiscard,price as marketPrice,spendGold} from './ofertas-sete.mjs';
 const terrain=h=>h.terrain==='sem-ambiente'?h.icon:h.terrain;
@@ -395,6 +395,12 @@ function createGame(board,low=false,phase=0){
     if(step&&['pick','bury'].includes(step[0]))all.push(...step[1]);
     return counts(all);
   }
+  function captureBase(p,f){
+    if(mythical.includes(f.wild.id))return 0;
+    return (p.weather==='trilha'&&!p.skills.eventTrail?2:0)+(f.blessing||0)+(p.capture||0)+
+      Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+
+      3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
+  }
   function view(room,player) {
     const g=room.seven;
     const id=player.id;
@@ -419,6 +425,15 @@ function createGame(board,low=false,phase=0){
     }
     const f=g.fight,me=g.seats.find(p=>p.id===id);
     if(sertao)state.desert=desert(g,me);
+    state.battleHistory=g.battleHistory??[];
+    if(f&&[f.a,f.b].includes(id)){
+      if(f.step==='capture'&&f.who===id)state.captureBase=captureBase(me,f);
+      if(f.step==='fight'){
+        const opponent=f.b?g.seats.find(q=>q.id===(id===f.a?f.b:f.a)):{id:'wild',team:[f.wild],relics:[]};
+        const place=at[f.target??g.seats.find(q=>q.id===f.a).pos];
+        state.tactics=previewBattle(f,me,opponent,f.guardian?'agua':terrain(place));
+      }
+    }
     if(me.mission){
       const {sites,...mine}=me.mission;
       state.mission=mine;
@@ -464,7 +479,13 @@ function createGame(board,low=false,phase=0){
   function act(room,player,d,context){
     const old=room.seven,active=old?.seats[old.index],mv=active?.mv,prep=active?.prep;
     const tag=active?.resolving||d.card||d.key||d.action;
+    const previous=old?.exchange;
     apply(room,player,d,context);
+    const completed=room.seven?.exchange;
+    if(completed&&completed!==previous){
+      completed.turn=room.seven.turn;
+      room.seven.battleHistory=[completed,...(room.seven.battleHistory??[]).slice(0,9)];
+    }
     const g=room.seven;if(!g||room.phase!=='expedition')return;
     const p=g.seats[g.index];
     if(p===active){
@@ -1267,9 +1288,8 @@ function createGame(board,low=false,phase=0){
             if(d.aroma){ok(!rare,'A captura mítica não aceita bônus.');consume(p,'P-22')}
             p.prep-=bait;delete p.effects.bait;if(bait>=2&&once(p,7))heal(p,leader(p),1);
             n=roll(12);
-            const tracking=!rare&&p.weather==='trilha'&&!p.skills.eventTrail;
-            if(tracking)p.skills.eventTrail=true;
-            bonus=(tracking?2:0)+(rare?0:f.blessing||0)+(d.aroma?2:0)+bait+p.capture+Number(!!f.brand)+2*Number(!!f.track)+Number(p.item===3)+Number(p.team.some(u=>u.hp&&u.id===26))+3*has(p,'RJ-08')+Number(!f.hurt&&has(p,'R-45')&&!p.tapped.includes('clean'));
+            bonus=captureBase(p,f)+(d.aroma?2:0)+bait;
+            if(!rare&&p.weather==='trilha')p.skills.eventTrail=true;
             p.capture=0;if(!rare&&!f.hurt)p.tapped.push('clean');
             p.attempts=(p.attempts||0)+1;
             const tracker=!!p.effects.tracker&&p.attempts===1&&p.gold>=2;
@@ -1279,6 +1299,7 @@ function createGame(board,low=false,phase=0){
           }
           f.caught=rare?n>=11:n+bonus>=8;
           const e=exchange(f,p,{name:C[f.wild.id].name,team:[f.wild]});
+          e.captureBonus=rare?0:bonus;e.captureTarget=rare?11:8;
           e.capture=f.caught;if(f.attempt&&choice!=='keep')e.rolls.push(['Primeira tentativa',12,f.attempt.n,0]);e.rolls.push(['Captura',12,n,0]);
           if(!f.caught&&once(p,48))p.pe++;
           if(f.caught){
