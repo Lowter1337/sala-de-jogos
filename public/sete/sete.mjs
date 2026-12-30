@@ -456,7 +456,7 @@ function createGame(board,low=false,phase=0){
         })
       }:undefined,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
-      pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,marketRelics:!!(g.rel.length||g.relUsed.length),
+      pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,treasures:me.treasures??[],visited:me.visited??[],offer:g.offer,marketRelics:!!(g.rel.length||g.relUsed.length),
       canRecall:me.discard.some(v=>cards[v][1]<=6&&!me.played.includes(v)&&!me.recovered?.includes(v)),stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
       fight:f && {ribbon:equipped(me,14)&&!!f.b&&!f.fita?.[id],rhythm:!!me.story?.rhythm,iara:!!f.iara,prizes:f.who===id?f.prizes:undefined,blood:f.blood,guardian:f.guardian,blessing:f.blessing,house:f.target??g.seats.find(p=>p.id===f.a)?.pos,scout:f.step==='arrange'&&f.who===id?f.fog??encounterSlots(g.wild[f.pile],f.blessing).map(i=>g.wild[f.pile][i]):undefined,hunt:f.hunt,attempt:f.who===id?f.attempt:undefined,question:f.question?.who===id?f.question:undefined,push:f.push,sleep:f.sleep,blocked:!!leader(me).b?.mute,clean:status(leader(me)).map(k=>[k,conditions[k]]),a:f.a,b:f.b,wild:f.wild,step:f.step,n:f.n,who:f.who,chosen:!!f.moves[id],last:f.last,
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
@@ -747,7 +747,12 @@ function createGame(board,low=false,phase=0){
         case 'buriti':p.effects.buriti=true;p.nextPotion=p.potions[i];finish(m.save);break;
         case 'relicPeek':
           if(i){p.deck.unshift(p.deck.pop());p.bottom=true}
-          if(m.draw)draw(p,m.draw,m.context);
+          if(m.draw){
+            const start=p.hand.length;
+            draw(p,m.draw,m.context);
+            const drop=p.treasures?.find(x=>x.serial===m.context?.treasure);
+            if(drop)drop.actions.push(...p.hand.slice(start));
+          }
           if(m.inspect){inspect(...m.inspect);if(m.start!=null)Object.assign(p.decision,{malote:m.malote,start:m.start})}
           if(m.encounter)startFight();
           if(m.tail){if(g.fight)g.fight.tail=m.tail;else suggestRoute(m.tail,false)}
@@ -825,7 +830,8 @@ function createGame(board,low=false,phase=0){
       }
     }
 
-    function grantLoot(n){
+    function grantLoot(n,site=p.pos,origin='mission'){
+      const before={gold:p.gold,health:p.team.map(u=>u.hp),hand:p.hand.length};
       const qty=[2,1,2,1,2,1,6,3,4,5,3,2][n];
       switch(n%6){
         case 0:coins(p,qty);break;
@@ -833,8 +839,16 @@ function createGame(board,low=false,phase=0){
         case 2:p.mv+=qty;if(n===8)p.free=true;break;
         case 3:p.pc+=qty;break;
         case 4:p.team.forEach(u=>heal(p,u,qty));break;
-        case 5:draw(p,qty);break;
+        case 5:draw(p,qty,{start:p.hand.length,count:qty,treasure:g.serial+1});break;
       }
+      // Record only resolved draws, never the remaining pile or its order.
+      const drop={n,site,origin,turn:g.turn,serial:g.serial+1};
+      if(n%6===0)drop.gold=p.gold-before.gold;
+      if(n%6===4)drop.healing=p.team.map((u,i)=>({id:u.id,hp:u.hp-before.health[i]}));
+      if(n%6===5)drop.actions=p.hand.slice(before.hand);
+      if(origin==='open'&&p.pendingPact)drop.pact=p.pendingPact;
+      (p.treasures??=[]).unshift(drop);
+      p.treasures.length=Math.min(10,p.treasures.length);
       return qty;
     }
     function begin(){
@@ -1792,18 +1806,20 @@ function createGame(board,low=false,phase=0){
           coins(p,k===53&&h.icon===jar?2:1);p.skills.treasure=true;
         }
         if(g.pactAt[pos])p.pendingPact=g.pactAt[pos];
-        const n=g.loot[pos].pop(),qty=grantLoot(n);
+        const n=g.loot[pos].pop();grantLoot(n,pos,'open');
         points(g,p,h.icon===camp?'chest':'jar');
-        const key=['ouro','evolução','passos','compra','cura','carta'][n%6];
+        const reward=p.treasures[0];
 
         if(h.icon===camp&&living(p,55)&&!p.skills.pro55){p.skills.pro55=true;provision(55,2)}
         else if(living(p,77)&&!p.skills.pro77){p.skills.pro77=true;provision(77,2)}
-        log(g,p.name+' abriu '+(h.icon===camp?'um baú':'um jarro')+' · +'+qty+' '+key);break;
+        log(g,p.name+' abriu '+(h.icon===camp?'um baú':'um jarro')+' · '+(reward.gold===0?'ouro bloqueado pela Moeda do Avesso':lootLabel(n)));break;
       }
       case 'decline':
-        ok(p.pendingPact,'Não há pacto para recusar.');delete g.pactAt[p.pos];delete p.pendingPact;log(g,p.name+' recusou o pacto.');break;
+        ok(p.pendingPact,'Não há pacto para recusar.');if(p.treasures?.[0]?.pact===p.pendingPact)p.treasures[0].accepted=false;
+        delete g.pactAt[p.pos];delete p.pendingPact;log(g,p.name+' recusou o pacto.');break;
       case 'pact':{
         const k=g.pactAt[p.pos];ok(k&&p.visited.includes(p.pos),'Abra o jarro antes.');
+        if(p.treasures?.[0]?.pact===k)p.treasures[0].accepted=true;
         p.relics.push(k);delete g.pactAt[p.pos];delete p.pendingPact;if(k==='RJ-06')p.gold=0;
         log(g,p.name+' aceitou '+pacts.find(v=>v[0]===k)[2]);break;
       }
@@ -1890,7 +1906,7 @@ function createGame(board,low=false,phase=0){
         }else if(n<=10){p.pe++;found='Fragmento ancestral · +1 evolução'}
         else{
           const loot=rnd(6)+(n===12?6:0);
-          grantLoot(loot);found=(n===12?'Jarro':'Baú')+' · '+lootLabel(loot);
+          grantLoot(loot,p.pos,'dig');found=(n===12?'Jarro':'Baú')+' · '+lootLabel(loot);
         }
         p.digResult='D12 · '+(el==='Elétrico'&&first<=4?first+' → ':'')+n+' · '+found;
         log(g,p.name+' escavou · '+p.digResult);

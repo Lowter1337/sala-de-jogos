@@ -1393,3 +1393,33 @@ dialog.seteEnd.sertao{--glow:#ffba6e;--light:#ffe495}
 #table.ascension .surface{box-shadow:0 0 20px #ffc75980;border-color:#ffd878}
 #table.ascension .ppTab{background:#ffda78;color:#153031}
 @media(max-width:500px){#modal:has(.ppSheet){padding:18px}.ppSheet>button[data-prestige]{gap:6px;padding:8px}.ppSheet h2{font-size:26px}}
+
+/* Cartas de recompensa e pacto */
+dialog:has(.lootSheet){width:min(650px,94vw);padding:22px;overflow:auto;background:radial-gradient(ellipse at top left,#18493c,#081e20 65%);border:1px solid #ac9155}
+.lootSheet>small{display:block;padding-right:38px}
+.lootSheet small{letter-spacing:.09em;color:#ebcf93;font-size:.72rem;text-transform:uppercase}
+.lootMain,.lootRelic,.lootDraw{display:grid;grid-template-columns:38% 1fr;align-items:center;gap:20px;margin-top:16px}
+.lootSheet figure{margin:0;position:relative;overflow:hidden;border:2px solid #d6b16d;border-radius:15px;box-shadow:0 9px 22px #0006}
+.lootSheet img{display:block;width:100%;height:auto;aspect-ratio:5/7;object-fit:cover;border-radius:12px}
+.lootSheet figcaption{position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#031716ef 70%);padding:36px 5px 13px;text-align:center;font:bold 1.1rem Georgia,serif;color:#ffe8b4}
+.lootSheet h2,.lootSheet h3{margin:6px 0 12px;font:600 clamp(1.25rem,3vw,1.75rem)/1.12 Georgia,serif;color:#fff0cb}
+.lootSheet strong{color:#87edc4;font-size:1.2rem}
+.lootSheet p{line-height:1.45;margin:7px 0;color:#e1eddf}
+.lootSheet .warn{color:#ffbe99}
+.lootSheet .lootResult{color:#a7f4d1}
+.lootRelic,.lootDraw{border-top:1px solid #be9c5e73;padding-top:15px;grid-template-columns:105px 1fr;font-size:.92rem}
+.lootDraw{grid-template-columns:80px 1fr}
+.lootSheet footer{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.lootSheet footer button{flex:1 1 auto;min-height:44px}
+@media(max-width:520px){
+ dialog:has(.lootSheet){padding:16px}
+ .lootMain,.lootRelic,.lootDraw{gap:12px}
+ .lootMain{grid-template-columns:40% 1fr;font-size:.9rem}
+ .lootSheet figcaption{font-size:.84rem}
+ .lootSheet strong{font-size:1rem}
+ .lootRelic,.lootDraw{grid-template-columns:78px 1fr;align-items:start}
+}
+@media(prefers-reduced-motion:no-preference){
+ .lootSheet figure{animation:lootReveal .36s ease-out}
+ @keyframes lootReveal{from{opacity:.15;transform:perspective(500px) rotateY(-50deg) scale(.93)}}
+}

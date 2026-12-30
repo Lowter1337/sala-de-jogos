@@ -113,7 +113,7 @@ export function story(g,q,e,event='',x={}){
    case 30:give(3,0,0,0,2);s.power=2;m.rival=rivals[e.rnd(rivals.length)].id;s.chase=2;log(q.name+' marcou '+rivals.find(t=>t.id===m.rival).name+'.');break
    case 31:restore();give(0,0,3,3);s.chase=0;log('Caçada aberta · interrompam a sequência de '+q.name+'!');break
    case 32:pick();give(0,0,0,5,3);queue('tele');break
-   case 40:give(3,3);if(g.loot[m.first]?.length)e.grantLoot(g.loot[m.first].pop());break
+   case 40:give(3,3);if(g.loot[m.first]?.length)e.grantLoot(g.loot[m.first].pop(),m.first);break
    case 41:s.clean=m.pact;gold(5);give(0,0,2);log(q.name+' soltou as travessuras do Saci.');break
    case 42:pick();pot(4,2);gold(10);break
    case 50:give(4,0,0,2);break
