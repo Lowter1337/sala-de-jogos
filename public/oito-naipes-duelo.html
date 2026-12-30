@@ -55,16 +55,18 @@
   <dialog id="rules">
     <h2>Como jogar</h2>
     <ol>
-      <li>Cada pessoa escolhe dois naipes e recebe um deck pessoal de 26 cartas e 15 moedas. A mão começa vazia. A primeira jogada alterna a cada rodada.</li>
+      <li>O anfitrião joga a moeda. Quem ganhar escolhe um naipe, o rival escolhe dois seguidos e a primeira pessoa escolhe o último. Nenhum naipe se repete. A revanche começa com outro sorteio. Cada pessoa escolhe dois naipes e recebe um deck pessoal de 26 cartas e 15 moedas. A mão começa vazia. A primeira jogada alterna a cada rodada, exceto em empates, quando a mesma pessoa começa.</li>
       <li>Ambos apostam 2 moedas. Se alguém tiver só uma, cada um aposta 1. O objetivo é chegar mais perto de 21 sem estourar.</li>
       <li>Clique no deck ou arraste a carta até a mão. Compre pelo menos uma vez por turno. Você pode comprar até ter três cartas. Nesse caso, precisa jogar uma delas. Antes da terceira, arraste uma carta ao descarte para descartá-la por 1 moeda.</li>
       <li>Arraste da mão para uma das cinco retas. As três primeiras são livres. As duas da direita custam 1 moeda cada ao abrir. O rival paga junto se puder. Outra opção é focar a carta pelo teclado e usar 1 a 5 ou Delete.</li>
-      <li>Ao jogar, resolva a escolha sobre a carta. Efeitos adversários só atingem a carta do topo na mesma reta. Dente permite empilhar sem pagar de novo. Faca corta pela metade, arredondando para cima. Cadeado limita a carta a 7 até o fim do próximo turno de quem recebeu o efeito.</li>
-      <li>Olho permite reorganizar o topo e mandar cartas ao fundo. Cova soma só o valor de uma carta do próprio descarte. Sangue e bobo têm valores à escolha. Osso se protege, exceto o bobo.</li>
-      <li>Se roubar, o Pêndulo vale zero. A vítima compra duas, escolhe uma para a mesma reta e manda a outra ao descarte ou ao fundo. A reposição ativa sua habilidade. A carta roubada volta ao descarte original no fim.</li>
-      <li>Ás vale 1 ou 11. Figuras valem 10. O 21 com Osso vale como 21 comum. Jogar passa a vez. Se parar, você volta se sua soma mudar, exceto se já ocupou as cinco retas.</li>
-      <li>Se as somas empatarem, vence a maior carta guardada na mão. Persistindo o empate, as apostas voltam. Se ambos estourarem, ambos perdem as apostas.</li>
-      <li>O vencedor recupera sua aposta e metade da aposta rival, arredondada para baixo. O restante sai do jogo. Sem moedas após o acerto, você perde. A mão passa para a próxima rodada. Quando o deck acaba, o descarte é embaralhado para repor o deck.</li>
+      <li>Habilidades são opcionais e atingem só a mesma reta. A Faca corta uma vez, arredondando para cima. Um Ás cortado vale 1 ou 6. Sem alvo, o corte se perde.</li>
+      <li>O Cadeado trava a reta oposta em 7 até o fim da rodada, mesmo vazia. Ás, figuras, Osso e Dente já fundido escapam do limite. Sangue 10/5 e 8/4 oferecem 7/5 e 7/4 na reta travada.</li>
+      <li>No próximo turno, arraste uma carta sobre o Dente para fundir os valores. Continue em turnos futuros enquanto a última carta absorvida tiver Sobrepor. A fusão não pode superar um Cadeado anterior. A Faca corta e o Pêndulo rouba o valor inteiro.</li>
+      <li>O Olho permite reorganizar até três cartas do topo e mandar cartas ao fundo. A Cova retira uma carta do seu descarte e absorve só o valor dela. As fusões se separam no fim da rodada. Sangue fixa o valor escolhido. Osso protege a si mesmo, exceto o Bobo, que se ajusta entre 2, 3 e 4.</li>
+      <li>Se roubar, o Pêndulo vale zero e recebe só o valor da carta oposta. A vítima pode recusar a compensação ou escolher uma de duas cartas para a mão e mandar a outra ao descarte ou ao fundo. Com três, precisa jogar uma. Com menos, pode encerrar a vez. A roubada volta ao descarte original ou ao fundo do deck se ele tiver sido reembaralhado durante o roubo.</li>
+      <li>Ás vale 1 ou 11. Figuras valem 10. Blackjack (Ás e uma carta de 10 sem Osso) ganha de qualquer outro 21. Dois blackjacks empatam. Jogar passa a vez. Você pode parar até com zero. Se o rival mudar sua soma, você volta, exceto se já ocupou as cinco retas.</li>
+      <li>Quem estourar aguarda a última vez do adversário. Dois estouros empatam. Em somas iguais, compare a maior carta na mesa já com os efeitos. Persistindo o empate, as apostas voltam.</li>
+      <li>O vencedor recupera sua aposta e metade da aposta rival, arredondada para cima. No pote de 1 contra 1, recebe as duas moedas. O restante sai do jogo. Sem moedas após o acerto, você perde. A mão passa para a próxima rodada. Quando o deck acaba, o descarte é embaralhado para repor o deck.</li>
     </ol>
     <form method="dialog"><button class="primary">Fechar</button></form>
   </dialog>

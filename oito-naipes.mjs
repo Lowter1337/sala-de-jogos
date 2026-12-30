@@ -11,7 +11,7 @@ function card(id) {
   const [suit,rank]=id.split('-'), jester=id==='osso-a';
   const skill=suit==='osso'&&!jester?'osso':eightAbilities[suit]?.includes(rank)?suit:null;
   const value=rank==='a'?(jester?2:11):Number(rank)||10;
-  return {id,skill,value,ace:rank==='a'&&!jester,values:jester?[2,3,4]:skill==='sangue'?[value,value/2]:null};
+  return {id,skill,value,ace:rank==='a'&&!jester,values:skill==='sangue'?[value,value/2]:null};
 }
 function shuffle(deck,rnd){
   for(let i=deck.length-1;i>0;i--){
@@ -22,71 +22,98 @@ function shuffle(deck,rnd){
 }
 const slots=()=>Array.from({length:5},()=>[]);
 const full=s=>s.slots.every(l=>l.length);
-const valid=(s,i)=>Number.isInteger(i)&&i>=0&&i<5&&!full(s)&&
-  (s.slots[i].length?s.slots[i].some(c=>card(c.id).skill==='dente'):i<3||s.coins>=1);
-const targets=s=>s.slots.map((_,i)=>valid(s,i));
+const protectedBone=c=>card(c.id).skill==='osso'&&!c.stolen;
+const flexible=id=>id==='osso-a'?[2,3,4]:card(id).ace?[1,11]:[card(id).value];
+const exempt=id=>protectedBone({id})||/-[ajqk]$/.test(id);
+const link=c=>c&&!c.stolen&&card(c.parts?.at(-1)?.id??c.id).skill==='dente'&&card(c.id).skill==='dente';
+const parts=c=>[c,...(c.parts||[])];
 const potential=s=>s.deck.length+s.discard.length;
-const largest=s=>Math.max(0,...s.hand.map(id=>card(id).value));
 
-// Track effective values separately from permanent cuts and declarations.
-// An ace can be capped or cut, so switching it to 11 is not always a +10.
+// A cut divides the whole fusion as it existed when the knife hit.
+function values(c){
+  if(c.stolen)return values(c.stolen);
+  let totals=[0];
+  parts(c).forEach((p,i)=>{
+    const v=p.declared!=null?[p.declared]:flexible(p.id);
+    totals=totals.flatMap(n=>v.map(x=>n+x));
+    if(c.cutAt===i+1)totals=totals.map(n=>Math.ceil(n/2));
+  });
+  if(c.lock)totals=totals.map(n=>Math.min(7,n));
+  return [...new Set(totals)];
+}
+function valid(s,i,id){
+  if(!Number.isInteger(i)||i<0||i>=5||full(s)||s.forced)return false;
+  const c=s.slots[i][0];
+  if(!c)return i<3||s.coins>=1;
+  if(!link(c))return false;
+  if(!c.lock)return true;
+  const min=card(id).values?.at(-1)??Math.min(...flexible(id));
+  return Math.min(...values(c))+min<=7;
+}
+const targets=(s,id)=>s.slots.map((_,i)=>valid(s,i,id));
 function score(s){
-  const lanes=s.slots.map(l=>l.map(c=>{
-    const spec=card(c.id);
-    const base=c.declared??spec.value;
-    const calc=v=>Math.min(c.lock?7:Infinity,Math.ceil((v+(c.bonus||0))/2**(c.cuts||0)));
-    const low=calc(spec.ace?1:base);
-    return {...c,value:low,raise:spec.ace?calc(11)-low:0};
-  }));
-  const all=lanes.flat();
-  let total=all.reduce((n,c)=>n+c.value,0);
-  const options=new Map([[0,[]]]);
-  for(const c of all)if(c.raise)for(const [v,list] of [...options]){
-    const next=v+c.raise;
-    if(total+next<=21&&!options.has(next))options.set(next,[...list,c]);
-  }
-  const add=Math.max(...options.keys());
-  for(const c of options.get(add))c.value+=c.raise;
-  return {slots:lanes,total:total+add};
+  const laneCards=s.slots.flat();
+  let options=[{total:0,chosen:[]}];
+  for(const c of laneCards)options=options.flatMap(o=>values(c).map(value=>({
+    total:o.total+value,chosen:[...o.chosen,value]
+  })));
+  const rank=o=>o.total>21?-o.total:o.total;
+  const {total,chosen}=options.sort((a,b)=>rank(b)-rank(a)||Math.max(...b.chosen)-Math.max(...a.chosen))[0];
+  let n=0;
+  const lanes=s.slots.map(l=>l.map(c=>({...c,value:chosen[n++],canFuse:!!link(c)})));
+  const blackjack=total===21&&laneCards.length===2&&laneCards.every(c=>!c.stolen&&!c.parts?.length&&!c.id.startsWith('osso-'))&&
+    laneCards.some((c,i)=>card(c.id).ace&&chosen[i]===11&&chosen[1-i]===10);
+  return {slots:lanes,total,blackjack,largest:Math.max(0,...chosen)};
 }
 function round(room){
   const t=room.eight,bet=Math.min(2,...t.seats.map(s=>s.coins));
-  t.turn=room.index%2;t.result=null;t.effect=null;t.events=[];t.rev++;
+  t.starter=t.result?.winner==null?(t.starter??0):1-t.starter;
+  t.turn=t.starter;t.result=null;t.effect=null;t.events=[];t.rev++;
   t.seats.forEach(s=>{
     s.coins-=bet;
-    Object.assign(s,{bet,stopped:false,slots:slots(),drawn:false,forced:false});
+    Object.assign(s,{bet,stopped:false,slots:slots(),locks:[],compensated:false,drawn:false,forced:false});
   });
   t.events.push({type:'bet',amount:bet});
   room.phase='eight-play';
 }
 function settle(room){
-  const t=room.eight,ss=t.seats,[a,b]=ss.map(s=>score(s).total),both=a>21&&b>21;
-  const diff=a===b?largest(ss[0])-largest(ss[1]):a>21?-1:b>21?1:a-b;
+  const t=room.eight,ss=t.seats,[left,right]=ss.map(score);
+  const a=left.total,b=right.total,both=a>21&&b>21;
+  const natural=left.blackjack||right.blackjack;
+  const diff=a===b?(natural?Number(left.blackjack)-Number(right.blackjack):left.largest-right.largest):a>21?-1:b>21?1:a-b;
   const winner=both||!diff?null:diff>0?0:1;
-  const bets=ss.map(s=>s.bet);
-  const gain=winner===null?0:Math.floor(bets[1-winner]/2);
-  const paid=ss.map((s,i)=>both?0:winner===null?s.bet:winner===i?s.bet+gain:0);
-  t.result={winner,both,bets,paid,totals:[a,b],tiebreak:a===b&&!both,burned:bets[0]+bets[1]-paid[0]-paid[1]};
+  const bets=ss.map(s=>s.bet),gain=winner===null?0:Math.ceil(bets[1-winner]/2);
+  const paid=ss.map((s,i)=>winner===null?s.bet:winner===i?s.bet+gain:0);
+  t.result={winner,both,bets,paid,totals:[a,b],blackjack:[left.blackjack,right.blackjack],largest:[left.largest,right.largest],
+    tiebreak:a===b&&!both&&!natural,burned:bets[0]+bets[1]-paid[0]-paid[1]};
+  const sweep=[];
   ss.forEach((s,i)=>{
     s.coins+=paid[i];s.bet=0;
-    for(const c of s.slots.flat())ss[c.origin].discard.push(c.id);
-    s.slots=slots();room.players[i].score=s.coins;
+    s.slots.forEach((l,lane)=>{
+      for(const c of l)for(const group of [c,c.stolen].filter(Boolean)){
+        for(const {id,origin} of parts(group)){
+          const deck=!!group.returnBottom;
+          if(deck)ss[origin].deck.unshift(id);
+          else ss[origin].discard.push(id);
+          sweep.push({id,origin,lane,from:i,deck});
+        }
+      }
+    });
+    s.slots=slots();s.locks=[];room.players[i].score=s.coins;
   });
-  t.events.push({type:'settle'});
+  t.events.push({type:'settle',sweep});
   room.phase=ss.some(s=>!s.coins)?'finished':'result';
 }
 function finish(room){
   const t=room.eight,ss=t.seats,i=t.turn;
-  for(const c of ss[i].slots.flat())if(c.lock<t.expire)delete c.lock;
   ss[i].drawn=false;
+  const totals=ss.map(s=>score(s).total);
   for(const [j,s] of ss.entries()){
-    const total=score(s).total;
     if(full(s))s.forced=true;
-    if(s.forced||total>21)s.stopped=true;
-    else if(s.stopped&&t.before[j]!==total)s.stopped=false;
+    if(s.forced||totals[j]>21)s.stopped=true;
+    else if(s.stopped&&t.before[j]!==totals[j])s.stopped=false;
   }
-  const bust=ss.findIndex(s=>score(s).total>21);
-  if(ss.every(s=>s.stopped)||bust>=0&&ss[1-bust].slots.some(l=>l.length))return settle(room);
+  if(ss.every(s=>s.stopped)||totals[1-i]>21)return settle(room);
   if(!ss[1-i].stopped)t.turn=1-i;
 }
 function take(t,i,count,rnd){
@@ -94,6 +121,7 @@ function take(t,i,count,rnd){
   while(cards.length<count&&potential(s)){
     if(!s.deck.length){
       s.deck=shuffle(s.discard.splice(0),rnd);
+      for(const c of t.seats[1-i].slots.flat())if(c.stolen?.origin===i)c.stolen.returnBottom=true;
       t.events.push({type:'shuffle',owner:i});
     }
     cards.push(s.deck.pop());
@@ -101,30 +129,43 @@ function take(t,i,count,rnd){
   return cards;
 }
 function trigger(room,i,lane,id,rnd){
-  const t=room.eight,s=t.seats[i],other=t.seats[1-i],target=other.slots[lane].at(-1);
-  const spec=card(id),c={id,origin:i};
-  s.slots[lane].push(c);
+  const t=room.eight,s=t.seats[i],other=t.seats[1-i],target=other.slots[lane][0];
+  const spec=card(id),c={id,origin:i},base=s.slots[lane][0];
   const ask=(kind,extra={})=>{t.effect={kind,owner:i,lane,...extra}};
-  if(spec.values)return ask('value',{values:spec.values});
-  if(spec.skill==='olho'&&potential(s))return ask('olho',{cards:take(t,i,3,rnd)});
-  if(spec.skill==='cova'&&s.discard.length)return ask('cova');
-  if(target){
-    if(spec.skill==='pendulo'||spec.skill==='faca')return ask(spec.skill);
-    if(spec.skill==='cadeado'){
-      const shield=card(target.id).skill==='osso';
-      if(!shield)target.lock=t.rev;
-      t.events.push({type:shield?'shield':'lock',owner:1-i,lane});
+  if(base){
+    (base.parts??=[]).push(c);
+    t.events.push({type:'fuse',owner:i,lane});
+  }else{
+    s.slots[lane].push(c);
+    if(s.locks.includes(lane)){
+      if(exempt(id)){
+        s.locks=s.locks.filter(k=>k!==lane);
+        if(protectedBone(c))t.events.push({type:'shield',owner:i,lane});
+      }
+      else c.lock=true;
     }
+  }
+  if(spec.values){
+    const valuesLeft=base?.lock?spec.values.filter(v=>Math.min(...values({...base,lock:false,parts:base.parts.slice(0,-1)}))+v<=7):
+      spec.values.map(v=>c.lock?Math.min(7,v):v);
+    if(valuesLeft.length>1)return ask('value',{values:valuesLeft});
+    c.declared=valuesLeft[0];
+  }
+  if(!base){
+    if(spec.skill==='olho'&&s.deck.length)return ask('olho',{cards:take(t,i,Math.min(s.deck.length,3),rnd)});
+    if(spec.skill==='cova'&&s.discard.length)return ask('cova');
+    if(spec.skill==='cadeado')return ask('cadeado');
+    if(target&&(spec.skill==='pendulo'||spec.skill==='faca'&&!target.cutAt))return ask(spec.skill);
   }
   finish(room);
 }
 function resolve(room,data,{requireGame:ok,randomInt:rnd}){
   const t=room.eight,e=t.effect,{owner:i,lane,kind}=e;
-  const s=t.seats[i],other=t.seats[1-i],l=s.slots[lane],c=l.at(-1),opposite=other.slots[lane],target=opposite.at(-1);
+  const s=t.seats[i],other=t.seats[1-i],c=s.slots[lane][0],opposite=other.slots[lane],target=opposite[0];
   const choice=data.choice;
   if(kind==='value'){
     ok(e.values.includes(choice),'Escolha um dos valores da carta.');
-    c.declared=choice;t.events.push({type:'stamp',owner:i,lane});
+    parts(c).at(-1).declared=choice;t.events.push({type:'stamp',owner:i,lane});
   }else if(kind==='olho'){
     const {top,bottom}=data;
     ok(Array.isArray(top)&&Array.isArray(bottom)&&top.length+bottom.length===e.cards.length&&
@@ -132,49 +173,83 @@ function resolve(room,data,{requireGame:ok,randomInt:rnd}){
     s.deck.unshift(...bottom.map(j=>e.cards[j]).reverse());
     s.deck.push(...top.map(j=>e.cards[j]).reverse());
   }else if(kind==='cova'){
-    ok(Number.isInteger(choice)&&s.discard[choice],'Escolha uma carta do seu descarte.');
-    c.bonus=card(s.discard[choice]).value;
-    t.events.push({type:'revive',owner:i,lane,value:c.bonus});
+    if(choice!==null){
+      ok(Number.isInteger(choice)&&s.discard[choice],'Escolha uma carta do seu descarte.');
+      const [id]=s.discard.splice(choice,1);
+      c.parts=[{id,origin:i}];
+      t.events.push({type:'revive',owner:i,lane,id});
+    }
   }else if(kind==='replace'){
-    ok(Number.isInteger(choice)&&e.cards[choice]&&['deck','discard'].includes(data.destination),'Escolha o destino da outra carta.');
-    if(e.cards.length===2)s[data.destination][data.destination==='deck'?'unshift':'push'](e.cards[1-choice]);
-    t.effect=null;t.events.push({type:'replace',owner:i,lane});
-    return trigger(room,i,lane,e.cards[choice],rnd);
+    if(choice===null){
+      s.deck.push(...e.cards.slice().reverse());
+    }else{
+      ok(e.allowed.includes(choice)&&['deck','discard'].includes(data.destination),'Escolha uma carta válida e o destino da outra.');
+      if(e.cards.length===2)s[data.destination][data.destination==='deck'?'unshift':'push'](e.cards[1-choice]);
+      s.hand.push(e.cards[choice]);
+      t.events.push({type:'replace',owner:i,lane});
+    }
+    t.effect=null;
+    finish(room);
+    if(!t.result&&t.turn===i){
+      if(choice===null){
+        if(score(other).total>21)return settle(room);
+        if(!other.stopped)t.turn=1-i;
+      }else{
+        s.drawn=true;s.compensated=true;
+      }
+    }
+    return;
   }else{
     ok(typeof choice==='boolean','Confirme a habilidade.');
     if(choice){
-      if(card(target.id).skill==='osso')t.events.push({type:'shield',owner:1-i,lane});
-      else if(kind==='faca'){
-        target.cuts=(target.cuts||0)+1;
+      if(target&&protectedBone(target))t.events.push({type:'shield',owner:1-i,lane});
+      else if(kind==='cadeado'){
+        if(!target||(!exempt(target.id)&&!(card(target.id).skill==='dente'&&target.parts?.length))){
+          other.locks.push(lane);
+          if(target)target.lock=true;
+          t.events.push({type:'lock',owner:1-i,lane});
+        }
+      }else if(kind==='faca'){
+        target.cutAt=parts(target).length;
         t.events.push({type:'cut',owner:1-i,lane});
       }else{
-        c.declared=0;l.push(opposite.pop());
+        c.declared=0;c.stolen=opposite.pop();
         const cards=take(t,1-i,2,rnd);
         t.events.push({type:'steal',owner:i,lane});
-        if(cards.length){t.effect={kind:'replace',owner:1-i,lane,cards};return}
+        if(cards.length){
+          const allowed=cards.map((_,k)=>k).filter(k=>other.hand.length<2||
+            [...other.hand,cards[k]].some(id=>targets(other,id).some(Boolean)));
+          t.effect={kind:'replace',owner:1-i,lane,cards,allowed};return;
+        }
       }
     }
   }
   t.effect=null;finish(room);
 }
-
-
 function available(s){
-  const lanes=targets(s);
-  return {lanes,canDraw:!!potential(s)&&s.hand.length<3&&(s.hand.length<2||lanes.some(Boolean)),
-    canPlay:s.drawn||!potential(s),canStop:s.hand.length<3,canDiscard:s.hand.length<3&&s.coins>0};
+  const lanes=s.slots.map((_,i)=>s.hand.some(id=>valid(s,i,id)));
+  return {lanes,canDraw:!s.compensated&&!!potential(s)&&s.hand.length<3&&(s.hand.length<2||lanes.some(Boolean)),
+    canPlay:s.drawn||!potential(s),canStop:s.hand.length<3,canDiscard:!s.compensated&&s.hand.length<3&&s.coins>0};
+}
+function draftFor(room){
+  const d=room.eightDraft;
+  if(d&&d.ids.length===room.players.length&&room.players.every((p,i)=>p.id===d.ids[i]))return d;
+}
+function picking(d){
+  return d&&[d.first,1-d.first,1-d.first,d.first][d.picks.length];
 }
 export function eightView(room,player){
   if(room.phase==='lobby'){
-    const choices=room.players.map(p=>({id:p.id,suits:room.eightChoices?.[p.id]??[]}));
-    return {eightLobby:{options:eightSuits,choices,ready:choices.length===2&&choices.every(p=>p.suits.length===2)}};
+    const d=draftFor(room);
+    const choices=room.players.map((p,i)=>({id:p.id,suits:d?.picks.filter(x=>x.player===i).map(x=>x.suit)??[]}));
+    return {eightLobby:{options:eightSuits,choices,first:d?.first,picker:picking(d),ready:d?.picks.length===4}};
   }
   const t=room.eight,me=room.players.indexOf(player);
-  if(!t?.v)return {eight:{legacy:true,seats:room.players.map(p=>({id:p.id,coins:0})),turn:0}};
+  if(t?.v!==3)return {eight:{legacy:true,seats:room.players.map(p=>({id:p.id,coins:0})),turn:0}};
   const s=t.seats[me],e=t.effect;
   const seats=t.seats.map((q,i)=>({id:room.players[i].id,coins:q.coins,bet:q.bet,stopped:q.stopped,
-    count:q.hand.length,stock:q.deck.length,discard:q.discard,suits:q.suits,...score(q)}));
-  return {eight:{seats,me,turn:t.turn,rev:t.rev,events:t.events,result:t.result,hand:s.hand.map(card),
+    count:q.hand.length,stock:q.deck.length,discard:q.discard,suits:q.suits,locks:q.locks,compensated:q.compensated,...score(q)}));
+  return {eight:{seats,me,turn:t.turn,rev:t.rev,events:t.events,result:t.result,hand:s.hand.map(id=>({...card(id),lanes:targets(s,id)})),
     ...available(s),effect:e&& (e.owner===me?e:{owner:e.owner,kind:e.kind,lane:e.lane})}};
 }
 function seat(suits,rnd){
@@ -184,26 +259,31 @@ export function eightAct(room,player,d,tools){
   const {requireGame:ok,randomInt:rnd}=tools;
   const i=room.players.indexOf(player),host=i===0;
   ok(i===0||i===1,'Você não está nessa mesa.');
-  if(d.action==='eight-choose-suits'){
-    ok(room.phase==='lobby'&&!room.practice,'Escolha antes de começar.');
-    ok(Array.isArray(d.suits)&&d.suits.length===2&&new Set(d.suits).size===2&&d.suits.every(n=>eightSuits.includes(n)),'Marque dois naipes diferentes.');
-    (room.eightChoices??={})[player.id]=d.suits.slice();return;
+  if(d.action==='eight-toss'){
+    ok(host&&room.phase==='lobby'&&!room.practice&&room.players.length===2&&!draftFor(room),'Aguarde a dupla para sortear uma vez.');
+    room.eightDraft={ids:room.players.map(p=>p.id),first:rnd(2),picks:[]};return;
+  }
+  if(d.action==='eight-pick'){
+    const draft=draftFor(room);
+    ok(room.phase==='lobby'&&!room.practice&&picking(draft)===i,'Aguarde sua vez de escolher.');
+    ok(eightSuits.includes(d.suit)&&!draft.picks.some(p=>p.suit===d.suit),'Naipe indisponível.');
+    draft.picks.push({player:i,suit:d.suit});return;
   }
   if(d.action==='start'){
     ok(host&&room.phase==='lobby'&&room.players.length===2,'Aguarde os dois jogadores.');
-    const choices=room.players.map(p=>room.eightChoices?.[p.id]??[]);
+    const choices=eightView(room,player).eightLobby.choices.map(c=>c.suits);
     ok(room.practice||choices.every(a=>a.length===2),'Cada jogador deve escolher dois naipes.');
     room.eightMatch=(room.eightMatch||0)+1;
     room.index=0;room.players.forEach(p=>p.score=15);
-    room.eight={v:2,rev:0,seats:choices.map(a=>seat(a,rnd))};
+    room.eight={v:3,rev:0,seats:choices.map(a=>seat(a,rnd))};
     round(room);return;
   }
   const t=room.eight;
   if(d.action==='reset'){
-    ok(host&&(room.phase==='finished'||!t?.v),'A partida está em andamento.');
-    room.phase='lobby';delete room.eight;room.index=0;return;
+    ok(host&&(room.phase==='finished'||t?.v!==3),'A partida está em andamento.');
+    room.phase='lobby';delete room.eight;delete room.eightDraft;room.index=0;return;
   }
-  ok(t?.v&&d.number===room.index+1&&d.rev===t.rev,'A mesa mudou. Confira a jogada.');
+  ok(t?.v===3&&d.number===room.index+1&&d.rev===t.rev,'A mesa mudou. Confira a jogada.');
   if(d.action==='next'){
     ok(host&&room.phase==='result','Aguarde o fim da rodada.');
     room.index++;round(room);return;
@@ -227,13 +307,17 @@ export function eightAct(room,player,d,tools){
     s.coins--;s.discard.push(s.hand.splice(index,1)[0]);
     t.events.push({type:'discard',owner:i,index});return;
   }
+  if(d.action==='eight-pass'){
+    ok(s.compensated&&s.hand.length<3&&!s.stopped,'Jogue uma carta.');
+    update();s.compensated=false;t.before=t.seats.map(q=>score(q).total);return finish(room);
+  }
   const stop=d.action==='eight-stop';
   if(stop)ok(options.canStop,'Jogue uma das três cartas.');
   else{
-    ok(d.action==='eight-play'&&index>=0&&options.canPlay&&valid(s,d.slot),'Compre antes de jogar em uma reta disponível.');
+    ok(d.action==='eight-play'&&index>=0&&options.canPlay&&valid(s,d.slot,d.card),'Compre antes de jogar em uma reta disponível.');
     if(d.slot>=3&&!s.slots[d.slot].length)ok(d.confirm===true,'Confirme a aposta extra.');
   }
-  update();t.before=t.seats.map(q=>score(q).total);t.expire=t.rev;
+  update();t.before=t.seats.map(q=>score(q).total);s.compensated=false;
   if(stop){s.stopped=true;t.events.push({type:'stop',owner:i});return finish(room)}
   const lane=d.slot;
   if(lane>=3&&!s.slots[lane].length){
@@ -247,21 +331,21 @@ export function eightAct(room,player,d,tools){
 
 const lessons=[
   ['Olho · Vigia','olho-2',0,'Reordene as cartas ou arraste uma para o fundo e confirme.'],
-  ['Dente · Sobrepor','dente-7',0,'Empilhe sobre o Dente de valor 2.'],
+  ['Dente · Sobrepor','dente-7',0,'Funda o 7 com o Dente 2. O 9 resultante não tem Sobrepor.'],
   ['Faca · Corte','faca-2',0,'Corte o 9 da mesma reta. A metade arredondada é 5.'],
-  ['Cadeado · Trancafiado','cadeado-5',0,'O 9 fica limitado a 7 até o fim do próximo turno do rival.'],
+  ['Cadeado · Trancafiado','cadeado-5',0,'Ative o Cadeado. O 9 fica em 7 até o fim da rodada.'],
   ['Cova · Reviver','cova-3',0,'Escolha no descarte o valor que quer somar.'],
   ['Sangue · Valor duplo','sangue-10',0,'Escolha 10 ou 5 depois de soltar.'],
   ['Osso · Defesa absoluta','osso-6',0,'Observe a defesa contra a Faca do bot.'],
-  ['Osso · Bobo da corte','osso-a',0,'Declare 2, 3 ou 4. O bobo não tem defesa.'],
-  ['Pêndulo · Troca justa','pendulo-8',0,'Roube o 9 e veja a reposição do bot.'],
+  ['Osso · Bobo da corte','osso-a',0,'O valor se ajusta sozinho entre 2, 3 e 4. O bobo não tem defesa.'],
+  ['Pêndulo · Troca justa','pendulo-8',0,'Roube o 9. O bot guarda uma das duas cartas na mão.'],
   ['Espaço extra','cova-8',4,'Confirme o custo de uma moeda para cada jogador.']
 ];
 export function startEightPractice(room,step=0){
   room.practice.step=step;room.practice.eightPassed=false;
   const [,id]=lessons[step],suit=id.split('-')[0];
   const fixed=(a,b)=>seat([a,b],n=>n-1);
-  const t=room.eight={v:2,rev:(room.eight?.rev||0)+1,seats:[fixed(suit,suit==='olho'?'dente':'olho'),fixed('faca','cova')]};
+  const t=room.eight={v:3,rev:(room.eight?.rev||0)+1,seats:[fixed(suit,suit==='olho'?'dente':'olho'),fixed(suit==='faca'?'sangue':'faca',suit==='cova'?'cadeado':'cova')]};
   room.index=0;round(room);
   const [s,b]=t.seats;
   const pull=(q,k)=>q.deck.splice(q.deck.indexOf(k),1)[0];

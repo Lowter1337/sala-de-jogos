@@ -32,7 +32,7 @@ const eightEmblem=[
 function eightHud(state,esc){
   const {eight:t,players,me,host,practice,number,phase}=state;
   const btn=(key,text,disabled=false)=>`<button data-eight-action="${key}" ${disabled?'disabled':''}>${text}</button>`;
-  if(t.legacy)return `<p>Esta sala pertence à versão com vidas. ${host===me?btn('reset','Voltar à sala de espera'):'Aguarde o anfitrião reabrir a sala.'}</p>`;
+  if(t.legacy)return `<p>Esta partida usa as regras anteriores. ${host===me?btn('reset','Voltar à sala de espera'):'Aguarde o anfitrião reabrir a sala.'}</p>`;
   const {seats,me:i,result:r,effect:e}=t;
   const active=!r&&!e&&t.turn===i&&!practice?.done&&!practice?.eight.passed;
   const name=j=>esc(players[j].name);
@@ -42,7 +42,8 @@ function eightHud(state,esc){
       const amount=list.reduce((sum,c)=>sum+c.value,0);
       return `<div class="nx-slot nx-lane" data-lane="${k}" data-key="l${j}-${k}" data-bend="${(k-2)*(own?1:-1)}" data-rise="${(k-2)**2*(own?1:-1)}">
         <small>${k+1}</small>${!list.length&&k>=3?'<span>aposte 1 moeda</span>':''}
-        ${list.map((c,n)=>`<div class="nx-placed" data-offset="${(n-list.length+1)*Math.min(10,40/list.length)}%" title="${eightCardName(c.id)} · ${c.value}">${eightArt(c.id)}${c.lock?'<strong>⛓ 7</strong>':''}</div>`).join('')}
+        ${s.locks?.includes(k)?'<strong class="nx-chain">⛓ 7</strong>':''}
+        ${list.map((c,n)=>`<div class="nx-placed" data-offset="${(n-list.length+1)*Math.min(10,40/list.length)}%" title="${eightCardName(c.id)} · ${c.value}">${eightArt(c.id)}${c.stolen?'<div class="nx-stolen">'+eightArt(c.stolen.id)+'</div><em>0 + '+c.value+'</em>':''}${c.parts?'<em title="'+[c,...c.parts].map(p=>eightCardName(p.id)).join(' + ')+'">Fusão ×'+(1+c.parts.length)+'</em>':''}${c.canFuse?'<small class="nx-more" title="Pode absorver outra carta">＋</small>':''}</div>`).join('')}
         ${list.length?`<b data-sum="${amount}">${amount}</b>`:''}</div>`;
     };
     return `<section class="nx-board ${own?'nx-own':'nx-away'} ${!r&&(e?.owner??t.turn)===j?'nx-lit':''}" data-seat="${j}">
@@ -54,20 +55,21 @@ function eightHud(state,esc){
       </div>
       <div class="nx-person"><strong>${name(j)}</strong><span><i class="nx-coin"></i> <b data-key="coins${j}">${s.coins}</b> moedas</span><small>Aposta · ${r?r.bets[j]:s.bet}</small>
       ${!own?`<div class="nx-backs" data-key="hand${j}">${eightArt('verso').repeat(s.count)}</div>`:''}</div>
-      <div class="nx-score"><small>SOMA</small><strong data-key="total${j}" class="${points===21?'perfect':points>21?'bust':''}">${points}</strong>
+      <div class="nx-score"><small>${(r?r.blackjack[j]:s.blackjack)?'BLACKJACK':'SOMA'}</small><strong data-key="total${j}" class="${points===21?'perfect':points>21?'bust':''}">${points}</strong>
       ${r?'':s.stopped?'<b data-key="stop'+j+'">Parado</b>':own?btn('eight-stop','Parar',!active||!t.canStop||practice):''}</div>
     </section>`;
   }
   let message=e?e.owner===i?'Escolha na carta':'Aguardando a escolha de '+name(e.owner):t.turn!==i?'Vez de '+name(t.turn):
-    t.hand.length===3?'Jogue uma das três cartas':!t.canPlay?'Sua vez · compre no deck':!t.hand.length?'Sua vez · compre no deck':!t.lanes.some(Boolean)?'Sem reta disponível · você pode parar':'Sua vez · arraste uma carta'+(t.canDraw?' ou compre outra':'');
+    t.hand.length===3?'Jogue uma das três cartas':seats[i].compensated?'Jogue uma carta ou encerre a vez':!t.canPlay?'Sua vez · compre no deck':!t.hand.length?'Sua vez · compre no deck':!t.lanes.some(Boolean)?'Sem reta disponível · você pode parar':'Sua vez · arraste uma carta'+(t.canDraw?' ou compre outra':'');
   const lesson=practice?.eight;
   if(lesson)message=lesson.passed?(practice.done?'Treino concluído':btn('eight-lesson-next',practice.step+1===lesson.total?'Concluir treino':'Próxima etapa')):lesson.name;
-  if(r)message=(r.both?'Ambos estouraram':r.winner==null?'Empate · apostas devolvidas':name(r.winner)+' recebeu '+r.paid[r.winner]+' moedas')+
-    (r.tiebreak&&r.winner!=null?' · maior carta na mão':'')+(r.burned?' · '+r.burned+' fora do jogo':'');
+  if(r)message=(r.both?'Estouro duplo · apostas devolvidas':r.winner==null?'Empate · apostas devolvidas':name(r.winner)+' recebeu '+r.paid[r.winner]+' moedas')+
+    (r.blackjack.some(Boolean)?' · Blackjack':r.tiebreak?' · maior carta na mesa '+r.largest.join(' × '):'')+(r.burned?' · '+r.burned+' fora do jogo':'');
   const summary=phase==='finished'?(seats.every(s=>!s.coins)?'Ambos sem moedas':name(seats[0].coins?0:1)+' venceu a partida'):message;
   return `<div class="nx eight-table">
     ${board(1-i)}
     <div class="nx-middle"><span>Rodada ${number}</span><strong data-key="pot"><i class="nx-coin"></i> Pote · ${r?0:seats[0].bet+seats[1].bet}</strong><span role="status">${summary}</span>
+    ${active&&seats[i].compensated&&t.hand.length<3?btn('eight-pass','Encerrar vez'):''}
     ${r?(host===me?btn(phase==='finished'?'reset':'next',phase==='finished'?'Nova partida':'Próxima rodada'):'Aguarde o anfitrião'):''}</div>
     ${board(i)}
     <div class="nx-hand eight-command ${t.hand.length===3?'nx-urgent':''}" data-key="hand${i}">
@@ -123,6 +125,8 @@ function eightMount(root,state,send,previous){
   const prior=previous.nodes;
   for(const j of [0,1]){
     const badge=find('[data-seat="'+j+'"] .nx-score');
+    if(t.seats[j].blackjack&&previous.nodes['total'+j]?.n!==21)
+      animate(badge,[{scale:.95},{scale:1.15,filter:'drop-shadow(0 0 13px gold)'},{scale:1}],560);
     if(previous.nodes['stop'+j]&&!t.seats[j].stopped)pulse(badge);
     for(const n of root.querySelectorAll('[data-seat="'+j+'"] .nx-lane')){
       if(prior[n.dataset.key]?.locked&&!n.querySelector('strong')){
@@ -160,7 +164,8 @@ function eightMount(root,state,send,previous){
         case 'draw':move('deck'+j,'hand'+j,eightArt(j===i?t.hand.at(-1)?.id||'verso':'verso'));break;
         case 'play':move('hand'+j,l,eightArt(ev.id));pulse(node?.lastElementChild);break;
         case 'discard':move('hand'+j,'pile'+j,eightArt(t.seats[j].discard.at(-1)));break;
-        case 'replace':move('deck'+j,l,eightArt(t.seats[j].slots[ev.lane].at(-1)?.id||'verso'));break;
+        case 'replace':move('deck'+j,'hand'+j,eightArt(j===i?t.hand.at(-1)?.id||'verso':'verso'));break;
+        case 'fuse':animate(node,[{scale:.84,filter:'brightness(2)'},{scale:1.08},{scale:1}],510);break;
         case 'steal':move('l'+(1-j)+'-'+ev.lane,l);animate(node,[{rotate:'-15deg'},{rotate:'17deg'},{rotate:'0deg'}]);break;
         case 'lock':case 'cut':case 'shield':{
           const mark=document.createElement('em');mark.className='nx-hit '+ev.type;
@@ -170,14 +175,17 @@ function eightMount(root,state,send,previous){
           setTimeout(()=>mark.remove(),575);pulse(node);break;
         }
         case 'stamp':pulse(node?.querySelector('b'));break;
-        case 'revive':move('pile'+j,l,'<b>+'+ev.value+'</b>');break;
+        case 'revive':move('pile'+j,l,eightArt(ev.id));pulse(node);break;
         case 'shuffle':move('pile'+j,'deck'+j,eightArt('verso'));animate(key('deck'+j),[{rotate:'-12deg'},{rotate:'11deg'},{rotate:'0deg'}]);break;
         case 'bet':case 'settle':
           for(const k of [0,1]){
             if(ev.type==='bet'&&(j==null||j===k||t.seats[k].coins!==prior['coins'+k]?.n))move('coins'+k,'pot','<i class="nx-coin"></i>');
             if(ev.type==='settle'){
               if(t.result.paid[k])move('pot','coins'+k,'<i class="nx-coin"></i>');
-              for(let a=0;a<5;a++)move('l'+k+'-'+a,'pile'+k);
+              for(const [n,c] of ev.sweep.filter(c=>c.from===k).entries()){
+                const start=prior['l'+k+'-'+c.lane]?.rect;
+                if(start)fly(eightArt(c.id),{left:start.left+n*4,top:start.top-n*3,width:start.width,height:start.height},key((c.deck?'deck':'pile')+c.origin).getBoundingClientRect());
+              }
             }
           }
           if(t.result?.burned){
@@ -252,7 +260,7 @@ function eightMount(root,state,send,previous){
   for(const source of root.querySelectorAll('[data-hand]')){
     const id=t.hand[+source.dataset.hand].id;
     const lanes=[...root.querySelectorAll('.nx-own [data-lane]')];
-    const can=el=>el===pile?t.canDiscard&&!state.practice:t.canPlay&&t.lanes[+el.dataset.lane]&&(!state.practice||state.practice.eight.slot===+el.dataset.lane);
+    const can=el=>el===pile?t.canDiscard&&!state.practice:t.canPlay&&t.hand[+source.dataset.hand].lanes[+el.dataset.lane]&&(!state.practice||state.practice.eight.slot===+el.dataset.lane);
     function place(el){
       if(el===pile)return buttons(el,'descartar por 1 moeda?',['Sim','Não'],n=>{
         if(!n)dispatch('eight-discard',{card:id,confirm:true});else fly(eightArt(id),el.getBoundingClientRect(),source.getBoundingClientRect());
@@ -275,7 +283,9 @@ function eightMount(root,state,send,previous){
   if(!e||e.owner!==i)return;
   const anchor=key('l'+i+'-'+e.lane);
   const answer=extra=>dispatch('eight-resolve',extra);
-  const art=showArt(me.slots[e.lane].at(-1)?.id||'verso');
+  const placed=me.slots[e.lane][0];
+  const art=showArt(placed?.parts?.at(-1)?.id||placed?.id||'verso');
+  if(e.kind==='cadeado')buttons(anchor,'Trancar a reta até o fim da rodada?',['Sim','Não'],k=>answer({choice:k===0}),art);
   if(e.kind==='value'){
     buttons(anchor,'Declare o valor',e.values,k=>answer({choice:e.values[k]}),art);
     if(e.values.length===2)find('.nx-picks').classList.add('nx-blood');
@@ -283,8 +293,12 @@ function eightMount(root,state,send,previous){
   if(['faca','pendulo'].includes(e.kind))buttons(anchor,e.kind==='faca'?'cortar?':'roubar?',['Sim','Não'],k=>answer({choice:k===0}),art);
   if(e.kind==='cova'||e.kind==='replace'){
     const revive=e.kind==='cova',list=revive?me.discard:e.cards;
-    const box=popup(anchor,'<strong>'+(revive?'Reviver · escolha o valor':'Escolha a carta que entra na reta '+(e.lane+1))+'</strong><div class="nx-spread">'+list.map(id=>'<button>'+eightArt(id)+'</button>').join('')+'</div>');
+    const box=popup(anchor,'<strong>'+(revive?'Reviver · escolha o valor':'Escolha uma carta para guardar na mão')+'</strong><div class="nx-spread">'+list.map(id=>'<button>'+eightArt(id)+'</button>').join('')+'</div>');
     box.querySelectorAll('button').forEach((el,choice)=>{
+      if(!revive){
+        el.disabled=!e.allowed.includes(choice);
+        el.style.rotate=(choice===0?-4:4)+'deg';
+      }
       animate(el,[{translate:'0 70px',rotate:'-9deg'},{translate:'0 0',rotate:'0deg'}]);
       el.onclick=()=>{
         box.close();
@@ -292,14 +306,19 @@ function eightMount(root,state,send,previous){
         buttons(anchor,'Para onde vai a outra carta?',['Descarte','Fundo do baralho'],k=>answer({choice,destination:k?'deck':'discard'}),showArt(list[1-choice]));
       };
     });
+    const skip=document.createElement('button');
+    skip.textContent=revive?'Não reviver':'Recusar compensação';
+    skip.onclick=()=>{box.close();answer({choice:null})};
+    box.append(skip);
   }
   if(e.kind==='olho'){
-    const box=popup(anchor,'<strong>Vigia · a primeira carta sai primeiro</strong><div class="nx-peek"></div><div class="nx-bottom">Arraste para cá · fundo do baralho</div><button class="nx-ready">Pronto</button>');
+    const box=popup(anchor,'<strong>Vigia · a primeira carta sai primeiro</strong><div class="nx-peek"></div><div class="nx-bottom">Arraste para cá · fundo do baralho</div><button class="nx-ready">Pronto</button><button class="nx-skip">Manter a ordem original</button>');
     const top=box.querySelector('.nx-peek'),bottom=box.querySelector('.nx-bottom');
     e.cards.forEach((id,n)=>{
       const el=document.createElement('button');
       el.dataset.order=n;el.innerHTML=eightArt(id);top.append(el);
-      animate(el,[{translate:'-90px 90px',scale:.4},{translate:'0 0',scale:1}]);
+      const from=deck.getBoundingClientRect(),to=el.getBoundingClientRect();
+      animate(el,[{translate:(from.left-to.left)+'px '+(from.top-to.top)+'px',scale:.4},{translate:'0 0',scale:1}]);
     });
     const cards=[...top.children];
     cards.forEach((el,k)=>el.style.rotate=((k-(cards.length-1)/2)*6)+'deg');
@@ -312,6 +331,9 @@ function eightMount(root,state,send,previous){
       animate(el,[{translate:'0 -30px',scale:1.1},{translate:'0 0',scale:1}]);
     }));
     const order=row=>[...row.children].map(el=>+el.dataset.order);
+    box.querySelector('.nx-skip').onclick=()=>{
+      box.close();answer({top:e.cards.map((_,n)=>n),bottom:[]});
+    };
     box.querySelector('.nx-ready').onclick=()=>{
       for(const el of cards)fly(el.innerHTML,el.getBoundingClientRect(),deck.getBoundingClientRect());
       box.close();answer({top:order(top),bottom:order(bottom)});
@@ -319,45 +341,33 @@ function eightMount(root,state,send,previous){
   }
 }
 
-let eightSuitDraft;
-
 function eightSuitLobby(snapshot, escape) {
-  const { options, choices } = snapshot.eightLobby;
-  const own = choices.find(choice => choice.id === snapshot.me)?.suits ?? [];
-  if (eightSuitDraft?.code !== snapshot.code || (eightSuitDraft.suits.length === own.length &&
-      own.every(suit => eightSuitDraft.suits.includes(suit)))) eightSuitDraft = undefined;
-  const selected = eightSuitDraft?.suits ?? own;
-  return `<form id="eight-suit-form" class="eight-suit-form">
-    <fieldset><legend>Escolha seus naipes</legend>
-      <p class="muted">Marque dois naipes para montar seu deck pessoal de 26 cartas.</p>
-      <ul class="eight-suit-roster">${choices.map(choice => `<li><strong>${escape(snapshot.players.find(player => player.id === choice.id).name)}</strong>
-        <span>${choice.suits.length ? choice.suits.map(suit => eightSuitNames[suit]).join(' · ') : 'Ainda escolhendo'}</span></li>`).join('')}</ul>
-      <div class="eight-suit-options">${options.map(suit => {
-        const [ranks, description] = eightSuitGuide[suit];
-        return `<label class="eight-suit-option"><input type="checkbox" name="suit" value="${suit}" ${selected.includes(suit) ? 'checked' : ''}>
-          <span><strong>${eightSuitNames[suit]} · ${eightSkillNames[suit]}</strong>
-            <small>${ranks}</small><span>${description}</span></span></label>`;
-      }).join('')}</div>
-      <p id="eight-suit-count" role="status"></p><button class="primary" type="submit">Salvar naipes</button>
-    </fieldset>
-  </form>`;
+  const {options,choices,first,picker,ready}=snapshot.eightLobby;
+  const name=i=>escape(snapshot.players[i].name);
+  const step=choices.reduce((n,c)=>n+c.suits.length,0);
+  const mine=choices[picker]?.id===snapshot.me;
+  const status=ready?'Baralhos prontos':first==null?'A moeda decide quem escolhe primeiro':(mine?'Sua vez':name(picker)+' escolhe')+' · '+(step+1)+' de 4';
+  return `<section class="eight-suit-form"><fieldset><legend>Escolha de naipes</legend>
+    <div class="nx-draft"><span class="nx-toss">${first==null?'✦':first===0?'☀':'☾'}</span>
+    <div><strong role="status">${status}</strong><p>${first==null?'Uma pessoa escolhe um naipe, a outra escolhe dois e a primeira fecha a seleção.':[first,1-first,1-first,first].map((j,k)=>'<span class="'+(step===k?'nx-current':'')+'">'+name(j)+'</span>').join(' → ')}</p></div>
+    ${first==null&&snapshot.me===snapshot.host?'<button class="primary" type="button" data-toss '+(choices.length<2?'disabled':'')+'>Jogar moeda</button>':''}</div>
+    <div class="eight-suit-options">${options.map(suit=>{
+      const owner=choices.findIndex(c=>c.suits.includes(suit));
+      const [ranks,description]=eightSuitGuide[suit];
+      return '<button type="button" class="eight-suit-option '+(owner>=0?'nx-taken':'')+'" data-suit="'+suit+'" '+(!mine||owner>=0?'disabled':'')+'>'+
+        eightArt(suit+'-'+({olho:2,dente:3,faca:5,cadeado:7,cova:4,sangue:10,osso:9,pendulo:8})[suit])+
+        '<span><strong>'+eightSuitNames[suit]+' · '+(owner>=0?name(owner):eightSkillNames[suit])+'</strong><small>'+ranks+'</small><span>'+description+'</span></span></button>';
+    }).join('')}</div></fieldset></section>`;
 }
 
-function eightMountSuitLobby(container, snapshot, send) {
-  const form = container.querySelector('#eight-suit-form');
-  const own = snapshot.eightLobby.choices.find(choice => choice.id === snapshot.me)?.suits ?? [];
-  const fields = [...form.querySelectorAll('input')];
-  const sync = () => {
-    const suits = fields.filter(input => input.checked).map(input => input.value);
-    for (const input of fields) input.disabled = suits.length === 2 && !input.checked;
-    form.querySelector('#eight-suit-count').textContent = suits.length + ' de 2 naipes marcados';
-    form.querySelector('button').disabled = suits.length !== 2 || suits.length === own.length && own.every(suit => suits.includes(suit));
-    return suits;
-  };
-  form.onchange = () => { eightSuitDraft = { code: snapshot.code, suits: sync() }; };
-  form.onsubmit = event => {
-    event.preventDefault();
-    send('eight-choose-suits', { suits: sync() });
-  };
-  sync();
+function eightMountSuitLobby(container,snapshot,send){
+  const toss=container.querySelector('[data-toss]');
+  if(toss)toss.onclick=()=>send('eight-toss');
+  for(const el of container.querySelectorAll('[data-suit]'))el.onclick=()=>send('eight-pick',{suit:el.dataset.suit});
+  const d=snapshot.eightLobby;
+  if(d.first!=null&&!d.choices.some(c=>c.suits.length)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const coin=container.querySelector('.nx-toss');
+    const fx=coin.animate([{transform:'rotateY(0)'},{transform:'translateY(-22px) rotateY(540deg)'},{transform:'rotateY(1080deg)'}],{duration:590,easing:'ease-out'});
+    coin.onclick=()=>fx.finish();
+  }
 }
