@@ -53,3 +53,11 @@ for(let n=0;n<12;n++)test('Tesouro privado e ilustração · '+n,()=>{
 test('Moeda do Avesso mostra ganho real',()=>{
   assert.match(render(tableView(open(0,true))),/0 de ouro/);
 });
+import {assets} from './assets.mjs';
+import {readdirSync} from 'node:fs';
+test('Servidor publica o módulo e as artes de tesouro',()=>{
+  for(const file of readdirSync('public/sete').filter(f=>f.startsWith('tesouro'))){
+    assert.ok(assets.some(([url,path,mime])=>url==='/sete/'+file&&path==='sete/'+file&&
+      mime===(file.endsWith('.mjs')?'text/javascript':'image/webp')),file);
+  }
+});
