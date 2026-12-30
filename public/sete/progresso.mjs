@@ -17,7 +17,10 @@ export function finishRecords(game,record){
     };
     add('games');
     if(game.winners.includes(q.id))add(game.winners.length===1?'wins':'draws');
-    if(q.mission?.done)add('quests');
+    if(q.story){
+      for(const id of q.story.done)add('quests');
+      if(q.story.coins)record(q.id,-1-index,'encantos'+q.story.coins);
+    }else if(q.mission?.done)add('quests');
     for(const item of q.delivered)add('deliveries');
     q.journeyXP=result;
   }
@@ -29,10 +32,11 @@ export function progress(raw,selected=''){
   const entries=Object.fromEntries(Object.entries(raw).filter(([id])=>Number(id)>=0));
   const maps=regions.map(([id,name],i)=>{
     const {games=0,wins=0,draws=0,deliveries=0,quests=0}=raw[-1-i]||{};
-    return {id,name,games,wins,draws,deliveries,quests,xp:score({games,wins,draws,deliveries,quests})};
+    const bonus=Object.entries(raw[-1-i]||{}).reduce((n,[k,v])=>n+(/^encantos\d+$/.test(k)?Number(k.slice(8))*v:0),0);
+    return {id,name,...(bonus?{bonus}:{}),games,wins,draws,deliveries,quests,xp:score({games,wins,draws,deliveries,quests})};
   });
   const sum=key=>maps.reduce((n,r)=>n+r[key],0);
-  const career={maps,games:sum('games'),wins:sum('wins'),draws:sum('draws'),deliveries:sum('deliveries'),quests:sum('quests'),xp:sum('xp')};
+  const career={maps,...(maps.some(r=>r.bonus)?{bonus:maps.reduce((n,r)=>n+(r.bonus||0),0)}:{}),games:sum('games'),wins:sum('wins'),draws:sum('draws'),deliveries:sum('deliveries'),quests:sum('quests'),xp:sum('xp')};
   const records=Object.values(entries);
   const count=kind=>records.filter(r=>r[kind]).length;
   const xp=career.xp+records.length*10+count('captured')*15+count('evolved')*20+
@@ -85,7 +89,7 @@ export const catalog=[
 ].map(([id,slot,name,price])=>({id,slot,name,price}));
 
 // Créditos vêm dos resultados já gravados. Cada item guarda o preço pago.
-export const coinsFor=({games=0,wins=0,draws=0})=>30*games+15*wins+5*draws;
+export const coinsFor=({games=0,wins=0,draws=0,bonus=0})=>bonus+30*games+15*wins+5*draws;
 export function wallet(book,inventory={}){
   const {paid={},slots={}}=inventory;
   const earned=coinsFor(book.career);

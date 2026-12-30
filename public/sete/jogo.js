@@ -85,7 +85,7 @@ function handGain(k,pc){
 }
 const key='sete-encantos', $=s=>document.querySelector(s), screen=$('#screen'),modal=$('#modal');
 const files=['saci','iara','caipora','boitata'],titles=['Saci','Iara','Caipora','Boitatá'];
-const image=(id,cls='')=>{const src=art[id]||id;return `<img class="${cls}" src="/sete/${src}.webp" alt="">`};
+const image=(id,cls='')=>{const src=({c98:'missao-06',c99:'missao-19',c100:'missao-22'})[id]||art[id]||id;return `<img class="${cls}" src="/sete/${src}.webp" alt="">`};
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const names={santuario:'Santuário','casa-neutra':'Clareira',agua:'Água',sombra:'Escuridão','mata-fechada':'Mata fechada','batalha-obrigatoria':'Batalha selvagem','acampamento-abandonado':'Baú da mata','altar-garrafa-do-saci':'Jarro do Saci',comerciante:'Comerciante',descanso:'Descanso'};
 const terrains={'rota-agua':'Água','rota-normal':'Trilha','rota-mata-fechada':'Mata fechada','rota-escuridao':'Escuridão'};
@@ -206,7 +206,7 @@ async function send(action,data={},automatic=false){
     if(['end','rest','start','reset'].includes(action))tab='hand';
     if(action==='evolve')sound(660);else if(action!=='fight')sound(320);
     await receive(s);
-    if(s.seats&&innerWidth<931&&(s.waypoint||s.decision||s.fight||mine()?.peek))$('#center')?.scrollIntoView({block:'nearest'});
+    if(s.seats&&innerWidth<931&&(s.story?.task||s.waypoint||s.decision||s.fight||mine()?.peek))$('#center')?.scrollIntoView({block:'nearest'});
     if(action==='walk'&&innerWidth<700)board?.control('focus');
   }catch(e){
     if(modal.open)modal.close();
@@ -264,7 +264,8 @@ function sync(s){
   if(last?.serial!==s.serial&&last?.log?.[0]!==s.log[0]&&last?.turn===s.turn&&!s.fight&&!last?.fight)toast(s.log[0]);
   game();
   announceMoon(s,last);
-  if(s.mission?.done&&last?.me===s.me&&last?.mission&&!last.mission.done)toast('Missão concluída · '+s.mission.name+' · +2 de evolução');
+  if(s.story&&last?.me===s.me&&s.mission.count>last.mission?.count)toast('✓ '+tales[s.mission.id-1].capitulos[s.mission.count-1].titulo+' · abra o diário');
+  if(!s.story&&s.mission?.done&&last?.me===s.me&&last?.mission&&!last.mission.done)toast('Missão concluída · '+s.mission.name+' · +2 de evolução');
   if(last?.seats&&s.world&&s.world.round!==last.world?.round&&s.phase==='expedition')announceEvent(s);
   if(modal.open&&modal.querySelector('.moonPanel'))moonPanel();
   const open=modal.open&&modal.querySelector('.book');
@@ -290,7 +291,42 @@ function sync(s){
   }
 }
 const invite=()=>localTable?`<button data-local-menu class="code">Local · ${who(state.me)} ☰</button>`:`<button data-copy class="code" title="Copiar convite">Sala ${esc(code)} ⧉</button>`;
+import {livro} from './lendas.mjs';
+const tales=livro.missoes,relicStory=id=>livro.artefatos[id-1]
+const storyTitles={gift:'Escolha seu prêmio',replace:'Troque uma poção ou recuse a nova',duplicate:'Escolha um novo artefato',next:'Escolha sua próxima história',prank:'Prepare uma travessura',tele:'Escolha um Encanto para viajar',seed:'Quem leva a semente?',slots:'Marque até duas ofertas',order:'Qual carta fica por cima?',claim:'Qual custo você anuncia?',shield:'Quem recebe a proteção?',return:'Devolva uma carta ao topo',bottom:'Troque pela carta do fundo',mark:'Marque um destino',wildOrder:'Escolha o próximo encontro',split:'Qual carta fica no topo?',recover:'Recupere uma ação',remove:'Remova uma carta',heal:'Distribua a cura',well:'Escolha uma fonte',secret:'Revele um Encanto',reserve:'Escolha a reserva'}
+function taleCards(choices,next=false){
+ return '<div class="tales">'+choices.map((t,i)=>{
+  const m=tales[t.id-1],a=relicStory(m.artefato),active=state.chosen===t.key
+  return '<article class="'+(active?'picked':'')+'">'+image(t.art)+'<div><small>'+m.dificuldade+' · '+m.tema+'</small><h3>'+m.nome+'</h3><p>'+m.lore+'</p><details><summary>3 capítulos · '+m.moedas+' moedas</summary>'+m.capitulos.map(c=>'<p><b>'+c.titulo+'</b><br>'+c.objetivo+'</p>').join('')+'<p>'+a.nome+' · '+a.efeito+'</p></details>'+act(next?'story':'mission',active?'✓ Selecionada':'Escolher missão',next?{choice:i}:{key:t.key},next&&!storyTurn(state),active?'gold':'')+'</div></article>'
+ }).join('')+'</div>'
+}
+const storyTurn=s=>!isBot()&&s.active===s.me&&s.phase==='expedition'&&(!s.waypoint||s.story?.task);
+const taleFaces=new Map(Object.entries(cards).map(([k,c])=>[c[0],k]))
+function storyButtons(s,detailed=false){
+ if(detailed&&s.story.task&&s.story.options.length<=6&&s.story.options.some(o=>taleFaces.has(o.title))){
+  return s.story.options.map(({title},choice)=>{
+   const k=taleFaces.get(title)
+   const content=k?image(k)+'<span><b>'+esc(title)+'</b>'+esc(cards[k][4])+'</span>':esc(title)
+   return act('story',content,{choice},!storyTurn(s)||!!s.fight||!!s.decision||!!s.pact||!!mine().peek||!!s.returnChoice||!!s.lossChoice,'taleGift')
+  }).join('')
+ }
+ return s.story.options.map(({title,kind},choice)=>act('story',esc(title),{choice},!storyTurn(s)||!!s.fight||!!s.decision||!!s.pact||!!mine().peek||!!s.returnChoice||!!s.lossChoice,kind==='rival'?'danger':kind==='mission'?'gold':'')).join('')
+}
+function taleBook(s,t){
+ const m=tales[t.id-1],a=relicStory(m.artefato),b=s.story,extra=m.extra&&relicStory(m.extra.artefato)
+ const meta=[t.mark?'Destino · '+place(t.mark):'',t.rival?'Alvo · '+who(t.rival):'',t.n?'Progresso · '+t.n:'',t.visits?'Marcas · '+t.visits:'',b.house?'Compra para casas · '+b.house:''].filter(Boolean)
+ return '<article class="taleBook"><header>'+image(t.art)+'<div><small>DIÁRIO SECRETO &nbsp; / &nbsp; '+m.dificuldade+'</small><h2>'+m.nome+'</h2><p>'+m.lore+'</p></div></header>'+
+ (b.task?'<h3>'+(storyTitles[b.task]||'Escolha sua recompensa')+'</h3>':'')+
+ (b.task==='next'?taleCards(b.choices,true):'<div class="row">'+storyButtons(s,true)+'</div>')+
+ '<b>'+meta.join(' &nbsp; · &nbsp; ')+'</b><div class="taleSteps">'+m.capitulos.map((c,i)=>'<section class="'+(i===t.count?'now':'')+'"><small>'+(i<t.count?'✓ CONCLUÍDO':i===t.count?'EM CURSO':'CAPÍTULO '+(i+1))+'</small><h3>'+c.titulo+'</h3><p>'+c.objetivo+'</p><b>'+c.recompensa+'</b></section>').join('')+'</div>'+
+ '<p><b>Rivais</b> · '+m.interferencia+'</p>'+b.marks.map(r=>'<p>'+esc(r.name)+' · '+r.sites.map(id=>place(id)).join(', ')+(r.offers.length?' · Ofertas '+r.offers.join(', '):'')+'</p>').join('')+
+ '<section><small>+10 XP &nbsp; / &nbsp; +'+m.moedas+' MOEDAS DE ENCANTO</small><h3>'+a.nome+'</h3>'+a.efeito+(extra?'<p><b>Feito extra · '+extra.nome+'</b> — '+m.extra.feito+' '+extra.efeito+'</p>':'')+'</section>'+
+ '<h3>Artefatos · '+b.active.length+'/3 equipados</h3>Troque no início do turno. Os artefatos duram até o fim da partida.'+b.bag.map(id=>'<p><b>'+(b.active.includes(id)?'◆ ':'◇ ')+relicStory(id).nome+'</b> · '+relicStory(id).efeito+'</p>').join('')+
+ '<h3>Jornada · '+b.done.length+' missões · '+b.coins+' moedas</h3>'+b.history.map(h=>'<p>'+esc(h)+'</p>').join('')+'</article>'
+}
 function showMission(){
+ if(state.story)return show(taleBook(state,state.mission))
+ if(state.choices?.[0]?.id)return show('<article class="taleBook"><small>SETE ENCANTOS &nbsp; / &nbsp; SÓ VOCÊ VÊ</small><h2>Escolha sua história</h2><p>Complete três capítulos para receber um artefato exclusivo. Você pode trocar de missão até a partida começar.</p>'+taleCards(state.choices)+'</article>')
   const s=state,t=s.mission;
   if(t){
     show('<article class="questDetail"><small>MISSÃO SECRETA · SÓ VOCÊ VÊ</small><h2>'+t.name+'</h2>'+image('c'+t.art)+'<p>'+t.rule+'</p><progress max="'+t.target+'" value="'+t.count+'" aria-label="Progresso da missão"></progress><b>'+t.count+' / '+t.target+(t.done?' · Concluída! Você recebeu 2 de evolução.':' · Recompensa de 2 pontos de evolução')+'</b></article>');
@@ -340,7 +376,7 @@ function boardChoices(s,owner){
       (m.id==='sertao'?'Expansão I · Dia e noite, fontes, seca e caravana.':m.id==='lua'?'Cheia e vazante · canoas, buscas nas margens e atalhos.':'Trilhas da floresta e recompensas por duelos.')+'</span></button>';
   }).join('')+'<p>'+(owner?'Sua escolha vale para toda a sala.':'O anfitrião escolhe o mapa.')+'</p>'+
     '<button class="worldToggle" data-quests aria-pressed="'+s.quests+'" '+(!owner?'disabled':'')+'>◇ Missões secretas · '+(s.quests?'Ligadas':'Desligadas')+'</button>'+
-    (s.quests?'<p>Cada pessoa escolhe uma missão privada. Conclua a sua para ganhar 2 de evolução.</p>':'')+'</section>';
+    (s.quests?'<p>Cada pessoa escolhe uma missão privada. Cumpra 3 capítulos e ganhe artefatos, XP e Moedas de Encanto.</p>':'')+'</section>';
 }
 const evolutionPrice=id=>Math.max(1,+C[id].up[1]-Number(state.world?.id==='noite'));
 function eventButton(s){
@@ -475,7 +511,7 @@ function portActions(p,blocked){
   const l=state.lake,to=docks[p.pos];
   if(!l||!to)return '';
   if(l.used)return '<p>Você já usou uma ação de porto neste turno.</p>';
-  if(!l.low)return act('lake','Canoa até '+portNames[to]+' · 1 passo e 1 de Compra',{choice:'canoe'},blocked||p.pc<1||p.mv<1,'gold');
+  if(!l.low)return act('lake','Canoa até '+portNames[to]+' · 1 passo e 1 de Compra',{choice:'canoe'},blocked||(!state.story?.canoe&&!state.story?.portCredit&&p.pc+(state.story?.credits||0)<1)||p.mv<1,'gold');
   if(l.searched.includes(p.pos))return '<p>Margem já explorada nesta vazante.</p>';
   return '<p>Buscar na margem · escolha uma recompensa por 1 de Compra.</p>'+
     act('lake','Ganhar 2 moedas',{choice:'gold'},blocked||p.pc<1||p.relics.includes('RJ-06'),'gold')+
@@ -591,15 +627,17 @@ function manual(section='elementos'){
     '<p>Os encontros da vitrine são extras. Não retiram cartas da pilha selvagem do mapa. A Bênção da Mata também vale para esses encontros.</p><p>O Correio e a missão de adquirir ações valem apenas para cartas que entram no baralho. Na banca do comerciante, poções e relíquias continuam custando ouro.</p>'+body;
   show('<div class="guide"><small>SETE ENCANTOS</small><h2>Manual rápido</h2><nav>'+Object.entries(tabs).map(([k,v])=>'<button data-guide="'+k+'" aria-pressed="'+(k===section)+'">'+v+'</button>').join('')+'</nav>'+body+'</div>');
 }
-function offerPrice(cost,p){
-  return cost+p.tax-(cost>=7?Math.min(p.credit,cost+p.tax):0);
+function offerPrice(cost,p,slot){
+  const m=state.mission,marked=m?.id===8&&m.count===1&&!m.expired&&m.slots.some(r=>r.slot===slot&&r.v===state.offer[slot]);
+  const total=Math.max(1,cost+p.tax-Number(!!marked));
+  return total-(cost>=7?Math.min(p.credit,total):0);
 }
-function shopPrice(cost,p){
-  return Math.max(1,cost-Number(state.world?.id==='feira')-Number(p.team[0].id===22)-(p.effects.discount||0));
+function shopPrice(cost,p,k){
+  return Math.max(1,cost-Number(state.world?.id==='feira')-Number(p.team[0].id===22)-(p.effects.discount||0)-(state.story?.rebate||0)-(k?.startsWith('P')?state.story?.tradeIn||0:0));
 }
 function cardFace(k,kind,caption){
   const [name,cost,pc,,rule]=cards[k],p=mine();
-  const price=kind==='offer'?offerPrice(cost,p):shopPrice(cost,p);
+  const price=kind==='offer'?offerPrice(cost,p,state.offer.indexOf(k)):shopPrice(cost,p,k);
   const creature=C[encounters[k]];
   const type=creature?'⚔ ENCONTRO':isAltar(k)?'✦ ALTAR · USO IMEDIATO':k.startsWith('IN-')?'AÇÃO INICIAL':/^(AC|OF)-/.test(k)?'AÇÃO':'';
   const face=type?'<div class="facePlate" aria-hidden="true">'+image(k)+'<span>'+(kind==='hand'?handGain(k,pc):(kind==='offer'?price:cost)+' ◈')+'</span><b>'+esc(name)+'</b></div>':image(k);
@@ -631,15 +669,15 @@ function activeOffers(p){
 }
 function card(k,kind,index=0){
   const [name,cost,pc,,rule]=cards[k];
-  return `<button aria-description="${esc(rule||'')}" class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='hand'?handGain(k,pc):kind==='offer'?(isEncounter(k)?'⚔ ':isAltar(k)?'✦ ':'')+offerPrice(cost,mine())+' ◈':kind==='shop'?Math.max(1,cost-Number(mine().team[0].id===22)-(mine().effects.discount||0))+' ouro':kind==='bag'&&mine().spentRelics?.includes(k)?'Já usada':kind==='bag'&&mine().markedPotion===k?'Marcada · +1 ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
+  return `<button aria-description="${esc(rule||'')}" class="card ${['IN-07','IN-08'].includes(k)?'penalty':''}" draggable="false" data-card="${k}" data-kind="${kind}" data-index="${index}">${image(k)}<span>${kind==='hand'?handGain(k,pc):kind==='offer'?(isEncounter(k)?'⚔ ':isAltar(k)?'✦ ':'')+offerPrice(cost,mine(),index)+' ◈':kind==='shop'?shopPrice(cost,mine(),k)+' ouro':kind==='bag'&&mine().spentRelics?.includes(k)?'Já usada':kind==='bag'&&mine().markedPotion===k?'Marcada · +1 ouro':pc?'+'+pc+' ◈':k.startsWith('P')?'Poção':k.startsWith('R')?'Relíquia':['IN-07','IN-08'].includes(k)?'Penalidade':'Ação'}</span><b>${name}</b></button>`;
 }
 function offerChoice(slot,control){
-  const k=state.offer[slot],base=cards[k][1],price=offerPrice(base,mine());
+  const k=state.offer[slot],base=cards[k][1],price=offerPrice(base,mine(),slot);
   const caption='Oferta '+(slot+1)+' · Custo '+base+' ◈'+(price===base?'':' · Agora '+price+' ◈');
   return '<div class="revealPanel choiceFace"><article>'+cardFace(k,'offer',caption)+control+'</article></div>';
 }
 function shopFace(k,where){
-  const base=cards[k][1],price=shopPrice(base,mine());
+  const base=cards[k][1],price=shopPrice(base,mine(),k);
   return cardFace(k,'shop',where+' · '+(k.startsWith('P')?'Poção':'Relíquia')+' · '+price+' ouro'+(base===price?'':' (de '+base+')'));
 }
 function cardChoice(faces,control){
@@ -674,7 +712,7 @@ function detail(k,kind,index){
   let html=cardFace(k,kind);
   if(kind==='offer'){
     if(p.effects.noBuy)return show(html+'<p>A compra de ações está bloqueada neste turno.</p>');
-    const price=offerPrice(cost,p);
+    const price=offerPrice(cost,p,index);
     if(isAltar(k)||isEncounter(k)){
       const safe=isEncounter(k)&&house(p.pos).icon==='santuario';
       const why=safe?'Saia do santuário para iniciar este encontro.':k==='AL-05'&&!p.hand.length?'É preciso ter uma carta na mão.':
@@ -685,7 +723,7 @@ function detail(k,kind,index){
     if(p.effects.mail)html+=act('buy','Correio · enviar ao topo'+(p.bought?' sem custo extra':' por +1 ouro'),{slot:index,mail:true},no||p.pc<price||(!p.bought&&!p.gold));
     if(p.team[0].id===74&&!p.skills.first)html+=act('buy','Primeira da Fila · comprar e enviar ao topo por +1 ouro',{slot:index,top:true},no||p.pc<price||!p.gold);
   }else if(kind==='shop'){
-    const price=shopPrice(cost,p);
+    const price=shopPrice(cost,p,k);
     html+=act('trade','Comprar · '+price+' ouro',{card:k},no||p.gold<price,'gold');
     if(p.potions.includes('P-26')&&price>1){
       const reduced=Math.max(1,price-2);
@@ -832,6 +870,10 @@ function destinations(filter='all'){
 function locationPanel(compact=false){
   const s=state,p=mine(),i=compact?p.pos:(focused??p.pos),on=i===p.pos,h=house(i),icon=h.icon,r=s.paths.find(l=>l.to===i);
   const action=(a,label,cost,data={},off=false)=>{
+    if(on&&s.story&&['open','shop','deliver','evolve','dig','take','refill','city','rest'].includes(a)){
+      cost=Math.max(0,cost-s.story.credits);
+      if(a==='open'&&icon==='acampamento-abandonado'&&s.story.chest||a==='dig'&&s.story.dig||a==='city'&&s.mission.free)cost=0
+    }
     const reason=typeof off==='string'?off:p.pc<cost?'Falta '+(cost-p.pc)+' de Compra':'';
     return act(a,label+(cost?' · '+cost+' ◈':'')+(reason&&myTurn()?'<small>'+reason+'</small>':''),data,!myTurn()||p.pc<cost||!!off,'gold');
   };
@@ -1038,19 +1080,20 @@ function combat(){
   }else if(f.step==='fight'){
     if(![f.a,f.b].includes(p.id)||f.chosen||f.forced)controls='<p>'+(f.forced?'Sob encanto. ':'')+'Aguardando as escolhas de combate…</p>';
     else{
-      controls=choose('hit','Atacar · +1 Poder')+choose('guard','Defender · +2 Esquiva',p.relics.includes('RJ-05'))+
-        choose('run','Fugir · '+(state.tactics?.flee!=null?rate(state.tactics.flee/12):Math.min(12,f.n)+'/12'),!f.canFlee||p.relics.includes('RJ-05'));
+      controls=choose('hit','Atacar · +1 Poder')+choose('guard','Defender · +2 Esquiva',p.relics.includes('RJ-05')&&state.story?.clean!=='RJ-05')+
+        choose('run','Fugir · '+(state.tactics?.flee!=null?rate(state.tactics.flee/12):Math.min(12,f.n)+'/12'),!f.canFlee||p.relics.includes('RJ-05')&&state.story?.clean!=='RJ-05');
       if(f.n>1&&!f.enchanted&&p.potions.includes('P-25')&&!p.team[0].b?.bound&&!(p.item===3&&p.lock))
         controls+=p.team.map((t,target)=>target&&t.hp?act('fight','Soro · trocar por '+esc(C[t.id].name),{choice:'serum',target}):'').join('');
       if(p.team[0].id===76&&!p.skills.clean&&!f.blocked&&p.hand.length&&f.clean.length)controls+='<button data-clean>Descartar carta para remover efeito</button>';
       if(!f.blocked&&!f.enchanted&&[6,8].includes(p.team[0].id))controls+=choose('charm','Enfeitiçar'+(state.tactics?.charm?' · '+rate(state.tactics.charm/12):''));
-      if(p.prep)controls+=choose('burst','Golpe preparado (1 Preparo, +2 dano)');
+      if(f.ribbon)controls+=choose('announce','Fita do amo · anunciar ataque');
+      if(p.prep||f.rhythm)controls+=choose('burst',f.rhythm?'Golpe preparado grátis':'Golpe preparado (1 Preparo, +2 dano)');
       if(!f.fixed&&p.relics.includes('RJ-05'))controls+=choose('fixed','Fivela · atacar com 12');
     }
   }else if(f.who!==p.id)controls='Aguardando '+who(f.who)+'…';
   else if(f.step==='breath')controls=choose('use','Garrafa de Respiro · curar 2')+choose('pass','Passar');
   else if(f.step==='scout')controls=choose('peek','Essência de Pegadas · olhar o topo')+choose('skip','Iniciar sem usar');
-  else if(f.step==='arrange')return '<section class="arena revealPanel"><h3>Essência de Pegadas</h3>'+f.scout.map((id,i)=>'<article><small>'+(i?'Segunda carta':'Topo')+'</small>'+creatureCard({id,hp:C[id].stats[1]})+'</article>').join('')+choose('keep','Manter ordem')+(f.scout.length>1?choose('invert','Inverter ordem'):'')+'</section>';
+  else if(f.step==='arrange')return '<section class="arena revealPanel"><h3>'+(f.iara?'Canto da Iara · escolha um encontro':'Essência de Pegadas')+'</h3>'+f.scout.map((id,i)=>'<article><small>'+(['Topo','Segunda carta','Terceira carta'][i])+'</small>'+creatureCard({id,hp:C[id].stats[1]})+'</article>').join('')+choose('keep',f.iara?'Primeira':'Manter ordem')+(f.scout.length>1?choose('invert',f.iara?'Segunda':'Inverter ordem'):'')+(f.scout.length>2?choose('third','Terceira'):'')+'</section>';
   else if(f.step==='reaction')controls='<p>'+esc(f.question.title)+'</p>'+f.question.options.map((t,i)=>choose(i,esc(t))).join('');
   else if(f.step==='double')controls=choose('roll','Rolar Ataque Duplo');
   else if(f.step==='wall')controls='<p>Muralha da Sumaúma · escolha quem inicia com proteção.</p>'+p.team.map((t,i)=>t.hp?choose(i,C[t.id].name):'').join('')+choose('stop','Passar');
@@ -1105,11 +1148,11 @@ function inventory(p){
     (p.tear?tearInfo():'')+'<h3>Relíquias · '+(p.relics.length+Number(!!p.tear))+'</h3>'+cardList(group(p.relics),'Nenhuma relíquia.')+
     '<h3>Entregas · '+p.delivered.length+'/'+state.rules.goal+'</h3>'+p.delivered.map(i=>'<details><summary>'+esc(items[i][0])+' · '+items[i][1]+' pts</summary>'+itemInfo(i)+'</details>').join('');
 }
-function earnedXP(row){
+function earnedXP(row,bonus=0){
   if(!row)return '';
   const labels={games:'Conclusão',wins:'Vitória',draws:'Empate',deliveries:'Entregas',quests:'Missão'};
   const total=Object.values(row).reduce((a,b)=>a+b,0);
-  const coins=coinsFor({games:1,wins:Number(!!row.wins),draws:Number(!!row.draws)});
+  const coins=coinsFor({bonus,games:1,wins:Number(!!row.wins),draws:Number(!!row.draws)});
   return '<details class="earnedXP"><summary>+'+total+' XP · +'+coins+' Moedas de Encanto</summary>'+
     Object.entries(row).map(([key,n])=>labels[key]+' +'+n).join(' · ')+'</details>';
 }
@@ -1334,8 +1377,9 @@ function game(){
     ${!isBot()&&!final&&!s.fight&&!s.decision&&!s.pact&&!playback&&!s.lossChoice&&!s.returnChoice&&!s.waypoint&&!s.resume&&!p.peek?'<button class="browseRoutes" data-trails="all">Destinos</button>':''}
     ${isBot()?'':turn&&!s.resume&&!playback?'<button data-roads aria-pressed="'+planning+'">Rotas</button>':'<button data-here>Minha casa</button>'}`;
   $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}${j===1?' · '+stepText(s.rules.steps)+' no início do turno':''}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
-  const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
-  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><button data-journal="career">✦ Ver progressão</button><button data-journal="shop">Loja de Encantos</button><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)}${s.players[i].bot?' · '+botLabel(s.players[i]):''} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>${earnedXP(q.journeyXP)}`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
+  const taleChoice=storyTurn(s)&&!final&&s.story?.task&&!s.decision&&!s.fight&&!s.pact&&!p.peek&&!s.lossChoice&&!s.returnChoice;
+  const decision=taleChoice?'<section class="arena storyPick"><small>DIÁRIO · '+esc(s.mission.name)+'</small><h3>'+(storyTitles[s.story.task]||'Escolha sua recompensa')+'</h3><div class="row">'+storyButtons(s)+'</div><button data-objective>Ver detalhes no diário</button></section>':s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
+  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><button data-journal="career">✦ Ver progressão</button><button data-journal="shop">Loja de Encantos</button><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)}${s.players[i].bot?' · '+botLabel(s.players[i]):''} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>${earnedXP(q.journeyXP,q.storyCoins)}`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
   renderMoon(s);
   const market=$('#center .marketPanel');if(market)updateExchange(market);
   const ring=$('.ring3d'),event=playback;
@@ -1386,7 +1430,7 @@ function game(){
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
   $('#tray').classList.toggle('inHand',tab==='hand');
-  $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${s.battleHistory?.length?'<button data-combat-log>Dados e efeitos</button>':''}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal="career">✦ Jornada e bestiário</button><button data-visitors>Viajantes</button></div>
+  $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ '+(s.story?.options.length?'✦ ':'')+'Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${s.battleHistory?.length?'<button data-combat-log>Dados e efeitos</button>':''}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal="career">✦ Jornada e bestiário</button><button data-visitors>Viajantes</button></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
   if(isBot()){
     for(const button of document.querySelectorAll('#table [data-do]'))button.disabled=true;

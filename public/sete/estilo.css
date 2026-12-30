@@ -1291,3 +1291,29 @@ dialog>.marketDetail{margin-top:36px}
 .rotatePawn canvas{display:block;width:min(100%,300px);margin:auto;background:radial-gradient(#385657,transparent 72%)}
 .rotatePawn label{display:flex;justify-content:center;gap:1em;align-items:center;flex-wrap:wrap}
 .rotatePawn button{margin:12px}
+
+#modal:has(.taleBook){width:min(1040px,96vw);background:linear-gradient(140deg,#14393a,#081d21 60%);color:#edf3e9;padding:clamp(14px,3vw,32px)}
+.taleBook{font:15px/1.5 system-ui;text-align:left}
+.taleBook :is(h2,h3){font:700 22px/1.12 Georgia;color:#ffe9b7;margin:.4em 0}
+.taleBook h2{font-size:clamp(27px,3vw,40px)}
+.taleBook small,.storyPick small{font:700 11px system-ui;color:#86efcf;letter-spacing:.13em;text-transform:uppercase}
+.taleBook p{color:#dce6e2;margin:.6em 0}
+.tales,.taleSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+.tales article,.taleBook section{display:flex;flex-direction:column;background:#133032;border:1px solid #45716a;border-radius:16px;overflow:hidden}
+.tales article>div,.taleBook section{padding:16px;font:14px/1.5 system-ui;flex:1;display:flex;flex-direction:column}
+.tales article>img{width:100%;aspect-ratio:1.6;object-fit:cover}
+.tales details{margin:auto 0 8px;padding-top:10px;color:#9ae6d6}
+.tales summary{cursor:pointer}
+.tales article.picked,.taleBook .now{border-color:#ffcf75;background:#24453d;box-shadow:inset 0 0 15px #ffcb6d12}
+.taleBook b{color:#ffdd93}
+.taleBook header{height:auto!important;min-height:0;position:static;background:none;box-shadow:none;border:0;padding:0;display:flex;gap:22px;align-items:center;margin:0 18px 18px 0}
+.taleBook header img{width:34%;border-radius:14px;max-height:190px;object-fit:cover}
+.taleBook button{min-height:44px;white-space:normal}
+.taleBook .row,.storyPick .row{display:flex;flex-wrap:wrap}
+.storyPick{overflow:auto;max-height:70vh}
+@media(max-width:720px){.tales,.taleSteps{grid-template-columns:1fr}.taleBook header{display:block}.taleBook header img{width:100%;margin-bottom:12px}.tales article>img{aspect-ratio:2}}
+
+#modal .taleGift{display:flex;flex:1 1 260px;align-items:center;gap:12px;white-space:normal;text-align:left;background:#0a2629;border:1px solid #98794b;border-radius:14px;padding:10px;color:#ebf7ef;font:14px/1.35 system-ui}
+#modal .taleGift b{display:block;margin-bottom:5px;font:700 17px Georgia}
+#modal .taleGift img{width:clamp(70px,7vw,100px);height:auto;border-radius:8px}
+#modal .taleGift:is(:hover,:focus-visible){border-color:#ffe08a;background:#205047}

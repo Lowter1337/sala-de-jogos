@@ -1,4 +1,5 @@
 import {figurine} from './peoes.js';
+const storyPortrait=id=>id>=98?'/sete/missao-'+({98:'06',99:'19',100:'22'})[id]+'.webp':'/sete/c'+id+'.webp';
 function detailedFigure(id){
  if(id!==0&&id!==6)return figure(id);
  const g=new T.Group(),model=figurine(id===0?3:1);
@@ -153,7 +154,7 @@ function portrait(id,onReady){
     }
     ctx.restore();map.needsUpdate=true;
   }
-  paint(false);img.onload=()=>{paint(true);onReady()};img.src='/sete/c'+id+'.webp';
+  paint(false);img.onload=()=>{paint(true);onReady()};img.src=storyPortrait(id);
   return g;
 }
 export const realms=[
@@ -349,7 +350,7 @@ export function closeArena(){
 export function arena(box,units,e,done,getAudio,house,houses,fast=false){
   if(!box){if(scene)closeArena();return}
   const quiet=document.body.classList.contains('still');
-  const guardian=units[1].id===NAIA,city=units[1].id===97,cards=guardian||city||localStorage.getItem('sete-duel')!=='figure',k=city?5:guardian?4:terrainIndex(house,houses);
+  const guardian=units[1].id===NAIA,city=units[1].id===97,cards=guardian||city||units[1].id>=98||localStorage.getItem('sete-duel')!=='figure',k=city?5:guardian?4:terrainIndex(house,houses);
   const panel=box.closest('.combat');
   if(panel){
     const label=panel.querySelector('[data-biome]');
@@ -364,7 +365,7 @@ export function arena(box,units,e,done,getAudio,house,houses,fast=false){
     const cv=document.createElement('canvas'),context=cv.getContext('webgl2',{antialias:true});
     if(!context){
       box.classList.add('flatDuel');if(city)box.style.background='url(/sete/cidade.webp) center/cover';else if(guardian)box.style.background='url(/sete/lago-lunar.webp) center/cover';else box.style.backgroundPosition='center '+(k*100/3)+'%';
-      for(const [i,u] of units.entries()){const img=new Image();img.dataset.battle=i;img.src='/sete/c'+u.id+'.webp';img.alt=C[u.id].name;box.append(img)}
+      for(const [i,u] of units.entries()){const img=new Image();img.dataset.battle=i;img.src=storyPortrait(u.id);img.alt=C[u.id].name;box.append(img)}
       if(e){
         box.parentElement.querySelector('.blow').textContent=e.rolls.map(r=>rollText(r,e)).join(' · ')+' · '+outcome(e);
         setTimeout(done,fast?1000:1700);

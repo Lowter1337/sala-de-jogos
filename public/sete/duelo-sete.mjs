@@ -21,6 +21,10 @@ export function restored(p,u,n,active=true){
   const before=u.hp;
   u.hp=Math.min(C[u.id].stats[1]+(u===p.team[0]&&p.item===0?2:0),before+n);
   p.healed=(p.healed||0)+u.hp-before;
+  if(before+n>u.hp&&p.story?.active.includes(19)&&!p.story.turn[19]){
+    const other=p.team.find(v=>v!==u&&v.hp&&v.hp<C[v.id].stats[1]);
+    if(other){p.story.turn[19]=true;restored(p,other,Math.min(2,before+n-u.hp),active)}
+  }
   if(u.b?.bleed){delete u.b.bleed;removed(p,active)}
 }
 export function source(p,kind,tag){
@@ -37,6 +41,10 @@ function powerParts(f,q,r,terrain,action,opposing,first){
   const k=q.team[0].id,j=r.team[0].id,s=q.team[0].b??{},t=r.team[0].b??{};
   const list=[['Base',k===NAIA?guardianStats(f.guardian)[0]:C[k].stats[0]]];
   const add=(title,value)=>{if(value)list.push([title,value])};
+  if(f.b&&q.story?.power)add('Caçada do Curupira',q.story.power);
+  if(f.trial===98&&!first&&f.n%3===0)add('Focos acesos',Math.min(2,f.fires||0));
+  if(f.trial===100&&!first&&f.n===1&&!f.waterPaid)add('Eco do Areal',2);
+  if(f.rhythms?.[q.id]===f.n&&action==='hit')add('Contrapé',2);
   if(action==='hit'){add('Ataque',1);if(q.relics.includes('RJ-07'))add('Relíquia de jarro',4)}
   if(q.item===2||q.item===5)add(D.items[q.item][0],q.item===2?2:-1);
   if(terrain==='agua'&&[24,45].includes(k))add('Água',1);
@@ -109,7 +117,7 @@ export function previewBattle(f,me,enemy,terrain){
   const fixed=me.relics.includes('RJ-05'),unit=me.team[0];
   const actions=['hit'];
   if(!fixed)actions.push('guard');
-  if(me.prep)actions.push('burst');
+  if(me.prep||me.story?.rhythm)actions.push('burst');
   if(fixed&&!f.fixed[me.id])actions.push('fixed');
   for(const action of actions){
     const mine=action==='fixed'?'hit':action;
@@ -132,7 +140,7 @@ export function battle(original,left,right,terrain,serial,random){
   const wild=!f.b,players=[a,b],notes=[],event={id:serial+1,n:f.n,units:players.map(q=>({id:q.team[0].id,name:q.name,hp:q.team[0].hp})),rolls:[]};
   const water=terrain==='agua',forest=terrain==='mata-fechada',dark=terrain==='sombra';
   const leader=q=>q.team[0],id=q=>leader(q).id,state=q=>leader(q).b,other=q=>q===a?b:a;
-  const index=q=>q===a?0:1,has=(q,k)=>q.relics.includes(k),own=q=>q===a;
+  const index=q=>q===a?0:1,has=(q,k)=>q.story?.clean!==k&&q.relics.includes(k),own=q=>q===a;
   const e=a.effects??={}, buffs=f.offers??={};
   const pending=Symbol(),tape=(original.tape??=[]),answers=original.answers??[];
   let di=0,ai=0;
@@ -159,6 +167,9 @@ export function battle(original,left,right,terrain,serial,random){
   const move=q=>f.moves[q.id],attack=q=>move(q)==='hit',guard=q=>move(q)==='guard';
   const names=q=>C[id(q)].name;
   const round=f.n;
+  const equipped=(q,n)=>q.story?.active.includes(n);
+  const available=(q,n)=>equipped(q,n)&&!f.artUsed?.[q.id+'-'+n];
+  const consumeArt=(q,n)=>{(f.artUsed??={})[q.id+'-'+n]=true};
 
   for(const q of players){
     q.skills??={};
@@ -219,7 +230,7 @@ export function battle(original,left,right,terrain,serial,random){
     const w=id(win),l=id(lost),s=state(lost);
     const ignores=w===65&&round===1&&forest&&contested&&attack(win);
     let ev=(l===NAIA?guardianStats(f.guardian)[2]:C[l].stats[2])+(guard(lost)?(ignores?0:2)+(lost.def||0)+Number([19,20,39].includes(l)):0);
-    ev+=evadeBonus[index(lost)];
+    ev+=evadeBonus[index(lost)]+(round===1&&lost.story?.turn.evade?2:0);
     if(!wild&&round===1&&lost===b&&guard(b)&&owns(b,13))ev++;
     if(f.relay===lost.id&&owns(lost,15))ev++;
     if(guard(lost))lost.def=0;
@@ -232,6 +243,7 @@ export function battle(original,left,right,terrain,serial,random){
     ev=Math.max(0,ev);
     if(contested&&!has(lost,'RJ-03')&&!(has(lost,'RJ-07')&&attack(lost))&&sip(lost,'P-11','+2 de Esquiva neste golpe?'))ev+=2;
     let n=die(lost,'Esquiva',20);
+    if(n+ev<=20&&lost.story?.feather&&yes(lost,'Pluma · repetir D20?')){lost.story.feather=false;n=die(lost,'Pluma',20)}
     if(w===34&&forest&&round===1&&contested)n=Math.min(n,die(lost,'Pesadelo',20));
     const denied=has(lost,'RJ-03')||has(lost,'RJ-07')&&attack(lost);
     event.evasion={side:index(lost),roll:n,bonus:ev,denied};
@@ -244,6 +256,8 @@ export function battle(original,left,right,terrain,serial,random){
       leader(lost).hp=Math.min(24,leader(lost).hp+1);
       hurt(win,leader(win),1,false);notes.push('Espelho Lunar · 1 de dano refletido');
     }
+    if(l===99&&!f.reflected){leader(lost).hp=Math.min(9,leader(lost).hp+2);f.reflected=true}
+    if(guard(lost)&&available(lost,28)){consumeArt(lost,28);(f.rhythms??={})[lost.id]=round+1}
     event.dodge=true;notes.push(names(lost)+' esquivou!');
     if(lost===a&&buffs.spark&&a.prep&&yes(a,'Faísca de Alerta · gastar 1 Preparo para atordoar?')){
       spendPrep(a,1);buffs.spark--;inflict(win,'daze');
@@ -282,7 +296,7 @@ export function battle(original,left,right,terrain,serial,random){
       return;
     }
     const dice=[roll(4)];if(adv)dice.push(roll(4));
-    if(has(win,'RJ-02')&&!nightmare)dice.push(roll(4));
+    if(win.relics.includes('RJ-02')&&!nightmare)dice.push(roll(4));
     event.rolls.push(['Dano',4,...dice]);event.adv=adv;
     if(win===a){
       for(let i=0;i<e.pulse&&a.prep;i++){
@@ -301,11 +315,14 @@ export function battle(original,left,right,terrain,serial,random){
         if(j!=null){s.furnace=true;dice[j]=roll(4);event.rolls.push(['Fornalha',4,dice[j]])}
       }
     }
+    if(adv&&available(lost,20)&&yes(lost,'Escama da enchente · repetir maior D4?')){
+      consumeArt(lost,20);dice[dice[0]>=dice[1]?0:1]=die(lost,'Escama',4)
+    }
     let hit=adv?Math.max(...dice.slice(0,2))+1:dice[0];
     if(w===NAIA&&f.guardian.eclipse)hit++;
     if(adv&&l===76&&!t.devour){event.absorbed=true;hit--;t.devour=true;notes.push('Engole-Raio −1')}
     if(!nightmare){
-      if(has(win,'RJ-02'))hit+=dice.at(-1);
+      if(win.relics.includes('RJ-02'))hit+=dice.at(-1);
       if(move(win)==='burst'){hit+=2;notes.push('Golpe preparado +2')}
       if(s.ember){hit++;s.ember=false}
       if(w===18&&s.horns===round)hit+=2;
@@ -380,6 +397,15 @@ export function battle(original,left,right,terrain,serial,random){
     if(hit&&r&&!r.b.intercept&&yes(lost,'Anhangá · receber '+hit+' de dano no lugar do líder?')){
       r.b.intercept=true;target=r;event.reserve=true;
     }
+    if(f.ember?.[win.id]){hit++;delete f.ember[win.id]}
+    if(hit&&lost.story){
+      const t=lost.story;
+      if(f.trial===98&&target.fireShield){const n=Math.min(target.fireShield,hit);hit-=n;target.fireShield-=n}
+      if(f.guardian&&t.naia){hit=Math.max(0,hit-t.naia);t.naia=0}
+      if(event.reserve&&t.reserveGuard){hit=Math.max(0,hit-2);t.reserveGuard=0}
+      if(hit&&t.scale&&yes(lost,'Escama do dilúvio · reduzir até 3 de dano?')){hit=Math.max(0,hit-3);t.scale=false}
+      if(hit&&available(lost,6)){consumeArt(lost,6);(f.ember??={})[lost.id]=true}
+    }
     event.damage=hit;hurt(lost,target,hit);
     if(pepper)leader(win).hp=Math.max(1,leader(win).hp-1);
     if(event.reserve&& !target.hp)lost.hp=Math.max(0,lost.hp-1);
@@ -410,7 +436,7 @@ export function battle(original,left,right,terrain,serial,random){
     notes.push(labels[move(a)]+' × '+labels[move(b)]);
     for(const q of players)if(move(q)==='run'){
       const s=state(q),horse=q.team.find(u=>u.id===27&&u.hp&&!u.b.flee&&!u.b.mute);
-      let chance=round-Number(!!s.root);delete s.root;
+      let chance=round-Number(!!s.root);if(wild&&q.story?.flee){chance+=2;q.story.flee=0}delete s.root;
       if(q===a&&e.flee){
         for(let j=0;j<e.flee&&a.prep&&yes(a,'Sinal da Clareira · 1 Preparo por +2 de fuga?');j++){chance+=2;spendPrep(a,1)}
         delete e.flee;
@@ -448,6 +474,10 @@ export function battle(original,left,right,terrain,serial,random){
       const power=players.map(q=>{
         const r=other(q),s=state(q),t=state(r),k=id(q);
         const parts=powerParts(f,q,r,terrain,move(q),move(r),q===a);
+        if(leader(q).hp<=2&&available(q,22)){
+          const i=ask(q,'Vértebra de marfim',['+2 Poder','+3 Esquiva','Guardar']);
+          if(i!==2){consumeArt(q,22);if(i)evadeBonus[index(q)]+=3;else parts.push(['Vértebra',2])}
+        }
         (event.power??=[]).push(parts);
         if(parts.some(([name])=>name==='Aviso'))t.warned=true;
         if(s.daze)delete s.daze;
@@ -475,7 +505,10 @@ export function battle(original,left,right,terrain,serial,random){
       for(const q of players)if(attack(other(q))){state(q).warn=round;state(q).opponent=id(other(q))}
       let dice,total,fixed;
       const record=title=>{
-        event.rolls.push([title,12,...dice]);total=dice.map((n,i)=>n+power[i]);
+        event.rolls.push([title,12,...dice]);total=dice.map((n,i)=>{
+          if(title==='Desempate'&&available(players[i],24)){consumeArt(players[i],24);return n+power[i]+1}
+          return n+power[i]
+        });
         players.forEach((q,i)=>{if(!fixed[i])charge(q,dice[i])});
       };
       for(let j=0;j<30;j++){
@@ -526,7 +559,18 @@ export function battle(original,left,right,terrain,serial,random){
   }
   try{
     const bleeding=players.flatMap(q=>q.team.filter(u=>u.b.bleed===round).map(u=>[q,u]));
+    if(f.trial===100&&round===1&&a.flask&&yes(a,'Eco do Areal · gastar 1 água para anular o bônus?')){a.flask--;f.waterPaid=true}
+    if(f.trial===98&&round%3===0&&a.prep&&a.mission.fires.length&&yes(a,'Apagar um foco por 1 Preparo?')){
+      a.mission.fires.pop();f.fires=a.mission.fires.length;spendPrep(a,1)
+    }
     resolve();delete f.relay;
+    for(const q of players)if(q.story){
+      const t=other(q);
+      if(!wild&&guard(q)&&move(t)==='burst'&&available(q,35)&&leader(q).hp){consumeArt(q,35);restored(q,leader(q),1)}
+      if(!wild&&attack(q)&&guard(t)&&f.announce===q.id)q.prep=Math.min(3,q.prep+2)
+      if(f.antler&&q===b&&round===1&&event.attacker===1)restored(q,leader(q),1)
+    }
+    delete f.announce;
     for(const q of urucum)restored(q,leader(q),1,q===a);
     if(guard(a))a.def=0;
     if(buffs.recoil&&round===1&&leader(a).hp>0&&event.escape==null){

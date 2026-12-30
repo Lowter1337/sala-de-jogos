@@ -238,6 +238,11 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
       el.textContent=(tag.kind==='fight'?'▲ ':tag.kind==='action'?'◆ ':'')+tag.cost+(tag.special?'*':'');
       labels.append(el);pins.push([el,H[id]]);
     }
+    if(!marks&&state.story)for(const id of new Set([...state.story.marks.flatMap(r=>r.sites),state.mission?.mark,state.mission?.exit])){
+      if(!H[id])continue;
+      const pin=document.createElement('b');pin.className='portPin sand';pin.textContent='◆ '+id;
+      labels.append(pin);pins.push([pin,{x:H[id].x+22,y:H[id].y-46}]);
+    }
     const climate=state.desert;
     if(dry){
       if(lastPhase!=null&&lastPhase!==climate.phase&&[0,2,4,5].includes(climate.phase)){

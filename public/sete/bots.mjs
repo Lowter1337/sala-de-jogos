@@ -82,6 +82,8 @@ export function intentions(s){
   }
   if(p.peek)return [{action:'peek',choice:penalty(p.top)?'bottom':'keep'}];
   if(s.pact)return [{action:'decline'}];
+  if(s.story?.task)return [{action:'story',choice:0}];
+  if(s.story?.options.some(o=>['mission','rival'].includes(o.kind)))return s.story.options.flatMap((o,choice)=>['mission','rival'].includes(o.kind)?[{action:'story',choice}]:[]);
   if(s.waypoint)return [{action:'route-stop'}];
   const actions=[],add=(action,extra={})=>actions.push({action,...extra});
   const houses=mapFor(s.mapId).houses,icon=houses.find(h=>h.id===p.pos).icon;

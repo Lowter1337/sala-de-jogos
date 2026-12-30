@@ -5,6 +5,11 @@ export const NAIA=96;
 export const approaches=[77,78,79,80];
 export const fighters=[...seteData.creatures];
 export const OX=97;
+for(const [id,name,el,stats,p] of [
+ [98,'Boitatá da Cinza','Fogo',[6,12,1],'Cada terceira troca ganha até 2 de Poder pelos focos acesos.'],
+ [99,'Reflexo de Naiá','Água',[5,9,3],'A primeira esquiva cura 2 de Resistência.'],
+ [100,'Eco do Areal','Vento',[6,10,0],'Recebe +2 de Poder na primeira troca, salvo se gastar água.']
+])fighters[id]={name,el,stats,p,a:'Prova de missão · sem captura nem saque.'};
 fighters[OX]={key:'boi-do-areal',name:'Boi do Areal',el:'Vento',stats:[6,11,2],
   p:'Sentinela da Cidade Soterrada · não pode ser capturado.',
   a:'Vitória · receba o Sino do Areal. Sua primeira escavação de cada turno é gratuita.'};

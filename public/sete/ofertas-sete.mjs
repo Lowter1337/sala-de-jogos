@@ -246,6 +246,7 @@ export function offers(g,p,ops,choice){
       }
       case 'sink':p.deck.unshift(p.deck.pop());p.bottom=true;break;
       case 'retrieve':{
+        if(p.story)p.story.turn.retrieved=true;
         const k=takeDiscard(p,x,y==='hand');
         if(y==='hand')p.hand.push(k);else if(y==='bottom'){p.deck.unshift(k);p.bottom=true}else p.deck.push(k);
         break;
@@ -257,7 +258,11 @@ export function offers(g,p,ops,choice){
       case 'swap':
         if(g.stock.length)ask('Trocar uma oferta sem pagar o custo de compra',byIndex(g.offer,(k,i)=>i!==y?opt(title(k),['exchange',i],...(x>1?[['swap',1,i,true]]:[])):[]),z);
         break;
-      case 'exchange':replenish(g,x,true);if(once(p,39)&&cost(g.offer[x])>cost(g.stock[0]))p.pc++;break;
+      case 'exchange':replenish(g,x,true);
+        if(p.story?.active.includes(36)&&!p.story.turn[36]&&g.stock.length&&g.offer[x]&&g.stock.at(-1)?.startsWith('OF-')&&g.offer[x].startsWith('OF-')){
+          p.story.turn[36]=true;p.story.queue.push({type:'sieve',slot:x,list:[g.offer[x],g.stock.pop()]})
+        }
+        if(once(p,39)&&cost(g.offer[x])>cost(g.stock[0]))p.pc++;break;
       case 'clean':
         ask('Remover uma condição',byIndex(p.team,(t,i)=>t.hp?status(t).map(key=>opt(C[t.id].name+' · '+conditions[key],['cleanse',i,key,x])):[]),x===37);
         break;
