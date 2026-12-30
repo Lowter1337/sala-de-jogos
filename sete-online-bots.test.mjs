@@ -94,3 +94,36 @@ test('Online · duelo resolve uma vez e espera a próxima decisão humana',async
   assert.equal(current.seven.serial,g.serial+1);
   assert.equal(view(current,current.players[0]).fight.chosen,false);
 });
+
+test('Online · sorteios independentes, privados e mantidos na retomada',()=>{
+  const {room,host,play}=lobby(),friend=addPlayer(room,'Bia');
+  play('bot-add',{difficulty:'hard',personality:'random'});
+  play('bot-add',{difficulty:'random',personality:'hunter'});
+  const [,,a,b]=room.players;
+  assert.throws(()=>play('bot-style',{target:a.id,personality:'explorer'},friend));
+  assert.throws(()=>play('bot-style',{target:a.id,personality:'invalid'}));
+  play('bot-style',{target:b.id,personality:'strategist'});
+  assert.equal(b.difficulty,'random');
+  play('pick',{pawn:1,starter:2,home:1});
+  play('pick',{pawn:3,starter:4,home:2},friend);
+  play('start');
+  assert.throws(()=>play('bot-style',{target:a.id,personality:'explorer'}));
+  assert.ok(['hunter','explorer','collector','strategist','adventurer'].includes(a.rolledStyle));
+  assert.ok(['easy','normal','hard'].includes(b.rolledLevel));
+  const saved=structuredClone(room);
+  for(const viewer of saved.players.slice(0,2)){
+    const [,,x,y]=view(saved,viewer).players;
+    assert.equal(x.personality,'random');
+    assert.equal(x.rolledStyle,undefined);
+    assert.equal(x.difficulty,'hard');
+    assert.equal(y.difficulty,b.rolledLevel);
+    assert.equal(y.personality,'strategist');
+  }
+  room.phase='finished';
+  assert.equal(view(room,host).players[2].personality,a.rolledStyle);
+  play('reset');
+  assert.equal(a.rolledStyle,undefined);
+  assert.equal(b.rolledLevel,undefined);
+  assert.equal(b.difficulty,'random');
+  assert.equal(a.personality,'random');
+});

@@ -7,8 +7,8 @@ const rules={
 };
 class InvalidMove extends Error {}
 export {levels} from './bots.mjs';
-import {levels,intentions} from './bots.mjs';
-export function createTable(names,bots=[],difficulties=[]){
+import {levels,intentions,personalities,botSettings,rollBots} from './bots.mjs';
+export function createTable(names,bots=[],difficulties=[],traits=[]){
   names=names.map(n=>n.trim());
   if(names.length<2||names.length>4||names.some(n=>!n||n.length>24))throw Error('Informe de 2 a 4 nomes de até 24 caracteres.');
   if(new Set(names.map(n=>n.toLocaleLowerCase('pt-BR'))).size!==names.length)throw Error('Use um nome diferente para cada pessoa.');
@@ -17,7 +17,9 @@ export function createTable(names,bots=[],difficulties=[]){
     const player={id:'local-'+i,name,score:0,bot:!!bots[i]};
     if(player.bot){
       player.difficulty=difficulties[i]??'normal';
-      rules.requireGame(Object.hasOwn(levels,player.difficulty),'Escolha uma dificuldade válida.');
+      player.personality=traits[i]??'balanced';
+      rules.requireGame(player.personality==='random'||Object.hasOwn(personalities,player.personality),'Escolha uma personalidade válida.');
+      rules.requireGame(player.difficulty==='random'||Object.hasOwn(levels,player.difficulty),'Escolha uma dificuldade válida.');
     }
     return player;
   });
@@ -42,7 +44,7 @@ export function tableView(table){
   const view=structuredClone(seteView(room,player));
   view.players.forEach((q,i)=>{
     q.bot=!!room.players[i].bot;
-    if(q.bot)q.difficulty=room.players[i].difficulty??'normal';
+    if(q.bot)Object.assign(q,botSettings(room.players[i],room.phase));
   });
   return view;
 }
@@ -56,6 +58,7 @@ export function playLocal(table,data,context=rules){
   }
   if(room.phase==='expedition')rules.requireGame(who===nextSeat(room),'Passe a vez à pessoa indicada.');
   seteAct(room,data.action==='start'?host:player,data,context);
+  if(data.action==='start'||data.action==='reset')rollBots(room,context.randomInt);
   prepareBots(room,context);
   return {room,version:table.version,who:room.phase==='lobby'?who:nextSeat(room)};
 }
@@ -80,6 +83,8 @@ export function botTurn(t){
 export function playBot(table,randomInt=rules.randomInt,record){
   rules.requireGame(botTurn(table),'É a vez de uma pessoa.');
   const s=tableView(table);
+  const actor=table.room.players.find(q=>q.id===s.me);
+  if(actor.rolledStyle)s.players.find(q=>q.id===s.me).personality=actor.rolledStyle;
   let reason;
   for(const move of intentions(s)){
     try{

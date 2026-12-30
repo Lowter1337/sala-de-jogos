@@ -1145,3 +1145,24 @@ dialog>.marketDetail{margin-top:36px}
 .botRow select,.botRow button,.botAdd button{min-height:44px;padding:7px 10px;font-size:15px}
 .botRow select{border:1px solid #73a690;background:#06241f;border-radius:10px;color:white}
 .botAdd button{flex:1;color:#ffdf9e;white-space:nowrap}
+
+.localSeat.withBot:not([hidden]){grid-template-columns:92px minmax(115px,1fr) minmax(128px,1.15fr);gap:8px;border-top:1px solid #41604f;padding-top:10px}
+.localSeat .botTrait[hidden],.traitHint[hidden]{display:none}
+.localSeat.withBot label{min-width:0}
+.localSeat .botTrait select{border-color:#b99c61;width:100%;min-width:0}
+.traitHint,.botRow small{grid-column:1/-1;color:#c2dbcf;font:normal 14px/1.35 system-ui;letter-spacing:0;text-transform:none}
+.traitGuide{margin:14px 0;text-align:left}
+.traitGuide summary{color:#ffdc92;cursor:pointer;padding:9px 0}
+.onlineBots .botRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px;align-items:center;border-top:1px solid #42665a;padding-top:12px}
+.botRow label,.botRow select{min-width:0;width:100%}
+.botRow button{justify-self:end}
+.entry .botSummary{margin-left:auto;max-width:42%;letter-spacing:0;font-size:12px;text-align:right}
+@media(max-width:550px){
+.localSeat.withBot:not([hidden]){grid-template-columns:95px minmax(0,1fr)}
+.localSeat .botTrait{grid-column:1/-1;display:grid;grid-template-columns:95px minmax(0,1fr);gap:8px;align-items:center}
+.onlineBots .botRow label{grid-column:1/-1}
+}
+
+#localNames [data-count][aria-pressed=true]{background:#ffdb8a;color:#112620}
+#localNames [role=alert]:empty{display:none}
+#localNames .traitGuide{margin:6px 0}

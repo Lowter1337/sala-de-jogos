@@ -135,3 +135,32 @@ test('Níveis · fácil ataca, normal usa Preparo, difícil poupa contra alvo co
     return intentions(s)[0].choice;
   }),['hit','burst','hit']);
 });
+
+test('Local · dois sorteios são salvos e a personalidade aparece no resultado',()=>{
+  let t=createTable(['Eu','Bot'],[false,true],[null,'random'],[null,'random']);
+  t=play(t,'pick',{pawn:0,home:1,starter:4});
+  t=play(t,'start');
+  const q=t.room.players[1];
+  assert.ok(q.rolledStyle&&q.rolledLevel);
+  const saved=JSON.parse(JSON.stringify(t));
+  assert.equal(tableView(saved).players[1].difficulty,q.rolledLevel);
+  assert.equal(tableView(saved).players[1].personality,'random');
+  saved.room.phase='finished';
+  assert.equal(tableView(saved).players[1].personality,q.rolledStyle);
+});
+test('Objetivos e desvios · o estilo muda a decisão sob as mesmas regras',()=>{
+  const s=tableView(start(2,'mata')),bot=s.players.find(q=>q.id===s.me);
+  const p=s.seats.find(q=>q.id===s.me),other=s.seats.find(q=>q.id!==s.me);
+  Object.assign(p,{pos:3,pc:3,mv:2,hand:[],previous:null,duels:[],hp:3,pe:0,team:[{id:7,hp:4}]});
+  Object.assign(other,{pos:6,item:2});
+  Object.assign(s,{goals:[5],visited:[],piles:{4:1},paths:[{to:4,cost:1},{to:5,cost:1},{to:6,cost:1}],
+    travel:{4:{cost:1,route:[4]},5:{cost:3,route:[5]},6:{cost:4,route:[6]}}});
+  const route=style=>{bot.personality=style;return intentions(s).find(a=>a.action==='walk')?.to};
+  assert.equal(route('hunter'),6);
+  assert.equal(route('explorer'),4);
+  assert.equal(route('adventurer'),5);
+  bot.personality='collector';s.fight={step:'hunt',hunt:2};
+  assert.equal(intentions(s)[0].choice,2);
+  bot.personality='strategist';s.fight=null;p.hand=['IN-05','IN-07'];bot.difficulty='easy';
+  assert.equal(intentions(s)[0].other,'IN-07');
+});
