@@ -123,7 +123,7 @@ export function intentions(s){
     if(!p.shop&&p.pc>budget)add('shop');
     for(const card of p.shop??[])if(card.startsWith('R-'))add('trade',{card});
   }
-  if(icon==='descanso'&&p.pc&&!reservePC&&(p.hp<3||p.team[0].hp<=2))add('rest');
+  if(icon==='descanso'&&p.pc&&!reservePC&&(p.hp<(s.rules?.hearts??3)||p.team[0].hp<=2))add('rest');
   // One short diversion at most, while no objective is within reach.
   if(!carrying&&!close&&p.previous==null&&p.mv>1&&(explorer||collector||strategist)){
     const options=s.paths.filter(r=>!r.locked&&r.cost<p.mv).map(r=>houses.find(h=>h.id===r.to));
@@ -141,7 +141,7 @@ export function intentions(s){
       targets.push(q.pos);
       if(hunter&&p.team[0].hp>=2&&p.pc>=2)priority.set(q.pos,4);
       if(hard&&p.team[0].hp>=3&&p.pc>=2){
-        const bonus=q.delivered.length>=2?4:strength(p.team[0])>=strength(q.team[0])?1:0;
+        const bonus=q.delivered.length>=(s.rules?.goal??3)-1?4:strength(p.team[0])>=strength(q.team[0])?1:0;
         priority.set(q.pos,Math.max(bonus,priority.get(q.pos)??0));
       }
     }

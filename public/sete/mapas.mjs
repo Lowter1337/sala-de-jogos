@@ -114,3 +114,16 @@ export const mapFor=id=>maps.find(m=>m.id===id)??maps[0];
 export const docks={66:73,73:66,68:75,75:68};
 export const portNames={66:'Junco',73:'Garça',68:'Vitória-régia',75:'Boto'};
 export const lowWater=(turn,count)=>Math.floor((turn-1)/count)%2===1;
+
+export const matchOptions={
+  goal:[1,2,3,4,5,6,7],hearts:[1,2,3,4,5],steps:['map',0,1,2,3],
+  interval:['map',0,1,2,3,4,5],myths:['deck',0,5,15,30,50,100]
+};
+export const matchDefaults={goal:3,hearts:3,steps:'map',interval:'map',myths:'deck'};
+export function matchRules(mapId,options={}){
+  const r={...matchDefaults,...options};
+  if(r.steps==='map')r.steps=Number(mapId==='mata');
+  if(r.interval==='map')r.interval=mapId==='sertao'?1:3;
+  return r;
+}
+export const upcomingEvent=(round,interval)=>interval?round+interval-round%interval:null;

@@ -18,7 +18,7 @@ import {battle as battleRound,status,conditions,owns,once,restored,removed,sourc
 import {cards,encounters,marketStock,isAltar,isEncounter,replenish} from './feira.mjs';
 import {offers,takeDiscard,price as marketPrice,spendGold} from './ofertas-sete.mjs';
 const terrain=h=>h.terrain==='sem-ambiente'?h.icon:h.terrain;
-import {maps,mapFor,docks,portNames,lowWater,sertaoClock,duneRoads} from './mapas.mjs';
+import {matchOptions,matchDefaults,matchRules,maps,mapFor,docks,portNames,lowWater,sertaoClock,duneRoads} from './mapas.mjs';
 function createGame(board,low=false,phase=0){
   const {items,pacts}=seteData;
   const {houses}=board,lake=board.id==='lua',sertao=board.id==='sertao';
@@ -401,6 +401,9 @@ function createGame(board,low=false,phase=0){
     const state={mapId:board.id,variety:!g||!!g.variety,game:room.game,phase:room.phase,code:room.code,publicRoom:room.publicRoom,me:id,host:room.players[0].id,
       players:room.players.map(({id,name,score})=>({id,name,score,...room.setePicks?.[id]}))};
     state.events=g?!!g.events:room.worldEvents!==false;
+    if(!g)state.settings={...matchDefaults,...room.seteSettings,...(!state.events?{interval:0}:{})};
+    state.rules={...(g?.rules??matchRules(board.id,state.settings))};
+    if(!state.events)state.rules.interval=0;
     state.quests=!!room.quests;
     if(!g&&room.quests){
       state.choices=room.questDraw?.[id]||[];
@@ -511,6 +514,7 @@ function createGame(board,low=false,phase=0){
     const host=player===room.players[0],id=player.id;
     const picks=room.setePicks??={};
     let g=room.seven;
+    const rules=g?.rules??matchRules(board.id,room.seteSettings);
     if(d.action==='reset'){
       ok(host&&room.phase==='finished','A partida ainda está em curso.');
       delete room.seven;delete room.questChoice;delete room.questDraw;
@@ -529,9 +533,21 @@ function createGame(board,low=false,phase=0){
         ok(room.quests&&room.questDraw?.[id]?.some(q=>q.key===d.key),'Escolha uma das suas três missões.');
         (room.questChoice??={})[id]=d.key;return;
       }
+      if(d.action==='setting'){
+        ok(host,'Só o anfitrião pode configurar a partida.');
+        if(d.key==='defaults'){
+          delete room.seteSettings;room.worldEvents=true;return;
+        }
+        ok(typeof d.key==='string'&&Object.hasOwn(matchOptions,d.key)&&matchOptions[d.key].includes(d.value),'Configuração inválida.');
+        (room.seteSettings??={})[d.key]=d.value;
+        if(d.key==='interval')room.worldEvents=d.value!==0;
+        return;
+      }
       if(d.action==='events'){
         ok(host&&typeof d.enabled==='boolean','Só o anfitrião pode alterar os eventos.');
-        room.worldEvents=d.enabled;return;
+        room.worldEvents=d.enabled;
+        if(d.enabled&&room.seteSettings?.interval===0)delete room.seteSettings.interval;
+        return;
       }
       if(d.action==='map'){
         ok(host&&maps.some(m=>m.id===d.mapId),'Somente o anfitrião pode escolher um mapa disponível.');
@@ -546,12 +562,19 @@ function createGame(board,low=false,phase=0){
       ok(d.action==='start'&&host&&room.players.length>=2&&room.players.length<=4&&room.players.every(q=>picks[q.id]),'Aguarde de 2 a 4 viajantes prontos.');
       ok(!room.quests||room.players.every(q=>room.questChoice?.[q.id]),'Aguarde as escolhas das missões secretas.');
       const stock=marketStock(shuffle);
-      g=room.seven={events:room.worldEvents!==false,mapId:board.id,seats:room.players.map(q=>({id:q.id,name:q.name,pawn:picks[q.id].pawn,home:picks[q.id].home,pos:picks[q.id].home,
-        team:[creature(picks[q.id].starter)],gold:0,hp:3,pe:0,credit:0,deck:shuffle(Object.keys(cards).filter(k=>k.startsWith('IN'))),
+      g=room.seven={rules,events:room.worldEvents!==false,mapId:board.id,seats:room.players.map(q=>({id:q.id,name:q.name,pawn:picks[q.id].pawn,home:picks[q.id].home,pos:picks[q.id].home,
+        team:[creature(picks[q.id].starter)],gold:0,hp:rules.hearts,pe:0,credit:0,deck:shuffle(Object.keys(cards).filter(k=>k.startsWith('IN'))),
         discard:[],hand:[],played:[],delivered:[],item:null,pc:0,mv:0,prep:0,trail:0,tax:0,steps:0,waterBonus:0,potions:[],relics:[],lock:0})),
         goals:{},loot:{},pactAt:{},drops:{},turn:0,serial:0,log:[],stock,variety:true,offer:[],evolutions:0,encounters:0,
         wild:[1,2,3].map(n=>shuffle(wildIds.filter(i=>tier(i)===n))),spent:[[],[],[]],
         relicEdition:15,potionEdition:15,pot:[],rel:[],potUsed:Object.keys(cards).filter(k=>k.startsWith('P-')),relUsed:Object.keys(cards).filter(k=>k.startsWith('R-'))};
+      if(rules.myths!=='deck'){
+        // A separate pile keeps captured cards out of circulation and leaves
+        // the regular tiers and the scouting potion in their original order.
+        g.wild.push(g.wild[0].filter(id=>mythical.includes(id)));
+        g.wild[0]=g.wild[0].filter(id=>!mythical.includes(id));
+        g.spent.push([]);
+      }
       const sites=shuffle([...returns]);
       for(let i=0;i<7;i++)g.goals[sites.pop()]=i;
       for(let slot=0;slot<5;slot++)replenish(g,slot);
@@ -768,7 +791,7 @@ function createGame(board,low=false,phase=0){
       delete q.safeFrom;
       if(forest&&q.restoring&&!q.hp)q.rebirth=true;
       q.markedPotion=q.nextPotion;delete q.nextPotion;
-      if(q.restoring){q.restoring=false;if(!q.hp)q.hp=3;for(const u of q.team){u.hp=maxHP(q,u);delete u.b}}
+      if(q.restoring){q.restoring=false;if(!q.hp)q.hp=rules.hearts;for(const u of q.team){u.hp=maxHP(q,u);delete u.b}}
       Object.assign(q,{effects:{},spentGold:0,bought:0,attempts:0,jarOpened:false,wildWins:0,healed:0,recovered:[],skills:{},recent:[],evolved:false,gallery:0,shortcut:null,moon:false,pc:has(q,'RJ-06')?4:0,mv:has(q,'RJ-01')?3:0,prep:0,waterBonus:2,used:false,steps:0,wet:0,
         tax:0,trail:0,changed:false,won:false,free:false,grab:false,unlocked:false,capture:0,forest:0,river:0,paid:false,bottom:false,
         chased:false,tapped:[],visited:[],duels:[],shop:null,def:0,peek:false});
@@ -796,7 +819,7 @@ function createGame(board,low=false,phase=0){
       if(has(q,'RJ-04'))q.pe+=2;
       if(q.item===1)q.expiry--;
       if(q.saved){q.hand.push(q.saved);delete q.saved}
-      if(forest)q.mv++;
+      q.mv+=rules.steps;
       if(q.banked){
         q.pc+=q.banked.pc;q.mv+=q.banked.mv;
         log(g,q.name+' · bônus de defesa recebido: +'+q.banked.pc+' Compra e +'+q.banked.mv+' movimento.');
@@ -805,7 +828,7 @@ function createGame(board,low=false,phase=0){
       q.mv+=(q.nextMove||0)+Number(leader(q).id===40&&terrain(at[q.pos])==='mata-fechada');q.nextMove=0;
       const opening=5+Number(q.weather==='via')+(q.nest||0)+2*has(q,'RJ-09')-2*has(q,'RJ-01')-Number(!!q.minus)+2*Number(leader(q).id===46);
       draw(q,opening+Number(owns(q,28)&&opening<=3),{opening:true});q.minus=false;q.nest=0;
-      log(g,'Turno '+g.turn+' · '+q.name+(board.id==='mata'?' · +1 passo da Mata':''));
+      log(g,'Turno '+g.turn+' · '+q.name+(rules.steps?' · +'+rules.steps+(rules.steps===1?' passo':' passos')+' por turno':''));
     }
     function returnItem(q){
       const free=returns.filter(v=>g.goals[v]==null&&!g.lost?.some(x=>x.sites.includes(v)));
@@ -967,9 +990,15 @@ function createGame(board,low=false,phase=0){
         if(effects[key]){f.offers[key]=effects[key];delete effects[key]}
       }
     }
+    function wildPile(id){
+      return rules.myths!=='deck'&&mythical.includes(id)?3:tier(id)-1;
+    }
     function wildDraw(f,choice){
       f.blessing??=Math.max(0,2-(current.wildEncounters??0));
-      if(!f.blessing&&!f.scouted&&current.weather==='mito'&&!current.skills.ancestral){
+      if(!f.blessing&&choice==null&&rules.myths!=='deck'&&rules.myths>0){
+        f.mythDraw=!!(g.wild[3].length||g.spent[3].length)&&rnd(100)<rules.myths;
+      }
+      if(rules.myths==='deck'&&!f.blessing&&!f.scouted&&current.weather==='mito'&&!current.skills.ancestral){
         current.skills.ancestral=true;
         const base=g.wild[0];
         if(!base.length)base.push(...shuffle(g.spent[0].splice(0)));
@@ -978,10 +1007,10 @@ function createGame(board,low=false,phase=0){
       }
       f.blood=current.weather==='sangue'&&!f.blessing;
       const max=f.blessing?1:g.evolutions>=4?3:g.evolutions?2:1;
-      let t=choice??(max===1?1:roll(4));
+      let t=f.mythDraw?1:choice??(max===1?1:roll(4));
       while(t===3&&max===2)t=roll(4);
       if(t===4){f.step='tier';return;}
-      const order=[t-1,...Array.from({length:max},(_,i)=>i)];
+      const order=[f.mythDraw?3:t-1,...Array.from({length:max},(_,i)=>i)];
       for(const k of order){
         const pile=g.wild[k];
         if(!pile.length)pile.push(...shuffle(g.spent[k].splice(0)));
@@ -996,7 +1025,7 @@ function createGame(board,low=false,phase=0){
         f.wild=creature(pile.splice(slot,1)[0]);discover(current,f.wild.id,'met');
         current.wildEncounters=(current.wildEncounters??0)+1;
         bindOffers(f);f.step='fight';
-        log(g,'Encontro · '+C[f.wild.id].name+' · forma '+(k+1));return;
+        log(g,'Encontro · '+C[f.wild.id].name+' · '+(k===3?'mítica':'forma '+(k+1)));return;
       }
       delete g.fight;log(g,'Não há selvagens disponíveis.');
     }
@@ -1010,7 +1039,7 @@ function createGame(board,low=false,phase=0){
           if(bonus){current.pe+=bonus;coins(current,2*(e.capybara||0));log(g,'Rastreamento · +'+bonus+' evolução')}
           delete e.capybara;e.tracks=e.tracks?.filter(k=>k!==f.wild.id);
         }
-        if(!f.invited&&!f.caught)g.spent[tier(f.wild.id)-1].push(f.wild.id);
+        if(!f.invited&&!f.caught)g.spent[wildPile(f.wild.id)].push(f.wild.id);
         if(++g.encounters%10===0)g.wild.forEach((a,i)=>{a.push(...g.spent[i].splice(0));shuffle(a);});
       }
       for(const q of g.seats.filter(q=>[f.a,f.b].includes(q.id)))for(const u of q.team){
@@ -1255,7 +1284,7 @@ function createGame(board,low=false,phase=0){
           if(f.caught){
             if(once(p,44)&&p.team.length<3)p.pe++;
             if(p.team.length===3){
-              const old=p.team.splice(release,1)[0];if(C[old.id].reward)g.spent[tier(old.id)-1].push(old.id);
+              const old=p.team.splice(release,1)[0];if(C[old.id].reward)g.spent[wildPile(old.id)].push(old.id);
             }
             p.team.push(creature(f.wild.id));discover(p,f.wild.id,'captured');
             if(!leader(p).hp)promote(p,p.team.length-1);
@@ -1527,7 +1556,7 @@ function createGame(board,low=false,phase=0){
         ready();ok(icon==='descanso','Procure um descanso.');spend(1);
         if(p.team.some(u=>u.hp&&u.hp<=2)&&once(p,22))p.pe++;
         if(p.team.some(u=>status(u).length))removed(p,true);
-        p.hp=Math.min(3,p.hp+1);p.team.forEach(u=>{u.hp=maxHP(p,u);delete u.b});log(g,p.name+' descansou.');finish();break;
+        p.hp=Math.min(rules.hearts,p.hp+1);p.team.forEach(u=>{u.hp=maxHP(p,u);delete u.b});log(g,p.name+' descansou.');finish();break;
       case 'take':
         ok(g.goals[p.pos]!=null&&p.item==null,'Este objetivo não está disponível.');spend(3);
         setItem(p,g.goals[p.pos]);if(owns(p,55))p.effects.guide=true;delete g.goals[p.pos];p.expiry=9;
@@ -1536,8 +1565,8 @@ function createGame(board,low=false,phase=0){
         ok(icon==='santuario'&&p.item!=null,'Entregue em um santuário.');spend(1);
         const [name,value]=items[p.item];p.delivered.push(p.item);setItem(p,null);delete p.effects.guide;if(once(p,57))coins(p,2);player.score+=Number(value);
         log(g,p.name+' entregou '+name+' · +'+value+' pontos.');
-        if(p.delivered.length>=3||g.seats.flatMap(q=>q.delivered).length===7){
-          room.phase='finished';g.winners=p.delivered.length>=3?[id]:room.players.filter(q=>q.score===Math.max(...room.players.map(t=>t.score))).map(q=>q.id);
+        if(p.delivered.length>=rules.goal||g.seats.flatMap(q=>q.delivered).length===7){
+          room.phase='finished';g.winners=p.delivered.length>=rules.goal?[id]:room.players.filter(q=>q.score===Math.max(...room.players.map(t=>t.score))).map(q=>q.id);
         }
         break;
       }

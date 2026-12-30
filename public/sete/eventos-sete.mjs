@@ -51,8 +51,9 @@ const sertao=[
 ];
 export const deckFor=map=>[...common,...(map==='sertao'?sertao:map==='lua'?lake:forest)];
 export function nextEvent(g,round,shuffle){
-  if(!g.events||(g.mapId==='sertao'?round<2:round%3))return null;
-  const pool=deckFor(g.mapId);
+  const interval=g.rules?.interval??(g.mapId==='sertao'?1:3);
+  if(!g.events||!interval||round<2||round%interval)return null;
+  const pool=deckFor(g.mapId).filter(([id])=>id!=='mito'||(g.rules?.myths??'deck')==='deck');
   if(!g.eventDeck?.length){
     g.eventDeck=shuffle(pool.map(([id])=>id));
     if(g.eventDeck.at(-1)===g.history?.[0]?.id)g.eventDeck.reverse();
