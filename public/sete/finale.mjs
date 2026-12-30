@@ -3,7 +3,7 @@ export function ending(s){
   const players=new Map(s.players.map(p=>[p.id,p]))
  const people=s.seats.map(q=>({...q,name:q.name??players.get(q.id).name,player:players.get(q.id),
     ...(s.finale?.feats?.find(t=>t.id===q.id)||{}),winner:s.winners.includes(q.id)}))
-  const goal=people.some(p=>p.winner&&p.delivered.length>=s.rules.goal)
+  const goal=!s.prestige&&people.some(p=>p.winner&&p.delivered.length>=s.rules.goal)
   const rank=p=>goal?p.delivered.length:p.player.score
   people.sort((a,b)=>Number(b.winner)-Number(a.winner)||rank(b)-rank(a))
   const winners=people.filter(p=>p.winner)
@@ -24,7 +24,7 @@ export function playFinal(s,{image,esc,items,C,pawnArt,map,fx,earnedXP,cue,music
  const {people,winners,goal,moments,deliveries}=ending(s)
  const title=winners.map(q=>esc(q.name)).join(' e ')
  const tie=winners.length>1
- const reason=goal?'Meta de '+s.rules.goal+(s.rules.goal===1?' Encanto':' Encantos')+' alcançada.':
+ const reason=s.rules.roundLimit?s.rules.roundLimit+' rodadas completas · '+(tie?'Vitória compartilhada com ':'Maior Prestígio com ')+winners[0].player.score+' PP.':s.prestige?'Ritual de Ascensão realizado com '+winners[0].player.score+' PP.':goal?'Meta de '+s.rules.goal+(s.rules.goal===1?' Encanto':' Encantos')+' alcançada.':
    'Os sete Encantos chegaram aos santuários. '+(tie?'Empate com ':'Maior pontuação da mesa, ')+winners[0].player.score+' pontos.'
  const [art,verse]=({
    mata:['missao-01','A mata guarda cada passo'],
@@ -47,7 +47,7 @@ export function playFinal(s,{image,esc,items,C,pawnArt,map,fx,earnedXP,cue,music
   return '<div class="endResult"><small>'+esc(map)+' &nbsp; ◆ &nbsp; Rodada '+round(s.turn)+'</small><h2>'+(tie?'Empate entre ':'Vitória de ')+title+'</h2><p>'+reason+'</p><div class="endRows">'+people.map(p=>
     '<article class="'+(p.winner?'laurel':'')+'">'+image(pawnArt(p.player))+'<div><strong>'+(p.winner?'✦ ':'')+esc(p.name)+(p.player.bot?' · Bot':'')+'</strong>'+
     (p.captures!=null?'<div class="endStats">Capturas '+p.captures+' · Evoluções '+p.evolutions+' · Vitórias selvagens '+p.wins+' · Nocautes em duelo '+p.duels+' · Missões '+p.missions+'</div>':'')+
-    earnedXP(p.journeyXP,p.storyCoins)+'</div><div class="endCount"><b>'+(goal?p.delivered.length+'/'+s.rules.goal+' ◆':p.player.score+' pts')+'</b><span>'+(goal?p.player.score+' pts':p.delivered.length+' ◆')+'</span></div></article>').join('')+'</div>'+
+    earnedXP(p.journeyXP,p.storyCoins)+'</div><div class="endCount"><b>'+(goal?p.delivered.length+'/'+s.rules.goal+' ◆':p.player.score+(s.prestige?' PP':' pts'))+'</b><span>'+(goal?p.player.score+' pts':p.delivered.length+' ◆')+'</span></div></article>').join('')+'</div>'+
     (deliveries.length?'<details class="endTrail"><summary>Ordem das entregas</summary>'+deliveries.map(d=>'<p>Turno '+d.turn+' · '+name(d.id)+' · '+esc(items[d.item][0])+' (+'+items[d.item][1]+')</p>').join('')+'</details>':'')+
     '<div class="endActions"><button data-rewatch>↻ Rever final</button><button data-exit>Voltar à mesa</button></div></div>'
  }
@@ -55,7 +55,7 @@ export function playFinal(s,{image,esc,items,C,pawnArt,map,fx,earnedXP,cue,music
   const winner=m.type==='winner',feat=m.type==='feat'
   const art=winner?winners.map(q=>image(pawnArt(q.player))).join(''):image(feat?'c'+m.form:'item'+m.item)
   const heading=winner?title:esc(feat?C[m.form].name:items[m.item][0])
-  const label=winner?(tie?'Vitória compartilhada':'Vitória'):feat?(m.boss?'Guardião derrotado':m.foe?'Duelo na trilha':'Novo vínculo'):m.type==='first'?'Primeira entrega':'Entrega decisiva'
+  const label=winner&&s.prestige?'Mestre das Histórias':winner?(tie?'Vitória compartilhada':'Vitória'):feat?(m.boss?'Guardião derrotado':m.foe?'Duelo na trilha':'Novo vínculo'):m.type==='first'?'Primeira entrega':s.prestige?'Última entrega':'Entrega decisiva'
   const line=winner?reason:feat?name(m.id)+(m.boss?' venceu o guardião.':m.foe?' derrubou a criatura de '+name(m.foe)+'.':' conquistou uma nova companhia.'):
     name(m.id)+' levou o Encanto ao santuário e somou '+items[m.item][1]+' pontos.'
   return '<div class="endScene '+(winner?'crowning':'')+'"><div class="endMedal">'+art+'</div><div class="endVerse">'+(winner?verse:'Rodada '+round(m.turn)+' &nbsp; / &nbsp; Turno '+m.turn)+'</div><small>✦ &nbsp; '+label+' &nbsp; ✦</small><h2>'+heading+'</h2><p>'+line+'</p></div>'

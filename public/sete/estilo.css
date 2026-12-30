@@ -1369,3 +1369,27 @@ dialog.seteEnd.sertao{--glow:#ffba6e;--light:#ffe495}
  .endRows img{height:60px}.endRows strong,.endCount b{font-size:17px}.endStats,.endCount span{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.seteEnd *,.seteEnd *::after{animation:none!important}}
+
+.ppModes,.ppGoal,.ppGoal>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ppModes,.ppGoal{margin-top:14px}
+.ppModes button{flex:1;min-width:130px}
+.matchRules .selectedMode:disabled{opacity:1;background:linear-gradient(125deg,#ffe19a,#dda452);color:#14272a;border-color:#ffe7aa}
+.ppGoal{background:#041e20;padding:14px;border-radius:12px}
+.ppGoal label{flex:1;min-width:135px;color:#def8ee;font-size:14px}
+.ppGoal input{width:100%;min-height:44px;margin-top:6px;background:#092e31;font-size:17px;color:#ffdf90}
+.ppGoal button{padding:8px}
+.ppLine{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #72a69c47;padding:9px 0;color:#dcf8f0;font:14px/1.4 system-ui}
+.ppLine b{color:#ffdb87;text-align:right;flex-shrink:0;max-width:44%;overflow-wrap:anywhere}
+#modal:has(.ppSheet){width:min(620px,96vw);background:linear-gradient(145deg,#133b37,#071c22);text-align:left}
+.ppSheet h2,.ppSheet h3{font-family:Georgia;color:#ffe3ab}
+.ppSheet summary{cursor:pointer;color:#f7d795;padding:12px 0}
+.ppSheet>button[data-prestige]{display:grid;grid-template-columns:42px 1fr auto;width:100%;align-items:center;text-align:left;margin:6px 0;padding:8px 14px;gap:12px}
+.ppSheet>button[data-prestige] img{width:42px;height:48px;object-fit:contain}
+.ppSheet>button[data-prestige] span{min-width:0;overflow-wrap:anywhere}
+.ppSheet>button[data-prestige] strong,#table .ppMeter,.tabs button.ppTab{color:#ffdc89}
+.ppSheet progress,#table .ppMeter progress{accent-color:#eeb851;width:100%;display:block;margin-top:4px;height:9px}
+#table .ppMeter{display:block;font-size:13px;white-space:normal;min-width:46px}
+#table .player.ascending{border-color:#ffda78;box-shadow:inset 0 0 22px #ffaa3c40}
+#table.ascension .surface{box-shadow:0 0 20px #ffc75980;border-color:#ffd878}
+#table.ascension .ppTab{background:#ffda78;color:#153031}
+@media(max-width:500px){#modal:has(.ppSheet){padding:18px}.ppSheet>button[data-prestige]{gap:6px;padding:8px}.ppSheet h2{font-size:26px}}

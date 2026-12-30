@@ -99,6 +99,7 @@ export function story(g,q,e,event='',x={}){
  const tick=n=>++m.n>=n
  function complete(extra=false){
   if(m.done||m.last===g.serial)return
+  if(g.prestige)s.chapters=(s.chapters||0)+1
   const chapter=book.capitulos[m.count++]
   m.n=0;m.sites=[];m.last=g.serial;m.since=roundOf(g)
   note(chapter.titulo+' · '+chapter.recompensa)

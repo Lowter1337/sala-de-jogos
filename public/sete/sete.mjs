@@ -1,3 +1,4 @@
+import {initPrestige,publicPrestige,points,duelTitle,settle,returnEncantos} from './prestigio.mjs';
 import {dealStories,story,setupStory,travelStory,equipped} from './promessas.mjs';
 import {finishRecords} from './progresso.mjs';
 import {nextEvent,openingEvent} from './eventos-sete.mjs';
@@ -415,6 +416,7 @@ function createGame(board,low=false,phase=0){
       for(const q of state.players)q.questReady=!!room.questChoice?.[q.id];
     }
     if(!g) return state;
+    if(g.prestige)state.prestige=publicPrestige(g);
     if(g.events){state.world=g.world;state.history=g.history||[];state.round=roundOf(g)}
     if(lake)state.lake={low,round:Math.ceil(g.turn/g.seats.length),searched:g.searched??[],used:g.seats.find(q=>q.id===id).lakeTurn===g.turn};
     if(lake){
@@ -489,6 +491,15 @@ function createGame(board,low=false,phase=0){
     const tag=active?.resolving||d.card||d.key||d.action;
     const previous=old?.exchange;
     apply(room,player,d,context);
+    if(room.seven?.prestige){
+      const g=room.seven;
+      settle(room,log);
+      if(playing&&room.phase==='finished'&&g.rules.roundLimit){
+        const best=Math.max(...room.players.map(p=>p.score));
+        g.winners=room.players.filter(p=>p.score===best).map(p=>p.id);
+        log(g,'Fim das '+g.rules.roundLimit+' rodadas. Maior Prestígio da mesa, '+best+' PP.');
+      }
+    }
     if(playing&&room.phase==='finished')finishRecords(room.seven,context.record);
     const completed=room.seven?.exchange;
     if(completed&&completed!==previous){
@@ -534,6 +545,11 @@ function createGame(board,low=false,phase=0){
       }
     }
     function discover(q,form,kind){
+      if(g.prestige){
+        if(kind==='won')points(g,q,form===NAIA?'boss':mythical.includes(form)?'myth':'wild'+tier(form))
+        if(kind==='captured')points(g,q,mythical.includes(form)?'rare':'capture')
+        if(kind==='evolved')points(g,q,tier(form)===3?'third':'second')
+      }
       if(form!==NAIA)stepQuest(q,kind);
       if(kind==='won'&&form===NAIA||kind==='captured'&&!g.highlight?.boss)
         g.highlight={id:q.id,form,turn:g.turn,boss:form===NAIA};
@@ -570,7 +586,7 @@ function createGame(board,low=false,phase=0){
         if(d.key==='defaults'){
           delete room.seteSettings;room.worldEvents=true;return;
         }
-        ok(typeof d.key==='string'&&Object.hasOwn(matchOptions,d.key)&&matchOptions[d.key].includes(d.value),'Configuração inválida.');
+        ok(d.key==='pp'?Number.isSafeInteger(d.value)&&d.value>0&&d.value<=99999:typeof d.key==='string'&&Object.hasOwn(matchOptions,d.key)&&matchOptions[d.key].includes(d.value),'Configuração inválida.');
         (room.seteSettings??={})[d.key]=d.value;
         if(d.key==='interval')room.worldEvents=d.value!==0;
         return;
@@ -610,6 +626,7 @@ function createGame(board,low=false,phase=0){
         g.wild[0]=g.wild[0].filter(id=>!mythical.includes(id));
         g.spent.push([]);
       }
+      initPrestige(g);
       const sites=shuffle([...returns]);
       for(let i=0;i<7;i++)g.goals[sites.pop()]=i;
       for(let slot=0;slot<5;slot++)replenish(g,slot);
@@ -653,7 +670,7 @@ function createGame(board,low=false,phase=0){
       },event,data)
     }
     function after(){
-      if(p.story&&p===g.seats[g.index]&&!['end','rest'].includes(d.action))emit(p,'after',{action:d.action,choice:d.choice,slot:d.slot,card:d.card,
+      if(p.story&&p===g.seats[g.index]&&!['ascend','end','rest'].includes(d.action))emit(p,'after',{action:d.action,choice:d.choice,slot:d.slot,card:d.card,
         pc:p.pc>before.pc,mv:p.mv>before.mv,discard:p.discard.length>before.discard&&d.action!=='buy',
         recovered:(p.recovered?.length||0)>before.recovered,jar:d.action==='open'&&at[d.to].icon===jar?d.to:null,
         interact:['open','shop','evolve','deliver','take','lake','dig','refill','city'].includes(d.action),
@@ -822,6 +839,7 @@ function createGame(board,low=false,phase=0){
     }
     function begin(){
       const q=g.seats[g.index];g.turn++;
+      if((g.turn-1)%g.seats.length===0)returnEncantos(g,returns,rnd,log);
       if(g.events&&(g.turn-1)%g.seats.length===0){
         g.world=nextEvent(g,roundOf(g),shuffle);
         for(const traveler of g.seats)traveler.weather=g.world?.id;
@@ -961,6 +979,10 @@ function createGame(board,low=false,phase=0){
     }
     function nextTurn(){
       delete current.rebirth;
+      if(rules.roundLimit&&g.turn>=rules.roundLimit*g.seats.length){
+        room.phase='finished';
+        return;
+      }
       g.index=(g.index+1)%g.seats.length;begin();
     }
     function lose(q){
@@ -969,6 +991,10 @@ function createGame(board,low=false,phase=0){
       log(g,q.name+' perdeu um coração.');
       if(q.hp && alive(q))promote(q,q.team.findIndex(u=>u.hp));
       else q.restoring=true;
+    }
+    function wildPenalty(q){
+      points(g,q,'wildDeath');
+      if(q.item!=null)points(g,q,'loaded');
     }
     function recover(q){
       if(!q.restoring)return;
@@ -1161,6 +1187,7 @@ function createGame(board,low=false,phase=0){
       return result;
     }
     function resultFight(f){
+      if(f.b)duelTitle(g,seat(f.loser===f.a?f.b:f.a),seat(f.loser));
       if(forest&&f.b){
         const lost=seat(f.loser),winner=seat(f.loser===f.a?f.b:f.a);
         (lost.safeFrom??=[]).push(winner.id);
@@ -1213,7 +1240,7 @@ function createGame(board,low=false,phase=0){
             discover(q,NAIA,'assisted');coins(q,2);q.pe++;return q.id;
           });
           log(g,a.name+' venceu Naiá e recebeu a Lágrima de Naiá.');
-          if(!leader(a).hp)lose(a);
+          if(!leader(a).hp){lose(a);if(!a.hp)wildPenalty(a)}
           endFight(f);return;
         }
       }
@@ -1229,19 +1256,33 @@ function createGame(board,low=false,phase=0){
       }
       if(other&&fallen.length===1&&!leader(fallen[0]).hp){
         const victor=fallen[0]===a?other:a;
+        points(g,victor,'duel',null,fallen[0]);
         victor.duelWins=(victor.duelWins||0)+1;
         if(!g.highlight?.boss)g.highlight={id:victor.id,foe:fallen[0].id,form:leader(victor).id,turn:g.turn};
         stepQuest(victor,'duel');emit(victor,'win',{enemy:fallen[0],f});
         if(forest&&!has(victor,'RJ-06')){coins(victor,1);log(g,victor.name+' · criatura derrotada, +1 ouro.')}
       }
-      for(const q of fallen)if(!q.hp)q.restoring=true;else lose(q);
+      for(const q of fallen){
+        if(!q.hp)q.restoring=true;else lose(q);
+        if(!q.hp&&g.prestige){
+          const foe=q===a?other:a;
+          points(g,q,other?'death':'wildDeath');
+          if(q.item!=null)points(g,q,'loaded');
+          if(other&&fallen.length===1){
+            points(g,foe,'kill',null,q);
+            const scores=g.prestige.players;
+            const top=scores.filter(v=>v.total>0&&v.total===Math.max(...scores.map(u=>u.total)));
+            if(top.length===1&&top[0].id===q.id)points(g,foe,'leader',null,q)
+          }
+        }
+      }
       if(fallen.length>1||fallen.length&&f.wild&&!f.wild.hp){endFight(f);return}
       const lost=fallen[0],win=lost===a?other:a;
       if(win===a&&!a.won){a.won=true;a.mv+=2;a.credit=Math.min(5,a.credit+3);log(g,'Primeira vitória · +2 passos e +3 créditos.')}
       if(!lost){
         emit(a,'win',{f});if(f.trial){endFight(f);return}
         if(f.city){
-          a.oxWin=true;g.highlight={id:a.id,form:OX,turn:g.turn,boss:true};
+          points(g,a,'boss');a.oxWin=true;g.highlight={id:a.id,form:OX,turn:g.turn,boss:true};
           a.bell=true;g.cityWon=a.name;
           log(g,a.name+' venceu o Boi do Areal e ganhou o Sino do Areal. Escavações gratuitas!');
           endFight(f);return;
@@ -1342,7 +1383,7 @@ function createGame(board,low=false,phase=0){
       }else if(f.step==='steal'){
         const other=seat(f.b);
         if(choice==='yes'){
-          spend(1);setItem(p,other.item);p.expiry=other.expiry;setItem(other,null);log(g,p.name+' tomou '+items[p.item][0]+'!');
+          spend(1);points(g,p,'steal',null,other);setItem(p,other.item);p.expiry=other.expiry;setItem(other,null);log(g,p.name+' tomou '+items[p.item][0]+'!');
         }
         endFight(f);
       }else if(f.step==='hunt'){
@@ -1390,7 +1431,7 @@ function createGame(board,low=false,phase=0){
           }
           log(g,'Captura · D12 '+n+(rare?'':' + '+bonus)+' · '+(f.caught?'sucesso!':'escapou.'));
           if(!f.caught&&has(p,'RJ-08')){
-            leader(p).hp=Math.max(0,leader(p).hp-2);if(!leader(p).hp)lose(p);
+            leader(p).hp=Math.max(0,leader(p).hp-2);if(!leader(p).hp){lose(p);if(!p.hp)wildPenalty(p)}
             else if(p.potions.includes('P-05')){f.step='breath';return}
           }
         }
@@ -1672,12 +1713,25 @@ function createGame(board,low=false,phase=0){
         ok(g.goals[p.pos]!=null&&p.item==null,'Este objetivo não está disponível.');spend(3);
         setItem(p,g.goals[p.pos]);if(owns(p,55))p.effects.guide=true;delete g.goals[p.pos];p.expiry=9;
         log(g,p.name+' encontrou '+items[p.item][0]+'!');break;
+      case 'ascend':{
+        ok(!rules.roundLimit,'Partidas por rodadas terminam após o último turno.');
+        ok(g.prestige&&icon==='santuario'&&p.hp>0&&!p.restoring,'Realize o ritual em um santuário.');
+        ok(player.score>=rules.pp,'Você ainda não alcançou a meta de Prestígio.');
+        spend(5);
+        g.winners=[id];room.phase='finished';
+        log(g,p.name+' realizou o Ritual de Ascensão com '+player.score+' PP!');
+        break;
+      }
       case 'deliver':{
         ok(icon==='santuario'&&p.item!=null,'Entregue em um santuário.');spend(1);
+        if(g.prestige){
+          points(g,p,'delivery',Number(items[p.item][1]));
+          g.prestige.cooling.push({item:p.item,due:roundOf(g)+3});
+        }
         (g.deliveries??=[]).push({turn:g.turn,id:p.id,item:p.item});
-        const [name,value]=items[p.item];p.delivered.push(p.item);setItem(p,null);delete p.effects.guide;if(once(p,57))coins(p,2);player.score+=Number(value);
+        const [name,value]=items[p.item];p.delivered.push(p.item);setItem(p,null);delete p.effects.guide;if(once(p,57))coins(p,2);if(!g.prestige)player.score+=Number(value);
         log(g,p.name+' entregou '+name+' · +'+value+' pontos.');
-        if(p.delivered.length>=rules.goal||g.seats.flatMap(q=>q.delivered).length===7){
+        if(!g.prestige&&(p.delivered.length>=rules.goal||g.seats.flatMap(q=>q.delivered).length===7)){
           room.phase='finished';g.winners=p.delivered.length>=rules.goal?[id]:room.players.filter(q=>q.score===Math.max(...room.players.map(t=>t.score))).map(q=>q.id);
         }
         break;
@@ -1739,6 +1793,7 @@ function createGame(board,low=false,phase=0){
         }
         if(g.pactAt[pos])p.pendingPact=g.pactAt[pos];
         const n=g.loot[pos].pop(),qty=grantLoot(n);
+        points(g,p,h.icon===camp?'chest':'jar');
         const key=['ouro','evolução','passos','compra','cura','carta'][n%6];
 
         if(h.icon===camp&&living(p,55)&&!p.skills.pro55){p.skills.pro55=true;provision(55,2)}

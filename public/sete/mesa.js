@@ -414,6 +414,10 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         disk(x+offset,y+8,31,'#fff2894d','#fff3ab',4);
         ctx.restore();
       }
+      if(state.prestige?.players.some(p=>p.id===q.id&&p.total>=state.prestige.target)){
+        ctx.save();ctx.shadowColor='#ffbf28';ctx.shadowBlur=20;
+        disk(x+offset,y+8,33,'#ffcc4266','#fff3a9',5);ctx.restore()
+      }
       disk(x+offset,y+8,23,'#09151996',color[q.pawn],4);
       if(flat)ctx.drawImage(token(q),x+offset-25,y-59,50,72);
       else {

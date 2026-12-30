@@ -82,30 +82,34 @@ export function intentions(s){
   }
   if(p.peek)return [{action:'peek',choice:penalty(p.top)?'bottom':'keep'}];
   if(s.pact)return [{action:'decline'}];
+  const ascend=!s.rules?.roundLimit&&s.prestige?.players.some(row=>row.id===p.id&&row.total>=s.prestige.target);
+  const shelter=ascend&&mapFor(s.mapId).houses.some(h=>h.id===p.pos&&h.icon==='santuario')
   if(s.story?.task)return [{action:'story',choice:0}];
-  if(s.story?.options.some(o=>['mission','rival'].includes(o.kind)))return s.story.options.flatMap((o,choice)=>['mission','rival'].includes(o.kind)?[{action:'story',choice}]:[]);
+  if(shelter&&p.pc>=5&&!s.waypoint)return [{action:'ascend'}];
+  if(!ascend&&s.story?.options.some(o=>['mission','rival'].includes(o.kind)))return s.story.options.flatMap((o,choice)=>['mission','rival'].includes(o.kind)?[{action:'story',choice}]:[]);
   if(s.waypoint)return [{action:'route-stop'}];
   const actions=[],add=(action,extra={})=>actions.push({action,...extra});
   const houses=mapFor(s.mapId).houses,icon=houses.find(h=>h.id===p.pos).icon;
   const home=icon==='santuario',carrying=p.item!=null,goal=s.goals.includes(p.pos);
-  if(home&&carrying&&p.pc)add('deliver');
-  if(goal&&!carrying&&p.pc>=3)add('take');
+  if(home&&carrying&&p.pc&&!ascend)add('deliver');
+  if(!ascend&&goal&&!carrying&&p.pc>=3)add('take');
   const cost=id=>s.travel[id]?.cost??Infinity;
-  const goals=carrying?houses.filter(h=>h.icon==='santuario').map(h=>h.id):s.goals.slice();
-  const price=carrying?1:3;
-  const close=goals.some(id=>cost(id)<=p.mv);
+  const goals=ascend||carrying?houses.filter(h=>h.icon==='santuario').map(h=>h.id):s.goals.slice();
+  const price=ascend?5:carrying?1:3;
+  const close=shelter||goals.some(id=>cost(id)<=p.mv);
   const rivals=s.seats.filter(q=>q.id!==p.id&&q.item!=null&&!q.restoring&&!p.duels.includes(q.id));
   const hunting=hunter&&!carrying&&rivals.some(q=>cost(q.pos)<=p.mv);
-  const reservePC=(hard||adventure)&&close?price:0;
+  const reservePC=ascend?5:(hard||adventure)&&close?price:0;
   const budget=Math.max(reservePC,hunting?2:0);
   const junk=p.hand.find(penalty);
   if((!easy||strategist)&&junk&&p.hand.includes('IN-05'))add('card',{card:'IN-05',other:junk});
   const order=k=>penalty(k)?2:hard&&k==='IN-10'?1:0;
   for(const card of [...p.hand].sort((a,b)=>order(a)-order(b))){
-    const needPC=hunting?p.pc<2:(hard||adventure)?p.pc<price&&close:p.pc<3;
+    const needPC=ascend?p.pc<5:hunting?p.pc<2:(hard||adventure)?p.pc<price&&close:p.pc<3;
     add('card',{card,choice:card==='IN-10'?(needPC?'pc':'mv'):undefined});
   }
   if(p.hand.length)return actions;
+  if(shelter)return [{action:'end'}];
   if(home&&p.pc>reservePC&&!p.evolved)p.team.forEach((u,target)=>{
     const next=fighters[u.id].next;
     if(u.hp&&next!=null&&p.pe>=Number(fighters[next].up[1])-1)add('evolve',{target});
@@ -137,7 +141,7 @@ export function intentions(s){
     if(stop)add('walk',{to:stop.id});
   }
   const targets=goals.slice(),priority=new Map();
-  if(!carrying&&p.hp>=2&&(hunter||!easy&&!adventure||!goals.some(id=>Number.isFinite(cost(id))))){
+  if(!ascend&&!carrying&&p.hp>=2&&(hunter||!easy&&!adventure||!goals.some(id=>Number.isFinite(cost(id))))){
     for(const q of s.seats){
       if(q.item==null||q.restoring||p.duels.includes(q.id)||q.pos===p.pos)continue;
       targets.push(q.pos);

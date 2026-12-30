@@ -51,7 +51,7 @@ function duelBoard(){
     const unit=q.team[0],route=s.travel[q.pos],here=q.pos===p.pos;
     const status=q.restoring?'Em recuperação':q.bounty.protected?'Proteção de renascimento':house(q.pos).icon==='santuario'?'Santuário seguro':
       q.bounty.blocked?'Proteção contra você até o próximo turno de '+esc(q.name):p.duels?.includes(q.id)?'Já desafiado neste turno':p.effects?.truce?'Trégua ativa':'';
-    return '<article>'+image('c'+unit.id,'duelPortrait')+'<div><h3>'+esc(q.name)+' · '+q.delivered.length+'/'+s.rules.goal+' entregas</h3>'+
+    return '<article>'+image('c'+unit.id,'duelPortrait')+'<div><h3>'+esc(q.name)+' · '+q.delivered.length+(s.prestige?'':'/'+s.rules.goal)+' entregas</h3>'+
       '<span>'+hearts(q.hp)+' '+q.hp+'/'+s.rules.hearts+' · '+esc(C[unit.id].name)+' · '+unit.hp+' de resistência</span>'+
       '<span>'+(q.item==null?'Sem objetivo em mãos':esc(items[q.item][0]))+'</span>'+
       '<b>'+bountyLabel(q)+'</b>'+(status?'<span class="duelShield">'+status+'</span>':'')+'</div>'+
@@ -75,9 +75,10 @@ function travelers(s,self=false){
     if((q.id===s.me)!==self)return "";
     const count=q.delivered.length,unit=q.team[0];
     const style=s.players[i].style;
-    return '<button title="'+esc(style?.title||q.name)+'" data-frame="'+(style?.frame||'')+'" '+outfit(s.players[i])+' class="player '+(q.id===s.active?'active':'')+'" data-seat="'+i+'">'+image(pawnArt(s.players[i]))+
+    const pp=s.prestige,score=s.players[i].score
+    return '<button title="'+esc(style?.title||q.name)+'" data-frame="'+(style?.frame||'')+'" '+outfit(s.players[i])+' class="player '+(q.id===s.active?'active':'')+(pp&&score>=pp.target?' ascending':'')+'" '+(pp?'data-prestige="'+esc(q.id)+'"':'data-seat="'+i+'"')+'>'+image(pawnArt(s.players[i]))+
       '<div><b>'+esc(q.name)+(q.id===s.me?' · você':'')+'</b><span>'+(q.restoring?'Recuperando':C[unit.id].name)+'</span>'+hearts(q.hp)+'</div>'+
-      (q.item!=null?image('item'+q.item):'')+'<b><i class="gems" aria-label="'+count+' de '+s.rules.goal+' encantos">'+Array.from({length:s.rules.goal},(_,i)=>i+1).map(j=>'<i class="'+(j<=count?'found':'')+'"></i>').join('')+'</i><span>'+s.players[i].score+' pts</span></b></button>';
+      (q.item!=null?image('item'+q.item):'')+(pp?'<b class="ppMeter">'+(score>=pp.target?'✦ ':'')+score+' PP<progress max="'+(pp.target||Math.max(1,...s.players.map(t=>t.score)))+'" value="'+score+'"></progress></b>':'<b><i class="gems" aria-label="'+count+' de '+s.rules.goal+' encantos">'+Array.from({length:s.rules.goal},(_,i)=>i+1).map(j=>'<i class="'+(j<=count?'found':'')+'"></i>').join('')+'</i><span>'+s.players[i].score+' pts</span></b>')+'</button>';
   }).join('');
 }
 function portraits(p){
@@ -275,6 +276,15 @@ function sync(s){
     if(last?.phase!=='finished'){modal.close();clearTimeout(msgTimer);$('#toast').textContent='';finale(s)}
     return;
   }
+  if(s.prestige&&last?.prestige){
+    if(modal.open&&modal.querySelector('.ppSheet')){
+      const scroll=modal.scrollTop
+      showPrestige(modal.querySelector('[data-prestige][aria-pressed=true]')?.dataset.prestige)
+      modal.scrollTop=scroll
+    }
+    const ready=!s.rules.roundLimit&&s.prestige.players.find(q=>q.total>=s.prestige.target&&last.prestige.players.some(v=>v.id===q.id&&v.total<s.prestige.target))
+    if(ready)toast(s.players.find(p=>p.id===ready.id).name+' pode fazer o Ritual de Ascensão! 5 de Compra em um santuário.')
+  }
   announceMoon(s,last);
   if(s.story&&last?.me===s.me&&s.mission.count>last.mission?.count)toast('✓ '+tales[s.mission.id-1].capitulos[s.mission.count-1].titulo+' · abra o diário');
   if(!s.story&&s.mission?.done&&last?.me===s.me&&last?.mission&&!last.mission.done)toast('Missão concluída · '+s.mission.name+' · +2 de evolução');
@@ -352,21 +362,54 @@ const units=(n,one,many)=>n+' '+(n===1?one:many);
 const eventText=n=>!n?'Desligados':n===1?'Toda rodada, desde a 2ª':'A cada '+n+' rodadas';
 const mythText=n=>n==='deck'?'Baralho original':n===0?'Sem míticas':n+'% por encontro';
 const stepText=n=>n?'+'+units(n,'passo','passos'):'Sem bônus';
+import {awards,laurels} from './prestigio.mjs';
+function ppRules(target,limit){
+ return (limit?'<p>Cada jogador terá <b>'+limit+' turnos</b>. Ao fim da última rodada, vence quem tiver mais Prestígio. Líderes empatados dividem a vitória. Não há ritual.</p>':'<p>Chegue a <b>'+target+' PP</b> e gaste <b>5 de Compra</b> em qualquer santuário para realizar o Ritual de Ascensão. Sem limite de rodadas. Se perder um título e cair abaixo da meta, recupere os pontos antes do ritual.</p>')+
+ '<p>Cada Encanto volta oculto a um ponto livre do D12 três rodadas depois da entrega. Missões pontuam quando ativadas na sala.</p>'+
+ '<details><summary>Como ganhar e perder Prestígio</summary>'+Object.values(awards).map(([name,v])=>'<div class="ppLine">'+name+'<b>'+(v==null?'Valor do item':(v>0?'+':'')+v+' PP')+'</b></div>').join('')+
+ '<p>Nocaute, eliminação e roubo pontuam uma vez por adversário e categoria na rodada. A eliminação do líder isolado rende mais 5 PP. Penalidades reduzem apenas os pontos próprios, até zero.</p></details>'+
+ '<details><summary>Seis títulos em disputa</summary><p>O líder isolado de cada categoria recebe o bônus enquanto estiver à frente. Um empate suspende o bônus.</p>'+
+ laurels.map(([key,label,v])=>'<div class="ppLine">'+label+' · '+ppCategory[key]+'<b>+'+v+' PP</b></div>').join('')+'</details>'
+}
+const ppCategory={capture:'capturas',duel:'duelos vencidos',delivery:'entregas',mission:'missões',evolution:'evoluções',myth:'míticas derrotadas'}
+function showPrestige(id){
+ const s=state,d=s.prestige
+ if(!d)return
+ const rows=[...d.players].sort((a,b)=>b.total-a.total)
+ const row=rows.find(r=>r.id===id)||rows.find(r=>r.id===s.me)
+ const round=Math.ceil(s.turn/rows.length)
+ show('<article class="ppSheet"><small>PRESTÍGIO · RODADA '+round+'</small><h2>Mestre das Histórias</h2>'+
+ (s.rules.roundLimit?'<p>Rodada '+round+' de '+s.rules.roundLimit+' · Vence o maior Prestígio</p>':'<p>Meta de '+d.target+' PP · Ritual por 5 de Compra no santuário</p>')+
+ rows.map(r=>'<button data-prestige="'+esc(r.id)+'" aria-pressed="'+(r===row)+'">'+image(pawnArt(s.players.find(p=>p.id===r.id)))+
+ '<span><b>'+who(r.id)+'</b><progress max="'+(d.target||Math.max(1,rows[0].total))+'" value="'+r.total+'"></progress></span><strong>'+(r.total>=d.target?'✦ ':'')+r.total+' PP</strong></button>').join('')+
+ '<button data-book="'+s.seats.findIndex(q=>q.id===row.id)+'" data-page="all">Ver baralho e itens</button><h3>'+who(row.id)+' · '+row.base+' PP próprios + '+(row.total-row.base)+' de títulos</h3>'+
+ (Object.entries(row.sources).map(([k,v])=>'<div class="ppLine">'+awards[k][0]+' × '+v.times+'<b>'+(v.value>0?'+':'')+v.value+' PP</b></div>').join('')||'<p>Nenhuma ação pontuada ainda.</p>')+
+ '<h3>Títulos disputados</h3>'+laurels.map(([k,label,v])=>{
+   const owner=rows.find(r=>r.titles.includes(k))
+   return '<div class="ppLine"><span>'+label+' · +'+v+'<br>'+ppCategory[k]+' de '+who(row.id)+' · '+(row.counts[k]||0)+'</span><b>'+(owner?who(owner.id):'Em disputa')+'</b></div>'
+ }).join('')+
+ (d.returns.length?'<h3>Retorno dos Encantos</h3><p>'+d.returns.map(r=>'Rodada '+r).join(' · ')+'</p>':'')+
+ '<details><summary>Últimas pontuações</summary>'+d.recent.map(v=>'<div class="ppLine">T'+v.turn+' · '+who(v.id)+' · '+v.label+'<b>'+v.delta+' PP</b></div>').join('')+'</details>'+ppRules(d.target,s.rules.roundLimit)+'</article>')
+}
 function customRules(s,owner){
   const standard=matchRules(s.mapId);
+  const stories=s.rules.mode==='stories',target=s.rules.pp||150;
   const fields=[
-    ['goal','Objetivos para vencer',n=>units(n,'entrega','entregas')],
+    ...(stories?[]:[['goal','Objetivos para vencer',n=>units(n,'entrega','entregas')]]),
     ['hearts','Corações iniciais',n=>units(n,'coração','corações')],
     ['steps','Movimento por turno',n=>n==='map'?'Mapa · '+stepText(standard.steps):stepText(n)],
     ['interval','Eventos da jornada',n=>n==='map'?(standard.interval===1?'Mapa · toda rodada':'Mapa · a cada 3 rodadas'):eventText(n)],
     ['myths','Criaturas míticas',mythText]
   ];
-  const custom=fields.some(([key])=>s.settings[key]!==matchDefaults[key]);
+  const custom=stories||fields.some(([key])=>s.settings[key]!==matchDefaults[key]);
   return `<section class="matchRules"><div><h3>Regras da partida</h3>
     ${owner?act('setting','Restaurar padrão',{key:'defaults'},!custom):'<small>Definidas pelo anfitrião</small>'}</div>
+    <div class="ppModes" aria-label="Modo de jogo">${['Resgate dos Encantos','Mestre das Histórias'].map((title,i)=>act('setting',title,{key:'mode',value:matchOptions.mode[i]},!owner||stories===!!i,stories===!!i?'selectedMode':'')).join('')}</div>
+    ${stories?'<h4>Fim da partida</h4><div class="ppModes">'+matchOptions.roundLimit.map(value=>{const selected=value===(s.rules.roundLimit||0);return act('setting',value?value+' rodadas':'Meta de PP',{key:'roundLimit',value},!owner||selected,selected?'selectedMode':'')}).join('')+'</div>':''}
+    ${stories&&!s.rules.roundLimit?'<div class="ppGoal"><label>Meta de Prestígio<input aria-label="Meta personalizada em PP" type="number" min="1" max="99999" value="'+target+'" data-setting="pp" '+(!owner?'disabled':'')+'></label><div>'+matchOptions.pp.map(value=>act('setting',value+' PP',{key:'pp',value},!owner||value===target,value===target?'selectedMode':'')).join('')+'</div></div>':''}
     <div class="ruleGrid">${fields.map(([key,label,format])=>`<label>${label}
       <select data-setting="${key}" ${owner?'':'disabled'}>${matchOptions[key].map(v=>`<option value="${v}" ${s.settings[key]===v?'selected':''}>${format(v)}</option>`).join('')}</select></label>`).join('')}</div>
-    <p>Se os sete encantos forem entregues sem atingir a meta, vence a maior pontuação.</p>
+    ${stories?ppRules(target,s.rules.roundLimit):'<p>Se os sete encantos forem entregues sem atingir a meta, vence a maior pontuação.</p>'}
     <details><summary>Como funcionam os ajustes?</summary><p>Os corações também definem o limite de cura e a vida ao retornar. O bônus de passos substitui o do mapa. A opção Mapa acompanha a escolha do tabuleiro.</p>
     <p>Eventos duram uma rodada. O primeiro pode sair a partir da segunda. As marés, a seca e os guardiões mantêm seus ciclos.</p>
     <p>A chance de mítica vale após os dois encontros protegidos de cada viajante, enquanto houver míticas disponíveis. Não afeta a vitrine ou os guardiões. Ao definir uma porcentagem, o evento Despertar ancestral sai do sorteio.</p></details></section>`;
@@ -374,8 +417,9 @@ function customRules(s,owner){
 screen.addEventListener('change',e=>{
   const key=e.target.dataset.setting;
   if(!key)return;
-  const value=matchOptions[key].find(v=>String(v)===e.target.value);
-  e.target.value=state.settings[key];
+  if(key==='pp'&&(!e.target.value||!e.target.checkValidity())){e.target.value=state.rules.pp;toast('Escolha entre 1 e 99.999 PP.');return}
+  const value=key==='pp'?Number(e.target.value):matchOptions[key].find(v=>String(v)===e.target.value);
+  e.target.value=key==='pp'?state.rules.pp:state.settings[key];
   if(!busy&&state.me===state.host)send('setting',{key,value});
 });
 function boardChoices(s,owner){
@@ -625,6 +669,7 @@ function manual(section='elementos'){
   }else{
     const r=state?.rules??matchRules('mata');
     body=$('#rules').innerHTML.replace('META_ENTREGAS',units(r.goal,'encanto','encantos')).replace('VIDAS_INICIAIS',units(r.hearts,'coração','corações'));
+    if(r.mode==='stories')body=body.replace(/<p>Leve [^<]+<\/p>/,ppRules(r.pp,r.roundLimit));
     body='<h3>'+(state?'Regras desta mesa':'Configuração inicial da Mata')+'</h3><p>'+stepText(r.steps)+' por turno · Eventos · '+eventText(r.interval)+' · Míticas · '+mythText(r.myths)+'</p>'+body;
   }
   if(state?.mapId==='mata'&&(section==='dicas'||section==='regras'))body=
@@ -785,7 +830,7 @@ function houseInfo(i,highlighted=false,actionsOnly=false){
   const enabled=p.team.filter(u=>u.hp),isJar=h.icon==='altar-garrafa-do-saci';
   if(h.icon==='santuario'){
     lines.push('Área segura, sem batalhas.');
-    action('Entregar um encanto',1);
+    action('Entregar um encanto',1);if(s.prestige&&!s.rules.roundLimit)action('Ritual de Ascensão',5);
     if(enabled.some(u=>u.id===27)&&enabled.some(u=>u.id===63))action('Fusão do Pastoreio',0);
   }
   if(h.icon==='santuario'||enabled.some(u=>u.id===91)){
@@ -917,6 +962,10 @@ function locationPanel(compact=false){
   if(!on)return out;
   out+=moonAccess(p)+tearActions(p)+portActions(p,!myTurn());
   if(icon==='santuario'){
+    if(s.prestige&&!s.rules.roundLimit){
+      const missing=s.prestige.target-s.players.find(t=>t.id===p.id).score;
+      out+=action('ascend','Ritual de Ascensão',5,{},missing>0?'Faltam '+missing+' PP':false)
+    }
     if(p.item!=null)out+=action('deliver','Entregar '+esc(items[p.item][0]),1);
     else out+=compact?act('deliver','Entregar encanto<small>Você não carrega um encanto</small>',{},true):'<p>Local seguro para evoluir e entregar encantos.</p>';
   }
@@ -1158,7 +1207,7 @@ function inventory(p){
   return '<h3>Encanto em transporte</h3>'+(p.item==null?'<p>Nenhum encanto em transporte.</p>':'<details><summary>'+esc(items[p.item][0])+'</summary>'+itemInfo(p.item)+'</details>')+
     '<h3>Poções · '+p.potions.length+'/3</h3>'+cardList(group(p.potions),'Nenhuma poção.')+
     (p.tear?tearInfo():'')+'<h3>Relíquias · '+(p.relics.length+Number(!!p.tear))+'</h3>'+cardList(group(p.relics),'Nenhuma relíquia.')+
-    '<h3>Entregas · '+p.delivered.length+'/'+state.rules.goal+'</h3>'+p.delivered.map(i=>'<details><summary>'+esc(items[i][0])+' · '+items[i][1]+' pts</summary>'+itemInfo(i)+'</details>').join('');
+    '<h3>Entregas · '+p.delivered.length+(state.prestige?'':'/'+state.rules.goal)+'</h3>'+p.delivered.map(i=>'<details><summary>'+esc(items[i][0])+' · '+items[i][1]+' pts</summary>'+itemInfo(i)+'</details>').join('');
 }
 function earnedXP(row,bonus=0){
   if(!row)return '';
@@ -1347,7 +1396,7 @@ function game(){
   stopDrag();
   const s=state,p=mine(),turn=myTurn(),final=s.phase==='finished';
   if(!turn||playback||s.resume)planning=false;
-  music(playback||s.fight?'duelo':final?'':'mata');
+  music(final?'':playback||s.fight||s.prestige?.players.some(row=>row.total>=s.prestige.target)?'duelo':'mata');
   if(!$('#table')){
     screen.innerHTML=`<section id="table"><div id="bar"></div><aside id="crew" class="rail panel"></aside><div id="wallet"></div><div id="piles" class="panel"></div><div id="finish" class="panel"></div>
       <section class="surface"><button class="mapRose" type="button" aria-label="Ampliar a área do mapa" aria-pressed="false" data-map-wide>${iconOf('compass')}<span>Expandir</span></button><div id="map" role="region" aria-label="Mapa da jornada. Use Destinos para explorar pelo teclado.">Abrindo a mata…</div>
@@ -1365,6 +1414,7 @@ function game(){
     }
   }
   const sky=$('#atmosphere');
+  $('#table').classList.toggle('ascension',!final&&!!s.prestige?.players.some(row=>row.total>=s.prestige.target));
   sky.dataset.theme=s.world&&!s.fight&&!playback&&!final?s.world.theme:'';
   $('#tide').hidden=!s.lake&&!s.desert;
   if(s.desert){
@@ -1391,7 +1441,7 @@ function game(){
   $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}${j===1?' · '+stepText(s.rules.steps)+' no início do turno':''}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
   const taleChoice=storyTurn(s)&&!final&&s.story?.task&&!s.decision&&!s.fight&&!s.pact&&!p.peek&&!s.lossChoice&&!s.returnChoice;
   const decision=taleChoice?'<section class="arena storyPick"><small>DIÁRIO · '+esc(s.mission.name)+'</small><h3>'+(storyTitles[s.story.task]||'Escolha sua recompensa')+'</h3><div class="row">'+storyButtons(s)+'</div><button data-objective>Ver detalhes no diário</button></section>':s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
-  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><button data-final-show>✦ Rever o final</button><button data-journal="career">✦ Ver progressão</button><button data-journal="shop">Loja de Encantos</button><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)}${s.players[i].bot?' · '+botLabel(s.players[i]):''} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>${earnedXP(q.journeyXP,q.storyCoins)}`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
+  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><button data-final-show>✦ Rever o final</button><button data-journal="career">✦ Ver progressão</button><button data-journal="shop">Loja de Encantos</button><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)}${s.players[i].bot?' · '+botLabel(s.players[i]):''} · ${q.delivered.length} entregues · ${s.players[i].score} ${s.prestige?'PP':'pontos'}</p>${earnedXP(q.journeyXP,q.storyCoins)}`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
   renderMoon(s);
   const market=$('#center .marketPanel');if(market)updateExchange(market);
   const ring=$('.ring3d'),event=playback;
@@ -1442,7 +1492,7 @@ function game(){
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
   $('#tray').classList.toggle('inHand',tab==='hand');
-  $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ '+(s.story?.options.length?'✦ ':'')+'Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${s.battleHistory?.length?'<button data-combat-log>Dados e efeitos</button>':''}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal="career">✦ Jornada e bestiário</button><button data-visitors>Viajantes</button></div>
+  $('#tray').innerHTML=`<div class="tabs">${s.prestige?'<button class="ppTab" data-prestige="'+esc(s.me)+'">✦ Prestígio · '+s.players.find(q=>q.id===s.me).score+(s.rules.roundLimit?' PP · Rodada '+Math.ceil(s.turn/s.seats.length)+'/'+s.rules.roundLimit:'/'+s.prestige.target)+'</button>':''}${s.mission?'<button data-objective>◇ '+(s.story?.options.length?'✦ ':'')+'Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${s.battleHistory?.length?'<button data-combat-log>Dados e efeitos</button>':''}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal="career">✦ Jornada e bestiário</button><button data-visitors>Viajantes</button></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
   if(isBot()){
     for(const button of document.querySelectorAll('#table [data-do]'))button.disabled=true;
@@ -1464,6 +1514,7 @@ document.addEventListener('click',async e=>{
   }
   const d=b.dataset;
   if('combatLog'in d)return combatLog();
+  if(d.prestige!=null)return showPrestige(d.prestige);
   if(d.plan)return planPanel(d.plan==='guard');
   if('local'in d)return setupLocal();
   if('botPause'in d||'botSpeed'in d){

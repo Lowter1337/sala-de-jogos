@@ -116,12 +116,17 @@ export const portNames={66:'Junco',73:'Garça',68:'Vitória-régia',75:'Boto'};
 export const lowWater=(turn,count)=>Math.floor((turn-1)/count)%2===1;
 
 export const matchOptions={
+  mode:['rescue','stories'],pp:[100,150,250,400],roundLimit:[0,25,40,50,65],
   goal:[1,2,3,4,5,6,7],hearts:[1,2,3,4,5],steps:['map',0,1,2,3],
   interval:['map',0,1,2,3,4,5],myths:['deck',0,5,15,30,50,100]
 };
 export const matchDefaults={goal:3,hearts:3,steps:'map',interval:'map',myths:'deck'};
 export function matchRules(mapId,options={}){
   const r={...matchDefaults,...options};
+  if(r.mode==='stories'){
+    if(r.roundLimit)delete r.pp;
+    else r.pp??=150;
+  }else{delete r.mode;delete r.pp;delete r.roundLimit}
   if(r.steps==='map')r.steps=Number(mapId==='mata');
   if(r.interval==='map')r.interval=mapId==='sertao'?1:3;
   return r;
