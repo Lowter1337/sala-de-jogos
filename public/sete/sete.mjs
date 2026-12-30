@@ -446,6 +446,13 @@ function createGame(board,low=false,phase=0){
     }:undefined;
     return {...state,options,waypoint,lossChoice:g.losses?.[0],decision:menu(me),reveal:revealed(me),resume:me.decision?.kind==='resume'?me.decision.info:undefined,returnChoice:returnChoice&&{who:returnChoice.who,candle:returnChoice.candle,sites:returnChoice.who===id?returnChoice.sites:undefined},
       journal:me.journal??{},turn:g.turn,serial:g.serial,transition:g.transition,journey:g.journey?.serial===g.serial?g.journey:undefined,exchange:g.exchange,active:g.seats[g.index].id,log:g.log,winners:g.winners,
+      finale:room.phase==='finished'?{
+        deliveries:g.deliveries||[],highlight:g.highlight,
+        feats:g.seats.map(q=>{
+          const count=k=>Object.values(q.journal||{}).reduce((n,row)=>n+(row[k]||0),0);
+          return {id:q.id,captures:count('captured'),wins:count('won')+(q.oxWin?1:0),evolutions:count('evolved'),duels:q.duelWins||0,missions:q.story?.done.length??Number(!!q.mission?.done)}
+        })
+      }:undefined,
       goals:Object.keys(g.goals).map(Number),piles:Object.fromEntries(Object.entries(g.loot).map(([k,v])=>[k,v.length])),
       pactAt:Object.keys(g.pactAt).map(Number),pact:me.pendingPact,visited:me.visited??[],offer:g.offer,marketRelics:!!(g.rel.length||g.relUsed.length),
       canRecall:me.discard.some(v=>cards[v][1]<=6&&!me.played.includes(v)&&!me.recovered?.includes(v)),stock:g.stock.length,stockCounts:counts(g.stock),evolutions:g.evolutions,paths:paths(g,me),travel:itinerary(g,me),reach:reach(me),drops:g.drops,
@@ -528,6 +535,8 @@ function createGame(board,low=false,phase=0){
     }
     function discover(q,form,kind){
       if(form!==NAIA)stepQuest(q,kind);
+      if(kind==='won'&&form===NAIA||kind==='captured'&&!g.highlight?.boss)
+        g.highlight={id:q.id,form,turn:g.turn,boss:form===NAIA};
       const entry=(q.journal??={})[form]??={};
       entry[kind]=(entry[kind]||0)+1;
       record?.(q.id,form,kind);
@@ -1220,6 +1229,8 @@ function createGame(board,low=false,phase=0){
       }
       if(other&&fallen.length===1&&!leader(fallen[0]).hp){
         const victor=fallen[0]===a?other:a;
+        victor.duelWins=(victor.duelWins||0)+1;
+        if(!g.highlight?.boss)g.highlight={id:victor.id,foe:fallen[0].id,form:leader(victor).id,turn:g.turn};
         stepQuest(victor,'duel');emit(victor,'win',{enemy:fallen[0],f});
         if(forest&&!has(victor,'RJ-06')){coins(victor,1);log(g,victor.name+' · criatura derrotada, +1 ouro.')}
       }
@@ -1230,6 +1241,7 @@ function createGame(board,low=false,phase=0){
       if(!lost){
         emit(a,'win',{f});if(f.trial){endFight(f);return}
         if(f.city){
+          a.oxWin=true;g.highlight={id:a.id,form:OX,turn:g.turn,boss:true};
           a.bell=true;g.cityWon=a.name;
           log(g,a.name+' venceu o Boi do Areal e ganhou o Sino do Areal. Escavações gratuitas!');
           endFight(f);return;
@@ -1662,6 +1674,7 @@ function createGame(board,low=false,phase=0){
         log(g,p.name+' encontrou '+items[p.item][0]+'!');break;
       case 'deliver':{
         ok(icon==='santuario'&&p.item!=null,'Entregue em um santuário.');spend(1);
+        (g.deliveries??=[]).push({turn:g.turn,id:p.id,item:p.item});
         const [name,value]=items[p.item];p.delivered.push(p.item);setItem(p,null);delete p.effects.guide;if(once(p,57))coins(p,2);player.score+=Number(value);
         log(g,p.name+' entregou '+name+' · +'+value+' pontos.');
         if(p.delivered.length>=rules.goal||g.seats.flatMap(q=>q.delivered).length===7){
