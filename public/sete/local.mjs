@@ -1,5 +1,24 @@
 import {seteAct,seteView} from './sete.mjs';
 
+import {progress,wallet,shopChange} from './progresso.mjs';
+const profileKey=name=>'player:'+name.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
+export function localBook(table,id,choice,op){
+  const player=table.room.players.find(q=>q.id===id&&!q.bot);
+  if(!player)throw Error('Escolha uma pessoa da mesa.');
+  const key=profileKey(player.name),profile=table.profiles?.[key]||{records:{}};
+  const shopping=['buy','wear','remove'].includes(op);
+  const book=progress(profile.records,shopping?profile.chosen:choice??profile.chosen);
+  let inventory=profile.inventory;
+  if(shopping||choice!==undefined){
+    if(shopping)inventory=shopChange(book,inventory,op,choice);
+    else if(choice&&!book.style)throw Error('Título indisponível.');
+    const chosen=shopping?profile.chosen:choice;
+    const edited={...table,profiles:{...table.profiles,[key]:{...profile,chosen,inventory}}};
+    saveLocal(edited);
+    Object.assign(table,edited);
+  }
+  return {...book,shop:wallet(book,inventory),linked:true,localName:player.name};
+}
 export const localKey='sete-encantos:mesa-local:1';
 const rules={
   requireGame(ok,message){if(!ok)throw new InvalidMove(message)},
@@ -44,6 +63,11 @@ export function tableView(table){
   const view=structuredClone(seteView(room,player));
   view.players.forEach((q,i)=>{
     q.bot=!!room.players[i].bot;
+    if(!q.bot&&room.phase==='finished')view.seats[i].journeyXP=room.seven.seats[i].journeyXP;
+    if(!q.bot&&q.pawn!=null&&table.profiles){
+      const book=localBook(table,q.id);
+      q.style=book.style;q.cosmetics=book.shop.equipped;
+    }
     if(q.bot)Object.assign(q,botSettings(room.players[i],room.phase));
   });
   return view;
@@ -54,13 +78,26 @@ export function playLocal(table,data,context=rules){
   const player=room.players.find(p=>p.id===who);
   if(data.action==='seat'){
     rules.requireGame(room.phase==='lobby'&&room.players.some(p=>p.id===data.target&&!p.bot),'Troca de jogador indisponível.');
-    return {room,who:data.target,version:table.version};
+    return {...table,room,who:data.target};
   }
   if(room.phase==='expedition')rules.requireGame(who===nextSeat(room),'Passe a vez à pessoa indicada.');
-  seteAct(room,data.action==='start'?host:player,data,context);
+  const changes=[];
+  seteAct(room,data.action==='start'?host:player,data,{...context,record:(...args)=>changes.push(args)});
   if(data.action==='start'||data.action==='reset')rollBots(room,context.randomInt);
   prepareBots(room,context);
-  return {room,version:table.version,who:room.phase==='lobby'?who:nextSeat(room)};
+  let profiles=table.profiles;
+  if(changes.length){
+    profiles=structuredClone(profiles||{});
+    for(const [seat,form,kind] of changes){
+      context.record?.(seat,form,kind);
+      const person=room.players.find(q=>q.id===seat&&!q.bot);
+      if(!person)continue;
+      const profile=profiles[profileKey(person.name)]??={records:{}};
+      const stats=profile.records[form]??={};
+      stats[kind]=(stats[kind]||0)+1;
+    }
+  }
+  return {room,profiles,version:table.version,who:room.phase==='lobby'?who:nextSeat(room)};
 }
 
 export function prepareBots(room,rules){
@@ -107,7 +144,10 @@ export function readLocal(){
   return table;
 }
 export function saveLocal(table){
-  if(table.version&&readLocal()?.version!==table.version)throw Error('Outra aba atualizou esta mesa. Recarregue a página para continuar.');
+  const previous=readLocal();
+  if(table.version&&previous?.version!==table.version)throw Error('Outra aba atualizou esta mesa. Recarregue a página para continuar.');
+  // O novo jogo substitui a mesa, mas conserva os perfis no mesmo salvamento atômico.
+  if(!table.version&&!table.profiles&&previous?.profiles)table.profiles=previous.profiles;
   const version=Date.now()+'-'+Math.random();
   localStorage.setItem(localKey,JSON.stringify({...table,version}));
   table.version=version;

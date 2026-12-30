@@ -113,6 +113,10 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
 
   let marks=null;
   const files=new Set(['mapa','saci','iara','boitata','caipora',...D.houses.map(h=>h.icon),...D.links.map(l=>l.gate).filter(k=>k.startsWith('bloqueio'))]);
+  const token=q=>{
+    const skin=state.players.find(p=>p.id===q.id)?.cosmetics?.figure;
+    return art[skin?'mini-'+skin:['saci','iara','caipora','boitata'][q.pawn]];
+  };
   if(dry)files.add('c97');
   if(lake||dry){files.delete('mapa');files.add(lake?'lago-noite':'sertao')}
   const moonTime={value:0};
@@ -121,6 +125,9 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
   const ctx=board.getContext('2d');ctx.scale(2,2);ctx.translate(40,35);
   const canvas=document.createElement('canvas');
   const gl=canvas.getContext('webgl2',{antialias:true,alpha:true});
+  if(!gl)await Promise.all(['rasga','boto','bumba','cuca'].map(async id=>{
+    const k='mini-'+id,img=new Image();img.src='/sete/'+k+'.webp';await img.decode();art[k]=img;
+  }));
   const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,5000);
   const models=[],texture=new T.CanvasTexture(board);
   texture.colorSpace=T.SRGBColorSpace;
@@ -403,15 +410,18 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
         ctx.restore();
       }
       disk(x+offset,y+8,23,'#09151996',color[q.pawn],4);
-      if(flat)ctx.drawImage(art[['saci','iara','caipora','boitata'][q.pawn]],x+offset-25,y-59,50,72);
+      if(flat)ctx.drawImage(token(q),x+offset-25,y-59,50,72);
       else {
-        if(!models[q.pawn]){
-          const pawn=figurine(q.pawn);
+        const {figure,base}=state.players[i].cosmetics||{},old=models[q.pawn];
+        if(!old||old.costume!==figure||old.pedestal!==base){
+          old?.release();
+          const pawn=figurine(q.pawn,figure,base);
           pawn.visible=false;
           models[q.pawn]=pawn;
           scene.add(pawn);
         }
         const m=models[q.pawn],to=new T.Vector3(x+offset,2,y+5);
+        m.trailSkin=state.players[i].cosmetics?.trail;
         if(!m.visible)m.position.copy(to);
         if(!m.userData.to?.equals(to)){
           const duration=m.visible&&m.userData.house!==q.pos?legTime:210;
@@ -459,7 +469,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
     dirty=false;
     if(flat){
       flat.setTransform(2,0,0,2,0,0);flat.clearRect(0,0,w,h);flat.translate(w/2,h/2);flat.scale(scale,scale);flat.drawImage(board,-40-dx,-35-dy,1340,920);
-      if(down?.pawn&&down.moved)flat.drawImage(art[['saci','iara','caipora','boitata'][mine().pawn]],down.x-dx-30,down.y-dy-78,60,84);
+      if(down?.pawn&&down.moved)flat.drawImage(token(mine()),down.x-dx-30,down.y-dy-78,60,84);
       return;
     }
     if(still||now>=moving)moving=0;
@@ -716,7 +726,7 @@ export async function mountMap(box,pick,canWalk,walk,describe,toggleRoads,roadMa
   return {control,animateRoute,flat:!!flat,update(s,i,highlights=null){
     if((down&&down.serial!==s.serial)||(pinch&&state?.serial!==s.serial))cancelPointer();
     state=s;sel=i;marks=highlights;
-    const k=JSON.stringify([s.turn,s.serial,i,!!marks]);if(k===stamp)return;hideTip();stamp=k;paint();
+    const k=JSON.stringify([s.turn,s.serial,i,!!marks,s.players.map(q=>q.cosmetics)]);if(k===stamp)return;hideTip();stamp=k;paint();
   },dispose(){
     window.removeEventListener('scroll',hideTip,true);tip.remove();trail.remove();
     cancelPointer();window.removeEventListener('keydown',escape);window.removeEventListener('blur',cancelPointer);

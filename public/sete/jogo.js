@@ -4,6 +4,7 @@ const closeArena = () => duel?.closeArena();
 const silence = () => duel?.silence();
 import {music,unlockSound,output} from './musica.js';
 let playback;
+import {coinsFor,catalog} from './progresso.mjs';
 import {matchOptions,matchDefaults,matchRules,upcomingEvent,maps,mapFor,docks,portNames} from './mapas.mjs';
 import { seteData as D } from './dados.mjs';
 import {NAIA,approaches,guardianStats,fighters as C} from './naia.mjs';
@@ -55,12 +56,19 @@ function duelBoard(){
     '<p>Vitória · +2 Compra e +1 movimento. Cada criatura derrotada rende 1 ouro. O bônus por entregas soma uma vez por rival a cada rodada.</p>'+
     rows.join('')+'<p>Desafiar custa 1 de Compra. Reserve mais 1 para tomar um objetivo se vencer na mesma casa e estiver sem item.</p><button data-guide="regras">Regras de recompensa</button></div>';
 }
+function pawnArt(player){
+  return player.cosmetics?.figure?'mini-'+player.cosmetics.figure:files[player.pawn];
+}
+function outfit(q){
+  const {frame='',banner=''}=q.cosmetics||{};
+  return 'data-trim="'+esc(frame)+'" data-land="'+esc(banner)+'"';
+}
 function travelers(s,self=false){
   return s.seats.map((q,i)=>{
     if((q.id===s.me)!==self)return "";
     const count=q.delivered.length,unit=q.team[0];
     const style=s.players[i].style;
-    return '<button title="'+esc(style?.title||q.name)+'" data-frame="'+(style?.frame||'')+'" class="player '+(q.id===s.active?'active':'')+'" data-seat="'+i+'">'+image(files[q.pawn])+
+    return '<button title="'+esc(style?.title||q.name)+'" data-frame="'+(style?.frame||'')+'" '+outfit(s.players[i])+' class="player '+(q.id===s.active?'active':'')+'" data-seat="'+i+'">'+image(pawnArt(s.players[i]))+
       '<div><b>'+esc(q.name)+(q.id===s.me?' · você':'')+'</b><span>'+(q.restoring?'Recuperando':C[unit.id].name)+'</span>'+hearts(q.hp)+'</div>'+
       (q.item!=null?image('item'+q.item):'')+'<b><i class="gems" aria-label="'+count+' de '+s.rules.goal+' encantos">'+Array.from({length:s.rules.goal},(_,i)=>i+1).map(j=>'<i class="'+(j<=count?'found':'')+'"></i>').join('')+'</i><span>'+s.players[i].score+' pts</span></b></button>';
   }).join('');
@@ -126,7 +134,7 @@ function home(){
       <label>Seu nome<input name="name" maxlength="24" required placeholder="Como quer ser chamado?" value="${esc(localStorage.getItem('sete-name'))}"></label>
       <label>Convite <span>· opcional</span><input name="code" maxlength="6" placeholder="Código da sala" value="${esc(code)}"></label>
       <label class="check"><input type="checkbox" name="public" checked> Mostrar sala e meu nome no catálogo</label>
-      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-local>Jogar neste computador · Amigos e bots</button><button type="button" data-how>Conhecer as regras</button><button type="button" data-journal>✦ Meu bestiário e títulos</button>
+      <button class="gold" type="submit">${code?'Entrar na sala':'Criar sala'} →</button><button type="button" data-local>Jogar neste computador · Amigos e bots</button><button type="button" data-how>Conhecer as regras</button><button type="button" data-journal>✦ Bestiário e títulos</button><button type="button" data-journal="career">Minha jornada · Nível e conquistas</button><button type="button" data-journal="shop">Loja de Encantos</button>
     </form></section>`;
   const form=$('#login');
   salaLive.entry(form);
@@ -522,8 +530,8 @@ function lobby(){
   ${s.quests&&ready?'<button class="gold" data-objective>'+(s.chosen?'✓ Rever missão secreta':'Escolher missão secreta')+'</button>':''}
   ${localTable&&ready&&next&&next.id!==s.me?act('seat','Passar para '+esc(next.name)+' →',{target:next.id},false,'gold'):''}
   ${localTable&&ready&&!next?act('start','Rolar D12 e começar',{},false,'gold'):''}</section>
-  <aside class="panel party"><button data-journal>✦ Meu bestiário</button>${boardChoices(s,owner)}${invite()}<div class="invite-tools">${localTable?'':salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
-  ${s.players.map(q=>`<div class="entry" data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(files[q.pawn])}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?titles[q.pawn]+' · '+C[q.starter].name:q.bot?'Aguarda suas escolhas':'Escolhendo…'}</span></div>${q.bot?'<small class="botSummary">'+botLabel(q)+'</small>':localTable?(q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
+  <aside class="panel party"><button data-journal="career">✦ Jornada e bestiário</button>${boardChoices(s,owner)}${invite()}<div class="invite-tools">${localTable?'':salaLive.invite()}</div><h2>Viajantes · ${s.players.length}/4</h2>
+  ${s.players.map(q=>`<div class="entry" ${outfit(q)} data-frame="${q.style?.frame||''}">${q.pawn==null?'◇':image(pawnArt(q))}<div><b>${esc(q.name)}</b>${q.id===s.me?' (você)':''}${q.style?'<small>✦ '+esc(q.style.title)+'</small>':''}<span>${q.pawn!=null?(catalog.find(c=>c.id===q.cosmetics?.figure)?.name??titles[q.pawn])+' · '+C[q.starter].name:q.bot?'Aguarda suas escolhas':'Escolhendo…'}</span></div>${q.bot?'<small class="botSummary">'+botLabel(q)+'</small>':localTable?(q.id===s.me?'':act('seat','Assumir',{target:q.id})):`<small data-live-seat="${esc(q.id)}"></small>`}</div>`).join('')}
   ${onlineBotMenu(s,owner)}
   <p>${localTable?'Cada pessoa confirma suas escolhas. Para mudar o mapa, passe o controle para '+esc(s.players[0].name)+'.':s.players.some(q=>q.bot)?'Os bots escolhem peão, criatura e missão depois dos jogadores.':'Copie o convite no botão da sala. Cada viajante confirma suas próprias escolhas.'}</p>
   ${s.quests?'<p>Missões escolhidas · '+s.players.filter(q=>q.questReady).length+' de '+s.players.length+'</p>':''}
@@ -1097,11 +1105,19 @@ function inventory(p){
     (p.tear?tearInfo():'')+'<h3>Relíquias · '+(p.relics.length+Number(!!p.tear))+'</h3>'+cardList(group(p.relics),'Nenhuma relíquia.')+
     '<h3>Entregas · '+p.delivered.length+'/'+state.rules.goal+'</h3>'+p.delivered.map(i=>'<details><summary>'+esc(items[i][0])+' · '+items[i][1]+' pts</summary>'+itemInfo(i)+'</details>').join('');
 }
+function earnedXP(row){
+  if(!row)return '';
+  const labels={games:'Conclusão',wins:'Vitória',draws:'Empate',deliveries:'Entregas',quests:'Missão'};
+  const total=Object.values(row).reduce((a,b)=>a+b,0);
+  const coins=coinsFor({games:1,wins:Number(!!row.wins),draws:Number(!!row.draws)});
+  return '<details class="earnedXP"><summary>+'+total+' XP · +'+coins+' Moedas de Encanto</summary>'+
+    Object.entries(row).map(([key,n])=>labels[key]+' +'+n).join(' · ')+'</details>';
+}
 function openBook(index,tab){
   const s=state,q=s.seats[index],self=q.id===s.me;
   const pages={...(self?{draw:'Compra · '+q.deck,discard:'Descarte · '+q.discard}:{}),all:'Baralho · '+sumCards(q.collection),items:'Itens',team:'Equipe',...(self?{market:'Estoque · '+s.stock}:{})};
   if(!pages[tab])tab=self?'draw':'all';
-  const nav=s.seats.map((u,i)=>'<button data-book="'+i+'" data-page="'+tab+'" aria-pressed="'+(i===index)+'">'+image(files[u.pawn])+'<b>'+esc(u.id===s.me?'Você':u.name)+'</b></button>').join('');
+  const nav=s.seats.map((u,i)=>'<button data-book="'+i+'" data-page="'+tab+'" aria-pressed="'+(i===index)+'">'+image(pawnArt(s.players[i]))+'<b>'+esc(u.id===s.me?'Você':u.name)+'</b></button>').join('');
   const tabs=Object.entries(pages).map(([key,label])=>'<button data-book="'+index+'" data-page="'+key+'" aria-pressed="'+(key===tab)+'">'+label+'</button>').join('');
   let body;
   if(tab==='team')body=q.team.map((u,i)=>'<details><summary>'+(i?'Reserva':'Líder')+' · '+esc(C[u.id].name)+' · '+u.hp+' ♥</summary>'+creatureCard(u)+'</details>').join('');
@@ -1319,7 +1335,7 @@ function game(){
     ${isBot()?'':turn&&!s.resume&&!playback?'<button data-roads aria-pressed="'+planning+'">Rotas</button>':'<button data-here>Minha casa</button>'}`;
   $('#wallet').innerHTML=`<div class="resources tokens">${[['♥','Vidas',p.hp],['➤','Passos',p.mv],['◈','Compra',p.pc],['✧','Evolução',p.pe],['●','Ouro',p.gold],['⚔','Preparo',p.prep],['◇','Créditos',p.credit]].map(([i,name,value],j)=>`<span title="${terms.find(t=>t[1]===name)?.[2]||name}${j===1?' · '+stepText(s.rules.steps)+' no início do turno':''}">${iconOf(['life','steps','buy','rise','coin','blades','credit'][j])} <b>${value}</b> ${name}</span>`).join('')}</div>`;
   const decision=s.waypoint&&!s.pact&&!s.decision?waypointPanel(s,p):s.resume?resumePanel(s,p):s.lossChoice?lossPanel(s,p):s.returnChoice?'<section class="arena"><h3>Vela dos Perdidos</h3>'+(s.returnChoice.sites?s.returnChoice.candle?act('return-item','Essência de Vela Acesa · rolar 2 dados',{choice:'use'})+act('return-item','Não usar',{choice:'pass'}):s.returnChoice.sites.map(to=>act('return-item',place(to),{to})).join(''):'Aguardando '+who(s.returnChoice.who))+'</section>':s.decision?revealPanel(s,p):'';
-  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)}${s.players[i].bot?' · '+botLabel(s.players[i]):''} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
+  $('#center').innerHTML=playback?replayPanel(playback):decision?decision:final?`<section class="arena"><small>FIM DA JORNADA</small><button data-journal="career">✦ Ver progressão</button><button data-journal="shop">Loja de Encantos</button><h2>${s.winners.length>1?'Empate entre ':'Vitória de '}${s.winners.map(who).join(' e ')}</h2>${s.seats.map((q,i)=>`<p>${esc(q.name)}${s.players[i].bot?' · '+botLabel(s.players[i]):''} · ${q.delivered.length} entregues · ${s.players[i].score} pontos</p>${earnedXP(q.journeyXP)}`).join('')}${s.me===s.host?act('reset','Voltar à sala',{},false,'gold'):'Aguardando o anfitrião'}</section>`:s.fight?combat():s.pact?jarDecision(s.pact):p.peek?revealPanel(s,p):'';
   renderMoon(s);
   const market=$('#center .marketPanel');if(market)updateExchange(market);
   const ring=$('.ring3d'),event=playback;
@@ -1370,7 +1386,7 @@ function game(){
     <div class="row">${[...p.potions,...p.relics].map(k=>k.startsWith('RJ')?`<button data-pact="${k}">${pact(k)[2]}</button>`:card(k,'bag')).join('')||'<p>Encontre poções e relíquias com o comerciante.</p>'}</div>`;
   if(tab==='log')body='<ol>'+s.log.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>';
   $('#tray').classList.toggle('inHand',tab==='hand');
-  $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${s.battleHistory?.length?'<button data-combat-log>Dados e efeitos</button>':''}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal>✦ Bestiário</button><button data-visitors>Viajantes</button></div>
+  $('#tray').innerHTML=`<div class="tabs">${s.mission?'<button data-objective>◇ Missão '+(s.mission.done?'✓':s.mission.count+'/'+s.mission.target)+'</button>':''}${eventButton(s)}${s.battleHistory?.length?'<button data-combat-log>Dados e efeitos</button>':''}${Object.entries({hand:'Mão · '+p.remaining,offer:'Ofertas · '+s.stock,team:'Equipe',bag:'Mochila',log:'Diário'}).map(([t,n])=>`<button data-tab="${t}" aria-pressed="${tab===t}">${iconOf(t)} ${n}</button>`).join('')}<button class="bookOpen" data-book="${s.seats.indexOf(p)}" data-page="draw">${iconOf('hand')} Baralhos e itens</button><button data-journal="career">✦ Jornada e bestiário</button><button data-visitors>Viajantes</button></div>
     ${p.tax||p.trail?`<small>${p.tax?'Oferta +'+p.tax+' ◈ ':''}${p.trail?'Rota +'+p.trail+' passo':''}</small>`:''}${body}`;
   if(isBot()){
     for(const button of document.querySelectorAll('#table [data-do]'))button.disabled=true;
@@ -1409,7 +1425,20 @@ document.addEventListener('click',async e=>{
   if('journal'in d){
     try{
       const {openJournal}=await import('./bestiario.js');
-      return openJournal({show,modal,api,C,esc,state});
+      const table=localTable;
+      const local=table&&{
+        people:table.room.players.filter(q=>!q.bot),
+        read:(id,choice,op)=>{
+          if(table!==localTable)throw Error('A mesa mudou. Abra a jornada novamente.');
+          const result=engine.localBook(table,id,choice,op);
+          if(choice!==undefined){
+            state.players=engine.tableView(table).players;
+            if(state.phase==='lobby')lobby();else game();
+          }
+          return result;
+        }
+      };
+      return openJournal({show,modal,api,C,esc,state,local,initial:d.journal});
     }catch{toast('Não foi possível abrir o bestiário. Tente novamente.')}
     return;
   }

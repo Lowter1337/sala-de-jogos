@@ -192,7 +192,15 @@ export function forest(scene,H,links,ground,lake=false,dry=false){
     const dx=to.x-from.x,dz=to.z-from.z,len=Math.hypot(dx,dz)||1;
     const amp=sin(f*PI),wave=sin(a*2)*amp;
     const sway=v=>{m.position.x+=v*dz/len;m.position.z-=v*dx/len};
-    if(id===0){
+    if(m.costume==='rasga'){
+      m.position.y+=42*amp;m.rotation.z=.14*wave;
+    }else if(m.costume==='boto'){
+      m.position.y+=25*amp;sway(13*wave);
+    }else if(m.costume==='bumba'){
+      m.position.y+=15*Math.abs(wave);m.rotation.x=.12*wave;
+    }else if(m.costume==='cuca'){
+      m.position.y+=amp*(18+5*sin(a*2));sway(12*wave);
+    }else if(id===0){
       m.position.y+=58*amp;m.rotation.z=.33*wave;
     }else if(id===1){
       sway(14*wave);m.position.y+=amp*10;m.rotation.z=wave*.36;m.rotation.y+=.58*wave;
@@ -208,6 +216,22 @@ export function forest(scene,H,links,ground,lake=false,dry=false){
       const k=j/22,r=(k+f*2)%1,angle=j*2.4+a*2;
       const u=clamp(p-r*.33),x=from.x+dx*u,z=from.z+dz*u;
       const size=amp*(1-r)*5;
+      if(m.trailSkin==='lumes'){
+        trail.piece(j%2?0xc4ff55:0xffe569,x+sin(angle)*24,8+44*r,z+cos(angle)*22,size*1.25,size,size);
+        continue;
+      }
+      if(m.trailSkin==='ondas'){
+        trail.piece(j%3?0x58dfff:0xdfffff,x+sin(j)*28,4+12*sin(r*PI),z+cos(j)*27,size*2.6,size*.6,size,.4*sin(angle));
+        continue;
+      }
+      if(m.trailSkin==='fagulhas'){
+        trail.piece(j%2?0xff501f:0xffb831,x+sin(j)*20,8+r*64,z+cos(j)*20,size,size*2.7,size,sin(angle)*.5);
+        continue;
+      }
+      if(m.trailSkin==='estrelas'){
+        trail.piece(j%2?0xb672ff:0xffecff,x+cos(angle)*31,8+52*r,z+sin(angle)*31,size*.7,size*3,size*.7,j%3?angle:0);
+        continue;
+      }
       if(id===0)trail.piece(j%2?0xff4921:0xffcd50,m.position.x+sin(angle)*32,6+65*r,m.position.z+cos(angle)*32,size*2,size*.52,size,angle);
       if(id===1)trail.piece(j%2?0x65ebff:0xceffff,x+sin(j)*23,4+r*45,z+cos(j)*23,size,size*1.2,size);
       if(id===2)trail.piece(j%2?0x88dc32:0xffd252,x+sin(j)*27,4+sin(r*PI)*21,z+cos(j)*27,size*1.6,size*.55,size,angle);

@@ -1,3 +1,4 @@
+import {finishRecords} from './progresso.mjs';
 import {nextEvent,openingEvent} from './eventos-sete.mjs';
 const questPools=[
   [['chests','Trilha do tesouro','Abra baús pequenos em 3 casas diferentes.',3,89],
@@ -454,6 +455,7 @@ function createGame(board,low=false,phase=0){
         canFlee:me.item==null || !f.b || (f.flees[id]??0)<2,fixed:!!f.fixed[id],forced:f.stun===id,enchanted:f.stun&&f.stun!==id},
       seats:g.seats.map(p=>({
         id:p.id,name:p.name,pawn:p.pawn,pos:p.pos,hp:p.hp,gold:p.gold,pe:p.pe,delivered:p.delivered,
+        journeyXP:room.seteOwners?.[p.id]?p.journeyXP:undefined,
         bounty:forest?bounty(g,me,p):undefined,banked:forest&&p===me?p.banked:undefined,
         team:p.team,tear:!!p.tear,teleported:p.teleportRound===roundOf(g),item:p.item,expiry:p.expiry,pc:p.pc,mv:p.mv,prep:p.prep,credit:p.credit,relics:p.relics,
         collection:collection(p),potions:p.potions,deck:p.deck.length,discard:p.discard.length,remaining:p.hand.length,restoring:p.restoring,
@@ -477,10 +479,12 @@ function createGame(board,low=false,phase=0){
     }
   }
   function act(room,player,d,context){
+    const playing=room.phase==='expedition';
     const old=room.seven,active=old?.seats[old.index],mv=active?.mv,prep=active?.prep;
     const tag=active?.resolving||d.card||d.key||d.action;
     const previous=old?.exchange;
     apply(room,player,d,context);
+    if(playing&&room.phase==='finished')finishRecords(room.seven,context.record);
     const completed=room.seven?.exchange;
     if(completed&&completed!==previous){
       completed.turn=room.seven.turn;

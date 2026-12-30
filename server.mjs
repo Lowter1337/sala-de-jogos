@@ -139,7 +139,9 @@ const server = createServer(async (req, res) => {
   try {
     if(path==='/api/sete-book'&&req.method==='POST'){
       const data=await readBody(req),profile=await currentProfile(req);
-      const book=data.op==='equip'?await journal.equip(profile,data.key):await journal.read(profile);
+      requireGame(!req.headers['sec-fetch-site']||req.headers['sec-fetch-site']==='same-origin','Origem inválida.');
+      const book=data.op==='equip'?await journal.equip(profile,data.key):
+        ['buy','wear','remove'].includes(data.op)?await journal.shop(profile,data.op,data.key):await journal.read(profile);
       return json(res,200,{...book,linked:!!profile,account:!!profile&&req.headers['x-friend-key']==='session'});
     }
     if(req.method==='POST' && path==='/api/account'){
@@ -199,7 +201,9 @@ const server = createServer(async (req, res) => {
           if(data.action==='pick'){
             const profile=await currentProfile(req);
             (room.seteOwners??={})[player.id]=profile;
-            room.setePicks[player.id].style=(await journal.read(profile)).style;
+            const book=await journal.read(profile);
+            room.setePicks[player.id].style=book.style;
+            room.setePicks[player.id].cosmetics=book.shop.equipped;
           }
         }else act(room, player, data);
         const snapshot = roomState(room, player);

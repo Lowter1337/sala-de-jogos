@@ -1113,7 +1113,7 @@ dialog>.marketDetail{margin-top:36px}
  .facePlate>span{font-size:11px;padding:3px 5px}
 }
 
-.localPlay [data-journal],.localPanel input[hidden]{display:none!important}
+.localPanel input[hidden]{display:none!important}
 [data-local]{border-color:#aada9e;background:#174438;color:#e5ffd3}
 .localPanel{max-width:480px;margin:auto;text-align:left;overflow-wrap:anywhere}
 .localPanel input,.localPanel button:not([data-count]){display:block;width:100%;margin:10px 0;min-height:44px}
@@ -1208,3 +1208,86 @@ dialog>.marketDetail{margin-top:36px}
 .duelBook .skillHit{color:#ffdd89;font-weight:bold}
 .duelBook .row [data-plan][aria-pressed=true]{background:#fed785;color:#142322}
 #table .combat .combatTop .tacticsKey{min-height:36px;color:#fff0a9;border-color:#e6b85c}
+
+/* Jornada permanente */
+.travelOwner{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.travelOwner select{width:auto;max-width:100%}
+.travelLevel,.travelMaps section,.travelStats>div{background:#0f3036;border:1px solid #436364;border-radius:13px;padding:14px}
+.travelLevel{background:linear-gradient(110deg,#1d4543,#0f2a32);display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 10px}
+.travelLevel h3{font-size:24px;margin:3px 0}
+.travelLevel>small,.travelLevel progress{grid-column:1/-1}
+.travelLevel progress,.travelMaps progress{width:100%;height:10px;accent-color:#ebc36e}
+.travelStats,.travelMaps{display:grid;gap:9px;margin:12px 0;grid-template-columns:repeat(5,minmax(0,1fr))}
+.travelStats>div{text-align:center;padding:9px 2px}
+.travelStats b{font:700 23px Georgia;color:#ffe4a5}
+.travelMaps{grid-template-columns:repeat(3,minmax(0,1fr))}
+.travelMaps section{display:grid;gap:5px;align-content:end;min-height:176px;background:linear-gradient(#03171b22,#04171dee 52%,#04171d),var(--land) center/cover;font:14px system-ui;color:#ecfff9;text-shadow:0 2px 5px #000}
+.travelMaps strong{font:700 19px Georgia;color:#ffe5a8}
+.travelMaps [data-region=mata]{--land:url(mapa.webp)}
+.travelMaps [data-region=lua]{--land:url(lago-noite.webp)}
+.travelMaps [data-region=sertao]{--land:url(sertao.webp)}
+@media(max-width:680px){
+  .travelMaps{grid-template-columns:1fr}
+  .travelMaps section{min-height:145px}
+  .travelLevel{grid-template-columns:1fr}
+  .travelStats{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Loja de Encantos */
+.shopSummary{display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(112deg,#4b371b,#243730 65%);border:1px solid #b58c4d;padding:12px 17px;border-radius:14px;color:#ffe1a1}
+.shopSummary strong{font:bold 26px Georgia}
+.shopSummary small{color:#ffe7ba;letter-spacing:1.3px}
+.dressGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.dressGrid article,.dressConfirm{overflow:hidden;background:#0e3036;border:1px solid #496362;border-radius:14px;display:grid}
+.dressGrid .worn{border-color:#ffe198;box-shadow:0 0 0 1px #ffe198}
+.dressGrid article>div:last-child,.dressConfirm{padding:12px;text-align:center}
+.dressGrid article>div:last-child{display:flex;flex-direction:column;align-items:center;gap:5px}
+.dressGrid article b{font:700 18px Georgia;color:#ffe5b3}
+.dressGrid article button{margin-top:auto;width:100%;padding:9px 4px;min-height:42px}
+.dressConfirm{display:block;max-width:450px;margin:14px auto}
+.dressSample{position:relative;display:grid;place-items:center;height:133px;background:radial-gradient(ellipse,#2a615a,#061921);isolation:isolate;overflow:hidden}
+.dressSample .sampleFigure{display:block;width:87px;height:87px;background:var(--model) center/contain no-repeat;z-index:1}
+[data-pawn="0"].dressSample{--model:url(saci.webp)}
+[data-pawn="1"].dressSample{--model:url(iara.webp)}
+[data-pawn="2"].dressSample{--model:url(caipora.webp)}
+[data-pawn="3"].dressSample{--model:url(boitata.webp)}
+[data-land=floresta]{--view:url(mapa.webp)}
+[data-land=luar]{--view:url(lago-noite.webp)}
+[data-land=agreste]{--view:url(sertao.webp)}
+[data-land=segredo]{--view:url(lago-lunar.webp)}
+.dressSample[data-land]:not([data-land=""]){background:linear-gradient(#00151d11,#03171966),var(--view) center/cover}
+:is(.entry,#table .player)[data-land]:not([data-land=""]){background:linear-gradient(90deg,#061b20a1,#041b20e3 50%,#021519a3),var(--view) center/cover}
+[data-trim=cipo]{--edge:#86e89a;--rim:double;--curve:45% 16%}
+[data-trim=coral]{--edge:#ff907c;--rim:dotted;--curve:50%}
+[data-trim=coroa]{--edge:#ffd563;--rim:ridge;--curve:16% 16% 50% 50%}
+[data-trim=eclipse]{--edge:#cba7ff;--rim:double;--curve:50%}
+:is(.dressSample,.entry,#table .player)[data-trim]:not([data-trim=""])>:is(img:first-child,.sampleFigure){
+  border-radius:var(--curve)!important;outline:3px var(--rim) var(--edge);outline-offset:1px;box-shadow:0 0 16px var(--edge),inset 0 0 10px #001b23!important;background-color:#071c25}
+[data-dust=lumes]{--dust:#d0ff48}
+[data-dust=ondas]{--dust:#6fedff}
+[data-dust=fagulhas]{--dust:#ff842b}
+[data-dust=estrelas]{--dust:#d7a3ff}
+.dressSample .glint{position:absolute;top:48%;left:50%;width:6px;height:6px;border-radius:50%;transform:rotate(calc(var(--n)*30deg)) translateX(55px);color:var(--dust);background:currentColor;box-shadow:0 0 8px 2px currentColor;animation:sparkShop 1.65s ease-in-out infinite alternate;animation-delay:calc(var(--n)*-.27s)}
+.dressSample[data-dust=""] .glint{display:none}
+[data-dust=ondas] .glint{width:12px;height:3px}
+[data-dust=fagulhas] .glint{height:11px;width:4px}
+[data-dust=estrelas] .glint{border-radius:0;clip-path:polygon(50% 0,64% 35%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 35%);width:12px;height:12px}
+@keyframes sparkShop{to{opacity:.22;transform:rotate(calc(var(--n)*30deg + 18deg)) translateX(67px)}}
+.still .dressSample .glint{animation:none}
+@media(prefers-reduced-motion:reduce){.dressSample .glint{animation:none}}
+@media(max-width:740px){.dressGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dressGrid article>div:last-child{padding:9px 5px}.dressGrid article b{font-size:16px}.dressGrid button{font-size:13px}.shopSummary{padding:10px}}
+
+.dressSample [data-model=rasga]{--model:url(mini-rasga.webp)}
+.dressSample [data-model=bumba]{--model:url(mini-bumba.webp)}
+.dressSample [data-model=boto]{--model:url(mini-boto.webp)}
+.dressSample [data-model=cuca]{--model:url(mini-cuca.webp)}
+.dressSample .sampleFigure[data-model]:not([data-model=""]){width:111px;height:111px}
+.dressSample [data-model=vitoria]{--model:url(mini-vitoria.webp)}
+.dressSample [data-model=sol]{--model:url(mini-sol.webp)}
+.dressSample [data-model=cristal]{--model:url(mini-cristal.webp)}
+.dressSample [data-model=sombra]{--model:url(mini-sombra.webp)}
+.dressSample .shopBase{position:absolute;bottom:-13px;left:50%;width:125px;height:92px;transform:translateX(-50%);background:var(--model) center/100% 100% no-repeat}
+.dressGrid [data-view-model]{color:#b5ede4;background:#0a2028}
+.rotatePawn canvas{display:block;width:min(100%,300px);margin:auto;background:radial-gradient(#385657,transparent 72%)}
+.rotatePawn label{display:flex;justify-content:center;gap:1em;align-items:center;flex-wrap:wrap}
+.rotatePawn button{margin:12px}

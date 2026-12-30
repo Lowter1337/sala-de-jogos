@@ -1,28 +1,10 @@
 import {requireGame} from './game.mjs';
 
-// XP por descoberta e primeira conquista. Repetir o mesmo encontro só altera estatísticas.
-export function progress(entries,selected=''){
-  const records=Object.values(entries);
-  const count=kind=>records.filter(r=>r[kind]).length;
-  const xp=records.length*10+count('captured')*15+count('evolved')*20+
-    count('fused')*30+count('won')*5+count('assisted')*5;
-  const level=1+Math.floor(xp/100);
-  const rewards=[
-    ['trilha','Pé na Trilha','Escolha a primeira criatura inicial.',!!count('starter'),'jade'],
-    ['guia','Guia dos Encantos','Descubra 10 formas.',records.length>=10,'amber'],
-    ['agua','Voz das Águas','Complete a linhagem da Iara.',[7,8,6].every(i=>entries[i]),'azure'],
-    ['mata','Guardião da Mata','Complete a linhagem do Curupira.',[4,3,5].every(i=>entries[i]),'jade'],
-    ['fogo','Chama Ancestral','Complete a linhagem do Boitatá.',[2,1,0].every(i=>entries[i]),'ember'],
-    ['lenda','Caçador de Mitos','Vença uma mítica selvagem.',[15,18,26,34,70].some(i=>entries[i]?.won),'amber'],
-    ['lua','Luar de Naiá','Derrote Naiá ou receba o prêmio de apoio.',!!(entries[96]?.won||entries[96]?.assisted),'moon'],
-    ['par','Dois em Um','Realize a fusão do Pastoreio Encantado.',!!entries[68]?.fused,'moon']
-  ].map(([key,title,rule,earned,frame])=>({key,title,rule,earned,frame}));
-  const equipped=rewards.find(r=>r.earned&&r.key===selected);
-  return {entries,xp,level,rewards,style:equipped?{key:selected,title:equipped.title,frame:equipped.frame}:null};
-}
+import {progress,wallet,shopChange} from './public/sete/progresso.mjs';
+export {progress};
 
 export function createJournal(db){
-  const local=new Map(),choices=new Map();
+  const local=new Map(),choices=new Map(),shops=new Map();
   let schema;
   async function ready(){
     if(!db)return;
@@ -30,19 +12,41 @@ export function createJournal(db){
       profile text NOT NULL, form integer NOT NULL, kind text NOT NULL, total integer NOT NULL,
       PRIMARY KEY(profile,form,kind))`).then(()=>db.query(
       'CREATE TABLE IF NOT EXISTS sala_sete_styles (profile text PRIMARY KEY, chosen text NOT NULL)'
-    )).catch(error=>{schema=undefined;throw error});
+    )).then(()=>db.query("CREATE TABLE IF NOT EXISTS sala_sete_shop (profile text PRIMARY KEY, inventory jsonb NOT NULL DEFAULT '{}'::jsonb)")).catch(error=>{schema=undefined;throw error});
     await schema;
   }
-  async function read(profile){
-    if(!profile)return progress({});
-    if(!db)return progress(structuredClone(local.get(profile)||{}),choices.get(profile));
+  async function snapshot(profile){
+    if(!profile)return {book:progress({})};
+    if(!db)return {book:progress(structuredClone(local.get(profile)||{}),choices.get(profile)),inventory:shops.get(profile)};
     await ready();
-    const {rows}=await db.query(`SELECT form,kind,total,chosen FROM
+    const {rows}=await db.query(`SELECT form,kind,total,chosen,inventory FROM
       (SELECT $1::text AS profile) p LEFT JOIN sala_sete_styles USING(profile)
-      LEFT JOIN sala_sete_records USING(profile)`,[profile]);
+      LEFT JOIN sala_sete_shop USING(profile) LEFT JOIN sala_sete_records USING(profile)`,[profile]);
     const entries={};
     for(const row of rows)if(row.form!=null)(entries[row.form]??={})[row.kind]=row.total;
-    return progress(entries,rows[0]?.chosen);
+    return {book:progress(entries,rows[0]?.chosen),inventory:rows[0]?.inventory??undefined};
+  }
+  async function read(profile){
+    const {book,inventory}=await snapshot(profile);
+    return {...book,shop:wallet(book,inventory)};
+  }
+  async function shop(profile,op,id){
+    requireGame(profile,'Entre com um perfil para usar a loja.');
+    const {book,inventory}=await snapshot(profile);
+    let next;
+    try{next=shopChange(book,inventory,op,id)}catch(error){requireGame(false,error.message)}
+    // Compare o inventário lido antes de debitar. Outra aba pode ter gasto o saldo.
+    const retry='A coleção mudou. Reabra a loja para atualizar seu saldo.';
+    if(db){
+      const result=inventory===undefined?
+        await db.query('INSERT INTO sala_sete_shop(profile,inventory) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING RETURNING profile',[profile,JSON.stringify(next)]):
+        await db.query('UPDATE sala_sete_shop SET inventory=$2::jsonb WHERE profile=$1 AND inventory=$3::jsonb RETURNING profile',[profile,JSON.stringify(next),JSON.stringify(inventory)]);
+      requireGame(result.rows.length===1,retry);
+    }else{
+      requireGame(shops.get(profile)===inventory,retry);
+      shops.set(profile,next);
+    }
+    return read(profile);
   }
   async function equip(profile,key){
     requireGame(profile,'Abra Amigos e crie um perfil para guardar títulos.');
@@ -51,7 +55,8 @@ export function createJournal(db){
     if(db)await db.query(`INSERT INTO sala_sete_styles(profile,chosen) VALUES($1,$2)
       ON CONFLICT(profile) DO UPDATE SET chosen=excluded.chosen`,[profile,key]);
     else choices.set(profile,key);
-    return progress(data.entries,key);
+    const reward=data.rewards.find(r=>r.key===key);
+    return {...data,style:reward?{key,title:reward.title,frame:reward.frame}:null};
   }
   async function writer(rows){
     if(!rows.length)return;
@@ -70,5 +75,5 @@ export function createJournal(db){
       }
     };
   }
-  return {read,equip,writer};
+  return {read,equip,writer,shop};
 }
